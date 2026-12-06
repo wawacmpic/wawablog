@@ -19,7 +19,7 @@
         <title>常见电脑蓝屏解决方案</title>
         <link rel="alternate" href="https://blog.wxl.pw/2023/03/19/%E5%B8%B8%E8%A7%81%E7%94%B5%E8%84%91%E8%93%9D%E5%B1%8F%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/"/>
         <content type="html">&lt;h3 id=&#34;前言本帖为工具帖-已经将win10代码按照首字母不同进行分类点击目录即可跳转-若存在未查询到的代码请在评论区留言完整代码将进行更新补全-代码会尽可能标注win7转化代码&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#前言本帖为工具帖-已经将win10代码按照首字母不同进行分类点击目录即可跳转-若存在未查询到的代码请在评论区留言完整代码将进行更新补全-代码会尽可能标注win7转化代码&#34;&gt;#&lt;/a&gt; &lt;strong&gt;前言&lt;/strong&gt;：本帖为工具帖。已经将 Win10 代码按照首字母不同进行分类点击目录即可跳转。若存在未查询到的代码请在评论区留言完整代码，将进行更新补全。代码会尽可能标注 Win7 转化代码。&lt;/h3&gt;
-&lt;h2 id=&#34;首字母a&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#首字母a&#34;&gt;#&lt;/a&gt; 首字母 A&lt;/h2&gt;
+&lt;h2 id=&#34;首字母-a&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#首字母-a&#34;&gt;#&lt;/a&gt; 首字母 A&lt;/h2&gt;
 &lt;h3 id=&#34;apc_index_mismatch-apc-index-mismatch&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#apc_index_mismatch-apc-index-mismatch&#34;&gt;#&lt;/a&gt; APC_INDEX_MISMATCH / APC INDEX MISMATCH&lt;/h3&gt;
 &lt;p&gt;&lt;img data-src=&#34;https://pic1.zhimg.com/80/v2-03d7377888aabdf1a10057a25ef21ac8_720w.webp&#34; alt=&#34;img&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;出现原因：&lt;/p&gt;
@@ -408,7 +408,7 @@
 &lt;hr /&gt;
 &lt;h2 id=&#34;首字母t&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#首字母t&#34;&gt;#&lt;/a&gt; 首字母 T&lt;/h2&gt;
 &lt;h3 id=&#34;thread_stuck_in_device_driver&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#thread_stuck_in_device_driver&#34;&gt;#&lt;/a&gt; THREAD_STUCK_IN_DEVICE_DRIVER&lt;/h3&gt;
-&lt;p&gt;&lt;a href=&#34;https://link.zhihu.com/?target=https%3A//docs.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0xea--thread-stuck-in-device-driver&#34;&gt;微软代码库 docs.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0xea--thread-stuck-in-device-driver&lt;img data-src=&#34;https://pic1.zhimg.com/v2-fa769ba2fd25c9bdd269a736e0942218_ipico.jpg&#34; alt=&#34;img&#34; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;[&lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL3huLS1kb2NzLXo1NWYwNDRmdHlibTUxZ2tjNWIubWljcm9zb2Z0LmNvbS9lbi11cy93aW5kb3dzLWhhcmR3YXJlL2RyaXZlcnMvZGVidWdnZXIvYnVnLWNoZWNrLTB4ZWEtLXRocmVhZC1zdHVjay1pbi1kZXZpY2UtZHJpdmVy&#34;&gt;微软代码库 docs.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0xea--thread-stuck-in-device-driver&lt;/span&gt;&lt;img data-src=&#34;https://pic1.zhimg.com/v2-fa769ba2fd25c9bdd269a736e0942218_ipico.jpg&#34; alt=&#34;img&#34; /&gt;](&lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9saW5rLnpoaWh1LmNvbS8/dGFyZ2V0PWh0dHBzJTNBLy9kb2NzLm1pY3Jvc29mdC5jb20vZW4tdXMvd2luZG93cy1oYXJkd2FyZS9kcml2ZXJzL2RlYnVnZ2VyL2J1Zy1jaGVjay0weGVhLS10aHJlYWQtc3R1Y2staW4tZGV2aWNlLWRyaXZlcg==&#34;&gt;https://link.zhihu.com/?target=https%3A//docs.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0xea--thread-stuck-in-device-driver&lt;/span&gt;)&lt;/p&gt;
 &lt;p&gt;出现原因：&lt;/p&gt;
 &lt;p&gt;通常是由显卡或显卡驱动程序引发的。&lt;/p&gt;
 &lt;p&gt;解决方案：&lt;/p&gt;
