@@ -5,24 +5,24 @@
         <link>https://blog.wxl.pw</link>
         <description>娃娃团队官方博客</description>
         <language>zh-CN</language>
-        <pubDate>Sun, 11 Oct 2020 14:53:44 +0800</pubDate>
-        <lastBuildDate>Sun, 11 Oct 2020 14:53:44 +0800</lastBuildDate>
+        <pubDate>Sun, 11 Oct 2020 06:53:44 +0000</pubDate>
+        <lastBuildDate>Sun, 11 Oct 2020 06:53:44 +0000</lastBuildDate>
         <category>重置</category>
         <category>关机</category>
         <category>系统</category>
+        <category>更新</category>
+        <category>社会责任</category>
+        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
-        <category>社会责任</category>
-        <category>蓝屏</category>
-        <category>更新</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2020/10/11/%E7%A7%91%E6%99%AEVPS%E7%9A%84%E7%BA%BF%E8%B7%AF%EF%BC%9A163%E3%80%81CN2%E3%80%81GTT%E3%80%81Telia%E7%AD%89%E7%BA%BF%E8%B7%AF%E7%9F%A5%E8%AF%86/</guid>
             <title>科普VPS的线路：163、CN2、GTT、Telia等线路知识</title>
             <link>https://blog.wxl.pw/2020/10/11/%E7%A7%91%E6%99%AEVPS%E7%9A%84%E7%BA%BF%E8%B7%AF%EF%BC%9A163%E3%80%81CN2%E3%80%81GTT%E3%80%81Telia%E7%AD%89%E7%BA%BF%E8%B7%AF%E7%9F%A5%E8%AF%86/</link>
             <category>线路</category>
-            <pubDate>Sun, 11 Oct 2020 14:53:44 +0800</pubDate>
+            <pubDate>Sun, 11 Oct 2020 06:53:44 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;163骨干网&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#163骨干网&#34;&gt;#&lt;/a&gt; 163 骨干网&lt;/h2&gt;
 &lt;p&gt;163 骨干网也就是我们通常说的 AS4134 接入的带宽，是中国电信的骨干网，也就是我们经常看到 202.97 开头的路由，此网络负责了 90% 的电信业务负载（163 有电信整个海外出口的 90% 带宽容量）。&lt;br /&gt;
 目前直接和 163 有 Peer 比如饭桶、QN、CERA 等机房，最近全 163 路由的机房都表现得不理想，其实并不是机房的问题，而是目前 163 回国方向非常拥堵（godaddy 啥的超大规模流量往国内攻击）导致大家都很不开心。但是也有机房采用 163 IN 的方向，OUT 使用其他运营商来解决，稍后说到。&lt;/p&gt;

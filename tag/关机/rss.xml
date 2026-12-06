@@ -5,24 +5,24 @@
         <link>https://blog.wxl.pw</link>
         <description>娃娃团队官方博客</description>
         <language>zh-CN</language>
-        <pubDate>Fri, 18 Sep 2020 23:22:16 +0800</pubDate>
-        <lastBuildDate>Fri, 18 Sep 2020 23:22:16 +0800</lastBuildDate>
+        <pubDate>Fri, 18 Sep 2020 15:22:16 +0000</pubDate>
+        <lastBuildDate>Fri, 18 Sep 2020 15:22:16 +0000</lastBuildDate>
         <category>重置</category>
         <category>关机</category>
         <category>系统</category>
+        <category>更新</category>
+        <category>社会责任</category>
+        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
-        <category>社会责任</category>
-        <category>蓝屏</category>
-        <category>更新</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2020/09/18/Win%E6%97%A0%E9%9C%80%E8%BD%AF%E4%BB%B6%E5%AE%9A%E6%97%B6%E5%85%B3%E6%9C%BA%E4%BB%A3%E7%A0%81/</guid>
             <title>Win无需软件定时关机代码</title>
             <link>https://blog.wxl.pw/2020/09/18/Win%E6%97%A0%E9%9C%80%E8%BD%AF%E4%BB%B6%E5%AE%9A%E6%97%B6%E5%85%B3%E6%9C%BA%E4%BB%A3%E7%A0%81/</link>
             <category>关机</category>
-            <pubDate>Fri, 18 Sep 2020 23:22:16 +0800</pubDate>
+            <pubDate>Fri, 18 Sep 2020 15:22:16 +0000</pubDate>
             <description><![CDATA[ &lt;p&gt;大家平时都是如何将电脑设置为定时关机的呢？&lt;/p&gt;
 &lt;p&gt;至于为什么要设置定时关机，这就像设置闹钟一样，不同的人有不同的用途，不光是叫醒那么简单哦！&lt;/p&gt;
 &lt;p&gt;列如我们在上传文件，突然有点事情要出门一趟，但是又不清楚什么时候能回来，电脑这样一直开着也不是办法（耗电而且长时间待机对电脑也是有损坏的），计算好文件大概上传完成时间，这时候我们就设置一个定时关机岂不美滋滋！&lt;/p&gt;

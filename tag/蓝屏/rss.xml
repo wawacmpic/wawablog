@@ -5,24 +5,24 @@
         <link>https://blog.wxl.pw</link>
         <description>娃娃团队官方博客</description>
         <language>zh-CN</language>
-        <pubDate>Mon, 20 Mar 2023 02:51:01 +0800</pubDate>
-        <lastBuildDate>Mon, 20 Mar 2023 02:51:01 +0800</lastBuildDate>
+        <pubDate>Sun, 19 Mar 2023 18:51:01 +0000</pubDate>
+        <lastBuildDate>Sun, 19 Mar 2023 18:51:01 +0000</lastBuildDate>
         <category>重置</category>
         <category>关机</category>
         <category>系统</category>
+        <category>更新</category>
+        <category>社会责任</category>
+        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
-        <category>社会责任</category>
-        <category>蓝屏</category>
-        <category>更新</category>
         <item>
-            <guid isPermalink="true">https://blog.wxl.pw/2023/03/20/%E5%B8%B8%E8%A7%81%E7%94%B5%E8%84%91%E8%93%9D%E5%B1%8F%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</guid>
+            <guid isPermalink="true">https://blog.wxl.pw/2023/03/19/%E5%B8%B8%E8%A7%81%E7%94%B5%E8%84%91%E8%93%9D%E5%B1%8F%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</guid>
             <title>常见电脑蓝屏解决方案</title>
-            <link>https://blog.wxl.pw/2023/03/20/%E5%B8%B8%E8%A7%81%E7%94%B5%E8%84%91%E8%93%9D%E5%B1%8F%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</link>
+            <link>https://blog.wxl.pw/2023/03/19/%E5%B8%B8%E8%A7%81%E7%94%B5%E8%84%91%E8%93%9D%E5%B1%8F%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</link>
             <category>蓝屏</category>
-            <pubDate>Mon, 20 Mar 2023 02:51:01 +0800</pubDate>
+            <pubDate>Sun, 19 Mar 2023 18:51:01 +0000</pubDate>
             <description><![CDATA[ &lt;h3 id=&#34;前言本帖为工具帖-已经将win10代码按照首字母不同进行分类点击目录即可跳转-若存在未查询到的代码请在评论区留言完整代码将进行更新补全-代码会尽可能标注win7转化代码&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#前言本帖为工具帖-已经将win10代码按照首字母不同进行分类点击目录即可跳转-若存在未查询到的代码请在评论区留言完整代码将进行更新补全-代码会尽可能标注win7转化代码&#34;&gt;#&lt;/a&gt; &lt;strong&gt;前言&lt;/strong&gt;：本帖为工具帖。已经将 Win10 代码按照首字母不同进行分类点击目录即可跳转。若存在未查询到的代码请在评论区留言完整代码，将进行更新补全。代码会尽可能标注 Win7 转化代码。&lt;/h3&gt;
 &lt;h2 id=&#34;首字母a&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#首字母a&#34;&gt;#&lt;/a&gt; 首字母 A&lt;/h2&gt;
 &lt;h3 id=&#34;apc_index_mismatch-apc-index-mismatch&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#apc_index_mismatch-apc-index-mismatch&#34;&gt;#&lt;/a&gt; APC_INDEX_MISMATCH / APC INDEX MISMATCH&lt;/h3&gt;

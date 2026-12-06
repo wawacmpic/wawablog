@@ -5,24 +5,24 @@
         <link>https://blog.wxl.pw</link>
         <description>娃娃团队官方博客</description>
         <language>zh-CN</language>
-        <pubDate>Wed, 26 Jan 2022 21:19:44 +0800</pubDate>
-        <lastBuildDate>Wed, 26 Jan 2022 21:19:44 +0800</lastBuildDate>
+        <pubDate>Wed, 26 Jan 2022 13:19:44 +0000</pubDate>
+        <lastBuildDate>Wed, 26 Jan 2022 13:19:44 +0000</lastBuildDate>
         <category>重置</category>
         <category>关机</category>
         <category>系统</category>
+        <category>更新</category>
+        <category>社会责任</category>
+        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
-        <category>社会责任</category>
-        <category>蓝屏</category>
-        <category>更新</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2022/01/26/win10%E7%B3%BB%E7%BB%9F%E9%87%8D%E7%BD%AE%E6%95%99%E7%A8%8B-%E5%8F%AF%E8%BF%9B%E5%85%A5%E7%B3%BB%E7%BB%9F/</guid>
             <title>win10系统重置教程(可进入系统)</title>
             <link>https://blog.wxl.pw/2022/01/26/win10%E7%B3%BB%E7%BB%9F%E9%87%8D%E7%BD%AE%E6%95%99%E7%A8%8B-%E5%8F%AF%E8%BF%9B%E5%85%A5%E7%B3%BB%E7%BB%9F/</link>
             <category>重置</category>
-            <pubDate>Wed, 26 Jan 2022 21:19:44 +0800</pubDate>
+            <pubDate>Wed, 26 Jan 2022 13:19:44 +0000</pubDate>
             <description><![CDATA[ &lt;p&gt;&lt;strong&gt;键盘按 WIN+I 打开 WIn10/11 的系统设置；&lt;/strong&gt;&lt;/p&gt;
 &lt;p&gt;&lt;img data-src=&#34;https://image.wawacm.com/wawacdn/202201262122194.png&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;这边以 WIn11 设置为例，不影响教程；&lt;/p&gt;
@@ -38,7 +38,7 @@
             <title>Win10怎么进高级模式重置系统</title>
             <link>https://blog.wxl.pw/2020/10/10/Win10%E6%80%8E%E4%B9%88%E8%BF%9B%E9%AB%98%E7%BA%A7%E6%A8%A1%E5%BC%8F%E9%87%8D%E7%BD%AE%E7%B3%BB%E7%BB%9F/</link>
             <category>重置</category>
-            <pubDate>Sat, 10 Oct 2020 19:41:03 +0800</pubDate>
+            <pubDate>Sat, 10 Oct 2020 11:41:03 +0000</pubDate>
             <description><![CDATA[ &lt;p&gt;在您使用 win10 系统的时候，您可能遇到一些不可逆的错误消息，例如蓝屏，无法正常进入系统等...&lt;/p&gt;
 &lt;p&gt;这个时候就必须要恢复您的系统了，其实我是不想水文章的，可是还是有很多小伙伴问我怎么重置，一天重复 n 次这个内容确实有点吃不消，下面我来具体介绍一下恢复步骤：&lt;/p&gt;
 &lt;p&gt;建议！：在不能开机的时候使用本功能，若是可以开机进入系统，直接到 win10 的设置里面搜索重置即可！！&lt;/p&gt;

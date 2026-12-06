@@ -5,24 +5,24 @@
         <link>https://blog.wxl.pw</link>
         <description>娃娃团队官方博客</description>
         <language>zh-CN</language>
-        <pubDate>Thu, 27 Jan 2022 18:20:56 +0800</pubDate>
-        <lastBuildDate>Thu, 27 Jan 2022 18:20:56 +0800</lastBuildDate>
+        <pubDate>Thu, 27 Jan 2022 10:20:56 +0000</pubDate>
+        <lastBuildDate>Thu, 27 Jan 2022 10:20:56 +0000</lastBuildDate>
         <category>重置</category>
         <category>关机</category>
         <category>系统</category>
+        <category>更新</category>
+        <category>社会责任</category>
+        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
-        <category>社会责任</category>
-        <category>蓝屏</category>
-        <category>更新</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2022/01/27/%E4%BF%AE%E5%A4%8D%E7%B3%BB%E7%BB%9F/</guid>
             <title>修复系统</title>
             <link>https://blog.wxl.pw/2022/01/27/%E4%BF%AE%E5%A4%8D%E7%B3%BB%E7%BB%9F/</link>
             <category>系统</category>
-            <pubDate>Thu, 27 Jan 2022 18:20:56 +0800</pubDate>
+            <pubDate>Thu, 27 Jan 2022 10:20:56 +0000</pubDate>
             <description><![CDATA[ &lt;h1 id=&#34;一般电脑修复&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#一般电脑修复&#34;&gt;#&lt;/a&gt; 一般电脑修复&lt;/h1&gt;
 &lt;p&gt;&lt;img data-src=&#34;https://image.wawacm.com/wawacdn/202201271820838.png&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;1. 单击开始菜单栏，输入 CMD，然后右键命令提示符，选择以管理员身份运行；&lt;/p&gt;
@@ -30,7 +30,7 @@
 &lt;ol start=&#34;2&#34;&gt;
 &lt;li&gt;
 &lt;p&gt;在命令提示符框中输入：&lt;/p&gt;
-&lt;p&gt;&lt;figure class=&#34;highlight plain&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;sfc&amp;#x2F;scannow&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;&lt;/p&gt;
+&lt;figure class=&#34;highlight plain&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;sfc&amp;#x2F;scannow&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;（可直接复制粘贴）。&lt;/p&gt;
 &lt;/li&gt;
 &lt;li&gt;
@@ -42,17 +42,17 @@
 &lt;/ol&gt;
 &lt;p&gt;&lt;img data-src=&#34;https://image.wawacm.com/wawacdn/202201271826742.png&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;5. 在开始菜单栏搜索 powershell ，同样右键以管理员身份运行；在命令提示符下键入以下命令：&lt;/p&gt;
-&lt;p&gt;&lt;figure class=&#34;highlight plain&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;DISM.exe &amp;#x2F;Online &amp;#x2F;Cleanup-image &amp;#x2F;Restorehealth&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;&lt;/p&gt;
+&lt;figure class=&#34;highlight plain&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;DISM.exe &amp;#x2F;Online &amp;#x2F;Cleanup-image &amp;#x2F;Restorehealth&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;回车即可；&lt;/p&gt;
 &lt;p&gt;&lt;img data-src=&#34;https://image.wawacm.com/wawacdn/202201271912416.png&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
 &lt;h1 id=&#34;其他修复&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#其他修复&#34;&gt;#&lt;/a&gt; 其他修复&lt;/h1&gt;
 &lt;p&gt;其他修复命令 (在 CMD 下使用，以下命令仅修复特定系统错误)&lt;/p&gt;
 &lt;p&gt;(1) 检查引导是否损坏的命令：&lt;/p&gt;
-&lt;p&gt;&lt;figure class=&#34;highlight plain&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;bcdedit &amp;#x2F;enum&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;&lt;/p&gt;
+&lt;figure class=&#34;highlight plain&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;bcdedit &amp;#x2F;enum&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;(2) 找到坏扇区并恢复可读取的信息的命令：&lt;/p&gt;
-&lt;p&gt;&lt;figure class=&#34;highlight plain&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;chkdsk &amp;#x2F;r&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;&lt;/p&gt;
+&lt;figure class=&#34;highlight plain&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;chkdsk &amp;#x2F;r&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;(4) 修复 Windows 10 的主引导记录并重建 BCD 配置文件的命令：&lt;/p&gt;
-&lt;p&gt;&lt;figure class=&#34;highlight plain&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;BOOTREC &amp;#x2F;SCANOS&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;BOOTREC &amp;#x2F;FIXMBR&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;BOOTREC &amp;#x2F;FIXBOOT&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;BOOTREC &amp;#x2F;REBUILDBCD&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;&lt;/p&gt;
+&lt;figure class=&#34;highlight plain&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;BOOTREC &amp;#x2F;SCANOS&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;BOOTREC &amp;#x2F;FIXMBR&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;BOOTREC &amp;#x2F;FIXBOOT&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;BOOTREC &amp;#x2F;REBUILDBCD&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
  ]]></description>
         </item>
         <item>
@@ -60,7 +60,7 @@
             <title>win10系统重置教程(可进入系统)</title>
             <link>https://blog.wxl.pw/2022/01/26/win10%E7%B3%BB%E7%BB%9F%E9%87%8D%E7%BD%AE%E6%95%99%E7%A8%8B-%E5%8F%AF%E8%BF%9B%E5%85%A5%E7%B3%BB%E7%BB%9F/</link>
             <category>重置</category>
-            <pubDate>Wed, 26 Jan 2022 21:19:44 +0800</pubDate>
+            <pubDate>Wed, 26 Jan 2022 13:19:44 +0000</pubDate>
             <description><![CDATA[ &lt;p&gt;&lt;strong&gt;键盘按 WIN+I 打开 WIn10/11 的系统设置；&lt;/strong&gt;&lt;/p&gt;
 &lt;p&gt;&lt;img data-src=&#34;https://image.wawacm.com/wawacdn/202201262122194.png&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;这边以 WIn11 设置为例，不影响教程；&lt;/p&gt;
@@ -76,7 +76,7 @@
             <title>科普VPS的线路：163、CN2、GTT、Telia等线路知识</title>
             <link>https://blog.wxl.pw/2020/10/11/%E7%A7%91%E6%99%AEVPS%E7%9A%84%E7%BA%BF%E8%B7%AF%EF%BC%9A163%E3%80%81CN2%E3%80%81GTT%E3%80%81Telia%E7%AD%89%E7%BA%BF%E8%B7%AF%E7%9F%A5%E8%AF%86/</link>
             <category>线路</category>
-            <pubDate>Sun, 11 Oct 2020 14:53:44 +0800</pubDate>
+            <pubDate>Sun, 11 Oct 2020 06:53:44 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;163骨干网&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#163骨干网&#34;&gt;#&lt;/a&gt; 163 骨干网&lt;/h2&gt;
 &lt;p&gt;163 骨干网也就是我们通常说的 AS4134 接入的带宽，是中国电信的骨干网，也就是我们经常看到 202.97 开头的路由，此网络负责了 90% 的电信业务负载（163 有电信整个海外出口的 90% 带宽容量）。&lt;br /&gt;
 目前直接和 163 有 Peer 比如饭桶、QN、CERA 等机房，最近全 163 路由的机房都表现得不理想，其实并不是机房的问题，而是目前 163 回国方向非常拥堵（godaddy 啥的超大规模流量往国内攻击）导致大家都很不开心。但是也有机房采用 163 IN 的方向，OUT 使用其他运营商来解决，稍后说到。&lt;/p&gt;
@@ -104,7 +104,7 @@
             <title>Win10怎么进高级模式重置系统</title>
             <link>https://blog.wxl.pw/2020/10/10/Win10%E6%80%8E%E4%B9%88%E8%BF%9B%E9%AB%98%E7%BA%A7%E6%A8%A1%E5%BC%8F%E9%87%8D%E7%BD%AE%E7%B3%BB%E7%BB%9F/</link>
             <category>重置</category>
-            <pubDate>Sat, 10 Oct 2020 19:41:03 +0800</pubDate>
+            <pubDate>Sat, 10 Oct 2020 11:41:03 +0000</pubDate>
             <description><![CDATA[ &lt;p&gt;在您使用 win10 系统的时候，您可能遇到一些不可逆的错误消息，例如蓝屏，无法正常进入系统等...&lt;/p&gt;
 &lt;p&gt;这个时候就必须要恢复您的系统了，其实我是不想水文章的，可是还是有很多小伙伴问我怎么重置，一天重复 n 次这个内容确实有点吃不消，下面我来具体介绍一下恢复步骤：&lt;/p&gt;
 &lt;p&gt;建议！：在不能开机的时候使用本功能，若是可以开机进入系统，直接到 win10 的设置里面搜索重置即可！！&lt;/p&gt;
@@ -132,7 +132,7 @@
             <title>电脑没有声音解决方案</title>
             <link>https://blog.wxl.pw/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E6%9C%89%E5%A3%B0%E9%9F%B3%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</link>
             <category>声音</category>
-            <pubDate>Sat, 10 Oct 2020 19:39:25 +0800</pubDate>
+            <pubDate>Sat, 10 Oct 2020 11:39:25 +0000</pubDate>
             <description><![CDATA[ &lt;p&gt;电脑没有声音最常见的问题在于&lt;/p&gt;
 &lt;p&gt;&lt;img data-src=&#34;https://ae01.alicdn.com/kf/Uec4256d264e34cc48b99124154f2442fF.jpg&#34; alt=&#34;img&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;1. 系统组件没有打开&lt;br /&gt;
@@ -157,7 +157,7 @@
             <title>电脑没网络解决方案</title>
             <link>https://blog.wxl.pw/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E7%BD%91%E7%BB%9C%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</link>
             <category>网络</category>
-            <pubDate>Sat, 10 Oct 2020 19:37:32 +0800</pubDate>
+            <pubDate>Sat, 10 Oct 2020 11:37:32 +0000</pubDate>
             <description><![CDATA[ &lt;p&gt;电脑没网络？电脑没网络请提供以下回答！&lt;br /&gt;
 请务必跟进回答。&lt;br /&gt;
 1. 请问您是路由器还是直连运营商网线宽带拨号？&lt;br /&gt;
@@ -196,7 +196,7 @@
             <title>电脑重装系统教程</title>
             <link>https://blog.wxl.pw/2020/10/10/%E7%94%B5%E8%84%91%E9%87%8D%E8%A3%85%E7%B3%BB%E7%BB%9F%E6%95%99%E7%A8%8B/</link>
             <category>重装</category>
-            <pubDate>Sat, 10 Oct 2020 19:35:46 +0800</pubDate>
+            <pubDate>Sat, 10 Oct 2020 11:35:46 +0000</pubDate>
             <description><![CDATA[ &lt;p&gt;重装的前提：&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;1. 有一台可用的电脑&lt;/strong&gt;&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;2. 有一个 8G 以上的 U 盘&lt;/strong&gt;&lt;/p&gt;
@@ -255,7 +255,7 @@
             <title>Win无需软件定时关机代码</title>
             <link>https://blog.wxl.pw/2020/09/18/Win%E6%97%A0%E9%9C%80%E8%BD%AF%E4%BB%B6%E5%AE%9A%E6%97%B6%E5%85%B3%E6%9C%BA%E4%BB%A3%E7%A0%81/</link>
             <category>关机</category>
-            <pubDate>Fri, 18 Sep 2020 23:22:16 +0800</pubDate>
+            <pubDate>Fri, 18 Sep 2020 15:22:16 +0000</pubDate>
             <description><![CDATA[ &lt;p&gt;大家平时都是如何将电脑设置为定时关机的呢？&lt;/p&gt;
 &lt;p&gt;至于为什么要设置定时关机，这就像设置闹钟一样，不同的人有不同的用途，不光是叫醒那么简单哦！&lt;/p&gt;
 &lt;p&gt;列如我们在上传文件，突然有点事情要出门一趟，但是又不清楚什么时候能回来，电脑这样一直开着也不是办法（耗电而且长时间待机对电脑也是有损坏的），计算好文件大概上传完成时间，这时候我们就设置一个定时关机岂不美滋滋！&lt;/p&gt;
