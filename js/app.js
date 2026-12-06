@@ -1,6 +1,13 @@
-window.BLOG_CONFIG={"hostname":"https://blog.wxl.pw","root":"/","title":"娃娃团队","darkmode":false,"auto_scroll":true,"search":{"path":"/search.json","per_page":20},"pangu":false};
 (function () {
-  var cfg = window.BLOG_CONFIG || { root: '/', search: { path: '/search.json' } };
+  var rawCfg = window.BLOG_CONFIG || { root: '/', search: { path: '/search.json' } };
+  var isPreview = location.pathname === '/blog-preview' || location.pathname.indexOf('/blog-preview/') === 0;
+  var cfg = {
+    root: isPreview ? '/blog-preview/' : (rawCfg.root || '/'),
+    search: {
+      path: isPreview ? '/blog-preview/search.json' : ((rawCfg.search && rawCfg.search.path) || '/search.json'),
+      per_page: (rawCfg.search && rawCfg.search.per_page) || 20,
+    },
+  };
 
   // 1. Theme Toggle
   var themeBtn = document.getElementById('ap-theme-btn');
