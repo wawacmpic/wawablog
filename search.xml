@@ -1,32 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <search>
   <entry>
-    <title>Nginx 服务器日志配置 – 解决使用CDN记录真实用户IP（包括宝塔）</title>
-    <url>/2020/09/13/Nginx-%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%97%A5%E5%BF%97%E9%85%8D%E7%BD%AE-%E2%80%93-%E8%A7%A3%E5%86%B3%E4%BD%BF%E7%94%A8CDN%E8%AE%B0%E5%BD%95%E7%9C%9F%E5%AE%9E%E7%94%A8%E6%88%B7IP%EF%BC%88%E5%8C%85%E6%8B%AC%E5%AE%9D%E5%A1%94%EF%BC%89/</url>
-    <content><![CDATA[<h2 id="修改的配置文件位置"><a class="anchor" href="#修改的配置文件位置">#</a> 修改的配置文件位置</h2>
-<p>该怎么改网上的教程已经很多，但是到底在哪个文件的什么地方修改，如何生效这才是根本问题。</p>
-<p>我们需要修改是的 <code>nginx.conf</code>  根配置文件</p>
-<p>使用 lnmp 的服务器一般配置文件在：</p>
-<figure class="highlight js"><table><tr><td class="code"><pre><span class="line">/usr/local/nginx/conf/nginx.conf</span><br></pre></td></tr></table></figure>
-<p>，宝塔的配置文件我发现有两个地方有 <code>nginx.conf</code>  配置文件：</p>
-<figure class="highlight js"><table><tr><td class="code"><pre><span class="line">/www/server/nginx/conf/nginx.conf<span class="string">`，`</span>/www/server/nginx/src/conf/nginx.conf</span><br></pre></td></tr></table></figure>
-<p>。有效的配置文件是：</p>
-<figure class="highlight js"><table><tr><td class="code"><pre><span class="line">/www/server/nginx/conf/nginx.conf</span><br></pre></td></tr></table></figure>
-<p>在以下位置添加修改的配置：</p>
-<img data-src="https://image.wawacm.com/wawacdn/00663coEly1gip9keyiv7j30ke0hu41a.jpg" alt="img" style="zoom:200%;" />
-<p>其中需要注意的是 <code>log_format main</code> ，这里的 <code>main</code> ，需要在 vhost 中各站点的日志配置的地方要带上，表示使用这个配置，如图：</p>
-<img data-src="https://image.wawacm.com/wawacdn/00663coEly1gip9kn6bc6j30ji0dj0ts.jpg" alt="img" style="zoom:150%;" />
-<p>修改以上两个位置即可让配置生效。</p>
-<h2 id="参数配置"><a class="anchor" href="#参数配置">#</a> 参数配置</h2>
-<p>通过抓包可以看到，cdn 节点在溯源请求服务器地址的时候会将用户客户端的 ip 带上，以 <code>X-Forwarded-For</code> ， <code>CF-Connecting-IP</code>  两个参数的形式，如图：</p>
-<img data-src="https://image.wawacm.com/wawacdn/00663coEly1gip9kwruy3j30tx0c7dhf.jpg" alt="img"  />
-<p>如果客户端加一个 <code>x-forwarded-for</code>  参数来尝试篡改，实际上该参数会有两个 ip，后面的一个 ip 永远是真实 ip，前面是伪造的：“8.8.8.8,163.160.73.253”</p>
-<p>所以在配置日志参数时，可以将 <code>X-Forwarded-For</code>  参数的值放到第一位，nginx 模块中的变量为 <code>$http_x_forwarded_for</code> ，所以最终的格式为以下，其中保留了原始的 <code>$remote_addr</code> ，否则真实 ip 请求网站无法获取 ip。</p>
-<figure class="highlight js"><table><tr><td class="code"><pre><span class="line">log_format  main  <span class="string">&#x27;&quot;$http_x_forwarded_for&quot;-$remote_addr - $remote_user [$time_local] &quot;$request&quot; &#x27;</span></span><br><span class="line">                     <span class="string">&#x27;$status $body_bytes_sent &quot;$http_referer&quot; &#x27;</span></span><br><span class="line">                     <span class="string">&#x27;&quot;$http_user_agent&quot; &quot;$http_x_forwarded_for&quot;&#x27;</span>; </span><br></pre></td></tr></table></figure>
-<p>综合以上的配置，最终日志格式完美记录真实 ip 与 cdn 节点的 ip：</p>
-<img data-src="https://image.wawacm.com/wawacdn/00663coEly1gip9l248uzj30lk07ijst.jpg" alt="img" style="zoom:150%;" />]]></content>
-  </entry>
-  <entry>
     <title>WIN10系统下载地址</title>
     <url>/2020/09/17/WIN10%E7%B3%BB%E7%BB%9F%E4%B8%8B%E8%BD%BD%E5%9C%B0%E5%9D%80/</url>
     <content><![CDATA[<h1 id="2004版本"><a class="anchor" href="#2004版本">#</a> 2004 版本</h1>
@@ -72,6 +46,32 @@
       <tags>
         <tag>重置</tag>
       </tags>
+  </entry>
+  <entry>
+    <title>Nginx 服务器日志配置 – 解决使用CDN记录真实用户IP（包括宝塔）</title>
+    <url>/2020/09/13/Nginx-%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%97%A5%E5%BF%97%E9%85%8D%E7%BD%AE-%E2%80%93-%E8%A7%A3%E5%86%B3%E4%BD%BF%E7%94%A8CDN%E8%AE%B0%E5%BD%95%E7%9C%9F%E5%AE%9E%E7%94%A8%E6%88%B7IP%EF%BC%88%E5%8C%85%E6%8B%AC%E5%AE%9D%E5%A1%94%EF%BC%89/</url>
+    <content><![CDATA[<h2 id="修改的配置文件位置"><a class="anchor" href="#修改的配置文件位置">#</a> 修改的配置文件位置</h2>
+<p>该怎么改网上的教程已经很多，但是到底在哪个文件的什么地方修改，如何生效这才是根本问题。</p>
+<p>我们需要修改是的 <code>nginx.conf</code>  根配置文件</p>
+<p>使用 lnmp 的服务器一般配置文件在：</p>
+<figure class="highlight js"><table><tr><td class="code"><pre><span class="line">/usr/local/nginx/conf/nginx.conf</span><br></pre></td></tr></table></figure>
+<p>，宝塔的配置文件我发现有两个地方有 <code>nginx.conf</code>  配置文件：</p>
+<figure class="highlight js"><table><tr><td class="code"><pre><span class="line">/www/server/nginx/conf/nginx.conf<span class="string">`，`</span>/www/server/nginx/src/conf/nginx.conf</span><br></pre></td></tr></table></figure>
+<p>。有效的配置文件是：</p>
+<figure class="highlight js"><table><tr><td class="code"><pre><span class="line">/www/server/nginx/conf/nginx.conf</span><br></pre></td></tr></table></figure>
+<p>在以下位置添加修改的配置：</p>
+<img data-src="https://image.wawacm.com/wawacdn/00663coEly1gip9keyiv7j30ke0hu41a.jpg" alt="img" style="zoom:200%;" />
+<p>其中需要注意的是 <code>log_format main</code> ，这里的 <code>main</code> ，需要在 vhost 中各站点的日志配置的地方要带上，表示使用这个配置，如图：</p>
+<img data-src="https://image.wawacm.com/wawacdn/00663coEly1gip9kn6bc6j30ji0dj0ts.jpg" alt="img" style="zoom:150%;" />
+<p>修改以上两个位置即可让配置生效。</p>
+<h2 id="参数配置"><a class="anchor" href="#参数配置">#</a> 参数配置</h2>
+<p>通过抓包可以看到，cdn 节点在溯源请求服务器地址的时候会将用户客户端的 ip 带上，以 <code>X-Forwarded-For</code> ， <code>CF-Connecting-IP</code>  两个参数的形式，如图：</p>
+<img data-src="https://image.wawacm.com/wawacdn/00663coEly1gip9kwruy3j30tx0c7dhf.jpg" alt="img"  />
+<p>如果客户端加一个 <code>x-forwarded-for</code>  参数来尝试篡改，实际上该参数会有两个 ip，后面的一个 ip 永远是真实 ip，前面是伪造的：“8.8.8.8,163.160.73.253”</p>
+<p>所以在配置日志参数时，可以将 <code>X-Forwarded-For</code>  参数的值放到第一位，nginx 模块中的变量为 <code>$http_x_forwarded_for</code> ，所以最终的格式为以下，其中保留了原始的 <code>$remote_addr</code> ，否则真实 ip 请求网站无法获取 ip。</p>
+<figure class="highlight js"><table><tr><td class="code"><pre><span class="line">log_format  main  <span class="string">&#x27;&quot;$http_x_forwarded_for&quot;-$remote_addr - $remote_user [$time_local] &quot;$request&quot; &#x27;</span></span><br><span class="line">                     <span class="string">&#x27;$status $body_bytes_sent &quot;$http_referer&quot; &#x27;</span></span><br><span class="line">                     <span class="string">&#x27;&quot;$http_user_agent&quot; &quot;$http_x_forwarded_for&quot;&#x27;</span>; </span><br></pre></td></tr></table></figure>
+<p>综合以上的配置，最终日志格式完美记录真实 ip 与 cdn 节点的 ip：</p>
+<img data-src="https://image.wawacm.com/wawacdn/00663coEly1gip9l248uzj30lk07ijst.jpg" alt="img" style="zoom:150%;" />]]></content>
   </entry>
   <entry>
     <title>Win无需软件定时关机代码</title>
@@ -766,34 +766,6 @@
 ]]></content>
   </entry>
   <entry>
-    <title>电脑没有声音解决方案</title>
-    <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E6%9C%89%E5%A3%B0%E9%9F%B3%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
-    <content><![CDATA[<p>电脑没有声音最常见的问题在于</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Uec4256d264e34cc48b99124154f2442fF.jpg" alt="img" /></p>
-<p>1. 系统组件没有打开<br />
- 2. 没有安装对应的驱动程序</p>
-<p>（win10)</p>
-<p>第一步，请右键右下角的声音图标，选择声音疑难解答，根据提示操作</p>
-<p>操作完成后，请打开您的杀毒软件，把启动项的声卡驱动给启用一下，并且重启</p>
-<p>若还没有声音....</p>
-<p>第二步</p>
-<p>建议打开驱动精灵，找到您的声卡驱动，点更新或者重新安装</p>
-<p>第三步</p>
-<p>打开您的声卡驱动选择输出的设备</p>
-<p>第四步</p>
-<p>右键此电脑 / 我的电脑，选择管理 - 打开设备管理 - 选择声音输入和输出，右键该驱动，选择回退驱动试试。</p>
-<p>若还是没有声音，建议您到您电脑官网下载对应驱动，并且排除外接设备或者硬件问题</p>
-<p>那如果是您插上了耳机有声音，但是其他的外接扬声器没有声音，应该是您声卡的配置错误或者该硬件问题，建议您拿此硬件到其他设备尝试。</p>
-<p>那如果重装了，您插上了耳机有声音，但是其他的外接扬声器没有声音，应该是您硬件问题，建议您拿此硬件到其他设备尝试。</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>声音</tag>
-      </tags>
-  </entry>
-  <entry>
     <title>电脑没网络解决方案</title>
     <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E7%BD%91%E7%BB%9C%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
     <content><![CDATA[<p>电脑没网络？电脑没网络请提供以下回答！<br />
@@ -833,6 +805,65 @@
       </categories>
       <tags>
         <tag>网络</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>电脑没有声音解决方案</title>
+    <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E6%9C%89%E5%A3%B0%E9%9F%B3%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
+    <content><![CDATA[<p>电脑没有声音最常见的问题在于</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Uec4256d264e34cc48b99124154f2442fF.jpg" alt="img" /></p>
+<p>1. 系统组件没有打开<br />
+ 2. 没有安装对应的驱动程序</p>
+<p>（win10)</p>
+<p>第一步，请右键右下角的声音图标，选择声音疑难解答，根据提示操作</p>
+<p>操作完成后，请打开您的杀毒软件，把启动项的声卡驱动给启用一下，并且重启</p>
+<p>若还没有声音....</p>
+<p>第二步</p>
+<p>建议打开驱动精灵，找到您的声卡驱动，点更新或者重新安装</p>
+<p>第三步</p>
+<p>打开您的声卡驱动选择输出的设备</p>
+<p>第四步</p>
+<p>右键此电脑 / 我的电脑，选择管理 - 打开设备管理 - 选择声音输入和输出，右键该驱动，选择回退驱动试试。</p>
+<p>若还是没有声音，建议您到您电脑官网下载对应驱动，并且排除外接设备或者硬件问题</p>
+<p>那如果是您插上了耳机有声音，但是其他的外接扬声器没有声音，应该是您声卡的配置错误或者该硬件问题，建议您拿此硬件到其他设备尝试。</p>
+<p>那如果重装了，您插上了耳机有声音，但是其他的外接扬声器没有声音，应该是您硬件问题，建议您拿此硬件到其他设备尝试。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>声音</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>科普VPS的线路：163、CN2、GTT、Telia等线路知识</title>
+    <url>/2020/10/11/%E7%A7%91%E6%99%AEVPS%E7%9A%84%E7%BA%BF%E8%B7%AF%EF%BC%9A163%E3%80%81CN2%E3%80%81GTT%E3%80%81Telia%E7%AD%89%E7%BA%BF%E8%B7%AF%E7%9F%A5%E8%AF%86/</url>
+    <content><![CDATA[<h2 id="163骨干网"><a class="anchor" href="#163骨干网">#</a> 163 骨干网</h2>
+<p>163 骨干网也就是我们通常说的 AS4134 接入的带宽，是中国电信的骨干网，也就是我们经常看到 202.97 开头的路由，此网络负责了 90% 的电信业务负载（163 有电信整个海外出口的 90% 带宽容量）。<br />
+目前直接和 163 有 Peer 比如饭桶、QN、CERA 等机房，最近全 163 路由的机房都表现得不理想，其实并不是机房的问题，而是目前 163 回国方向非常拥堵（godaddy 啥的超大规模流量往国内攻击）导致大家都很不开心。但是也有机房采用 163 IN 的方向，OUT 使用其他运营商来解决，稍后说到。</p>
+<h2 id="美洲电信as36678"><a class="anchor" href="#美洲电信as36678">#</a> 美洲电信 AS36678</h2>
+<p>这是中国电信美洲分公司自己的 ASN 号码，实际上就比 4134 多了一跳，质量上和 4134 是一个级别（当然也不排除 36678 和 4134 的链路被打满就傻逼了）。 36678 的优点是接入灵活也有 Telia 接入能够解决美国本土一些的访问需求。36678 用美洲分公司直接运营，不需要经过电信集团公司审批，适合快速业务上线需求。</p>
+<h2 id="电信cn2-gt"><a class="anchor" href="#电信cn2-gt">#</a> 电信 CN2 GT</h2>
+<p>CN2 GT 是电信 CN2 产品线中的 global transit 的产品，CN2 GT 到中国国际出口拥有自己的单独线路，但是进入国内的还是使用的 163 出口。<br />
+接入 CN2 GT 的机房也比较多，例如 C3、ENZU、esited 等等，所以这也是最近为什么 C3 这些机房都出现了回国堵死的情况，因为实际上 CN2 GT 共享上的是 163 的出口，CN2 GT 并没有自己的中国出口。 这也是为什么 CN2 GT 会走到很多 202 的 163 骨干上去就是这个原因。</p>
+<h2 id="中国电信-cn2-gia"><a class="anchor" href="#中国电信-cn2-gia">#</a> 中国电信 CN2 GIA</h2>
+<p>这是电信号称的明星产品，和 CN2 GT 最大的区别在于，CN2 GIA 拥有独立的回国链路，属于轻度负载以保证访问品质。 这种带宽的质量应当是电信网络最好的，但是缺点也比较明显。 缺点一，整个 GIA 的出口带宽较小，容易在较大流量攻击的时候导致整个 GIA 网络波动，和攻击的随机性比较强一样，指不定什么时候抽一抽。 缺点二、价格相对较贵，价格是 CN2 GT 的 3 倍左右的售价。<br />
+当然对有些要求高又多金的客户来说，这肯定是不二的选择。</p>
+<h2 id="海外运营商"><a class="anchor" href="#海外运营商">#</a> 海外运营商</h2>
+<p>我们将 GTT、Telia、HE、NTT 等非中国的运营商统一称为海外运营商，这些运营商由于有庞大的用户基数，电信也希望自己的内容以及用户能较好的和这些资源进行交互，所以电信与海外运营商通过 163 骨干网做了非常多的 peer 节点，并且是免费给这些运营商提供的。</p>
+<p>这也就是为什么海外运营商可以非常廉价的将带宽卖给 IDC 使用，也不去区分中国方向。（这恰好和香港的策略是反的，香港运营商都需要高价向中国电信购买带宽，即便是 PCCW 这样的顶级运营商也不例外，所以香港我们可以看到纯中国方向的很贵） 联通和移动与海外运营商交换流量就更有意思了，联通、移动付费购买海外运营商的流量。<br />
+我这里主要谈一下海外运营商到中国的问题，由于海外运营商这种免费的交换策略以及海外运营商足够多的 peer、足够多的用户就导致了他们和中国方向的交换机端口 很容易出现拥堵的情况，也就是说他们还没有进入中国电信的网络就已经开始堵死，这也就是为什么 163 骨干不堵的时候部分运营商堵，原因就是他们和电信的交换机端口堵了（大部分原因是攻击过大导致，例如 CloudFlare 常年把 GTT 玩坏事一个道理）<br />
+当然海外运营商也有他的优势，现在攻击来自欧美方向的流量异常凶猛，数百 Gbps 的 DDoS 非常容易看到，但是这些海外运营商在欧美市场属于他们的本土业务，他们有非常强大的骨干网资源，所以 CERA 也接入了大量的 GTT、Telia、Zayo、Cogent、HE 等来清洗海外的流量。</p>
+<h2 id="163结合cn2-gia"><a class="anchor" href="#163结合cn2-gia">#</a> 163 结合 CN2 GIA</h2>
+<p>这是一种极少数 ISP 采用的方案，CN2 GIA 我们上面有提到拥有很小的骨干网，很容易因为攻击导致歇菜，所以 CERA 提供 163 IN 用来保障客户的业务不会因为攻击造成中断（大流量的攻击代价过大，都是用带宽来抗没有接近，所以 CERA 接入了 100G 的 4134 带宽来解决中国方向的流量），然后让 OUT 方向走 CN2 GIA 来提供最好的访问品质，例如 hostloc.com 就采用了这样的网络架构，前段有 163 以及海外运营商大容量网络提供流量清洗，回国有 CN2 GIA 保障业务质量，这目前基本上是最优的配置方案，没有之一。 这种特点依然是 GIA 带宽价格过高，不会有廉价的产品。<br />
+当然也有 163 结合海外运营商的玩法，有些时候某些海外 ISP 走的路由也不堵，也会把部分流量往这方面送。 因为 CN2 GIA 偶尔也有 BOOM 的时候。</p>
+<p>该文章转自可乐博客，原文地址 https://www.cokemine.com/vpspj.html</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>线路</tag>
       </tags>
   </entry>
   <entry>
@@ -895,37 +926,6 @@
       </categories>
       <tags>
         <tag>重装</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>科普VPS的线路：163、CN2、GTT、Telia等线路知识</title>
-    <url>/2020/10/11/%E7%A7%91%E6%99%AEVPS%E7%9A%84%E7%BA%BF%E8%B7%AF%EF%BC%9A163%E3%80%81CN2%E3%80%81GTT%E3%80%81Telia%E7%AD%89%E7%BA%BF%E8%B7%AF%E7%9F%A5%E8%AF%86/</url>
-    <content><![CDATA[<h2 id="163骨干网"><a class="anchor" href="#163骨干网">#</a> 163 骨干网</h2>
-<p>163 骨干网也就是我们通常说的 AS4134 接入的带宽，是中国电信的骨干网，也就是我们经常看到 202.97 开头的路由，此网络负责了 90% 的电信业务负载（163 有电信整个海外出口的 90% 带宽容量）。<br />
-目前直接和 163 有 Peer 比如饭桶、QN、CERA 等机房，最近全 163 路由的机房都表现得不理想，其实并不是机房的问题，而是目前 163 回国方向非常拥堵（godaddy 啥的超大规模流量往国内攻击）导致大家都很不开心。但是也有机房采用 163 IN 的方向，OUT 使用其他运营商来解决，稍后说到。</p>
-<h2 id="美洲电信as36678"><a class="anchor" href="#美洲电信as36678">#</a> 美洲电信 AS36678</h2>
-<p>这是中国电信美洲分公司自己的 ASN 号码，实际上就比 4134 多了一跳，质量上和 4134 是一个级别（当然也不排除 36678 和 4134 的链路被打满就傻逼了）。 36678 的优点是接入灵活也有 Telia 接入能够解决美国本土一些的访问需求。36678 用美洲分公司直接运营，不需要经过电信集团公司审批，适合快速业务上线需求。</p>
-<h2 id="电信cn2-gt"><a class="anchor" href="#电信cn2-gt">#</a> 电信 CN2 GT</h2>
-<p>CN2 GT 是电信 CN2 产品线中的 global transit 的产品，CN2 GT 到中国国际出口拥有自己的单独线路，但是进入国内的还是使用的 163 出口。<br />
-接入 CN2 GT 的机房也比较多，例如 C3、ENZU、esited 等等，所以这也是最近为什么 C3 这些机房都出现了回国堵死的情况，因为实际上 CN2 GT 共享上的是 163 的出口，CN2 GT 并没有自己的中国出口。 这也是为什么 CN2 GT 会走到很多 202 的 163 骨干上去就是这个原因。</p>
-<h2 id="中国电信-cn2-gia"><a class="anchor" href="#中国电信-cn2-gia">#</a> 中国电信 CN2 GIA</h2>
-<p>这是电信号称的明星产品，和 CN2 GT 最大的区别在于，CN2 GIA 拥有独立的回国链路，属于轻度负载以保证访问品质。 这种带宽的质量应当是电信网络最好的，但是缺点也比较明显。 缺点一，整个 GIA 的出口带宽较小，容易在较大流量攻击的时候导致整个 GIA 网络波动，和攻击的随机性比较强一样，指不定什么时候抽一抽。 缺点二、价格相对较贵，价格是 CN2 GT 的 3 倍左右的售价。<br />
-当然对有些要求高又多金的客户来说，这肯定是不二的选择。</p>
-<h2 id="海外运营商"><a class="anchor" href="#海外运营商">#</a> 海外运营商</h2>
-<p>我们将 GTT、Telia、HE、NTT 等非中国的运营商统一称为海外运营商，这些运营商由于有庞大的用户基数，电信也希望自己的内容以及用户能较好的和这些资源进行交互，所以电信与海外运营商通过 163 骨干网做了非常多的 peer 节点，并且是免费给这些运营商提供的。</p>
-<p>这也就是为什么海外运营商可以非常廉价的将带宽卖给 IDC 使用，也不去区分中国方向。（这恰好和香港的策略是反的，香港运营商都需要高价向中国电信购买带宽，即便是 PCCW 这样的顶级运营商也不例外，所以香港我们可以看到纯中国方向的很贵） 联通和移动与海外运营商交换流量就更有意思了，联通、移动付费购买海外运营商的流量。<br />
-我这里主要谈一下海外运营商到中国的问题，由于海外运营商这种免费的交换策略以及海外运营商足够多的 peer、足够多的用户就导致了他们和中国方向的交换机端口 很容易出现拥堵的情况，也就是说他们还没有进入中国电信的网络就已经开始堵死，这也就是为什么 163 骨干不堵的时候部分运营商堵，原因就是他们和电信的交换机端口堵了（大部分原因是攻击过大导致，例如 CloudFlare 常年把 GTT 玩坏事一个道理）<br />
-当然海外运营商也有他的优势，现在攻击来自欧美方向的流量异常凶猛，数百 Gbps 的 DDoS 非常容易看到，但是这些海外运营商在欧美市场属于他们的本土业务，他们有非常强大的骨干网资源，所以 CERA 也接入了大量的 GTT、Telia、Zayo、Cogent、HE 等来清洗海外的流量。</p>
-<h2 id="163结合cn2-gia"><a class="anchor" href="#163结合cn2-gia">#</a> 163 结合 CN2 GIA</h2>
-<p>这是一种极少数 ISP 采用的方案，CN2 GIA 我们上面有提到拥有很小的骨干网，很容易因为攻击导致歇菜，所以 CERA 提供 163 IN 用来保障客户的业务不会因为攻击造成中断（大流量的攻击代价过大，都是用带宽来抗没有接近，所以 CERA 接入了 100G 的 4134 带宽来解决中国方向的流量），然后让 OUT 方向走 CN2 GIA 来提供最好的访问品质，例如 hostloc.com 就采用了这样的网络架构，前段有 163 以及海外运营商大容量网络提供流量清洗，回国有 CN2 GIA 保障业务质量，这目前基本上是最优的配置方案，没有之一。 这种特点依然是 GIA 带宽价格过高，不会有廉价的产品。<br />
-当然也有 163 结合海外运营商的玩法，有些时候某些海外 ISP 走的路由也不堵，也会把部分流量往这方面送。 因为 CN2 GIA 偶尔也有 BOOM 的时候。</p>
-<p>该文章转自可乐博客，原文地址 https://www.cokemine.com/vpspj.html</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>线路</tag>
       </tags>
   </entry>
 </search>
