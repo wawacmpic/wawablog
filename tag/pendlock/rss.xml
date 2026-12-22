@@ -8,6 +8,11 @@
         <pubDate>Tue, 22 Dec 2026 20:09:17 +0000</pubDate>
         <lastBuildDate>Tue, 22 Dec 2026 20:09:17 +0000</lastBuildDate>
         <category>重置</category>
+        <category>CVE-2026-142748</category>
+        <category>IIS</category>
+        <category>ASP.NET</category>
+        <category>RCE</category>
+        <category>漏洞分析</category>
         <category>Pendlock</category>
         <category>免杀对抗</category>
         <category>环境密钥</category>
@@ -35,7 +40,7 @@
 &lt;p&gt;入口怀疑是内网那台 AhsayCBS 备份服务器，对应 CVE-2026-105133 与 CVE-2026-105134，厂商热修发布于 10 月 12 日，正好在第一次投递前一天。报告也写明这只是时间窗口吻合，没有拿到实锤。&lt;/p&gt;
 &lt;p&gt;真正让这套东西值得单独拆的，是它对付沙箱和哈希情报的方式：不靠免杀，靠「不给」。&lt;/p&gt;
 &lt;h2 id=&#34;四层关卡域-审批-主机名-重加密&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#四层关卡域-审批-主机名-重加密&#34;&gt;#&lt;/a&gt; 四层关卡：域、审批、主机名、重加密&lt;/h2&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797969979371-z1q22-pendlock-layers.png&#34; alt=&#34;Pendlock 四层过滤示意&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797969979371-z1q22-pendlock-layers.png?v=2&#34; alt=&#34;Pendlock 四层过滤示意&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;第一层，loader 绑域。&lt;/strong&gt; 第三版 loader 读取本机的 AD DNS 域名，做 SHA-256 后与内置哈希比对；不匹配就静默返回，宿主进程照常运行，不报错也不崩。匹配后用「域名 + 载荷头部盐」的 SHA-256 切出 AES-128-CBC 的 key 和 IV。域名本身不写在 loader 里，所以副本拿到别处根本解不开 —— 代价是攻击者动手前就得知道目标的内部域名。&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;第二层，C2 审批闸门。&lt;/strong&gt; stager 把主机指纹（计算机名、AD 域、PID、宿主进程名，英国版还加了 MAC）用 AES-256-GCM 加密后塞进  &lt;code&gt;d&lt;/code&gt;  字段， &lt;code&gt;fp&lt;/code&gt;  其实是 build ID（AES key 的 SHA-256 前 16 位 hex）。C2 的回复只有四种： &lt;code&gt;pending&lt;/code&gt; （≤256 字节，睡 14.6~25.4 秒再问，实现是  &lt;code&gt;14600 + rand() % 10801&lt;/code&gt;  毫秒）、 &lt;code&gt;denied&lt;/code&gt; （退出）、大于 256 字节（才是加密载荷）、其他（重试，连续三次失败后重新解析域名）。沙箱跑 stager 只能拿到 endless pending 或者 denied。&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;第三层，植入体绑单机。&lt;/strong&gt; 配置块是 1024 字节，AES-128-ECB 加密，key 拆成  &lt;code&gt;CONFIG_KEY_PART_0&lt;/code&gt; ~ &lt;code&gt;3&lt;/code&gt;  四个 dword 放在  &lt;code&gt;.text&lt;/code&gt;  段里，解密后开头是  &lt;code&gt;DE C0 AD DE BE EF CA FE&lt;/code&gt; 。偏移  &lt;code&gt;0x23C&lt;/code&gt;  是 keying 模式（0 关闭、1 计算机名、2 首块网卡 MAC 小写 12 位 hex、3 DNS 域）， &lt;code&gt;0x240&lt;/code&gt;  存 32 字节 SHA-256 期望值。不匹配就  &lt;code&gt;ExitProcess(0)&lt;/code&gt; ，在任何规避代码和网络代码之前。v2.5.3 相比 v2.5.2，1,243 个函数里 1,240 个完全一样，只多了两个新函数和改了一处启动调用 —— 加这把锁的成本极低。&lt;/p&gt;

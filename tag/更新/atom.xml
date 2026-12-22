@@ -5,6 +5,11 @@
     <link href="https://blog.wxl.pw" />
     <updated>2023-03-19T18:53:51.000Z</updated>
     <category term="重置" />
+    <category term="CVE-2026-142748" />
+    <category term="IIS" />
+    <category term="ASP.NET" />
+    <category term="RCE" />
+    <category term="漏洞分析" />
     <category term="Pendlock" />
     <category term="免杀对抗" />
     <category term="环境密钥" />

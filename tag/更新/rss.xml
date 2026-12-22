@@ -8,6 +8,11 @@
         <pubDate>Sun, 19 Mar 2023 18:53:51 +0000</pubDate>
         <lastBuildDate>Sun, 19 Mar 2023 18:53:51 +0000</lastBuildDate>
         <category>重置</category>
+        <category>CVE-2026-142748</category>
+        <category>IIS</category>
+        <category>ASP.NET</category>
+        <category>RCE</category>
+        <category>漏洞分析</category>
         <category>Pendlock</category>
         <category>免杀对抗</category>
         <category>环境密钥</category>
