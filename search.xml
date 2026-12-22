@@ -87,11 +87,11 @@
         <category>计算机科学</category>
       </categories>
       <tags>
+        <tag>漏洞分析</tag>
         <tag>CVE-2026-142748</tag>
         <tag>IIS</tag>
         <tag>ASP.NET</tag>
         <tag>RCE</tag>
-        <tag>漏洞分析</tag>
       </tags>
   </entry>
   <entry>
