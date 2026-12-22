@@ -19,8 +19,8 @@
     <category term="蓝屏" />
     <category term="声音" />
     <category term="网络" />
-    <category term="重装" />
     <category term="线路" />
+    <category term="重装" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/22/nemesiis-cve-2026-142748-iis-aspnet-rce/</id>
         <title>NemesIIS (CVE-2026-142748)：三个逻辑缺陷串起的 IIS/ASP.NET 免认证 RCE 全链复盘</title>
@@ -69,7 +69,7 @@
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;ALERT n=4 [&amp;#x27;compiler-breakout&amp;#x27;, &amp;#x27;legacy-dot3-traversal&amp;#x27;, &amp;#x27;winsxs-carrier&amp;#x27;, &amp;#x27;path-query-confusion&amp;#x27;]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ALERT n=4 [&amp;#x27;compiler-breakout&amp;#x27;, &amp;#x27;legacy-dot3-traversal&amp;#x27;, &amp;#x27;winsxs-carrier&amp;#x27;, &amp;#x27;path-query-confusion&amp;#x27;]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ok    n=0 []&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ok    n=0 []&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ok    n=0 []&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;--- scanned 5 lines, alert 2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;单靠「路径超长」或者「带弯引号」都不行：301 字符的 CDN 静态路径和带弯引号的搜索词满街都是，这两个负样本一条信号都没中。要抓就抓两条同现 —— 弯引号 +  &lt;code&gt;,1)&lt;/code&gt;  加 U+2028，或者三点号 + U+2028 + WinSxS 承载页。&lt;/p&gt;
 &lt;p&gt;VulnCheck 给的两条 Suricata 规则也值得抄（sid 12705019 打编译器注入、sid 12705018 打长路径穿越）：前者盯  &lt;code&gt;http.uri.raw&lt;/code&gt;  里的  &lt;code&gt;%E2%80%A&lt;/code&gt;  加上  &lt;code&gt;%E2%80%9[CD]&lt;/code&gt;  或  &lt;code&gt;%EF%BC%82&lt;/code&gt;  的正则，后者要求 URI 前缀超过 150 字符，再叠一个  &lt;code&gt;..%20/&lt;/code&gt;  之类的段。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797981803558-513u5-nemesiis_logsrc.png?&#34; alt=&#34;同一请求在 wire / W3C / HTTPERR 三处的样子&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797981803558-513u5-nemesiis_logsrc.png?v=9&#34; alt=&#34;同一请求在 wire / W3C / HTTPERR 三处的样子&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;端点侧w3wp-拉-vbcexe-是按对出的&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#端点侧w3wp-拉-vbcexe-是按对出的&#34;&gt;#&lt;/a&gt; 端点侧：w3wp 拉 vbc.exe 是按对出的&lt;/h2&gt;
 &lt;p&gt;中了以后服务端留下的痕迹是这条进度：w3wp.exe 去读 WinSxS 里那个平时没人碰的 aspnet_webadmin 页面（Windows 文件访问审计 Event ID 4663）→ &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL0FTUC5ORVQ=&#34;&gt;ASP.NET&lt;/span&gt; 生成 VB 源码并调 vbc.exe → 加载生成的 DLL → 在 w3wp 里执行。Huntress 的实测数字：91 次编译对应 182 个 vbc.exe 进程，正好一对二；被拒的请求（404）不会触发编译。所以「w3wp.exe 一瞬间生两把 vbc.exe」比「响应快不快」靠谱得多。&lt;/p&gt;
 &lt;p&gt;利用成功之后的探活动作也很固定：w3wp.exe 直接拉 whoami.exe/ HOSTNAME.EXE，或者  &lt;code&gt;cmd.exe /c echo NEMESIIS-RCE:&amp;lt;token&amp;gt; … &amp;amp; whoami&lt;/code&gt; ，把输出重定向到  &lt;code&gt;C:\Windows\TEMP\o_&lt;/code&gt;  加 6 个随机字符的 txt；还有用  &lt;code&gt;set /a 12345678-1&lt;/code&gt;  算数的「数学 canary」，专绕没有 whoami 的环境。&lt;/p&gt;
