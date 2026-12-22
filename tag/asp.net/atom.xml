@@ -4,12 +4,12 @@
     <title>娃娃团队 • Posts by &#34;asp.net&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-22T20:10:25.000Z</updated>
+    <category term="漏洞分析" />
     <category term="重置" />
     <category term="CVE-2026-142748" />
     <category term="IIS" />
     <category term="ASP.NET" />
     <category term="RCE" />
-    <category term="漏洞分析" />
     <category term="Pendlock" />
     <category term="免杀对抗" />
     <category term="环境密钥" />
@@ -130,11 +130,11 @@
 &lt;p&gt;打完补丁要重启，并核对实际版本号，别信「已安装、待重启」。同期还有个 CVE-2026-105519（12 月 10 日带外更新）和 http.sys 的 iis2bleed（CVE-2026-145705，能漏 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL0FTUC5ORVQ=&#34;&gt;ASP.NET&lt;/span&gt; machine key），都在十二月这一批里，记得一起打。如果确认中了，先断网再重启，保住  &lt;code&gt;C:\Windows\TEMP\o_*.txt&lt;/code&gt;  和 IIS 日志，再看 webroot 里有没有新落的 aspx、有没有新计划任务，最后把应用池账号口令和 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL0FTUC5ORVQ=&#34;&gt;ASP.NET&lt;/span&gt; machine key 一起换掉。&lt;/p&gt;
 &lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797970134033-48yoo-nemesiis_chain.png&#34; alt=&#34;NemesIIS 三段 gadget 链&#34; /&gt;&lt;/p&gt;
 </content>
+        <category term="漏洞分析" />
         <category term="CVE-2026-142748" />
         <category term="IIS" />
         <category term="ASP.NET" />
         <category term="RCE" />
-        <category term="漏洞分析" />
         <updated>2026-12-22T20:10:25.000Z</updated>
     </entry>
 </feed>
