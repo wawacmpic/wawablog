@@ -40,11 +40,11 @@
     <category term="DCE/RPC" />
     <category term="系统" />
     <category term="更新" />
-    <category term="蓝屏" />
     <category term="声音" />
     <category term="网络" />
     <category term="重装" />
     <category term="线路" />
+    <category term="蓝屏" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/22/samba-svcctl-cve-2026-125632-ntowf-priming/</id>
         <title>CVE-2026-125632 补完：NTOWF 定向回捞、worker 编号指纹与 300 次 8 KiB 采样</title>
