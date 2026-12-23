@@ -7,12 +7,13 @@
         <language>zh-CN</language>
         <pubDate>Sat, 10 Oct 2020 11:39:25 +0000</pubDate>
         <lastBuildDate>Sat, 10 Oct 2020 11:39:25 +0000</lastBuildDate>
+        <category>漏洞分析</category>
+        <category>Node.js</category>
         <category>重置</category>
         <category>CVE-2026-145930</category>
         <category>Linux内核</category>
         <category>kTLS</category>
         <category>page-cache</category>
-        <category>漏洞分析</category>
         <category>TLS指纹</category>
         <category>JA4</category>
         <category>JA3</category>
@@ -27,7 +28,6 @@
         <category>CVE-2026-141128</category>
         <category>事件驱动</category>
         <category>CVE-2026-143945</category>
-        <category>Node.js</category>
         <category>V8</category>
         <category>UAF</category>
         <category>OpenWrt</category>
@@ -53,12 +53,12 @@
         <category>CVE-2026-143466</category>
         <category>Use-After-Rebirth</category>
         <category>系统</category>
-        <category>更新</category>
-        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
+        <category>蓝屏</category>
+        <category>更新</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E6%9C%89%E5%A3%B0%E9%9F%B3%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</guid>
             <title>电脑没有声音解决方案</title>
