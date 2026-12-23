@@ -1745,6 +1745,48 @@
       </tags>
   </entry>
   <entry>
+    <title>电脑没网络解决方案</title>
+    <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E7%BD%91%E7%BB%9C%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
+    <content><![CDATA[<p>电脑没网络？电脑没网络请提供以下回答！<br />
+请务必跟进回答。<br />
+1. 请问您是路由器还是直连运营商网线宽带拨号？<br />
+2. 如上题，如果您是路由器，请问您手机连接同电脑路由器能上网吗？<br />
+（若是宽带拨号则忽略 2）<br />
+3. 您是 win 几的系统呢？<br />
+4. 请您打开您电脑的杀毒软件，找到该杀毒软件的断网修复，若是修复失败，请提供相关截图。<br />
+5. 在左下角开始菜单栏里面搜索 cmd，请（一定要以管理员身份运行（如果没找到管理员选项，请右键）），</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Ue6e7153dd4164fc8b41fc383c252ee57z.jpg" alt="img" /></p>
+<p>打开管理员的 CMD 后，请输入<br />
+ netsh winsock reset</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Ue8cd61bd3b804037a2a8fd40b26f3b5aC.jpg" alt="img" /><br />
+（注意符号注意空格，本条命令的绝对可以执行的，若是您无法执行，一定是您未按说明处理）<br />
+输入好以上命令后，请按回车等待，并且接着输入<br />
+ netsh int ip reset c： \ resetlog.txt</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U7e0f05848c7b48f3ab50d801202e605cV.jpg" alt="img" /><br />
+ 输入完成后按回车，等待，并且接着输入<br />
+ sfc /scannow</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U0c1fab96e88448ce9b28476225ac8995H.jpg" alt="img" /><br />
+ 输入完成后，等进度条百分百，并且如果您是 win10 系统，请右键右下方的网络图标选中疑难解答，若非，请直接重启</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U1d739ae7043a4258afa9f974220b8641F.jpg" alt="img" /><br />
+6. 请提供本地连接 - 详细信息的截图（不懂打开本地连接，请百度）</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Uca7b25e91e3644519c8cc990cd894499J.jpg" alt="img" /></p>
+<p><img data-src="https://ae01.alicdn.com/kf/U0f9657175ff24114bd724f5eec5f7f33Y.jpg" alt="img" /></p>
+<p>7. 请下载驱动精灵网卡版，然后重装网卡驱动<br />
+ 8. 把本地连接 - 属性 - ipv4 - 设为自动获取 ip 和自动获取 dns</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U36a95d91aac64dc88e2f2f958238c25eC.jpg" alt="img" /><img data-src="https://ae01.alicdn.com/kf/Ua12e86a04fbb4ebabb9af935b4b6f1a74.jpg" alt="img" /><br />
+9. 重启路由器<br />
+ 10. 笔记本电脑请按下 fn + 飞行模式图标或者 fn + 网络图标，看是否有网络，或者看您笔记本有没有物理按键禁用了网络。<br />
+如上解决方案，能解决百分之 99 的系统网络问题，若还是不行，可以尝试重装系统亦或者联系解决<br />
+如果您要联系解决，请务必跟进 1，2，3，4，6 发到群（325100701）里或者到问答社区提交问题 (<span class="exturl" data-url="aHR0cDovL2ltYWdlLndhd2FjbS5jb20=">image.wawacm.com</span>)!</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>网络</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>电脑重装系统教程</title>
     <url>/2020/10/10/%E7%94%B5%E8%84%91%E9%87%8D%E8%A3%85%E7%B3%BB%E7%BB%9F%E6%95%99%E7%A8%8B/</url>
     <content><![CDATA[<p>重装的前提：</p>
@@ -1804,48 +1846,6 @@
       </categories>
       <tags>
         <tag>重装</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>电脑没网络解决方案</title>
-    <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E7%BD%91%E7%BB%9C%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
-    <content><![CDATA[<p>电脑没网络？电脑没网络请提供以下回答！<br />
-请务必跟进回答。<br />
-1. 请问您是路由器还是直连运营商网线宽带拨号？<br />
-2. 如上题，如果您是路由器，请问您手机连接同电脑路由器能上网吗？<br />
-（若是宽带拨号则忽略 2）<br />
-3. 您是 win 几的系统呢？<br />
-4. 请您打开您电脑的杀毒软件，找到该杀毒软件的断网修复，若是修复失败，请提供相关截图。<br />
-5. 在左下角开始菜单栏里面搜索 cmd，请（一定要以管理员身份运行（如果没找到管理员选项，请右键）），</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Ue6e7153dd4164fc8b41fc383c252ee57z.jpg" alt="img" /></p>
-<p>打开管理员的 CMD 后，请输入<br />
- netsh winsock reset</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Ue8cd61bd3b804037a2a8fd40b26f3b5aC.jpg" alt="img" /><br />
-（注意符号注意空格，本条命令的绝对可以执行的，若是您无法执行，一定是您未按说明处理）<br />
-输入好以上命令后，请按回车等待，并且接着输入<br />
- netsh int ip reset c： \ resetlog.txt</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U7e0f05848c7b48f3ab50d801202e605cV.jpg" alt="img" /><br />
- 输入完成后按回车，等待，并且接着输入<br />
- sfc /scannow</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U0c1fab96e88448ce9b28476225ac8995H.jpg" alt="img" /><br />
- 输入完成后，等进度条百分百，并且如果您是 win10 系统，请右键右下方的网络图标选中疑难解答，若非，请直接重启</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U1d739ae7043a4258afa9f974220b8641F.jpg" alt="img" /><br />
-6. 请提供本地连接 - 详细信息的截图（不懂打开本地连接，请百度）</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Uca7b25e91e3644519c8cc990cd894499J.jpg" alt="img" /></p>
-<p><img data-src="https://ae01.alicdn.com/kf/U0f9657175ff24114bd724f5eec5f7f33Y.jpg" alt="img" /></p>
-<p>7. 请下载驱动精灵网卡版，然后重装网卡驱动<br />
- 8. 把本地连接 - 属性 - ipv4 - 设为自动获取 ip 和自动获取 dns</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U36a95d91aac64dc88e2f2f958238c25eC.jpg" alt="img" /><img data-src="https://ae01.alicdn.com/kf/Ua12e86a04fbb4ebabb9af935b4b6f1a74.jpg" alt="img" /><br />
-9. 重启路由器<br />
- 10. 笔记本电脑请按下 fn + 飞行模式图标或者 fn + 网络图标，看是否有网络，或者看您笔记本有没有物理按键禁用了网络。<br />
-如上解决方案，能解决百分之 99 的系统网络问题，若还是不行，可以尝试重装系统亦或者联系解决<br />
-如果您要联系解决，请务必跟进 1，2，3，4，6 发到群（325100701）里或者到问答社区提交问题 (<span class="exturl" data-url="aHR0cDovL2ltYWdlLndhd2FjbS5jb20=">image.wawacm.com</span>)!</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>网络</tag>
       </tags>
   </entry>
   <entry>
