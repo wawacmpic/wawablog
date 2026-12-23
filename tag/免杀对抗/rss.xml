@@ -40,9 +40,9 @@
         <category>更新</category>
         <category>蓝屏</category>
         <category>声音</category>
-        <category>网络</category>
-        <category>重装</category>
         <category>线路</category>
+        <category>重装</category>
+        <category>网络</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/22/pendlock-approval-gate-env-keying/</guid>
             <title>只对一台机器解锁：拆 Pendlock 的审批闸门与环境密钥</title>
