@@ -1,7 +1,7 @@
 {
     "version": "https://jsonfeed.org/version/1",
     "title": "娃娃团队 • All posts by \"samba\" tag",
-    "description": "娃娃团队官方博客",
+    "description": "娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。",
     "home_page_url": "https://blog.wxl.pw",
     "items": [
         {

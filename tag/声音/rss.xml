@@ -3,7 +3,7 @@
     <channel>
         <title>娃娃团队 • Posts by &#34;声音&#34; tag</title>
         <link>https://blog.wxl.pw</link>
-        <description>娃娃团队官方博客</description>
+        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
         <language>zh-CN</language>
         <pubDate>Sat, 10 Oct 2020 11:39:25 +0000</pubDate>
         <lastBuildDate>Sat, 10 Oct 2020 11:39:25 +0000</lastBuildDate>
@@ -43,11 +43,11 @@
         <category>DCE/RPC</category>
         <category>系统</category>
         <category>更新</category>
+        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
-        <category>蓝屏</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E6%9C%89%E5%A3%B0%E9%9F%B3%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</guid>
             <title>电脑没有声音解决方案</title>

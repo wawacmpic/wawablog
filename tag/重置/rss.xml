@@ -3,7 +3,7 @@
     <channel>
         <title>娃娃团队 • Posts by &#34;重置&#34; tag</title>
         <link>https://blog.wxl.pw</link>
-        <description>娃娃团队官方博客</description>
+        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
         <language>zh-CN</language>
         <pubDate>Wed, 26 Jan 2022 13:19:44 +0000</pubDate>
         <lastBuildDate>Wed, 26 Jan 2022 13:19:44 +0000</lastBuildDate>
@@ -43,11 +43,11 @@
         <category>DCE/RPC</category>
         <category>系统</category>
         <category>更新</category>
+        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
-        <category>蓝屏</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2022/01/26/win10%E7%B3%BB%E7%BB%9F%E9%87%8D%E7%BD%AE%E6%95%99%E7%A8%8B-%E5%8F%AF%E8%BF%9B%E5%85%A5%E7%B3%BB%E7%BB%9F/</guid>
             <title>win10系统重置教程(可进入系统)</title>
