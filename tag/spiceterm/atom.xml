@@ -4,8 +4,12 @@
     <title>娃娃团队 • Posts by &#34;spiceterm&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-22T22:47:23.000Z</updated>
-    <category term="漏洞分析" />
     <category term="重置" />
+    <category term="CVE-2026-145930" />
+    <category term="Linux内核" />
+    <category term="kTLS" />
+    <category term="page-cache" />
+    <category term="漏洞分析" />
     <category term="TLS指纹" />
     <category term="JA4" />
     <category term="JA3" />
@@ -15,14 +19,18 @@
     <category term="IIS" />
     <category term="ASP.NET" />
     <category term="RCE" />
-    <category term="nginx" />
-    <category term="TLS 1.3" />
-    <category term="CVE-2026-141128" />
-    <category term="事件驱动" />
     <category term="CVE-2026-143945" />
     <category term="Node.js" />
     <category term="V8" />
     <category term="UAF" />
+    <category term="nginx" />
+    <category term="TLS 1.3" />
+    <category term="CVE-2026-141128" />
+    <category term="事件驱动" />
+    <category term="OpenWrt" />
+    <category term="uhttpd" />
+    <category term="libubox" />
+    <category term="越界写" />
     <category term="Pendlock" />
     <category term="免杀对抗" />
     <category term="环境密钥" />
@@ -38,9 +46,12 @@
     <category term="CVE-2026-125632" />
     <category term="堆越界读" />
     <category term="DCE/RPC" />
-    <category term="系统" />
+    <category term="CVE-2026-143204" />
+    <category term="CVE-2026-143466" />
+    <category term="Use-After-Rebirth" />
     <category term="更新" />
     <category term="网络" />
+    <category term="系统" />
     <category term="重装" />
     <category term="线路" />
     <category term="声音" />

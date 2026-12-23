@@ -7,8 +7,12 @@
         <language>zh-CN</language>
         <pubDate>Tue, 22 Dec 2026 22:47:23 +0000</pubDate>
         <lastBuildDate>Tue, 22 Dec 2026 22:47:23 +0000</lastBuildDate>
-        <category>漏洞分析</category>
         <category>重置</category>
+        <category>CVE-2026-145930</category>
+        <category>Linux内核</category>
+        <category>kTLS</category>
+        <category>page-cache</category>
+        <category>漏洞分析</category>
         <category>TLS指纹</category>
         <category>JA4</category>
         <category>JA3</category>
@@ -18,14 +22,18 @@
         <category>IIS</category>
         <category>ASP.NET</category>
         <category>RCE</category>
-        <category>nginx</category>
-        <category>TLS 1.3</category>
-        <category>CVE-2026-141128</category>
-        <category>事件驱动</category>
         <category>CVE-2026-143945</category>
         <category>Node.js</category>
         <category>V8</category>
         <category>UAF</category>
+        <category>nginx</category>
+        <category>TLS 1.3</category>
+        <category>CVE-2026-141128</category>
+        <category>事件驱动</category>
+        <category>OpenWrt</category>
+        <category>uhttpd</category>
+        <category>libubox</category>
+        <category>越界写</category>
         <category>Pendlock</category>
         <category>免杀对抗</category>
         <category>环境密钥</category>
@@ -41,9 +49,12 @@
         <category>CVE-2026-125632</category>
         <category>堆越界读</category>
         <category>DCE/RPC</category>
-        <category>系统</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
         <category>更新</category>
         <category>网络</category>
+        <category>系统</category>
         <category>重装</category>
         <category>线路</category>
         <category>声音</category>

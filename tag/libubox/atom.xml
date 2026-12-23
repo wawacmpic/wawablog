@@ -1,0 +1,402 @@
+<?xml version="1.0"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+    <id>https://blog.wxl.pw</id>
+    <title>娃娃团队 • Posts by &#34;libubox&#34; tag</title>
+    <link href="https://blog.wxl.pw" />
+    <updated>2026-12-23T20:57:55.000Z</updated>
+    <category term="重置" />
+    <category term="CVE-2026-145930" />
+    <category term="Linux内核" />
+    <category term="kTLS" />
+    <category term="page-cache" />
+    <category term="漏洞分析" />
+    <category term="TLS指纹" />
+    <category term="JA4" />
+    <category term="JA3" />
+    <category term="HTTP/2" />
+    <category term="指纹识别" />
+    <category term="CVE-2026-142748" />
+    <category term="IIS" />
+    <category term="ASP.NET" />
+    <category term="RCE" />
+    <category term="CVE-2026-143945" />
+    <category term="Node.js" />
+    <category term="V8" />
+    <category term="UAF" />
+    <category term="nginx" />
+    <category term="TLS 1.3" />
+    <category term="CVE-2026-141128" />
+    <category term="事件驱动" />
+    <category term="OpenWrt" />
+    <category term="uhttpd" />
+    <category term="libubox" />
+    <category term="越界写" />
+    <category term="Pendlock" />
+    <category term="免杀对抗" />
+    <category term="环境密钥" />
+    <category term="恶意代码分析" />
+    <category term="Proxmox" />
+    <category term="spiceterm" />
+    <category term="CVE-2026-157312" />
+    <category term="CVE-2026-157311" />
+    <category term="CVE-2026-157310" />
+    <category term="整数溢出" />
+    <category term="ASan" />
+    <category term="Samba" />
+    <category term="CVE-2026-125632" />
+    <category term="堆越界读" />
+    <category term="DCE/RPC" />
+    <category term="CVE-2026-143204" />
+    <category term="CVE-2026-143466" />
+    <category term="Use-After-Rebirth" />
+    <category term="更新" />
+    <category term="网络" />
+    <category term="系统" />
+    <category term="重装" />
+    <category term="线路" />
+    <category term="声音" />
+    <category term="蓝屏" />
+    <entry>
+        <id>https://blog.wxl.pw/2026/12/23/openwrt-uhttpd-ubus-list-null-cookie-19-round-chain/</id>
+        <title>3604 条 &#34;*&#34; 之后：OpenWrt uhttpd /ubus list 的 NULL cookie 与 19 轮链式回写（GHSA-788h-w5m4-j5xv）</title>
+        <link rel="alternate" href="https://blog.wxl.pw/2026/12/23/openwrt-uhttpd-ubus-list-null-cookie-19-round-chain/"/>
+        <content type="html">&lt;h2 id=&#34;3604-条-之后一次没有响应的-ubus-list&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#3604-条-之后一次没有响应的-ubus-list&#34;&gt;#&lt;/a&gt; 3604 条 &amp;quot;*&amp;quot; 之后：一次没有响应的 /ubus list&lt;/h2&gt;
+&lt;p&gt;12 月 13 日 OpenWrt 公开了 GHSA-788h-w5m4-j5xv：uhttpd 的  &lt;code&gt;/ubus&lt;/code&gt;   &lt;code&gt;list&lt;/code&gt;  方法存在越界写，25.12.7（12-21 发布）随 uhttpd  &lt;code&gt;2026.11.05~93b05e0b&lt;/code&gt;  修掉，至今没有 CVE 编号。公开分析已经把根因点到了 —— &lt;code&gt;uh_ubus_list_cb()&lt;/code&gt;  对每个 signature method 调  &lt;code&gt;blobmsg_open_table()&lt;/code&gt;  不检查返回值，响应涨到 16 MiB 之后  &lt;code&gt;blobmsg_close_table(buf, NULL)&lt;/code&gt;  把  &lt;code&gt;NULL&lt;/code&gt;  当成偏移还原成  &lt;code&gt;buf-&amp;gt;buf - 0x01234567&lt;/code&gt;  再改写 4 个字节 —— 但几乎都停在「写越界」三个字，没有数值。&lt;/p&gt;
+&lt;p&gt;我们把 25.12.6 的官方 rootfs 拉起来打了一遍：未登录  &lt;code&gt;POST /ubus&lt;/code&gt; ， &lt;code&gt;params&lt;/code&gt;  里塞 3604 条  &lt;code&gt;&amp;quot;*&amp;quot;&lt;/code&gt; ，uhttpd 直接 SIGSEGV、没有响应；3603 条时还老老实实返回 13,622,978 个字节。接着把 close 那一段拆到原版 libubox 上跑 harness，量出三件公开分析里没写过的事：那 4 个字节到底怎么写、写进去什么值；为什么 stock 机第一下就读崩；以及  &lt;code&gt;buf-&amp;gt;head&lt;/code&gt;  被指歪之后，每一次 signature 迭代都会再走一遍  &lt;code&gt;close(NULL)&lt;/code&gt;  的放大链 ——19 轮把长度从 48 翻到 11 MiB，第 20 轮撞上 24 位截断回卷，第 23 轮落进不动点。&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;一-两条命令3603-条-2003604-条没有响应9-对象精简环境实测&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#一-两条命令3603-条-2003604-条没有响应9-对象精简环境实测&#34;&gt;#&lt;/a&gt; 一、两条命令：3603 条 200，3604 条没有响应（9 对象精简环境实测）&lt;/h2&gt;
+&lt;p&gt;靶场用 25.12.6 和 25.12.7 的官方 rootfs，x86_64，chroot 里起 uhttpd 和 ubusd，两份都是原包、未重新编译。注意这个 chroot 的 ubusd 上只有 9 个对象（file、iwinfo、luci、luci-rpc、network.rrdns、rc、rpc-sys、session、uci）—— 对象数一变，边界也变，下面单独说：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;版本&lt;/th&gt;
+&lt;th&gt;uhttpd 包版本&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;25.12.6&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;2026.08.24~373145f7-r1&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;25.12.7&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;2026.11.05~93b05e0b-r3&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;payload 就是一份最普通的 JSON-RPC：&lt;/p&gt;
+&lt;figure class=&#34;highlight json&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&amp;#123;&lt;span class=&#34;attr&#34;&gt;&amp;quot;jsonrpc&amp;quot;&lt;/span&gt;:&lt;span class=&#34;string&#34;&gt;&amp;quot;2.0&amp;quot;&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;id&amp;quot;&lt;/span&gt;:&lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;method&amp;quot;&lt;/span&gt;:&lt;span class=&#34;string&#34;&gt;&amp;quot;list&amp;quot;&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;params&amp;quot;&lt;/span&gt;:[&lt;span class=&#34;string&#34;&gt;&amp;quot;*&amp;quot;&lt;/span&gt;,&lt;span class=&#34;string&#34;&gt;&amp;quot;*&amp;quot;&lt;/span&gt;,&lt;span class=&#34;string&#34;&gt;&amp;quot;...&amp;quot;&lt;/span&gt;]&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;&amp;quot;*&amp;quot;&lt;/code&gt;  在 JSON 里占 4 个字节（引号、星号、引号、逗号）。25.12.6 上没有去重、也没有数量上限，每一条都会再走一遍  &lt;code&gt;ubus_lookup()&lt;/code&gt; ，把整张对象签名表往同一个响应 buffer 里再叠一份：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;25.12.6（9 对象）  params 条数     结果&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;          1                200, 3,816 B&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;          3,603            200, 13,622,978 B      （JSON +3,781 B/条；内存 blob +4,656 B/条）&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;          3,604            SIGSEGV，无响应            （请求体仅 14,467 B）&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;25.12.7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;          512              200, 3,816 B            （同名 path 去重）&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;          513 / 3,604      200, JSON-RPC -32602 Invalid parameters&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;14,467 字节的请求体，在内存里撑到 16,776,648 字节，约 1,160 倍。差的就是那一条：第 3604 次  &lt;code&gt;blobmsg_open_table()&lt;/code&gt;  返回了 NULL。作为对照，我们在合成对象表（每轮 48 B）的 harness 里数到 349,526 轮才顶到 16 MiB—— 轮数和真机差两个数量级，是因为真实机器的 signature 表大得多（每条  &lt;code&gt;&amp;quot;*&amp;quot;&lt;/code&gt;  多叠 ≈ 4.6 KB），机制是同一条。&lt;/p&gt;
+&lt;p&gt;这组 3,604 的边界属于「9 对象精简环境」—— 对象数一变，边界就跟着变。把三组环境并在一起看：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;环境&lt;/th&gt;
+&lt;th&gt;单个  &lt;code&gt;&amp;quot;*&amp;quot;&lt;/code&gt;  的 JSON 响应&lt;/th&gt;
+&lt;th&gt;临界条数&lt;/th&gt;
+&lt;th&gt;备注&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;25.12.6 chroot 精简（9 个对象）&lt;/td&gt;
+&lt;td&gt;3,816 B&lt;/td&gt;
+&lt;td&gt;&lt;strong&gt;3,604&lt;/strong&gt;（3,603 → 200、13,622,978 B）&lt;/td&gt;
+&lt;td&gt;本节主靶场&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;24.10.8 官方镜像（默认配置）&lt;/td&gt;
+&lt;td&gt;7,165 B / 条&lt;/td&gt;
+&lt;td&gt;&lt;strong&gt;1,893&lt;/strong&gt;（1,892 → 13,556,215 B；复测 3/3 崩溃）&lt;/td&gt;
+&lt;td&gt;24.10 分支无修复；请求体 9,522 B，远低于 64 KiB 上限&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;25.12.6 qemu 完整镜像（29 对象 / 164 method）&lt;/td&gt;
+&lt;td&gt;7,431 B（整包 7,465 B）&lt;/td&gt;
+&lt;td&gt;&lt;strong&gt;1,827&lt;/strong&gt;（1,826 → 200、13,567,215 B；1,827 → 只回 24 B 框架  &lt;code&gt;&amp;#123;&amp;quot;jsonrpc&amp;quot;:&amp;quot;2.0&amp;quot;,&amp;quot;id&amp;quot;:1&amp;#125;&lt;/code&gt; ）&lt;/td&gt;
+&lt;td&gt;「默认」镜像那一档；1,828 / 1,830 / 1,900 / 2,500 同样只回 24 B；uhttpd 全程存活（pid 不变），dmesg segfault = 0&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;9 对象与 28 对象两组的崩溃点都落在同一条链上（RIP 在  &lt;code&gt;blob_len&lt;/code&gt;  的 4 字节读，rdi = buf − 0x01234567，buflen 顶到 0x1000000、head 余量只剩几十到几百字节）。29 对象那组在 1,827 没有崩（uhttpd 进程存活、dmesg 无 segfault），只回了 24 B 的 JSON-RPC 外框  &lt;code&gt;&amp;#123;&amp;quot;jsonrpc&amp;quot;:&amp;quot;2.0&amp;quot;,&amp;quot;id&amp;quot;:1&amp;#125;&lt;/code&gt; ，result 整块缺失。崩不崩取决于 16 MiB 被用在哪一层  &lt;code&gt;blobmsg_open_table()&lt;/code&gt;  上：落在被  &lt;code&gt;if (!o) return;&lt;/code&gt;  保护的外层时，只返回空 result 框架；落在未检查的内层  &lt;code&gt;t&lt;/code&gt;  时，进入  &lt;code&gt;close(NULL)&lt;/code&gt;  路径。&lt;/p&gt;
+&lt;p&gt;把三档放在同一条线上看：撞上 16 MiB 的切点 ≈ 16 MiB ÷ 单条  &lt;code&gt;&amp;quot;*&amp;quot;&lt;/code&gt;  的内存 blob 增量 ——9 对象 4,656 B / 条 → 3,604；28 对象 8,867 B / 条（JSON 7,165 的 1.2376 倍）→ 1,893；29 对象约 9,196 B / 条 → 1,827。三组不是各说各话，是同一根 16 MiB 线在不同对象数上的切点。另有一条实操细节：procd 启动的 uhttpd 默认 RLIMIT_CORE=0，要手动  &lt;code&gt;ulimit -c unlimited&lt;/code&gt;  才拿得到 core。&lt;/p&gt;
+&lt;p&gt;同一台镜像换短前缀  &lt;code&gt;s*&lt;/code&gt; （命中 service /session/system 3 个对象），单条增量压低、边界跟着往上挪：7,400 → 13,453,235 B 正常；7,450 → 6,042,471 B；7,480 → 6,043,739 B；7,500 → 211 B；7,600 → 6,048,067 B；8,000 → 5,776,953 B。响应体开始残缺 / 错乱，但 uhttpd 依然存活（pid 不变）、dmesg 仍 0 个 segfault。这里只按现象记录，未定位到具体分支，不视为崩溃。&lt;/p&gt;
+&lt;h2 id=&#34;二-null-cookie-是怎么算出来的&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#二-null-cookie-是怎么算出来的&#34;&gt;#&lt;/a&gt; 二、NULL cookie 是怎么算出来的&lt;/h2&gt;
+&lt;p&gt;libubox 拿一个  &lt;code&gt;unsigned long&lt;/code&gt;  当「偏移 cookie」：open 时算一个偏移记下来，close 时再还原成指针。 &lt;code&gt;BLOB_COOKIE&lt;/code&gt;  是  &lt;code&gt;0x01234567&lt;/code&gt; ，也就是 19,088,743。&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;15&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;16&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;17&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;/* libubox blob.c */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;meta&#34;&gt;#&lt;span class=&#34;meta-keyword&#34;&gt;define&lt;/span&gt; BLOB_COOKIE        0x01234567&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;meta&#34;&gt;#&lt;span class=&#34;meta-keyword&#34;&gt;define&lt;/span&gt; BLOB_ATTR_LEN_MASK 0x00ffffff&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;static&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;inline&lt;/span&gt; &lt;span class=&#34;class&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;struct&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;blob_attr&lt;/span&gt; *&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;class&#34;&gt;&lt;span class=&#34;title&#34;&gt;offset_to_attr&lt;/span&gt;(&lt;span class=&#34;title&#34;&gt;struct&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;blob_buf&lt;/span&gt; *&lt;span class=&#34;title&#34;&gt;buf&lt;/span&gt;, &lt;span class=&#34;title&#34;&gt;int&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;offset&lt;/span&gt;)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;class&#34;&gt;&amp;#123;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;void&lt;/span&gt; *ptr = (&lt;span class=&#34;keyword&#34;&gt;char&lt;/span&gt; *)buf-&amp;gt;buf + offset - BLOB_COOKIE;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; ptr;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;void&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;blob_nest_end&lt;/span&gt;&lt;span class=&#34;params&#34;&gt;(struct blob_buf *buf, &lt;span class=&#34;keyword&#34;&gt;void&lt;/span&gt; *cookie)&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;/span&gt;&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;class&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;struct&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;blob_attr&lt;/span&gt; *&lt;span class=&#34;title&#34;&gt;attr&lt;/span&gt; = &lt;span class=&#34;title&#34;&gt;offset_to_attr&lt;/span&gt;(&lt;span class=&#34;title&#34;&gt;buf&lt;/span&gt;, (&lt;span class=&#34;title&#34;&gt;unsigned&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;long&lt;/span&gt;) &lt;span class=&#34;title&#34;&gt;cookie&lt;/span&gt;);&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    blob_set_raw_len(attr, blob_pad_len(attr) + blob_len(buf-&amp;gt;head));&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    buf-&amp;gt;head = attr;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;blobmsg_open_nested()&lt;/code&gt;  在分配失败时返回的是  &lt;code&gt;NULL&lt;/code&gt; ，不是偏移。 &lt;code&gt;uh_ubus_list_cb&lt;/code&gt;  的内层循环没有检查  &lt;code&gt;t&lt;/code&gt; ：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;/* uhttpd ubus.c (25.12.6) */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;blob_for_each_attr(sig, obj-&amp;gt;signature, rem) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    t = blobmsg_open_table(data-&amp;gt;buf, blobmsg_name(sig));   &lt;span class=&#34;comment&#34;&gt;/* 可以是 NULL */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    ...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    blobmsg_close_table(data-&amp;gt;buf, t);                      &lt;span class=&#34;comment&#34;&gt;/* → blob_nest_end(buf, 0) */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;于是  &lt;code&gt;offset_to_attr(buf, 0)&lt;/code&gt;  把  &lt;code&gt;attr&lt;/code&gt;  算成  &lt;code&gt;buf-&amp;gt;buf − 19,088,743&lt;/code&gt; （18.20 MiB 之前），然后  &lt;code&gt;blob_set_raw_len&lt;/code&gt;  对这个地址做 4 字节大端的读 - 改 - 写：高 8 位（extended 与 type）保留，低 24 位换成  &lt;code&gt;blob_pad_len(attr) + blob_len(buf-&amp;gt;head)&lt;/code&gt; 。最后  &lt;code&gt;buf-&amp;gt;head = attr&lt;/code&gt; 。整段逻辑就这些。&lt;/p&gt;
+&lt;h2 id=&#34;三-写进去的到底是什么&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#三-写进去的到底是什么&#34;&gt;#&lt;/a&gt; 三、写进去的到底是什么&lt;/h2&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798059150914-8il15-fig1_memory_write.png&#34; alt=&#34;close(NULL) 的写入位置与 4 字节语义：attr = buf-&amp;gt;buf − 0x01234567，blob_set_raw_len 读改写大端 id_len&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;为了连「读到的旧 4 字节」也控制住，harness 里把  &lt;code&gt;buf-&amp;gt;buf&lt;/code&gt;  放在一块 mmap 的中间，让  &lt;code&gt;buf-&amp;gt;buf − 0x01234567&lt;/code&gt;  正好落在一块可写页上，往那里预置一个 id_len，再调  &lt;code&gt;blobmsg_close_table(buf, NULL)&lt;/code&gt; ：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;BLOB_COOKIE         = 0x01234567 = 19,088,743 （18.20 MiB）&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;BLOB_ATTR_LEN_MASK  = 0x00ffffff = 16,777,215 （24-bit 长度上限）&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;预置 id_len = 0x80000010  →  blob_pad_len = 16，此时 blob_len(head) = 28&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;写后 id_len = 0x8000002c  =  (16 + 28) &amp;amp; 0xffffff，最高字节 0x80 原样保留&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;写值可以写成一条式子：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;新低 24 位 = ( blob_pad_len(读到的旧 id_len) + blob_len(buf-&amp;gt;head) ) &amp;amp; 0xFFFFFF&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;注意这里不是「旧值 + pad 长度」：我们内部第一次推导时把  &lt;code&gt;blob_pad_len(attr)&lt;/code&gt;  和  &lt;code&gt;blob_len(head)&lt;/code&gt;  张冠李戴，写成了  &lt;code&gt;(旧低 24 位 + pad_len(head)) &amp;amp; 0xFFFFFF&lt;/code&gt; ，两边对不上，最后靠 harness 拍板 —— 上面那条才是实测。真机触发那一刻 head 的  &lt;code&gt;blob_len&lt;/code&gt;  是 16,777,208，任何 pad 加上去都会在  &lt;code&gt;&amp;amp; 0xFFFFFF&lt;/code&gt;  里回卷成一个小值。&lt;/p&gt;
+&lt;p&gt;顺带把「为什么正好是 16,777,216」也量了： &lt;code&gt;blob_buffer_grow&lt;/code&gt;  每次按 256 的倍数增长， &lt;code&gt;blob_buf_grow&lt;/code&gt;  在  &lt;code&gt;required &amp;gt; BLOB_ATTR_LEN_MASK − buf-&amp;gt;buflen&lt;/code&gt;  时拒绝。256 的步长正好把  &lt;code&gt;buflen&lt;/code&gt;  顶到  &lt;code&gt;0x1000000&lt;/code&gt; ；下一步  &lt;code&gt;0xFFFFFF − 0x1000000&lt;/code&gt;  变成负数，永远拒绝。harness 里这时  &lt;code&gt;blobmsg_open_table()&lt;/code&gt;  返回 NULL， &lt;code&gt;blob_pad_len(head)=16,777,212&lt;/code&gt; 、 &lt;code&gt;blob_len(head)=16,777,208&lt;/code&gt; ，与 25.12.6 真机 core 上的数字一致。&lt;/p&gt;
+&lt;h2 id=&#34;四-第一下就-segvbuf-0x01234567-是-unmapped&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#四-第一下就-segvbuf-0x01234567-是-unmapped&#34;&gt;#&lt;/a&gt; 四、第一下就 SEGV：buf − 0x01234567 是 UNMAPPED&lt;/h2&gt;
+&lt;p&gt;glibc 和 musl 各跑了一遍：16 MiB 的 realloc 两边都走 mmap， &lt;code&gt;buf-&amp;gt;buf − 0x01234567&lt;/code&gt;  落进未映射的空洞（ &lt;code&gt;mincore()&lt;/code&gt;  返回 ENOMEM）。读  &lt;code&gt;attr-&amp;gt;id_len&lt;/code&gt;  的第一条指令就 SEGV。&lt;/p&gt;
+&lt;p&gt;真机 core 与 harness 完全对得上：RIP 停在 libubox 的  &lt;code&gt;mov (%rdi),%eax&lt;/code&gt; （ &lt;code&gt;blob_pad_len&lt;/code&gt;  内联进  &lt;code&gt;blob_nest_end&lt;/code&gt;  的那次读），RDI 正好是  &lt;code&gt;buf-&amp;gt;buf − 0x01234567&lt;/code&gt; ；例： &lt;code&gt;buf-&amp;gt;buf = 0x7feb4a495810&lt;/code&gt;  →  &lt;code&gt;rdi = 0x7feb492612a9&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;所以 stock 机器上「读到的旧 4 字节 / 写回的新 4 字节」根本拿不到 —— 第一次读就断了。那些说「改写堆上头部」的转述，其实现场连一次写都没有发生。上面那组 0x80000010 → 0x8000002c 是用 mmap 的 harness 补出来的。&lt;/p&gt;
+&lt;h2 id=&#34;五-把那一页补上真机写回-0x00000234&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#五-把那一页补上真机写回-0x00000234&#34;&gt;#&lt;/a&gt; 五、把那一页补上：真机写回 0x00000234&lt;/h2&gt;
+&lt;p&gt;stock 机器读不到写值，是因为第一下读就崩了。我们做了个不改二进制的补页实验：LD_PRELOAD 给 uhttpd 装一个 SIGSEGV handler，第一次缺页时用 mmap MAP_FIXED 补上 0x2000 的零页，再把页设成 PROT_READ 并置 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL0VGTEFHUy5URg==&#34;&gt;EFLAGS.TF&lt;/span&gt; 单步，逐次抓写。抓到的完整单步如下 —— 同一个 attr 地址、同一条指令（libubox+0x4a1c 的  &lt;code&gt;mov %eax,(%rdi)&lt;/code&gt; ， &lt;code&gt;blob_set_raw_len&lt;/code&gt; ）一共写了 13 次：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;0x234 → 0x24c → 0x238 → 0x24c → 0x264 → 0x250 → 0x264 → 0x284&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;      → 0x268 → 0x284 → 0x29c → 0x288 → 0x29c&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;首写 0x234 = pad(读到的 0) + head_len(564)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;终值 0x29c (668)；中间在 0x238~0x29c 之间上下振荡&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;整条请求 200，响应 89 B（只剩 file 一个对象，响应已被污染），进程存活&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;第一次读到的旧 id_len 是 0（pad 0），所以第一次写值就是当时 head 的  &lt;code&gt;blob_len&lt;/code&gt; （564）—— 和 harness 的公式对上了。之后同一位置又被  &lt;code&gt;blob_set_raw_len&lt;/code&gt;  写了 12 次：head 被挪到 fake+0x234 继续开表填字段，写回值上下振荡，最终停在 0x29c。补页之后请求没崩、还回了 200，说明这一刀的落点、读值、写值在真机上闭环。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798060663456-at0tq-fig4_realwrite.png?v=2&#34; alt=&#34;补页后 25.12.6 真机单步：同一位置被写 13 次，0x238~0x29c 之间振荡，最终停在 0x29c&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;:::note info 这一节的意义&lt;br /&gt;
+在没有这个实验之前， &lt;code&gt;0x80000010 → 0x8000002c&lt;/code&gt;  那组数只是 harness 里的推导；补页之后，真机上也拿到了  &lt;code&gt;0x00000234&lt;/code&gt;  这个写回值，两边是同一个公式： &lt;code&gt;(pad(旧 id_len) + blob_len(head)) &amp;amp; 0xFFFFFF&lt;/code&gt; 。&lt;br /&gt;
+:::&lt;/p&gt;
+&lt;h2 id=&#34;六-被忽略的放大链一次-closenull-变成-19-轮链式回写&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#六-被忽略的放大链一次-closenull-变成-19-轮链式回写&#34;&gt;#&lt;/a&gt; 六、被忽略的放大链：一次 close (NULL) 变成 19 轮链式回写&lt;/h2&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798059155545-ckeuo-fig2_close_doubling.png&#34; alt=&#34;19 轮链式回写：id_len 每轮约翻倍（log 标度），第 20 轮 24 位截断，第 23 轮落到不动点&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;这里有一个公开分析都没提的细节。 &lt;code&gt;blob_nest_end&lt;/code&gt;  的最后一句把  &lt;code&gt;buf-&amp;gt;head&lt;/code&gt;  设成了那个假地址。 &lt;code&gt;uh_ubus_list_cb&lt;/code&gt;  的 for 循环还没结束：下一个 signature method 继续调  &lt;code&gt;blobmsg_open_table()&lt;/code&gt; ，它算  &lt;code&gt;offset = attr_to_offset(buf, buf-&amp;gt;head) = (fake − buf-&amp;gt;buf) + BLOB_COOKIE = 0&lt;/code&gt; ，返回值于是成了  &lt;code&gt;(void *)0&lt;/code&gt; —— 和失败时的 NULL 长得一模一样。调用方又一次拿到「NULL 的 cookie」，又一次  &lt;code&gt;blobmsg_close_table(buf, NULL)&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;从第二轮起，读到的旧值就是上一轮自己写下的长度，递推是：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;v(k+1) = 2·v(k) − 4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;v(k)   = 4 + (v(1) − 4)·2^(k−1)        （实测 v 都是 4 的倍数）&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;harness 逐轮实录（初始 junk 0x80000010，head_len 32）：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;k    id_len (hex)   blob_len(buf-&amp;gt;head)   备注&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;1    0x80000030             44&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2    0x8000005c             88&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3    0x800000b4            176&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;18   0x80580004      5,767,168&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;19   0x80b00004     11,534,336    ← 峰值 11.0 MiB&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;20   0x80600004      6,291,456    ← 低 24 位 &amp;amp; 0xFFFFFF 截断回卷&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;21   0x80c00004     12,582,912&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;22   0x80800004      8,388,608&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;23   0x80000004              0    ← 不动点，之后每轮写回同样 4 字节&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;还不止这 4 个字节： &lt;code&gt;blob_next(fake) = fake + blob_pad_len(v)&lt;/code&gt;  会随 v 一路往前走，后续每个 signature 里的  &lt;code&gt;blobmsg_add_string()&lt;/code&gt;  都会以 fake 为父，把名字和字符串写进「18.2 MiB 之前 + 11 MiB」这一整片范围。如果那片地址有映射，被扫写的区域就不是 4 个字节了。&lt;/p&gt;
+&lt;h2 id=&#34;七-并发-landing-pad单进程必崩多连接下有戏&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#七-并发-landing-pad单进程必崩多连接下有戏&#34;&gt;#&lt;/a&gt; 七、并发 landing pad：单进程必崩，多连接下有戏&lt;/h2&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798059160125-lczpu-fig3_chain.png&#34; alt=&#34;GHSA-788h-w5m4-j5xv 从一条 /ubus list 请求走到的四条实测链&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;uhttpd 的 blob buffer 是 per-client 的（ &lt;code&gt;cl-&amp;gt;dispatch.ubus.buf&lt;/code&gt; ）。同一个进程里同时开 3 个 16 MiB 的 blob_buf（模拟 3 条并发 list 连接），实测 3 个里有 2 个的  &lt;code&gt;buf − 0x01234567&lt;/code&gt;  正好落在另一个 blob_buf 的 16 MiB 映射里：19.09 MB &amp;gt; 16 MiB，所以这个落点只能靠隔壁那条连接的缓冲盖住，而 mmap 分配天然相邻，很容易命中。&lt;/p&gt;
+&lt;p&gt;而那块 16 MiB 缓冲区里装的正是攻击者可控的响应数据，连  &lt;code&gt;attr-&amp;gt;id_len&lt;/code&gt;  也是。于是「旧 4 字节」从随机值变成了可以设计的值 —— 一条可复现的 groom 路径。&lt;/p&gt;
+&lt;p&gt;多个并发数下的命中率（每组只重复 4 次，小样本）：N=2 命中 1/2；N=3 四次分别是 2/3、2/3、1/3、2/3；N=8 是 7/8（四次相同）。趋势是随并发数上升，样本量太小，不做定量结论。&lt;/p&gt;
+&lt;p&gt;:::warning 说清楚边界&lt;br /&gt;
+我们只测到「可复现的 groom 路径（3 个 blob_buf 里 2 个命中，单次实验）」，没有做到 RCE。要靠它拿到控制流还要同进程多连接、依赖 mmap 布局与并发时序，并把这次的 4 字节写接到后续可利用的字段上。公开资料里也没有 exploit。&lt;br /&gt;
+:::&lt;/p&gt;
+&lt;h2 id=&#34;八-补丁改了什么修后还剩什么&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#八-补丁改了什么修后还剩什么&#34;&gt;#&lt;/a&gt; 八、补丁改了什么，修后还剩什么&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;93b05e0b&lt;/code&gt;  在 ubus.c 里改了 16 个 hunk。和这条链直接相关的是  &lt;code&gt;uh_ubus_list_cb&lt;/code&gt;  的三处：入口加  &lt;code&gt;failed / 2 MiB&lt;/code&gt;  判断；内层  &lt;code&gt;t = blobmsg_open_table(...)&lt;/code&gt;  之后补  &lt;code&gt;if (!t) &amp;#123; data-&amp;gt;failed = true; break; &amp;#125;&lt;/code&gt; ；收尾改成  &lt;code&gt;if (data-&amp;gt;add_object &amp;amp;&amp;amp; o)&lt;/code&gt; 。加上参数层的 512 上限、path 去重、batch 256 KiB 背压，一共 16 处：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;hunk&lt;/th&gt;
+&lt;th&gt;函数&lt;/th&gt;
+&lt;th&gt;改动&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-37&lt;/td&gt;
+&lt;td&gt;头部&lt;/td&gt;
+&lt;td&gt;新增 UH_UBUS_MAX_LIST_SIZE 2MiB / MAX_LIST_PATHS 512 / MAX_PENDING_WRITE 256KiB&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-74&lt;/td&gt;
+&lt;td&gt;struct list_data&lt;/td&gt;
+&lt;td&gt;加 bool failed&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-204&lt;/td&gt;
+&lt;td&gt;uh_ubus_send_response&lt;/td&gt;
+&lt;td&gt;format_json 为 NULL 时补发 -32603 对象（原来会发空 body / 悬空逗号）&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-240&lt;/td&gt;
+&lt;td&gt;uh_ubus_json_rpc_error&lt;/td&gt;
+&lt;td&gt;close 前 if (c)&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-308&lt;/td&gt;
+&lt;td&gt;handle_get_list&lt;/td&gt;
+&lt;td&gt;blob_buf_init (&amp;amp;tmp) 失败 → 500&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-317&lt;/td&gt;
+&lt;td&gt;handle_get_list&lt;/td&gt;
+&lt;td&gt;data.failed → 500 &amp;quot;Response Too Large&amp;quot;；init/add_blob 校验&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-484&lt;/td&gt;
+&lt;td&gt;request_cb(legacy)&lt;/td&gt;
+&lt;td&gt;if (c) / if (r)&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-499&lt;/td&gt;
+&lt;td&gt;request_cb(error)&lt;/td&gt;
+&lt;td&gt;if (c)&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-507&lt;/td&gt;
+&lt;td&gt;request_cb(result)&lt;/td&gt;
+&lt;td&gt;if (r)&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-606&lt;/td&gt;
+&lt;td&gt;list_cb 入口&lt;/td&gt;
+&lt;td&gt;failed / 2MiB 提前返回；非 verbose add_string&amp;lt;0 → failed&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-616&lt;/td&gt;
+&lt;td&gt;list_cb 内层&lt;/td&gt;
+&lt;td&gt;if (!t) { failed; break; }；!o → failed（原来是 return）&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-648&lt;/td&gt;
+&lt;td&gt;list_cb 收尾&lt;/td&gt;
+&lt;td&gt;if (data-&amp;gt;add_object &amp;amp;&amp;amp; o)&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-671&lt;/td&gt;
+&lt;td&gt;valid_list_params / send_list&lt;/td&gt;
+&lt;td&gt;512 上限、path 去重 uh_ubus_list_path_seen、失败回 ERROR_INTERNAL、签名加 &amp;amp;err&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-838&lt;/td&gt;
+&lt;td&gt;handle_request_object&lt;/td&gt;
+&lt;td&gt;list 分支改为传 &amp;amp;err&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-858&lt;/td&gt;
+&lt;td&gt;batch&lt;/td&gt;
+&lt;td&gt;新增 uh_ubus_batch_stall_cb /uh_ubus_batch_write_cb&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;@@-865&lt;/td&gt;
+&lt;td&gt;next_batched_request&lt;/td&gt;
+&lt;td&gt;&amp;gt;256KiB 挂起（write_cb 恢复 + script_timeout 兜底断连）&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;修后一条 list 请求有两道闸，先后有序：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;参数层  &lt;code&gt;uh_ubus_valid_list_params()&lt;/code&gt; （send_list 最前，没碰任何 blob）：逐条校验  &lt;code&gt;BLOBMSG_TYPE_STRING&lt;/code&gt;  +  &lt;code&gt;blobmsg_check_attr&lt;/code&gt; ； &lt;code&gt;++count &amp;gt; UH_UBUS_MAX_LIST_PATHS&lt;/code&gt;  (512) → 整请求  &lt;code&gt;-32602 Invalid parameters&lt;/code&gt; 。计数在去重之前，重复项也占 512 名额。&lt;/li&gt;
+&lt;li&gt;编码层  &lt;code&gt;uh_ubus_list_cb()&lt;/code&gt;  入口（每个对象回调一次）： &lt;code&gt;data-&amp;gt;failed || blob_pad_len(buf-&amp;gt;head) &amp;gt; UH_UBUS_MAX_LIST_SIZE&lt;/code&gt; (2 MiB) →  &lt;code&gt;failed = true&lt;/code&gt;  早退；lookup 返回后 send_list break、 &lt;code&gt;blob_buf_free&lt;/code&gt;  →  &lt;code&gt;-32603 Internal error&lt;/code&gt; 。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;关键是修后的去重：同名 path 被  &lt;code&gt;uh_ubus_list_path_seen()&lt;/code&gt;  跳过（512 个  &lt;code&gt;&amp;quot;*&amp;quot;&lt;/code&gt;  只 lookup 1 次 → 3,816 B）；不同 path 的  &lt;code&gt;ubus_lookup()&lt;/code&gt;  是前缀匹配，只返回各自命中到的对象，不会把全量表再追加一遍。25.12.7 真机（默认 9 对象表）里能命中对象的 path 枚举完只有 59 条（ &lt;code&gt;*&lt;/code&gt;  + 9 个对象名 + 49 个前缀通配）：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;25.12.7 params&lt;/th&gt;
+&lt;th&gt;HTTP&lt;/th&gt;
+&lt;th&gt;响应 B&lt;/th&gt;
+&lt;th&gt;说明&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;[&amp;quot;*&amp;quot;]&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;200&lt;/td&gt;
+&lt;td&gt;3,816&lt;/td&gt;
+&lt;td&gt;9 个对象全量&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;59 条可命中 path（ &lt;code&gt;*&lt;/code&gt;  + 9 名称 + 49 前缀通配）&lt;/td&gt;
+&lt;td&gt;200&lt;/td&gt;
+&lt;td&gt;25,885&lt;/td&gt;
+&lt;td&gt;默认表最大&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;上述 59 条 ×2（118 条）&lt;/td&gt;
+&lt;td&gt;200&lt;/td&gt;
+&lt;td&gt;25,885&lt;/td&gt;
+&lt;td&gt;去重生效&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;[&amp;quot;*&amp;quot;,&amp;quot;zzz&amp;quot;]&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;200&lt;/td&gt;
+&lt;td&gt;3,816&lt;/td&gt;
+&lt;td&gt;无效 path 被跳过&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;[&amp;quot;zzz&amp;quot;]&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;200&lt;/td&gt;
+&lt;td&gt;36&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;&amp;#123;&amp;quot;result&amp;quot;:&amp;#123;&amp;#125;&amp;#125;&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;[&amp;quot;*&amp;quot;]×512&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;200&lt;/td&gt;
+&lt;td&gt;3,816&lt;/td&gt;
+&lt;td&gt;去重后 1 次 lookup&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;[&amp;quot;*&amp;quot;]×513&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;200&lt;/td&gt;
+&lt;td&gt;79&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;-32602 Invalid parameters&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;所以默认 9 对象表上 2 MiB 闸门实际撞不到（25.9 KB « 2 MiB），修后能观测到的上限就是 512 条 → -32602；2 MiB 闸只有对象表大得多的固件（或自建大量 ubus 对象）才可能先撞。&lt;/p&gt;
+&lt;p&gt;顺手复核了修后的三条边：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;uh_ubus_json_rpc_error&lt;/code&gt;  /  &lt;code&gt;uh_ubus_request_cb&lt;/code&gt;  的 close 都补了  &lt;code&gt;if (c)&lt;/code&gt;  /  &lt;code&gt;if (r)&lt;/code&gt; ；json_rpc_error 的输入只有回显的 id 和固定字段，POST body 上限 64 KiB，够不到 16 MiB。&lt;/li&gt;
+&lt;li&gt;call 分支： &lt;code&gt;uh_ubus_request_data_cb&lt;/code&gt;  里  &lt;code&gt;blobmsg_add_blob()&lt;/code&gt;  的返回值仍然没查，ubus 返回超过 16 MiB 时会被静默截断；不过 close 有 if 保护，构不成 NULL cookie 原语，而且 call 还要过 ACL。归为静默截断，不算同类漏洞。&lt;/li&gt;
+&lt;li&gt;batch 256 KiB 背压只在元素之间检查：单个元素最多先排约 2 MiB 才挂起（≈2.25 MiB / 连接上界）；failed 时会丢掉半成品、发完整 -32603，不会发出半截 JSON。timeout 对象在「挂起 → 排空」之间换过两套回调（ &lt;code&gt;uh_ubus_batch_stall_cb&lt;/code&gt;  ↔  &lt;code&gt;uh_ubus_next_batched_request&lt;/code&gt; ），没找到重入路径，暂列为待观察。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&#34;九-为什么-13-年没人发现&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#九-为什么-13-年没人发现&#34;&gt;#&lt;/a&gt; 九、为什么 13 年没人发现&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;2013-06-04  &lt;code&gt;38aab519&lt;/code&gt; （Jo-Philipp Wich，「ubus: implement list method to enumerate objects and signatures」）： &lt;code&gt;uh_ubus_list_cb&lt;/code&gt;  第一版就是  &lt;code&gt;t = blobmsg_open_table(...); … blobmsg_close_table(buf, t);&lt;/code&gt; ，没查 t。&lt;/li&gt;
+&lt;li&gt;2021-09-28  &lt;code&gt;51283f9&lt;/code&gt; （「fix compiler uninitialized variable」）：为了过 gcc  &lt;code&gt;-Werror=maybe-uninitialized&lt;/code&gt; ，只给外层  &lt;code&gt;o&lt;/code&gt;  补了  &lt;code&gt;if (!o) return;&lt;/code&gt; ，内层  &lt;code&gt;t&lt;/code&gt;  没动 ——13 年里唯一一次碰这个函数，视线停在编译告警上。&lt;/li&gt;
+&lt;li&gt;2026-10-10  &lt;code&gt;64dcf47&lt;/code&gt; ：只加了 params 必须 string（GHSA-8m22-f4hp-hpp4 的越界读），没限数量、没去重。&lt;/li&gt;
+&lt;li&gt;2026-11-05  &lt;code&gt;93b05e0b&lt;/code&gt; ：这次的修复；12-13 公开 GHSA；12-21 随 25.12.7 发布。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;libubox 这套 API 的失败太安静： &lt;code&gt;blobmsg_open_*&lt;/code&gt;  失败只返回 NULL，没有日志、没有断言； &lt;code&gt;blobmsg_add_*&lt;/code&gt;  返回负值，可全代码库基本没人接。正常一台路由器的 list 响应才几 KB，离 24-bit 的 16 MiB 上限差得远 ——「重复 path 放大」这个组合，是 12 月才被点出来的。&lt;/p&gt;
+&lt;h2 id=&#34;十-影响面与自查&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#十-影响面与自查&#34;&gt;#&lt;/a&gt; 十、影响面与自查&lt;/h2&gt;
+&lt;p&gt;所有带  &lt;code&gt;uhttpd-mod-ubus&lt;/code&gt;  的 OpenWrt 都受影响（代码自 2013 年）：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;25.12.7 起修复：uhttpd ≥  &lt;code&gt;2026.11.05~93b05e0b&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;24.10 分支没有修：24.10.8 还是 uhttpd 2025.07.06，且 24.10 已 EOL，24.10.9 官方明确说不会修全&lt;/li&gt;
+&lt;li&gt;23.05 及更早已 EOL，等于永久 day-0&lt;/li&gt;
+&lt;li&gt;默认防火墙挡 WAN；攻击面是 LAN，或任何被放行到 web 端口的网段（guest WiFi、IoT 段）&lt;/li&gt;
+&lt;li&gt;没装  &lt;code&gt;uhttpd-mod-ubus&lt;/code&gt;  的设备不受影响&lt;/li&gt;
+&lt;li&gt;目前仍无 CVE 编号，按 CVE 匹配的扫描器会漏&lt;/li&gt;
+&lt;/ul&gt;
+&lt;figure class=&#34;highlight sh&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;opkg list-installed | grep uhttpd        &lt;span class=&#34;comment&#34;&gt;# 25.12 用 apk list -I | grep uhttpd&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# 低于 2026.11.05~93b05e0b 的都在影响面内&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;h2 id=&#34;十一-时间线&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#十一-时间线&#34;&gt;#&lt;/a&gt; 十一、时间线&lt;/h2&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;日期&lt;/th&gt;
+&lt;th&gt;事件&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;2013-06-04&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;38aab519&lt;/code&gt;  引入  &lt;code&gt;uh_ubus_list_cb&lt;/code&gt;  的不检查 close&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2021-09-28&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;51283f9&lt;/code&gt;  只给外层  &lt;code&gt;o&lt;/code&gt;  补了  &lt;code&gt;if (!o)&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2026-10-10&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;64dcf47&lt;/code&gt;  params 必须 string（GHSA-8m22-f4hp-hpp4）&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2026-11-05&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;93b05e0b&lt;/code&gt;  修复&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2026-12-13&lt;/td&gt;
+&lt;td&gt;GHSA-788h-w5m4-j5xv 公开&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2026-12-21&lt;/td&gt;
+&lt;td&gt;25.12.7 发布（uhttpd 2026.11.05~93b05e0b-r3）&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2026-12-24&lt;/td&gt;
+&lt;td&gt;本机 25.12.6 / 25.12.7 靶场 + libubox harness 实测&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;h2 id=&#34;参考&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#参考&#34;&gt;#&lt;/a&gt; 参考&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;GHSA-788h-w5m4-j5xv：&lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9naXRodWIuY29tL29wZW53cnQvdWh0dHBkL3NlY3VyaXR5L2Fkdmlzb3JpZXMvR0hTQS03ODhoLXc1bTQtajV4dg==&#34;&gt;https://github.com/openwrt/uhttpd/security/advisories/GHSA-788h-w5m4-j5xv&lt;/span&gt;&lt;/li&gt;
+&lt;li&gt;修复提交 93b05e0b：&lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9naXRodWIuY29tL29wZW53cnQvdWh0dHBkL2NvbW1pdC85M2IwNWUwYg==&#34;&gt;https://github.com/openwrt/uhttpd/commit/93b05e0b&lt;/span&gt;&lt;/li&gt;
+&lt;li&gt;参数校验提交 64dcf47：&lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9naXRodWIuY29tL29wZW53cnQvdWh0dHBkL2NvbW1pdC82NGRjZjQ3YWE3Zjg0YWU2MGRiOWEzOTUwZTVjNGI4ZmJlNWVkNmYx&#34;&gt;https://github.com/openwrt/uhttpd/commit/64dcf47aa7f84ae60db9a3950e5c4b8fbe5ed6f1&lt;/span&gt;&lt;/li&gt;
+&lt;li&gt;libubox blob.c / blobmsg.c：&lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9naXRodWIuY29tL29wZW53cnQvbGlidWJveA==&#34;&gt;https://github.com/openwrt/libubox&lt;/span&gt;&lt;/li&gt;
+&lt;li&gt;OpenWrt 25.12.7 发布说明：&lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9vcGVud3J0Lm9yZy9yZWxlYXNlcy8yNS4xMi9ub3Rlcy0yNS4xMi43&#34;&gt;https://openwrt.org/releases/25.12/notes-25.12.7&lt;/span&gt;&lt;/li&gt;
+&lt;/ul&gt;
+</content>
+        <category term="漏洞分析" />
+        <category term="OpenWrt" />
+        <category term="uhttpd" />
+        <category term="libubox" />
+        <category term="越界写" />
+        <updated>2026-12-23T20:57:55.000Z</updated>
+    </entry>
+</feed>
