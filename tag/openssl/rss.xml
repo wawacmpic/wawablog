@@ -1,0 +1,254 @@
+<?xml version="1.0"?>
+<rss version="2.0">
+    <channel>
+        <title>娃娃团队 • Posts by &#34;openssl&#34; tag</title>
+        <link>https://blog.wxl.pw</link>
+        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <language>zh-CN</language>
+        <pubDate>Wed, 23 Dec 2026 22:44:10 +0000</pubDate>
+        <lastBuildDate>Wed, 23 Dec 2026 22:44:10 +0000</lastBuildDate>
+        <category>重置</category>
+        <category>CVE-2026-145930</category>
+        <category>Linux内核</category>
+        <category>kTLS</category>
+        <category>page-cache</category>
+        <category>漏洞分析</category>
+        <category>CVE-2026-142621</category>
+        <category>Grafana</category>
+        <category>Go</category>
+        <category>数据竞争</category>
+        <category>TLS指纹</category>
+        <category>JA4</category>
+        <category>JA3</category>
+        <category>HTTP/2</category>
+        <category>指纹识别</category>
+        <category>n8n</category>
+        <category>Node.js</category>
+        <category>isolated-vm</category>
+        <category>OpenSSL</category>
+        <category>CVE-2026-142748</category>
+        <category>IIS</category>
+        <category>ASP.NET</category>
+        <category>RCE</category>
+        <category>nginx</category>
+        <category>TLS 1.3</category>
+        <category>CVE-2026-141128</category>
+        <category>事件驱动</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
+        <category>OpenWrt</category>
+        <category>uhttpd</category>
+        <category>libubox</category>
+        <category>越界写</category>
+        <category>Pendlock</category>
+        <category>免杀对抗</category>
+        <category>环境密钥</category>
+        <category>恶意代码分析</category>
+        <category>Proxmox</category>
+        <category>spiceterm</category>
+        <category>CVE-2026-157312</category>
+        <category>CVE-2026-157311</category>
+        <category>CVE-2026-157310</category>
+        <category>整数溢出</category>
+        <category>ASan</category>
+        <category>Samba</category>
+        <category>CVE-2026-125632</category>
+        <category>堆越界读</category>
+        <category>DCE/RPC</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
+        <category>网络</category>
+        <category>声音</category>
+        <category>重装</category>
+        <category>线路</category>
+        <category>更新</category>
+        <category>蓝屏</category>
+        <category>系统</category>
+        <item>
+            <guid isPermalink="true">https://blog.wxl.pw/2026/12/23/n8n-buffer-slab-65600-agentoptions-openssl-dso-25019/</guid>
+            <title>n8n 12-23 两条 High 补丁逆推：1 字节的 Buffer 视图读走 65,600 字节池，agentOptions 还能让 OpenSSL 加载 .so</title>
+            <link>https://blog.wxl.pw/2026/12/23/n8n-buffer-slab-65600-agentoptions-openssl-dso-25019/</link>
+            <category>漏洞分析</category>
+            <category>n8n</category>
+            <category>Node.js</category>
+            <category>isolated-vm</category>
+            <category>OpenSSL</category>
+            <pubDate>Wed, 23 Dec 2026 22:44:10 +0000</pubDate>
+            <description><![CDATA[ &lt;h2 id=&#34;一个-1-字节视图带走-65600-字节池&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#一个-1-字节视图带走-65600-字节池&#34;&gt;#&lt;/a&gt; 一个 1 字节视图，带走 65,600 字节池&lt;/h2&gt;
+&lt;p&gt;12 月 23 日的 n8n 安全更新发了 7 条公告（5 High、2 Medium），修在 1.123.112 / 2.50.19 / 3.7.5 / 3.8.1 四条版本线上。同一批里还有 Edit Image 节点色参数能在宿主执行代码、Onfleet 节点能进主进程、禁用社区包并不生效、MySQL 节点在 NO_BACKSLASH_ESCAPES 下 SQL 注入这几条。我们拿了 npm 上真实发布的 2.50.18 和 2.50.19 两个包，对其中两条能在本地完整跑通的 High 做了一遍补丁逆推和实测：GHSA-35pc-7m6h-6c56 是表达式 / Merge SQL 读一个小的二进制视图时，把视图背后整块主进程 slab 拷进了沙箱（CVSS 4.0 7.1，无 CVE）；GHSA-2mww-g3mx-q2gq 是 Code 节点 httpRequest 的 agentOptions 不设防，传一个路径就能让 OpenSSL 引擎去加载它（CVSS 4.0 8.7，无 CVE）。两条的 PoC 都没照公告写，打的是包里的 dist 真代码，第二条还进了  &lt;code&gt;n8n execute&lt;/code&gt;  端到端。&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;25018-25019-的补丁面&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#25018-25019-的补丁面&#34;&gt;#&lt;/a&gt; 2.50.18 → 2.50.19 的补丁面&lt;/h2&gt;
+&lt;p&gt;两个 tag compare 下来是 6 个提交、254 个文件，真正贴着这两条漏洞的文件只有 8 个：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;文件&lt;/th&gt;
+&lt;th style=&#34;text-align:right&#34;&gt;新增行&lt;/th&gt;
+&lt;th&gt;干了什么&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;packages/@n8n/utils/src/view-bytes.ts&lt;/code&gt;&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;630&lt;/td&gt;
+&lt;td&gt;新模块：只把视图 “自己看得见” 的字节拷出来&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;packages/@n8n/utils/src/view-bytes.test.ts&lt;/code&gt;&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;436&lt;/td&gt;
+&lt;td&gt;上面那坨的测试&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;@n8n/expression-runtime/src/bridge/isolated-vm-bridge.ts&lt;/code&gt;&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;25&lt;/td&gt;
+&lt;td&gt;4 个  &lt;code&gt;ivm.Callback&lt;/code&gt;  收口成  &lt;code&gt;hostCallback()&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;.../bridge/__tests__/isolated-vm-bridge.test.ts&lt;/code&gt;&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;123&lt;/td&gt;
+&lt;td&gt;新增  &lt;code&gt;binary views in host data&lt;/code&gt;  用例&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;@n8n/backend-network/src/http/node-agents.ts&lt;/code&gt;&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;72&lt;/td&gt;
+&lt;td&gt;agentOptions 白名单&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;@n8n/backend-network/src/proxy/proxied-agents.ts&lt;/code&gt;&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;1&lt;/td&gt;
+&lt;td&gt;导出  &lt;code&gt;CONNECTION_OPTION_KEYS&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;nodes-base/nodes/Merge/v3/helpers/sandbox-utils.ts&lt;/code&gt;&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;3&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;tableData&lt;/code&gt;  /  &lt;code&gt;parameters&lt;/code&gt;  过  &lt;code&gt;withOwnViewBytes()&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;@n8n/expression-runtime/src/extensions/function-extensions.ts&lt;/code&gt;&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;13&lt;/td&gt;
+&lt;td&gt;顺手把  &lt;code&gt;toPathSegment&lt;/code&gt;  的错误包了一层&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;一条洞对应一个 630 行的新模块，另一条只是 72 行的白名单 —— 同一个补丁里的体量差得挺有意思。&lt;/p&gt;
+&lt;h2 id=&#34;ghsa-35pc拷贝按-backing-buffer-算不按-view-算&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#ghsa-35pc拷贝按-backing-buffer-算不按-view-算&#34;&gt;#&lt;/a&gt; GHSA-35pc：拷贝按 backing buffer 算，不按 view 算&lt;/h2&gt;
+&lt;p&gt;n8n 的表达式求值跑在 isolated-vm 里，宿主数据靠几个  &lt;code&gt;ivm.Callback&lt;/code&gt;  从主进程读进去， &lt;code&gt;evalClosure(script, [tableData, dbId, query, parameters], &amp;#123; arguments: &amp;#123; copy: true &amp;#125; &amp;#125;)&lt;/code&gt;  这一句把 “拷贝” 写在了明面上。问题出在 copy 的粒度：一个  &lt;code&gt;Uint8Array&lt;/code&gt;  /  &lt;code&gt;Buffer&lt;/code&gt;  视图交给 isolated-vm 拷进去时，被拷的是它背后&lt;strong&gt;整块&lt;/strong&gt;  &lt;code&gt;ArrayBuffer&lt;/code&gt; ，不是  &lt;code&gt;[byteOffset, byteOffset + byteLength)&lt;/code&gt;  那一段。Node 的  &lt;code&gt;Buffer.from(&#39;a&#39;)&lt;/code&gt;  不是单独分配 —— 它从一块 8 KiB 或 64 KiB 的池里切 —— 所以一个 1 字节的视图背后，是整块刚被主进程各种工作写过的池。&lt;/p&gt;
+&lt;p&gt;用 2.50.18 里真的  &lt;code&gt;IsolatedVmBridge&lt;/code&gt;  打一条：&lt;/p&gt;
+&lt;figure class=&#34;highlight js&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;15&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;16&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;17&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// 2.50.18 的 dist：@n8n/expression-runtime/dist/cjs/index.js&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; &amp;#123; IsolatedVmBridge &amp;#125; = &lt;span class=&#34;built_in&#34;&gt;require&lt;/span&gt;(&lt;span class=&#34;string&#34;&gt;&amp;#x27;@n8n/expression-runtime/dist/cjs/index.js&amp;#x27;&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; bridge = &lt;span class=&#34;keyword&#34;&gt;new&lt;/span&gt; IsolatedVmBridge();&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;await&lt;/span&gt; bridge.initialize();&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; probe = Buffer.from(&lt;span class=&#34;string&#34;&gt;&amp;#x27;A&amp;#x27;&lt;/span&gt;);            &lt;span class=&#34;comment&#34;&gt;// 1 字节，来自 Buffer 池&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; hostData = &amp;#123; &lt;span class=&#34;attr&#34;&gt;$&lt;/span&gt;: &lt;span class=&#34;function&#34;&gt;() =&amp;gt;&lt;/span&gt; (&amp;#123; &lt;span class=&#34;attr&#34;&gt;first&lt;/span&gt;: &lt;span class=&#34;function&#34;&gt;() =&amp;gt;&lt;/span&gt; (&amp;#123; &lt;span class=&#34;attr&#34;&gt;json&lt;/span&gt;: &amp;#123; &lt;span class=&#34;attr&#34;&gt;held&lt;/span&gt;: probe &amp;#125; &amp;#125;) &amp;#125;) &amp;#125;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; out = &lt;span class=&#34;keyword&#34;&gt;await&lt;/span&gt; bridge.execute(&lt;span class=&#34;string&#34;&gt;`&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;string&#34;&gt;  const v = this.$(&amp;#x27;Source&amp;#x27;).first().json.held;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;string&#34;&gt;  const whole = new Uint8Array(v.buffer);&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;string&#34;&gt;  let found = 0;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;string&#34;&gt;  for (let i = 0; i + 6 &amp;lt; whole.length; i++) &amp;#123;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;string&#34;&gt;    if (whole[i]===78&amp;amp;&amp;amp;whole[i+1]===56&amp;amp;&amp;amp;whole[i+2]===78&amp;amp;&amp;amp;whole[i+3]===75&amp;amp;&amp;amp;whole[i+4]===69&amp;amp;&amp;amp;whole[i+5]===89) found++;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;string&#34;&gt;  &amp;#125;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;string&#34;&gt;  return [v.byteOffset, v.byteLength, v.buffer.byteLength, found];&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;string&#34;&gt;`&lt;/span&gt;, hostData);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;两个包同一段代码、同一个 1 字节 probe 的读数：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;包&lt;/th&gt;
+&lt;th style=&#34;text-align:right&#34;&gt;&lt;code&gt;v.byteOffset&lt;/code&gt;&lt;/th&gt;
+&lt;th style=&#34;text-align:right&#34;&gt;&lt;code&gt;v.byteLength&lt;/code&gt;&lt;/th&gt;
+&lt;th style=&#34;text-align:right&#34;&gt;&lt;code&gt;v.buffer.byteLength&lt;/code&gt;&lt;/th&gt;
+&lt;th style=&#34;text-align:right&#34;&gt;扫到的  &lt;code&gt;N8NKEY&lt;/code&gt;  标记&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;2.50.18&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;96&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;1&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;65,600&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;1（偏移 48）&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2.50.19&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;0&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;1&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;1&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;0&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;沙箱内  &lt;code&gt;whole.length&lt;/code&gt;  从 65,600 掉到 1， &lt;code&gt;byteOffset&lt;/code&gt;  被重置成 0，视图之外的字节根本不存在了。&lt;/p&gt;
+&lt;p&gt;Merge 节点的 Combine by SQL Query 是同一类入口： &lt;code&gt;runAlaSqlInSandbox()&lt;/code&gt;  把每个输入项  &lt;code&gt;&amp;#123;...entry.json&amp;#125;&lt;/code&gt;  展开成表数据，SQL 在沙箱里跑。一条直接摸 backing buffer 的查询：&lt;/p&gt;
+&lt;figure class=&#34;highlight sql&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;CONCAT&lt;/span&gt;(buf-&amp;gt;byteOffset, &lt;span class=&#34;string&#34;&gt;&amp;#x27;/&amp;#x27;&lt;/span&gt;, buf-&amp;gt;buffer-&amp;gt;byteLength) &lt;span class=&#34;keyword&#34;&gt;AS&lt;/span&gt; x &lt;span class=&#34;keyword&#34;&gt;FROM&lt;/span&gt; input1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;2.50.18 回来  &lt;code&gt;48/65600&lt;/code&gt; ，2.50.19 回来  &lt;code&gt;0/1&lt;/code&gt; 。&lt;/p&gt;
+&lt;div class=&#34;note warning&#34;&gt;
+&lt;p&gt;第一次我写的是  &lt;code&gt;SELECT buf.buffer.byteLength ...&lt;/code&gt; ，两个包都报  &lt;code&gt;Cannot read properties of undefined (reading &#39;buffer&#39;)&lt;/code&gt; ——alasql 把  &lt;code&gt;buf.buffer&lt;/code&gt;  当成了 “表。列”，点号在这里不是成员访问，得用  &lt;code&gt;-&amp;gt;&lt;/code&gt;  导航（ &lt;code&gt;buf-&amp;gt;buffer-&amp;gt;byteLength&lt;/code&gt; ）。别看公告里那句 “a Merge node query”，这一层语法踩坑不写清楚，复现时会以为洞不在。&lt;/p&gt;
+&lt;/div&gt;
+&lt;p&gt;读到池里残留的  &lt;code&gt;N8N_ENCRYPTION_KEY&lt;/code&gt;  意味着什么：n8n 的 credentials 在库里是拿这把密钥加密存的，数据库里的密文加这把钥匙就能解出所有凭据；会话 cookie 的签名也走同一套。公告那句 “拿加密密钥登进 instance owner”，说的就是这条从表达式到管理员的路。修法就是  &lt;code&gt;sandbox-utils.ts&lt;/code&gt;  那 3 行：&lt;/p&gt;
+&lt;figure class=&#34;highlight js&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// 2.50.19, nodes-base/dist/nodes/Merge/v3/helpers/sandbox-utils.js:158&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; args = [withOwnViewBytes(tableData), dbId, query, withOwnViewBytes(parameters)];&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;表达式侧则是把  &lt;code&gt;getValueAtPath&lt;/code&gt; 、 &lt;code&gt;getArrayElement&lt;/code&gt; 、 &lt;code&gt;readBatch&lt;/code&gt; 、 &lt;code&gt;callHost&lt;/code&gt;  四个 callback 全包进同一个  &lt;code&gt;hostCallback()&lt;/code&gt; ，返回值（连出错时序列化的 Error）都过一遍：&lt;/p&gt;
+&lt;figure class=&#34;highlight ts&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// 2.50.19, @n8n/expression-runtime/src/bridge/isolated-vm-bridge.ts&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;function&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;hostCallback&lt;/span&gt;&amp;lt;&lt;span class=&#34;title&#34;&gt;Args&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;extends&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;unknown&lt;/span&gt;[]&amp;gt;(&lt;span class=&#34;params&#34;&gt;read: (...args: Args) =&amp;gt; unknown&lt;/span&gt;): &lt;span class=&#34;title&#34;&gt;ivm&lt;/span&gt;.&lt;span class=&#34;title&#34;&gt;Callback&lt;/span&gt; &lt;/span&gt;&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;new&lt;/span&gt; (getIvm().Callback)(&lt;span class=&#34;function&#34;&gt;(&lt;span class=&#34;params&#34;&gt;...args: Args&lt;/span&gt;) =&amp;gt;&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;try&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;      &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; withOwnViewBytes(read(...args));&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &amp;#125; &lt;span class=&#34;keyword&#34;&gt;catch&lt;/span&gt; (error) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;      &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; withOwnViewBytes(serializeError(error));&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &amp;#125;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;div class=&#34;note info&#34;&gt;
+&lt;p&gt;公告说 “member 能读到实例加密密钥、别人的解密凭据和会话，再拿密钥登进 owner 账号”，这条链路要求上游的  &lt;code&gt;$json&lt;/code&gt;  里真的躺着一个  &lt;code&gt;Buffer&lt;/code&gt;  /typed array。stock 节点的二进制数据是  &lt;code&gt;IBinaryData&lt;/code&gt; ， &lt;code&gt;data&lt;/code&gt;  字段是 base64 字符串，普通的 HTTP Request / Read File 节点不会踩到；要出现 Buffer 得靠社区节点或自定义节点往 json 里塞。Merge 侧更直接，它把  &lt;code&gt;entry.json&lt;/code&gt;  原样展开，来什么吃什么。&lt;/p&gt;
+&lt;/div&gt;
+&lt;p&gt;“stock 节点里能不能自己造一个 Buffer 出来” 我们也试了：让 2.50.18 的 Code 节点  &lt;code&gt;return [&amp;#123; json: &amp;#123; b: Buffer.from(&#39;A&#39;) &amp;#125; &amp;#125;]&lt;/code&gt; ，下游拿到的  &lt;code&gt;b&lt;/code&gt;  是  &lt;code&gt;typeof &#39;object&#39;&lt;/code&gt; 、 &lt;code&gt;Buffer.isBuffer(b) === false&lt;/code&gt; 、 &lt;code&gt;Object.keys(b)&lt;/code&gt;  是  &lt;code&gt;[&#39;type&#39;,&#39;data&#39;]&lt;/code&gt; ——task runner 回主进程这一趟走 JSON，Buffer 被拍成了  &lt;code&gt;&amp;#123; type: &#39;Buffer&#39;, data: [...] &amp;#125;&lt;/code&gt; 。HTTP Request、Read File 留下的也是字符串。所以要让  &lt;code&gt;$json&lt;/code&gt;  里出现真的 partial view，得靠主进程内执行的节点代码（社区节点、自研节点）把它写进 json，或者像我们这样直接调  &lt;code&gt;IsolatedVmBridge.execute()&lt;/code&gt;  传 hostData。&lt;/p&gt;
+&lt;h2 id=&#34;公告没提的事池早就不是-8-kib-了&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#公告没提的事池早就不是-8-kib-了&#34;&gt;#&lt;/a&gt; 公告没提的事：池早就不是 8 KiB 了&lt;/h2&gt;
+&lt;p&gt;不少二手复述里这块 slab 被写成 8 KiB，那是 Node 24.18.0 之前的默认值。公告本身只说 “整块 shared memory buffer”，没写大小。我们量了三版：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;node -p &lt;span class=&#34;string&#34;&gt;&amp;quot;const b=Buffer.from(&amp;#x27;a&amp;#x27;); [b.byteOffset, b.byteLength, b.buffer.byteLength].join(&amp;#x27; &amp;#x27;)&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# Node 24.13.0 → 8 1 8192&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# Node 24.18.0 → 0 1 65536&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# Node 26.12.1 → 48 1 65600&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;Node 从 v24.18.0 起把  &lt;code&gt;Buffer.poolSize&lt;/code&gt;  的默认值从 8192 抬到了 65536（commit  &lt;code&gt;d3ef4122ee&lt;/code&gt; ，nodejs#63597）。26.x 上看到的 65,600 还多算了 64 字节： &lt;code&gt;lib/buffer.js&lt;/code&gt;  的  &lt;code&gt;createPool()&lt;/code&gt;  用  &lt;code&gt;createUnsafeAlignedBuffer(poolSize, kPoolAlignment)&lt;/code&gt;  建池， &lt;code&gt;kPoolAlignment = 64&lt;/code&gt; ，池的 ArrayBuffer 是 65536 + 64。&lt;/p&gt;
+&lt;p&gt;同一段 PoC 在三个版本上各种 1,200 个 48 字节的 “秘密” 字符串，再读 1 字节：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;Node&lt;/th&gt;
+&lt;th style=&#34;text-align:right&#34;&gt;&lt;code&gt;Buffer.poolSize&lt;/code&gt;&lt;/th&gt;
+&lt;th style=&#34;text-align:right&#34;&gt;1 字节视图拷进沙箱的字节&lt;/th&gt;
+&lt;th style=&#34;text-align:right&#34;&gt;回捞到的 secret ID（种了 1200 个）&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;24.13.0&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;8,192&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;8,192&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;127&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;24.18.0&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;65,536&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;65,536&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;1200&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;26.12.1&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;65,536&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;65,600&lt;/td&gt;
+&lt;td style=&#34;text-align:right&#34;&gt;1200&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;n8n 2.x 的  &lt;code&gt;engines.node&lt;/code&gt;  是  &lt;code&gt;&amp;gt;=24.0.0&lt;/code&gt; ，新装的实例跑在 24.18+ 上是常态：一字节读带走的不是 8 KiB，是 65,600 字节，大致 8 倍。拿 8 KiB 估影响、算 “一个池能凑多少条密钥” 的二手账，数字都得往上翻。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798065001340-6tta8-fig1_mechanism.png?v=6&#34; alt=&#34;n8n 表达式把 1 字节 Buffer 视图后面的整块 slab 拷进 isolated-vm&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798065020471-9uilo-fig2_node_matrix.png?v=3&#34; alt=&#34;三个 Node 版本下 1 字节视图拷贝量和回捞到的 secret ID 数&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;ghsa-2mwwagentoptions-里塞一条路径openssl-就去加载-so&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#ghsa-2mwwagentoptions-里塞一条路径openssl-就去加载-so&#34;&gt;#&lt;/a&gt; GHSA-2mww：agentOptions 里塞一条路径，OpenSSL 就去加载 .so&lt;/h2&gt;
+&lt;p&gt;修之前的  &lt;code&gt;buildNodeAgents()&lt;/code&gt;  只拦两个键： &lt;code&gt;lookup&lt;/code&gt;  和  &lt;code&gt;socketPath&lt;/code&gt; ，剩下全是  &lt;code&gt;&amp;#123; ...agentOptions, lookup &amp;#125;&lt;/code&gt;  直接塞进  &lt;code&gt;http.Agent&lt;/code&gt;  /  &lt;code&gt;https.Agent&lt;/code&gt; 。修之后换成了  &lt;code&gt;pickSupportedAgentOptions()&lt;/code&gt; ：&lt;/p&gt;
+&lt;figure class=&#34;highlight ts&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// 2.50.19, @n8n/backend-network/src/http/node-agents.ts&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; SUPPORTED_AGENT_OPTION_KEYS: ReadonlySet&amp;lt;&lt;span class=&#34;built_in&#34;&gt;string&lt;/span&gt;&amp;gt; = &lt;span class=&#34;keyword&#34;&gt;new&lt;/span&gt; &lt;span class=&#34;built_in&#34;&gt;Set&lt;/span&gt;([&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  ...CONNECTION_OPTION_KEYS.filter(&lt;span class=&#34;function&#34;&gt;(&lt;span class=&#34;params&#34;&gt;key&lt;/span&gt;) =&amp;gt;&lt;/span&gt; key !== &lt;span class=&#34;string&#34;&gt;&amp;#x27;lookup&amp;#x27;&lt;/span&gt;),&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  ...TARGET_TLS_OPTION_KEYS,   &lt;span class=&#34;comment&#34;&gt;// 22 个：ca cert key pfx passphrase ciphers minVersion …&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;]);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;for&lt;/span&gt; (&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; [key, value] &lt;span class=&#34;keyword&#34;&gt;of&lt;/span&gt; &lt;span class=&#34;built_in&#34;&gt;Object&lt;/span&gt;.entries(agentOptions)) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (value === &lt;span class=&#34;literal&#34;&gt;undefined&lt;/span&gt;) &lt;span class=&#34;keyword&#34;&gt;continue&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!SUPPORTED_AGENT_OPTION_KEYS.has(key)) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;throw&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;new&lt;/span&gt; UserError(&lt;span class=&#34;string&#34;&gt;`\`agentOptions.&lt;span class=&#34;subst&#34;&gt;$&amp;#123;key&amp;#125;&lt;/span&gt;\` is not supported. Remove it from \`agentOptions\`.`&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  options[key] = value;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;实测被拒的 8 个键： &lt;code&gt;clientCertEngine&lt;/code&gt; 、 &lt;code&gt;privateKeyEngine&lt;/code&gt; 、 &lt;code&gt;privateKeyIdentifier&lt;/code&gt; 、 &lt;code&gt;secureContext&lt;/code&gt; 、 &lt;code&gt;enableTrace&lt;/code&gt; 、 &lt;code&gt;proxyEnv&lt;/code&gt; 、 &lt;code&gt;lookup&lt;/code&gt; 、 &lt;code&gt;socketPath&lt;/code&gt; 。TLS 那 22 个（ &lt;code&gt;ca&lt;/code&gt;   &lt;code&gt;cert&lt;/code&gt;   &lt;code&gt;key&lt;/code&gt;   &lt;code&gt;pfx&lt;/code&gt;   &lt;code&gt;passphrase&lt;/code&gt;   &lt;code&gt;ciphers&lt;/code&gt;   &lt;code&gt;minVersion&lt;/code&gt;   &lt;code&gt;ALPNProtocols&lt;/code&gt;   &lt;code&gt;rejectUnauthorized&lt;/code&gt; …）和  &lt;code&gt;keepAlive&lt;/code&gt;   &lt;code&gt;maxSockets&lt;/code&gt;  这些连接池参数照旧放行。&lt;/p&gt;
+&lt;p&gt;真正会 “加载文件” 的是前两个 ENGINE 键。 &lt;code&gt;tls.createSecureContext(&amp;#123; clientCertEngine: X &amp;#125;)&lt;/code&gt;  里，X 会被丢给 OpenSSL 的  &lt;code&gt;ENGINE_by_id()&lt;/code&gt; ；OpenSSL 对认不出来的 id 会当成 DSO 路径去试。拿一个 constructor 里写标记文件的 .so 试一下：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;gcc -shared -fPIC -o /tmp/marker.so marker.c&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;node -e &lt;span class=&#34;string&#34;&gt;&amp;#x27;require(&amp;quot;tls&amp;quot;).createSecureContext(&amp;#123; clientCertEngine: &amp;quot;/tmp/marker.so&amp;quot; &amp;#125;)&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# error:1280006A:DSO support routines::could not bind to the requested symbol name&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;报错之前，marker 里已经躺着一行  &lt;code&gt;constructor ran in ...&lt;/code&gt; —— &lt;code&gt;.so&lt;/code&gt;  被加载了，构造函数也跑了，只是符号绑定那一步没过。 &lt;code&gt;privateKeyEngine&lt;/code&gt;  配一个  &lt;code&gt;privateKeyIdentifier&lt;/code&gt;  是同一路径。&lt;/p&gt;
+&lt;p&gt;在 n8n 里端到端跑一遍更干脆。 &lt;code&gt;n8n import:workflow&lt;/code&gt;  灌一个 manualTrigger → Code 节点的工作流，Code 里就一句：&lt;/p&gt;
+&lt;figure class=&#34;highlight js&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; r = &lt;span class=&#34;keyword&#34;&gt;await&lt;/span&gt; &lt;span class=&#34;built_in&#34;&gt;this&lt;/span&gt;.helpers.httpRequest(&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  url: &lt;span class=&#34;string&#34;&gt;&amp;#x27;https://127.0.0.1:1/&amp;#x27;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  agentOptions: &amp;#123; &lt;span class=&#34;attr&#34;&gt;clientCertEngine&lt;/span&gt;: &lt;span class=&#34;string&#34;&gt;&amp;#x27;/tmp/marker.so&amp;#x27;&lt;/span&gt; &amp;#125;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  timeout: &lt;span class=&#34;number&#34;&gt;500&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; [&amp;#123; &lt;span class=&#34;attr&#34;&gt;json&lt;/span&gt;: &amp;#123; r &amp;#125; &amp;#125;];&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;n8n execute --id=&amp;lt;id&amp;gt;&lt;/code&gt;  的两种结局：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;2.50.18：执行状态 error，报错就是  &lt;code&gt;error:1280006A:DSO support routines::could not bind to the requested symbol name&lt;/code&gt; ；marker 里出现两行  &lt;code&gt;constructor ran in pid=781585&lt;/code&gt; 。&lt;/li&gt;
+&lt;li&gt;2.50.19：报  &lt;code&gt;agentOptions.clientCertEngine is not supported. Remove it from agentOptions.&lt;/code&gt; ；marker 没有生成。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;顺着 dist 把调用链抄一遍：Code 节点的  &lt;code&gt;this.helpers.httpRequest&lt;/code&gt; （任务执行器侧）→ RPC 回主进程  &lt;code&gt;sendHttpRequest&lt;/code&gt;  → OutboundHttp → axios 的  &lt;code&gt;request.js&lt;/code&gt;  里  &lt;code&gt;buildAgentOptions&lt;/code&gt;  把  &lt;code&gt;n8nRequest.agentOptions&lt;/code&gt;  原样展开 →  &lt;code&gt;setAxiosAgents&lt;/code&gt;  →  &lt;code&gt;buildNodeAgents(proxy, ssrf, agentOptions)&lt;/code&gt;  →  &lt;code&gt;new https.Agent(options)&lt;/code&gt;  → TLS 握手时进  &lt;code&gt;tls.createSecureContext&lt;/code&gt; 。整条链上没有一处对键名校验。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798065024555-m8dva-fig3_before_after.png?v=3&#34; alt=&#34;三条路径在 2.50.18 与 2.50.19 上的读数对照&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798065029499-1m9td-fig4_agent_gate.png?v=3&#34; alt=&#34;agentOptions 的闸门：被拒 8 项与放行的连接/TLS 项&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;修复的细节以及我们试过没绕过去的地方&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#修复的细节以及我们试过没绕过去的地方&#34;&gt;#&lt;/a&gt; 修复的细节，以及我们试过没绕过去的地方&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;view-bytes.ts&lt;/code&gt;  那 630 行写得挺克制。 &lt;code&gt;withOwnViewBytes(value)&lt;/code&gt;  先把值走一遍，只有当真含 “部分视图” 时才重建一个新对象，把视图换成自己那一段；否则原样返回，普通  &lt;code&gt;$json&lt;/code&gt;  不会被重建。判 “部分” 的判据一行：&lt;/p&gt;
+&lt;figure class=&#34;highlight ts&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;function&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;isPartialView&lt;/span&gt;(&lt;span class=&#34;params&#34;&gt;value&lt;/span&gt;) &lt;/span&gt;&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;built_in&#34;&gt;ArrayBuffer&lt;/span&gt;.isView(value) &amp;amp;&amp;amp;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    byteLengthOf(value) !== byteLengthOfBuffer(bufferOf(value));&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;重建走  &lt;code&gt;ownBytesCopyOf()&lt;/code&gt; ： &lt;code&gt;Uint8Array&lt;/code&gt;  /  &lt;code&gt;Buffer&lt;/code&gt;  直接  &lt;code&gt;new Uint8Array(view)&lt;/code&gt; ， &lt;code&gt;DataView&lt;/code&gt;  走  &lt;code&gt;new DataView(ownBytesOf(view))&lt;/code&gt; ，其它 typed array 按原类型构造。成本也量了一下：一个三四层的小对象一次  &lt;code&gt;withOwnViewBytes()&lt;/code&gt;  约 1.4 微秒，一万条 item（每条 3 个字段）一次约 2.7 毫秒 —— 这份检查每个宿主回调都会走，量大时开销是看得见的，好在它只在确实找到部分视图时才重建。走对象时遇到 getter/accessor 就整个放弃（测试里有一条  &lt;code&gt;refuses a node reference to an object with a getter&lt;/code&gt; ）；Proxy 一律视为 “没有部分视图”（实测隔离端拿到的是个普通对象， &lt;code&gt;v.buffer&lt;/code&gt;  为 null）；Map、Set、 &lt;code&gt;Error.cause&lt;/code&gt; 、循环引用都覆盖，深度上限  &lt;code&gt;MAX_WALK_LEVELS = 64&lt;/code&gt; ，第 64 层之后改用共享的  &lt;code&gt;seen&lt;/code&gt;  集合继续走。&lt;/p&gt;
+&lt;p&gt;我们自己试了两条绕法，都没成：硬把含视图的对象套到 64 层以上 —— &lt;code&gt;holdsUnseenPartialView&lt;/code&gt;  那一段用  &lt;code&gt;seen&lt;/code&gt;  集继续递归，视图还是会被找到；给视图包一层 Proxy—— &lt;code&gt;isProxy()&lt;/code&gt;  返回真、直接跳过；实测隔离端拿到的是个普通对象（ &lt;code&gt;Object.prototype.toString&lt;/code&gt;  是  &lt;code&gt;[object Object]&lt;/code&gt; ， &lt;code&gt;v.buffer&lt;/code&gt;  是 null），也读不到整块。补丁里的  &lt;code&gt;binary views in host data&lt;/code&gt;  测试也从正面盯了这条：plain object、数组、Map、Set、class 实例、 &lt;code&gt;Error.cause&lt;/code&gt; 、 &lt;code&gt;Float64Array&lt;/code&gt; 、 &lt;code&gt;DataView&lt;/code&gt; 、小 Buffer 各种载体各来一遍。&lt;/p&gt;
+&lt;h2 id=&#34;自己核对一遍要几步&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#自己核对一遍要几步&#34;&gt;#&lt;/a&gt; 自己核对一遍要几步&lt;/h2&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;npm view n8n@2.50.19 version&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;node -p &lt;span class=&#34;string&#34;&gt;&amp;quot;process.version + &amp;#x27; Buffer.poolSize=&amp;#x27; + Buffer.poolSize&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;docker image inspect n8nio/n8n:2.50.19 &amp;gt;/dev/null &amp;amp;&amp;amp; &lt;span class=&#34;built_in&#34;&gt;echo&lt;/span&gt; ok&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;ul&gt;
+&lt;li&gt;版本：≥ 1.123.112 / 2.50.19 / 3.7.5 / 3.8.1 四条线里任意一条。只看  &lt;code&gt;n8n --version&lt;/code&gt;  不够， &lt;code&gt;package.json&lt;/code&gt;  的  &lt;code&gt;engines.node&lt;/code&gt;  顺手确认（24.18+ 上池更大）。&lt;/li&gt;
+&lt;li&gt;升不了级的：收掉 workflow 创建 / 编辑权限；Code 节点用不上就  &lt;code&gt;NODES_EXCLUDE=n8n-nodes-base.code&lt;/code&gt; 。&lt;/li&gt;
+&lt;li&gt;自查盯两条： &lt;code&gt;$json&lt;/code&gt;  里有没有非字符串的二进制值进表达式或 Merge SQL； &lt;code&gt;helpers.httpRequest&lt;/code&gt;  的  &lt;code&gt;agentOptions&lt;/code&gt;  里有没有  &lt;code&gt;clientCertEngine&lt;/code&gt;  /  &lt;code&gt;privateKeyEngine&lt;/code&gt;  /  &lt;code&gt;secureContext&lt;/code&gt;  这类键。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;两条洞合起来看：一条把主进程内存从沙箱边界缝里漏出去，一条把本机文件加载从选项校验缝里放进来；修法一个是把拷贝量掐到  &lt;code&gt;byteLength&lt;/code&gt; ，一个是把能从外面传的键列成白名单。都是把 “默认信任调用方” 改成 “默认不信”。&lt;/p&gt;
+ ]]></description>
+        </item>
+    </channel>
+</rss>
