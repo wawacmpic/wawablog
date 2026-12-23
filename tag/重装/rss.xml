@@ -7,16 +7,35 @@
         <language>zh-CN</language>
         <pubDate>Sat, 10 Oct 2020 11:35:46 +0000</pubDate>
         <lastBuildDate>Sat, 10 Oct 2020 11:35:46 +0000</lastBuildDate>
-        <category>漏洞分析</category>
         <category>重置</category>
         <category>CVE-2026-142748</category>
         <category>IIS</category>
         <category>ASP.NET</category>
         <category>RCE</category>
+        <category>漏洞分析</category>
+        <category>nginx</category>
+        <category>TLS 1.3</category>
+        <category>CVE-2026-141128</category>
+        <category>事件驱动</category>
+        <category>CVE-2026-143945</category>
+        <category>Node.js</category>
+        <category>V8</category>
+        <category>UAF</category>
         <category>Pendlock</category>
         <category>免杀对抗</category>
         <category>环境密钥</category>
         <category>恶意代码分析</category>
+        <category>Proxmox</category>
+        <category>spiceterm</category>
+        <category>CVE-2026-157312</category>
+        <category>CVE-2026-157311</category>
+        <category>CVE-2026-157310</category>
+        <category>整数溢出</category>
+        <category>ASan</category>
+        <category>Samba</category>
+        <category>CVE-2026-125632</category>
+        <category>堆越界读</category>
+        <category>DCE/RPC</category>
         <category>系统</category>
         <category>更新</category>
         <category>蓝屏</category>
