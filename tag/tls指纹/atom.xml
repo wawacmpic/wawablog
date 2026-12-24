@@ -4,10 +4,14 @@
     <title>娃娃团队 • Posts by &#34;tls指纹&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-22T20:15:21.000Z</updated>
+    <category term="重置" />
+    <category term="CVE-2026-143665" />
     <category term="Linux内核" />
     <category term="漏洞分析" />
+    <category term="BLKSECDISCARD" />
+    <category term="页缓存" />
     <category term="漏洞复现" />
-    <category term="重置" />
+    <category term="块设备" />
     <category term="CVE-2026-145930" />
     <category term="kTLS" />
     <category term="page-cache" />
@@ -16,11 +20,11 @@
     <category term="Git" />
     <category term="pull_request_target" />
     <category term="Actions" />
+    <category term="Gitea" />
     <category term="CVE-2026-142621" />
     <category term="Grafana" />
     <category term="Go" />
     <category term="数据竞争" />
-    <category term="Gitea" />
     <category term="TLS指纹" />
     <category term="JA4" />
     <category term="JA3" />
@@ -45,6 +49,10 @@
     <category term="uhttpd" />
     <category term="libubox" />
     <category term="越界写" />
+    <category term="Pendlock" />
+    <category term="免杀对抗" />
+    <category term="环境密钥" />
+    <category term="恶意代码分析" />
     <category term="Proxmox" />
     <category term="spiceterm" />
     <category term="CVE-2026-157312" />
@@ -66,10 +74,6 @@
     <category term="网络" />
     <category term="重装" />
     <category term="线路" />
-    <category term="Pendlock" />
-    <category term="免杀对抗" />
-    <category term="环境密钥" />
-    <category term="恶意代码分析" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/22/ja3-drift-ja4-http2-cross-layer-fingerprint/</id>
         <title>伪装成 Chrome 之后，还会在哪一层露馅？——JA3 漂移与 JA4 / HTTP2 跨层指纹实测</title>

