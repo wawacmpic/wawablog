@@ -4,12 +4,12 @@
     <title>娃娃团队 • Posts by &#34;计算机科学&#34; category</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-23T23:07:19.000Z</updated>
+    <category term="漏洞分析" />
     <category term="重置" />
     <category term="CVE-2026-145930" />
     <category term="Linux内核" />
     <category term="kTLS" />
     <category term="page-cache" />
-    <category term="漏洞分析" />
     <category term="CVE-2026-142621" />
     <category term="Grafana" />
     <category term="Go" />
@@ -56,13 +56,13 @@
     <category term="CVE-2026-143204" />
     <category term="CVE-2026-143466" />
     <category term="Use-After-Rebirth" />
-    <category term="系统" />
     <category term="更新" />
     <category term="蓝屏" />
     <category term="声音" />
     <category term="网络" />
     <category term="重装" />
     <category term="线路" />
+    <category term="系统" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/23/grafana-cve-2026-142621-groupby-recursive-cte-race/</id>
         <title>CVE-2026-142621 补丁逆推：一条递归 CTE 让 Grafana 的 GROUP BY 在两条 goroutine 上跑出 57% 错值</title>
@@ -509,8 +509,8 @@
 &lt;li&gt;Ubuntu CVE page: CVE-2026-143466（CVSS 4.0 / 7.3 High）— &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly91YnVudHUuY29tL3NlY3VyaXR5L0NWRS0yMDI2LTE0MzQ2Ng==&#34;&gt;https://ubuntu.com/security/CVE-2026-143466&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
-        <category term="Linux内核" />
         <category term="漏洞分析" />
+        <category term="Linux内核" />
         <category term="CVE-2026-143204" />
         <category term="CVE-2026-143466" />
         <category term="Use-After-Rebirth" />
@@ -641,11 +641,11 @@
 &lt;li&gt;Ars Technica — &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9hcnN0ZWNobmljYS5jb20vZ2FkZ2V0cy8yMDI2LzEyL2RpcnR5LXdyYXAtaXMtdGhlLWxhdGVzdC1pbi1hLXN0cmluZy1vZi1saW51eC1rZXJuZWwtdnVsbmVyYWJpbGl0aWVz&#34;&gt;https://arstechnica.com/gadgets/2026/12/dirty-wrap-is-the-latest-in-a-string-of-linux-kernel-vulnerabilities&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
+        <category term="漏洞分析" />
         <category term="CVE-2026-145930" />
         <category term="Linux内核" />
         <category term="kTLS" />
         <category term="page-cache" />
-        <category term="漏洞分析" />
         <updated>2026-12-23T21:00:42.000Z</updated>
     </entry>
     <entry>
