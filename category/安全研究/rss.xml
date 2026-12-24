@@ -5,25 +5,25 @@
         <link>https://blog.wxl.pw</link>
         <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
         <language>zh-CN</language>
-        <pubDate>Tue, 22 Dec 2026 20:09:17 +0000</pubDate>
-        <lastBuildDate>Tue, 22 Dec 2026 20:09:17 +0000</lastBuildDate>
+        <pubDate>Thu, 24 Dec 2026 22:59:08 +0000</pubDate>
+        <lastBuildDate>Thu, 24 Dec 2026 22:59:08 +0000</lastBuildDate>
+        <category>Linux内核</category>
+        <category>漏洞分析</category>
+        <category>漏洞复现</category>
         <category>重置</category>
         <category>CVE-2026-145930</category>
-        <category>Linux内核</category>
         <category>kTLS</category>
         <category>page-cache</category>
-        <category>漏洞分析</category>
         <category>CVE-2026-159194</category>
         <category>Forgejo</category>
-        <category>Actions</category>
-        <category>pull_request_target</category>
-        <category>漏洞复现</category>
-        <category>Gitea</category>
         <category>Git</category>
+        <category>pull_request_target</category>
+        <category>Actions</category>
         <category>CVE-2026-142621</category>
         <category>Grafana</category>
         <category>Go</category>
         <category>数据竞争</category>
+        <category>Gitea</category>
         <category>TLS指纹</category>
         <category>JA4</category>
         <category>JA3</category>
@@ -48,10 +48,6 @@
         <category>uhttpd</category>
         <category>libubox</category>
         <category>越界写</category>
-        <category>Pendlock</category>
-        <category>免杀对抗</category>
-        <category>环境密钥</category>
-        <category>恶意代码分析</category>
         <category>Proxmox</category>
         <category>spiceterm</category>
         <category>CVE-2026-157312</category>
@@ -73,6 +69,172 @@
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
+        <category>Pendlock</category>
+        <category>免杀对抗</category>
+        <category>环境密钥</category>
+        <category>恶意代码分析</category>
+        <item>
+            <guid isPermalink="true">https://blog.wxl.pw/2026/12/24/forgejo-159194-revision-expression-variants/</guid>
+            <title>不止 describe：旧 IsBranchExist 放行的是整族 revision 表达式</title>
+            <link>https://blog.wxl.pw/2026/12/24/forgejo-159194-revision-expression-variants/</link>
+            <category>漏洞分析</category>
+            <category>CVE-2026-159194</category>
+            <category>Forgejo</category>
+            <category>Git</category>
+            <category>pull_request_target</category>
+            <pubDate>Thu, 24 Dec 2026 22:59:08 +0000</pubDate>
+            <description><![CDATA[ &lt;p&gt;Forgejo 在 12 月 23 日发布 15.0.15 / 17.0.5，修掉了 CVE-2026-159194（CVSS 9.9）：创建 PR 时 base 字段可以填一段 git 能解析、但根本不是分支的名字， &lt;code&gt;pull_request_target&lt;/code&gt;  workflow 于是从攻击者的 commit 上被读出来，在 base 仓库的上下文里跑。公开分析（Corgea 的补丁解读）把这条链归到「git describe 形态的 base ref」上。&lt;/p&gt;
+&lt;p&gt;我们想弄清三个问题：真的只有 describe 吗？旧判据到底放行了多少东西？修完之后还剩哪些边界？于是把同一套判据放进一个普通 git 仓库逐条跑，26 条样本里旧判据放行 18 条；又在本机起了一台 15.0.15 单机靶场，把修后的六组边界逐个碰了一遍。有两个结论和公开说法不一样，还有一个补丁没提到的小瑕疵。&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;一-结论速览&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#一-结论速览&#34;&gt;#&lt;/a&gt; 一、结论速览&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;旧  &lt;code&gt;IsBranchExist&lt;/code&gt;  不是 ref 查找，而是  &lt;code&gt;IsReferenceExist(&amp;quot;refs/heads/&amp;quot; + name)&lt;/code&gt;  →  &lt;code&gt;git cat-file --batch-check&lt;/code&gt; 。它走的是 git 的 revision 解析器：只要这个串能被解析成一个对象，就算「分支存在」。&lt;/li&gt;
+&lt;li&gt;26 条 base 样本，旧判据过 18 条；新判据（ &lt;code&gt;show-ref --verify&lt;/code&gt; ）只过 2 条 —— 一条是真分支  &lt;code&gt;main&lt;/code&gt; ，另一条是「仓库里确实有个名字长得像 describe 串的真分支」。&lt;/li&gt;
+&lt;li&gt;旧校验放行的不止 describe： &lt;code&gt;main^&lt;/code&gt; 、 &lt;code&gt;main~1&lt;/code&gt; 、 &lt;code&gt;main^0&lt;/code&gt; 、 &lt;code&gt;main@&amp;#123;1&amp;#125;&lt;/code&gt; 、 &lt;code&gt;main^&amp;#123;commit&amp;#125;&lt;/code&gt; 、tag describe（ &lt;code&gt;v1.0.0-2-g&amp;lt;sha&amp;gt;&lt;/code&gt; ）、 &lt;code&gt;main^&amp;#123;tree&amp;#125;&lt;/code&gt; 、 &lt;code&gt;main:f.txt&lt;/code&gt;  全是 true。后两个解析成 tree /blob，随后的  &lt;code&gt;GetCommit&lt;/code&gt;  会失败，走不到 workflow。&lt;/li&gt;
+&lt;li&gt;describe 形态比公开描述的宽：前缀随便写（ &lt;code&gt;foo-1-g&amp;lt;sha7&amp;gt;&lt;/code&gt;  也行，不要求是真实分支）、N 随便写（ &lt;code&gt;main-9-g&amp;lt;sha7&amp;gt;&lt;/code&gt;  一样过）、十六进制缩写短到 4 位就能命中（ &lt;code&gt;main-1-g&amp;lt;sha4&amp;gt;&lt;/code&gt; ）。&lt;/li&gt;
+&lt;li&gt;和 Corgea 那篇有一处对不上：他们说用  &lt;code&gt;refs/pull/1/head&lt;/code&gt;  复现了「旧检查通过、新检查拒绝」。在 15.0.14 的真实代码路径里它过不了旧校验 —— 旧代码会把它拼成  &lt;code&gt;refs/heads/refs/pull/1/head&lt;/code&gt; ，这个 ref 不存在。40 位 SHA、短 SHA、tag 名也一样过不了。&lt;/li&gt;
+&lt;li&gt;修后边界：API 建 PR 直接 422；API 改 base 404；Web 改 base 的路由代码里没有  &lt;code&gt;IsBranchExist&lt;/code&gt;  校验，但实测 500、base 改不动（下游  &lt;code&gt;git fetch&lt;/code&gt;  报  &lt;code&gt;couldn&#39;t find remote ref&lt;/code&gt; ）；同名真分支被删之后、升级前遗留的 PR，都会被 notifier 的第二道闸拦下（ &lt;code&gt;base branch ... is not a branch&lt;/code&gt; ），没有新 action_run。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;div class=&#34;note warning&#34;&gt;
+&lt;p&gt;文中的「旧判据放行」指  &lt;code&gt;IsBranchExist&lt;/code&gt;  返回 true。能真正把  &lt;code&gt;baseCommit&lt;/code&gt;  落到攻击者可控 commit 上的是能解析成 commit 的表达式； &lt;code&gt;main^&amp;#123;tree&amp;#125;&lt;/code&gt; 、 &lt;code&gt;main:f.txt&lt;/code&gt;  虽然旧判据也返回 true，但后续  &lt;code&gt;GetCommit&lt;/code&gt;  报错，不产生 run。另外  &lt;code&gt;main^&lt;/code&gt; 、 &lt;code&gt;main~1&lt;/code&gt;  解析到的是既有历史提交（main 的父提交），不是万能入口；真正顺手的是 describe 形态。&lt;/p&gt;
+&lt;/div&gt;
+&lt;h2 id=&#34;二-26-条样本旧判据到底放行了什么&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#二-26-条样本旧判据到底放行了什么&#34;&gt;#&lt;/a&gt; 二、26 条样本：旧判据到底放行了什么&lt;/h2&gt;
+&lt;p&gt;旧判据（15.0.14， &lt;code&gt;modules/git/repo_branch.go:204-208&lt;/code&gt; ）：&lt;/p&gt;
+&lt;figure class=&#34;highlight go&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;func&lt;/span&gt; &lt;span class=&#34;params&#34;&gt;(repo *Repository)&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;IsBranchExist&lt;/span&gt;&lt;span class=&#34;params&#34;&gt;(name &lt;span class=&#34;keyword&#34;&gt;string&lt;/span&gt;)&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;bool&lt;/span&gt;&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; repo == &lt;span class=&#34;literal&#34;&gt;nil&lt;/span&gt; || name == &lt;span class=&#34;string&#34;&gt;&amp;quot;&amp;quot;&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;false&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; repo.IsReferenceExist(BranchPrefix + name)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;IsReferenceExist&lt;/code&gt; （同文件 :183-200）就是往  &lt;code&gt;git cat-file --batch-check&lt;/code&gt;  的 stdin 写一行  &lt;code&gt;name + &amp;quot;\n&amp;quot;&lt;/code&gt; ，读回来不是  &lt;code&gt;missing&lt;/code&gt;  就算存在。所以这本质上是「git 能不能把这个字符串解析成一个对象」，而不是「这个 ref 存不存在」。&lt;/p&gt;
+&lt;p&gt;样本仓库：main 上 3 个提交、一个 tag  &lt;code&gt;v1.0.0&lt;/code&gt; 、一个分支  &lt;code&gt;feature&lt;/code&gt; 、手工造了  &lt;code&gt;refs/pull/1/head&lt;/code&gt; ，再建一个名字就叫  &lt;code&gt;main-1-g&amp;lt;7hex&amp;gt;&lt;/code&gt;  的真分支当碰撞对照。git 2.30.2 和 2.43.0 各跑一遍，结果一致。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798152164346-msiaj-img-1798152164346.png?v=2&#34; alt=&#34;旧 IsBranchExist 放行的 revision 表达式族&#34; /&gt;&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;base 输入&lt;/th&gt;
+&lt;th&gt;旧判据&lt;/th&gt;
+&lt;th&gt;新判据&lt;/th&gt;
+&lt;th&gt;git 解析到&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;main&lt;/code&gt; （真分支）&lt;/td&gt;
+&lt;td&gt;✅&lt;/td&gt;
+&lt;td&gt;✅&lt;/td&gt;
+&lt;td&gt;main tip&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;main-1-g&amp;lt;40hex&amp;gt;&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;✅&lt;/td&gt;
+&lt;td&gt;❌&lt;/td&gt;
+&lt;td&gt;目标 commit&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;main-1-g&amp;lt;7hex&amp;gt;&lt;/code&gt;  /  &lt;code&gt;main-1-g&amp;lt;4hex&amp;gt;&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;✅&lt;/td&gt;
+&lt;td&gt;❌&lt;/td&gt;
+&lt;td&gt;目标 commit&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;foo-1-g&amp;lt;7hex&amp;gt;&lt;/code&gt; （前缀任意）&lt;/td&gt;
+&lt;td&gt;✅&lt;/td&gt;
+&lt;td&gt;❌&lt;/td&gt;
+&lt;td&gt;目标 commit&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;main-9-g&amp;lt;7hex&amp;gt;&lt;/code&gt; （N 任意）&lt;/td&gt;
+&lt;td&gt;✅&lt;/td&gt;
+&lt;td&gt;❌&lt;/td&gt;
+&lt;td&gt;目标 commit&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;v1.0.0-2-g&amp;lt;7hex&amp;gt;&lt;/code&gt; （tag describe）&lt;/td&gt;
+&lt;td&gt;✅&lt;/td&gt;
+&lt;td&gt;❌&lt;/td&gt;
+&lt;td&gt;目标 commit&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;main^&lt;/code&gt;  /  &lt;code&gt;main~1&lt;/code&gt;  /  &lt;code&gt;main@&amp;#123;1&amp;#125;&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;✅&lt;/td&gt;
+&lt;td&gt;❌&lt;/td&gt;
+&lt;td&gt;父提交&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;main^0&lt;/code&gt;  /  &lt;code&gt;main^&amp;#123;commit&amp;#125;&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;✅&lt;/td&gt;
+&lt;td&gt;❌&lt;/td&gt;
+&lt;td&gt;main tip&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;main^&amp;#123;tree&amp;#125;&lt;/code&gt;  /  &lt;code&gt;main:f.txt&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;✅&lt;/td&gt;
+&lt;td&gt;❌&lt;/td&gt;
+&lt;td&gt;tree /blob（GetCommit 失败）&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;40 位 SHA / 短 SHA /  &lt;code&gt;refs/pull/1/head&lt;/code&gt;  /tag 名  &lt;code&gt;v1.0.0&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;❌&lt;/td&gt;
+&lt;td&gt;❌&lt;/td&gt;
+&lt;td&gt;—&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;四个值得写下来的细节：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;describe 形态的「描述」其实不进解析：git 只认  &lt;code&gt;&amp;lt;任意&amp;gt;-&amp;lt;数字&amp;gt;-g&amp;lt;hex&amp;gt;&lt;/code&gt;  这个骨架，前面的 ref 名和中间的计数都不校验，所以  &lt;code&gt;foo-1-g&amp;lt;sha&amp;gt;&lt;/code&gt;  也过。&lt;/li&gt;
+&lt;li&gt;4 位十六进制就够。在测试仓库（对象很少）里  &lt;code&gt;main-1-g&amp;lt;4hex&amp;gt;&lt;/code&gt;  直接命中；大仓库会有缩写歧义，能不能过看对象数量，但不必写满 40 位。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;main^&lt;/code&gt;  /  &lt;code&gt;main~1&lt;/code&gt;  /  &lt;code&gt;main@&amp;#123;1&amp;#125;&lt;/code&gt;  这些祖先语法旧判据全放行，解析到父提交。它们能不能利用取决于仓库历史里那个提交上有什么 workflow—— 不是通用打入口，但说明「只堵 describe」没用。补丁换成  &lt;code&gt;show-ref --verify&lt;/code&gt;  是对症下药：这类表达式一个都不认。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;main^&amp;#123;tree&amp;#125;&lt;/code&gt; 、 &lt;code&gt;main:f.txt&lt;/code&gt;  旧判据也 true（解析成 tree /blob），但  &lt;code&gt;GetCommit&lt;/code&gt;  拿到非 commit 对象会报错，不会产生 action_run。写 PoC 时别把它们当「可用的 base」。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h2 id=&#34;三-与-corgea-说法不同的一点refspull1head-过不了旧校验&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#三-与-corgea-说法不同的一点refspull1head-过不了旧校验&#34;&gt;#&lt;/a&gt; 三、与 Corgea 说法不同的一点：refs/pull/1/head 过不了旧校验&lt;/h2&gt;
+&lt;p&gt;Corgea 的解读里有一句：在 git 2.43 下用  &lt;code&gt;refs/pull/1/head&lt;/code&gt;  复现了「旧检查通过、新检查拒绝」。我们在 15.0.14 的真实代码路径里跑出来不是这样：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;base = &amp;quot;refs/pull/1/head&amp;quot;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;旧 IsBranchExist:  IsReferenceExist(&amp;quot;refs/heads/&amp;quot; + &amp;quot;refs/pull/1/head&amp;quot;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;                → cat-file --batch-check &amp;quot;refs/heads/refs/pull/1/head&amp;quot;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;                → refs/heads/refs/pull/1/head missing     ← false&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;新 IsBranchExist:  show-ref --verify --quiet refs/heads/refs/pull/1/head → exit 1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;git cat-file&lt;/code&gt;  单独看  &lt;code&gt;refs/pull/1/head&lt;/code&gt;  确实能解析出 commit，但 Forgejo 旧代码在调用前强制拼了一层  &lt;code&gt;refs/heads/&lt;/code&gt;  前缀，凑出来的 ref 名谁都不认识。40 位 SHA、短 SHA、tag 名  &lt;code&gt;v1.0.0&lt;/code&gt;  同理：它们能过  &lt;code&gt;IsCommitExist&lt;/code&gt; （ &lt;code&gt;ConvertToGitID&lt;/code&gt;  不带前缀，直接 cat-file），却过不了  &lt;code&gt;IsBranchExist&lt;/code&gt; ；而 notifier 里  &lt;code&gt;baseRef := git.BranchPrefix + input.PullRequest.BaseBranch&lt;/code&gt;  又会再拼一次前缀，裸 SHA 和  &lt;code&gt;refs/pull/N/head&lt;/code&gt;  在这一步解析失败、 &lt;code&gt;GetCommit&lt;/code&gt;  报错，不产生 run。&lt;/p&gt;
+&lt;p&gt;准确的说法是：能过旧  &lt;code&gt;IsBranchExist&lt;/code&gt;  的只有 revision 表达式族（describe、 &lt;code&gt;^&lt;/code&gt; 、 &lt;code&gt;~N&lt;/code&gt; 、 &lt;code&gt;@&amp;#123;n&amp;#125;&lt;/code&gt; 、 &lt;code&gt;^&amp;#123;commit&amp;#125;&lt;/code&gt;  等），不是「任何 git 能解析的名字」。Corgea 那句应该是只测了 cat-file 原语，没经过 Forgejo 的拼接函数。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798152825538-7hf8k-vf1_flow.png?v=2&#34; alt=&#34;同一个 base 字符串，旧判据与新判据走的是两条路&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;四-修后边界15015-单机靶场六组实测&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#四-修后边界15015-单机靶场六组实测&#34;&gt;#&lt;/a&gt; 四、修后边界：15.0.15 单机靶场六组实测&lt;/h2&gt;
+&lt;p&gt;靶场：Forgejo 15.0.15 官方二进制、SQLite、127.0.0.1:3015；系统自带 git 2.30 太老起不来，自编译 git 2.43.0 挂到 PATH 上。管理员 u1，仓库 repo1，main 上放一个  &lt;code&gt;pull_request_target&lt;/code&gt;  workflow。&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;API 建 PR，base 填  &lt;code&gt;main-1-g3fc8087&lt;/code&gt; ：&lt;/li&gt;
+&lt;/ol&gt;
+&lt;figure class=&#34;highlight json&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;HTTP/1.1 422 Unprocessable Entity&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#123;&lt;span class=&#34;attr&#34;&gt;&amp;quot;message&amp;quot;&lt;/span&gt;:&lt;span class=&#34;string&#34;&gt;&amp;quot;base \&amp;quot;main-1-g3fc8087\&amp;quot;: reference is not a branch&amp;quot;&lt;/span&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;拦截点是  &lt;code&gt;services/pull/pull.go:73-75&lt;/code&gt; （ &lt;code&gt;NewPullRequest&lt;/code&gt;  里新加的  &lt;code&gt;IsBranchExist&lt;/code&gt;  检查），API 在  &lt;code&gt;routers/api/v1/repo/pull.go:567&lt;/code&gt;  把  &lt;code&gt;ErrBaseIsNotBranch&lt;/code&gt;  映射成 422。同一仓库 base=main 的对照 201。&lt;/p&gt;
+&lt;ol start=&#34;2&#34;&gt;
+&lt;li&gt;
+&lt;p&gt;API 改 PR 的 base（PATCH  &lt;code&gt;.../pulls/1&lt;/code&gt;  带  &lt;code&gt;base&lt;/code&gt; ）→ 404  &lt;code&gt;new base &#39;main-1-g3fc8087&#39; not exist&lt;/code&gt; 。这里  &lt;code&gt;routers/api/v1/repo/pull.go:761&lt;/code&gt;  本来就有  &lt;code&gt;IsBranchExist&lt;/code&gt; 。&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Web 改 base 的路由（ &lt;code&gt;POST /&amp;#123;owner&amp;#125;/&amp;#123;repo&amp;#125;/pull/&amp;#123;index&amp;#125;/target_branch&lt;/code&gt; ， &lt;code&gt;routers/web/repo/pull.go:1890&lt;/code&gt; ）—— 补丁没在这条路加  &lt;code&gt;IsBranchExist&lt;/code&gt; 。实际打过去：500，DB 里的  &lt;code&gt;base_branch&lt;/code&gt;  没变，还是  &lt;code&gt;main&lt;/code&gt; 。看日志是  &lt;code&gt;ChangeTargetBranch&lt;/code&gt;  →  &lt;code&gt;GetDiverging&lt;/code&gt;  → 临时仓  &lt;code&gt;git fetch&lt;/code&gt;  报  &lt;code&gt;couldn&#39;t find remote ref main-1-g3fc8087&lt;/code&gt; 。算「补丁漏了这道校验，但下游 fetch 兜住」，改不动。&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;补丁注释里点名的那种边界：先建一个真分支  &lt;code&gt;main-1-g3fc8087&lt;/code&gt; ，用它当 base 建 PR 返回 201（ &lt;code&gt;workflow_source_commit&lt;/code&gt;  指向该分支 tip）；把分支删掉（DELETE 204）之后再编辑这个 PR：&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ol&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;notifier_helper.go:131 Notify() [E] ... IssueChangeTitle actions method:&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;base branch &amp;quot;main-1-g3fc8087&amp;quot; for PR ID=3 is not a branch&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;action_run 计数始终是 3，没有新 run。删除分支那一下的  &lt;code&gt;IssueChangeStatus&lt;/code&gt;  通知也报了同一条。&lt;/p&gt;
+&lt;ol start=&#34;5&#34;&gt;
+&lt;li&gt;
+&lt;p&gt;历史遗留 PR：直接拿 sqlite 把  &lt;code&gt;pull_request.base_branch&lt;/code&gt;  改成 describe 串（模拟升级前建出来的存量），再 PATCH 标题 → 同样  &lt;code&gt;... for PR ID=2 is not a branch&lt;/code&gt; ，无新 run。 &lt;code&gt;notifier_helper.go:275&lt;/code&gt;  这一道 sanity check 就是替这种存量兜底的。&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;小瑕疵一处：base 填 tag 名  &lt;code&gt;v1.0&lt;/code&gt;  时返回 500  &lt;code&gt;Not a valid object name refs/heads/v1.0&lt;/code&gt; ，不是 422—— 新校验排在  &lt;code&gt;TestPatch&lt;/code&gt;  之后，tag 形态走不到  &lt;code&gt;ErrBaseIsNotBranch&lt;/code&gt; 。不是绕过，只是错误码难看。&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798152854756-c0cuz-vf2_bounds.png?v=2&#34; alt=&#34;15.0.15 修后边界六组实测&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;同源残留（非权限边界）： &lt;code&gt;IsTagExist&lt;/code&gt;  还走  &lt;code&gt;IsReferenceExist&lt;/code&gt; （ &lt;code&gt;modules/git/repo_tag.go:246&lt;/code&gt; ）。实测  &lt;code&gt;workflow_dispatch&lt;/code&gt;  接口传 ref= &lt;code&gt;main-1-g3fc8087&lt;/code&gt;  返回 204，run 的 ref 被写成  &lt;code&gt;refs/tags/main-1-g3fc8087&lt;/code&gt; —— &lt;code&gt;ExpandRef&lt;/code&gt;  先判  &lt;code&gt;IsTagExist&lt;/code&gt; 、再判  &lt;code&gt;IsBranchExist&lt;/code&gt; （ &lt;code&gt;modules/git/repo_ref.go:75&lt;/code&gt; ），describe 串被误判成 tag。但那个接口要 repo writer 权限（ &lt;code&gt;reqRepoWriter(unit.TypeActions)&lt;/code&gt; ），PR-only 的攻击者够不着。&lt;/p&gt;
+&lt;h2 id=&#34;五-补丁本身核心只有一行&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#五-补丁本身核心只有一行&#34;&gt;#&lt;/a&gt; 五、补丁本身：核心只有一行&lt;/h2&gt;
+&lt;p&gt;三条修复提交（15.0.15 的  &lt;code&gt;1b495220&lt;/code&gt; 、17.0.5 的  &lt;code&gt;5891ab58&lt;/code&gt; 、主干的  &lt;code&gt;5069c3aa&lt;/code&gt; ）是同一个补丁，7 个文件 +52/−2，其中关键就一行：&lt;/p&gt;
+&lt;figure class=&#34;highlight diff&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt; func (repo *Repository) IsBranchExist(name string) bool &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt; 	if repo == nil || name == &amp;quot;&amp;quot; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt; 		return false&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt; 	&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-	return repo.IsReferenceExist(BranchPrefix + name)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+	return IsBranchExist(repo.Ctx, repo.Path, name)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt; &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;新的包级  &lt;code&gt;IsBranchExist&lt;/code&gt; （ &lt;code&gt;repo_branch.go:24-26&lt;/code&gt; ）只有一句：&lt;/p&gt;
+&lt;figure class=&#34;highlight go&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;func&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;IsBranchExist&lt;/span&gt;&lt;span class=&#34;params&#34;&gt;(ctx context.Context, repoPath, name &lt;span class=&#34;keyword&#34;&gt;string&lt;/span&gt;)&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;bool&lt;/span&gt;&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; NewCommand(ctx, &lt;span class=&#34;string&#34;&gt;&amp;quot;show-ref&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;--verify&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;--quiet&amp;quot;&lt;/span&gt;).AddDashesAndList(BranchPrefix+name).Run(&amp;amp;RunOpts&amp;#123;Dir: repoPath&amp;#125;) == &lt;span class=&#34;literal&#34;&gt;nil&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;show-ref --verify&lt;/code&gt;  做精确 ref 查找，不认 revision 语法，不展开通配符。其余改动都是调用点闸门： &lt;code&gt;services/pull/pull.go&lt;/code&gt;  建 PR 时校验一次、 &lt;code&gt;services/actions/notifier_helper.go&lt;/code&gt;  检测 workflow 前再校验一次、API / Web 各自把错误码映射出来。&lt;/p&gt;
+&lt;h2 id=&#34;六-检测与排查&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#六-检测与排查&#34;&gt;#&lt;/a&gt; 六、检测与排查&lt;/h2&gt;
+&lt;p&gt;升级到 15.0.15 或 17.0.5（16.x 没有修复版本）。已经升完的实例，可以用下面这条 SQL 翻历史 PR：&lt;/p&gt;
+&lt;figure class=&#34;highlight sql&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;id&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;index&amp;quot;&lt;/span&gt;, base_branch, head_branch, merge_base&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;FROM&lt;/span&gt; pull_request&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;WHERE&lt;/span&gt; base_branch GLOB &lt;span class=&#34;string&#34;&gt;&amp;#x27;*-*-g*&amp;#x27;&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;命中的行再跑一次  &lt;code&gt;git show-ref --verify refs/heads/&amp;lt;base_branch&amp;gt;&lt;/code&gt; ，退出码非 0 就是「这个名字从来不是分支」：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;git show-ref --verify --quiet &lt;span class=&#34;string&#34;&gt;&amp;quot;refs/heads/&lt;span class=&#34;variable&#34;&gt;$BASE&lt;/span&gt;&amp;quot;&lt;/span&gt;; &lt;span class=&#34;built_in&#34;&gt;echo&lt;/span&gt; $?   &lt;span class=&#34;comment&#34;&gt;# 1 = 不是分支&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;再看 action_run： &lt;code&gt;workflow_source_commit&lt;/code&gt;  指向的 commit 如果不在任何分支上（ &lt;code&gt;git branch --contains&lt;/code&gt;  为空），并且那个 run 的  &lt;code&gt;trigger_event&lt;/code&gt;  是  &lt;code&gt;pull_request_target&lt;/code&gt; ，基本可以确认打的是这条路。补充一个这次顺手看到的审计信号： &lt;code&gt;workflow_dispatch&lt;/code&gt;  的 run 里出现  &lt;code&gt;ref&lt;/code&gt;  形如  &lt;code&gt;refs/tags/&amp;lt;describe 串&amp;gt;&lt;/code&gt;  的，也值得看一眼 —— 正常的 workflow_dispatch 不会长这样。&lt;/p&gt;
+&lt;h2 id=&#34;七-小结&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#七-小结&#34;&gt;#&lt;/a&gt; 七、小结&lt;/h2&gt;
+&lt;p&gt;这次补丁修得很干净：把  &lt;code&gt;IsBranchExist&lt;/code&gt;  从「git 能解析就行」换成「show-ref 精确查找」，整族 revision 表达式一次性关掉；调用点和 notifier 各加一道闸，历史 PR、改 base 的旁路、删分支留下的影子名字都堵上了。公开分析没错，但把重点放在 describe 这一种写法上，容易让人以为「修的是 describe 语法」—— 实际修的是「把 git revision 解析器当 ref 查找用」这件事本身。顺带纠正一处和公开文章对不上的小细节： &lt;code&gt;refs/pull/1/head&lt;/code&gt;  这类名字在旧代码里并过不了  &lt;code&gt;IsBranchExist&lt;/code&gt; ，别把它当旧判据的通过样例。&lt;/p&gt;
+ ]]></description>
+        </item>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/22/pendlock-approval-gate-env-keying/</guid>
             <title>只对一台机器解锁：拆 Pendlock 的审批闸门与环境密钥</title>
