@@ -13,15 +13,15 @@
         <category>Linux内核</category>
         <category>kTLS</category>
         <category>page-cache</category>
+        <category>CVE-2026-142621</category>
+        <category>Grafana</category>
+        <category>Go</category>
+        <category>数据竞争</category>
         <category>TLS指纹</category>
         <category>JA4</category>
         <category>JA3</category>
         <category>HTTP/2</category>
         <category>指纹识别</category>
-        <category>CVE-2026-142621</category>
-        <category>Grafana</category>
-        <category>Go</category>
-        <category>数据竞争</category>
         <category>n8n</category>
         <category>Node.js</category>
         <category>isolated-vm</category>
@@ -59,13 +59,13 @@
         <category>CVE-2026-143204</category>
         <category>CVE-2026-143466</category>
         <category>Use-After-Rebirth</category>
-        <category>系统</category>
-        <category>蓝屏</category>
         <category>更新</category>
+        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
+        <category>系统</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2022/01/26/win10%E7%B3%BB%E7%BB%9F%E9%87%8D%E7%BD%AE%E6%95%99%E7%A8%8B-%E5%8F%AF%E8%BF%9B%E5%85%A5%E7%B3%BB%E7%BB%9F/</guid>
             <title>win10系统重置教程(可进入系统)</title>

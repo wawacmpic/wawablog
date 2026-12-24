@@ -13,15 +13,15 @@
         <category>Linux内核</category>
         <category>kTLS</category>
         <category>page-cache</category>
+        <category>CVE-2026-142621</category>
+        <category>Grafana</category>
+        <category>Go</category>
+        <category>数据竞争</category>
         <category>TLS指纹</category>
         <category>JA4</category>
         <category>JA3</category>
         <category>HTTP/2</category>
         <category>指纹识别</category>
-        <category>CVE-2026-142621</category>
-        <category>Grafana</category>
-        <category>Go</category>
-        <category>数据竞争</category>
         <category>n8n</category>
         <category>Node.js</category>
         <category>isolated-vm</category>
@@ -59,13 +59,13 @@
         <category>CVE-2026-143204</category>
         <category>CVE-2026-143466</category>
         <category>Use-After-Rebirth</category>
-        <category>系统</category>
-        <category>蓝屏</category>
         <category>更新</category>
+        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
+        <category>系统</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/23/n8n-buffer-slab-65600-agentoptions-openssl-dso-25019/</guid>
             <title>n8n 12-23 两条 High 补丁逆推：1 字节的 Buffer 视图读走 65,600 字节池，agentOptions 还能让 OpenSSL 加载 .so</title>
