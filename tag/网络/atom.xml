@@ -14,15 +14,15 @@
     <category term="Grafana" />
     <category term="Go" />
     <category term="数据竞争" />
+    <category term="n8n" />
+    <category term="Node.js" />
+    <category term="isolated-vm" />
+    <category term="OpenSSL" />
     <category term="TLS指纹" />
     <category term="JA4" />
     <category term="JA3" />
     <category term="HTTP/2" />
     <category term="指纹识别" />
-    <category term="n8n" />
-    <category term="Node.js" />
-    <category term="isolated-vm" />
-    <category term="OpenSSL" />
     <category term="CVE-2026-142748" />
     <category term="IIS" />
     <category term="ASP.NET" />
@@ -57,12 +57,12 @@
     <category term="CVE-2026-143466" />
     <category term="Use-After-Rebirth" />
     <category term="系统" />
-    <category term="更新" />
-    <category term="蓝屏" />
     <category term="声音" />
     <category term="网络" />
     <category term="重装" />
     <category term="线路" />
+    <category term="蓝屏" />
+    <category term="更新" />
     <entry>
         <id>https://blog.wxl.pw/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E7%BD%91%E7%BB%9C%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</id>
         <title>电脑没网络解决方案</title>
