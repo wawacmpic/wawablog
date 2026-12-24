@@ -66,13 +66,13 @@
         <category>CVE-2026-143204</category>
         <category>CVE-2026-143466</category>
         <category>Use-After-Rebirth</category>
+        <category>系统</category>
         <category>更新</category>
         <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
-        <category>系统</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/24/forgejo-cve-2026-159194-describe-base-prt-secrets/</guid>
             <title>Forgejo CVE-2026-159194 端到端实测：describe 形态 base 绕过 fork 审批，四版本矩阵与原始数据</title>
