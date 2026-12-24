@@ -7,16 +7,23 @@
         <language>zh-CN</language>
         <pubDate>Tue, 22 Dec 2026 20:09:17 +0000</pubDate>
         <lastBuildDate>Tue, 22 Dec 2026 20:09:17 +0000</lastBuildDate>
-        <category>漏洞分析</category>
         <category>重置</category>
+        <category>CVE-2026-159194</category>
+        <category>Forgejo</category>
+        <category>Actions</category>
+        <category>pull_request_target</category>
+        <category>漏洞复现</category>
         <category>CVE-2026-145930</category>
         <category>Linux内核</category>
         <category>kTLS</category>
         <category>page-cache</category>
+        <category>漏洞分析</category>
         <category>CVE-2026-142621</category>
         <category>Grafana</category>
         <category>Go</category>
         <category>数据竞争</category>
+        <category>Gitea</category>
+        <category>Git</category>
         <category>TLS指纹</category>
         <category>JA4</category>
         <category>JA3</category>
@@ -59,13 +66,13 @@
         <category>CVE-2026-143204</category>
         <category>CVE-2026-143466</category>
         <category>Use-After-Rebirth</category>
+        <category>系统</category>
         <category>更新</category>
         <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
-        <category>系统</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/22/pendlock-approval-gate-env-keying/</guid>
             <title>只对一台机器解锁：拆 Pendlock 的审批闸门与环境密钥</title>

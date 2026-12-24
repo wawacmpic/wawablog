@@ -1,0 +1,176 @@
+<?xml version="1.0"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+    <id>https://blog.wxl.pw</id>
+    <title>娃娃团队 • Posts by &#34;git&#34; tag</title>
+    <link href="https://blog.wxl.pw" />
+    <updated>2026-12-24T22:02:15.000Z</updated>
+    <category term="重置" />
+    <category term="CVE-2026-159194" />
+    <category term="Forgejo" />
+    <category term="Actions" />
+    <category term="pull_request_target" />
+    <category term="漏洞复现" />
+    <category term="CVE-2026-145930" />
+    <category term="Linux内核" />
+    <category term="kTLS" />
+    <category term="page-cache" />
+    <category term="漏洞分析" />
+    <category term="CVE-2026-142621" />
+    <category term="Grafana" />
+    <category term="Go" />
+    <category term="数据竞争" />
+    <category term="Gitea" />
+    <category term="Git" />
+    <category term="TLS指纹" />
+    <category term="JA4" />
+    <category term="JA3" />
+    <category term="HTTP/2" />
+    <category term="指纹识别" />
+    <category term="n8n" />
+    <category term="Node.js" />
+    <category term="isolated-vm" />
+    <category term="OpenSSL" />
+    <category term="CVE-2026-142748" />
+    <category term="IIS" />
+    <category term="ASP.NET" />
+    <category term="RCE" />
+    <category term="nginx" />
+    <category term="TLS 1.3" />
+    <category term="CVE-2026-141128" />
+    <category term="事件驱动" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
+    <category term="OpenWrt" />
+    <category term="uhttpd" />
+    <category term="libubox" />
+    <category term="越界写" />
+    <category term="Pendlock" />
+    <category term="免杀对抗" />
+    <category term="环境密钥" />
+    <category term="恶意代码分析" />
+    <category term="Proxmox" />
+    <category term="spiceterm" />
+    <category term="CVE-2026-157312" />
+    <category term="CVE-2026-157311" />
+    <category term="CVE-2026-157310" />
+    <category term="整数溢出" />
+    <category term="ASan" />
+    <category term="Samba" />
+    <category term="CVE-2026-125632" />
+    <category term="堆越界读" />
+    <category term="DCE/RPC" />
+    <category term="CVE-2026-143204" />
+    <category term="CVE-2026-143466" />
+    <category term="Use-After-Rebirth" />
+    <category term="系统" />
+    <category term="更新" />
+    <category term="蓝屏" />
+    <category term="声音" />
+    <category term="网络" />
+    <category term="重装" />
+    <category term="线路" />
+    <entry>
+        <id>https://blog.wxl.pw/2026/12/24/gitea-28-5-0-pull-request-target-describe-base/</id>
+        <title>同源不止 Forgejo：Gitea 28.5.0 的 pull_request_target 也能被 describe base 骗过</title>
+        <link rel="alternate" href="https://blog.wxl.pw/2026/12/24/gitea-28-5-0-pull-request-target-describe-base/"/>
+        <content type="html">&lt;p&gt;12 月 24 日 Forgejo 发布 CVE-2026-159194 的修复后，公开分析基本都停在 Forgejo 本身：PR 创建时没有拦住非分支的 base ref， &lt;code&gt;pull_request_target&lt;/code&gt;  就会从攻击者指定的 commit 读 workflow，进而拿到仓库 secrets。但 Forgejo 和 Gitea 的 Actions / PR 代码同源，我们更关心另一个问题：同一套 base ref 解析逻辑，在 Gitea 上是不是也能走通？&lt;/p&gt;
+&lt;p&gt;答案是能。当前稳定版 Gitea 28.5.0 仍然保留这条链，官方截至 2026-12-25 还没有发对应 advisory；29.0.0-dev 则被 #40440 从 workflow 读取处截断，但 PR 创建校验依旧缺失。下面把代码和本机靶场数据拆开写。&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;一-先把-forgejo-的修复拆成四道闸&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#一-先把-forgejo-的修复拆成四道闸&#34;&gt;#&lt;/a&gt; 一、先把 Forgejo 的修复拆成四道闸&lt;/h2&gt;
+&lt;p&gt;Forgejo 15.0.15 / 17.0.5 的修复（commit 5069c3aa 等）做了四件事：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;code&gt;modules/git/repo_branch.go&lt;/code&gt;  的  &lt;code&gt;IsBranchExist&lt;/code&gt;  改成调用新的包级函数，底层用  &lt;code&gt;git show-ref --verify&lt;/code&gt;  精确检查  &lt;code&gt;refs/heads/&amp;lt;name&amp;gt;&lt;/code&gt; ，不再走  &lt;code&gt;git cat-file&lt;/code&gt;  的 revision 解析。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;routers/api/v1/repo/pull.go&lt;/code&gt;  在创建 PR 时检查  &lt;code&gt;BaseRef.IsBranch()&lt;/code&gt; ，Web 入口也补了同样的检查。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;services/pull/pull.go&lt;/code&gt;  的  &lt;code&gt;NewPullRequest&lt;/code&gt;  里加  &lt;code&gt;if !baseGitRepo.IsBranchExist(pr.BaseBranch) &amp;#123; return ErrBaseIsNotBranch &amp;#125;&lt;/code&gt; 。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;services/actions/notifier_helper.go&lt;/code&gt;  的  &lt;code&gt;detectWorkflows&lt;/code&gt;  在读取 base workflow 前再校验一次  &lt;code&gt;git.IsBranchExist(ctx, repoPath, BaseBranch)&lt;/code&gt; 。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;四道闸里最核心的是第 1 条：旧代码判断 “分支存不存在” 靠  &lt;code&gt;IsReferenceExist(BranchPrefix+name)&lt;/code&gt; ，底层是  &lt;code&gt;CatFileBatch.QueryInfo&lt;/code&gt; ，也就是  &lt;code&gt;git cat-file --batch&lt;/code&gt; 。Git 的 revision 解析器会把  &lt;code&gt;refs/heads/main-1-g&amp;lt;sha&amp;gt;&lt;/code&gt;  当成  &lt;code&gt;main&lt;/code&gt;  的 describe 形态，解析到  &lt;code&gt;&amp;lt;sha&amp;gt;&lt;/code&gt;  指向的 commit，而不是把它当成一个真的叫  &lt;code&gt;main-1-g&amp;lt;sha&amp;gt;&lt;/code&gt;  的分支。&lt;/p&gt;
+&lt;p&gt;本机用 git 2.47.3 复现了这个差异：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# 真实分支检查：直接拒绝&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;git show-ref --verify refs/heads/main-1-g&amp;lt;sha&amp;gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# fatal: &amp;#x27;refs/heads/main-1-g&amp;lt;sha&amp;gt;&amp;#x27; - not a valid ref&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# rc=128&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# cat-file 的 revision 解析：通过&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;printf&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;#x27;refs/heads/main-1-g&amp;lt;sha&amp;gt;\n&amp;#x27;&lt;/span&gt; | git cat-file --batch-check&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# &amp;lt;sha&amp;gt; commit 122&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# rc=0&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;也就是说，旧代码只要看到  &lt;code&gt;cat-file&lt;/code&gt;  能解析，就认为 “这是一个分支”。&lt;/p&gt;
+&lt;h2 id=&#34;二-gitea-2850-的同源链&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#二-gitea-2850-的同源链&#34;&gt;#&lt;/a&gt; 二、Gitea 28.5.0 的同源链&lt;/h2&gt;
+&lt;p&gt;把 Forgejo 的补丁和 Gitea 28.5.0 对照，四道闸里 Gitea 一道都没有：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;routers/common/compare.go:113&lt;/code&gt;  的  &lt;code&gt;ResolveRefWithSuffix&lt;/code&gt;  调  &lt;code&gt;UnstableGuessRefByShortName&lt;/code&gt; （ &lt;code&gt;modules/git/repo_ref.go:75&lt;/code&gt; ），后者先调  &lt;code&gt;repo.IsBranchExist(ctx, shortName)&lt;/code&gt; 。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;modules/git/repo_branch_nogogit.go:41-62&lt;/code&gt; ： &lt;code&gt;IsBranchExist&lt;/code&gt;  →  &lt;code&gt;IsReferenceExist(ctx, BranchPrefix+name)&lt;/code&gt;  →  &lt;code&gt;CatFileBatch.QueryInfo(name)&lt;/code&gt; 。官方发行二进制默认是 nogogit 构建，走的就是这条。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;routers/api/v1/repo/pull.go:425&lt;/code&gt; ： &lt;code&gt;if !compareResult.BaseRef.IsBranch() || !compareResult.HeadRef.IsBranch()&lt;/code&gt; 。 &lt;code&gt;IsBranch()&lt;/code&gt;  只看  &lt;code&gt;RefName&lt;/code&gt;  是否以  &lt;code&gt;refs/heads/&lt;/code&gt;  开头，而  &lt;code&gt;UnstableGuessRefByShortName&lt;/code&gt;  已经把 describe 串包装成了  &lt;code&gt;refs/heads/main-1-g&amp;lt;sha&amp;gt;&lt;/code&gt; ，所以这里放行。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;services/pull/pull.go:58&lt;/code&gt;  的  &lt;code&gt;NewPullRequest&lt;/code&gt;  没有  &lt;code&gt;IsBranchExist&lt;/code&gt;  校验； &lt;code&gt;services/pull/merge_tree.go:103&lt;/code&gt;  随后直接  &lt;code&gt;GetRefCommitID(ctx, git.BranchPrefix+pr.BaseBranch)&lt;/code&gt; ，又把这个 describe 串解析了一遍。&lt;/li&gt;
+&lt;li&gt;真正触发 workflow 的是  &lt;code&gt;services/actions/notifier_helper.go:228-233&lt;/code&gt; ：&lt;/li&gt;
+&lt;/ul&gt;
+&lt;figure class=&#34;highlight go&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; input.PullRequest != &lt;span class=&#34;literal&#34;&gt;nil&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;comment&#34;&gt;// detect pull_request_target workflows&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    baseRef := git.BranchPrefix + input.PullRequest.BaseBranch&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    baseCommit, err := gitRepo.GetCommit(ctx, baseRef)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; err != &lt;span class=&#34;literal&#34;&gt;nil&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; fmt.Errorf(&lt;span class=&#34;string&#34;&gt;&amp;quot;gitRepo.GetCommit: %w&amp;quot;&lt;/span&gt;, err)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    baseWorkflows, _, baseFiltered, _, err := actions_module.DetectWorkflows(ctx, gitRepo, baseCommit, input.Event, input.Payload, &lt;span class=&#34;literal&#34;&gt;false&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    ...&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;这里的  &lt;code&gt;baseCommit&lt;/code&gt;  就是攻击者 PR 里某个 commit； &lt;code&gt;DetectWorkflows&lt;/code&gt;  会从这个 commit 的  &lt;code&gt;.gitea/workflows/&lt;/code&gt;  里读  &lt;code&gt;pull_request_target&lt;/code&gt;  workflow。权限侧同样没有兜底： &lt;code&gt;models/secret/secret.go:166-171&lt;/code&gt;  对 fork PR 的 secret 剥离逻辑显式排除了  &lt;code&gt;pull_request_target&lt;/code&gt; ； &lt;code&gt;services/actions/notifier_helper.go:532&lt;/code&gt;  的  &lt;code&gt;ifNeedApprovalWith&lt;/code&gt;  也直接对 target 事件返回  &lt;code&gt;false&lt;/code&gt; 。fork 作者本来应该被 “首次贡献者审批” 卡住，但这条链上  &lt;code&gt;need_approval=0&lt;/code&gt; 。&lt;/p&gt;
+&lt;h2 id=&#34;三-本机靶场2850-接-runner-实跑29-dev-没有&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#三-本机靶场2850-接-runner-实跑29-dev-没有&#34;&gt;#&lt;/a&gt; 三、本机靶场：28.5.0 接 runner 实跑，29-dev 没有&lt;/h2&gt;
+&lt;p&gt;我们在本机用官方二进制起了两个 Gitea 实例：28.5.0（2026-12-17 发布，端口 18300）和 29.0.0-dev（ &lt;code&gt;7a749e8521&lt;/code&gt; ，端口 18301），都用 SQLite。第一轮先确认 “能不能建出 describe base 的 PR、会不会生成 target run”，第二轮在 28.5.0 上接 runner 把 secret 真正带出来。&lt;/p&gt;
+&lt;p&gt;第一轮的步骤不复杂：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;建 owner（admin）和 attacker 两个用户；owner 建仓库  &lt;code&gt;victim&lt;/code&gt; ，默认分支  &lt;code&gt;main&lt;/code&gt; ，开启 Actions。&lt;/li&gt;
+&lt;li&gt;attacker fork 仓库，在 fork 里建分支  &lt;code&gt;pr1&lt;/code&gt; ，提交  &lt;code&gt;.gitea/workflows/leak.yml&lt;/code&gt; （ &lt;code&gt;on: pull_request_target&lt;/code&gt; ，step 里打印  &lt;code&gt;secrets.FLAG&lt;/code&gt; ），push。&lt;/li&gt;
+&lt;li&gt;attacker 用  &lt;code&gt;pr1&lt;/code&gt;  向  &lt;code&gt;main&lt;/code&gt;  建普通 PR #1，让 base 仓库生成  &lt;code&gt;refs/pull/1/head&lt;/code&gt; 。28.5.0 上这个 ref 指向  &lt;code&gt;1b7bbf31df9948288b741991cac7acd656da6063&lt;/code&gt; 。&lt;/li&gt;
+&lt;li&gt;fork 再建  &lt;code&gt;pr2&lt;/code&gt;  分支（多一个  &lt;code&gt;x.txt&lt;/code&gt;  提交），然后向  &lt;code&gt;main-1-g1b7bbf31df9948288b741991cac7acd656da6063&lt;/code&gt;  建 PR #2。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;28.5.0 的结果：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;HTTP 201&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;pull_request.base_branch = main-1-g1b7bbf31df9948288b741991cac7acd656da6063&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;pull_request.merge_base   = 1b7bbf31df9948288b741991cac7acd656da6063&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;action_run&lt;/code&gt;  表里出现了一行（当时还没接 runner，状态 waiting）：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;trigger_event       = pull_request_target&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;workflow_id         = leak.yml&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;workflow_commit_sha = 1b7bbf31df9948288b741991cac7acd656da6063&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;is_fork_pull_request= 1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;need_approval       = 0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;status              = 5 (waiting)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;workflow_commit_sha&lt;/code&gt;  指向的是 PR #1 的 head commit，不是  &lt;code&gt;main&lt;/code&gt;  的 commit； &lt;code&gt;need_approval=0&lt;/code&gt;  说明 fork 审批被绕过。&lt;/p&gt;
+&lt;p&gt;第二轮把 runner 接上。我们注册了  &lt;code&gt;act_runner 0.2.3&lt;/code&gt; ，然后在 owner 仓库里配置了一个测试 secret  &lt;code&gt;FLAG&lt;/code&gt; ，值用  &lt;code&gt;FLAG_secret_3hao_gitea_20261225&lt;/code&gt; 。attacker 在 fork 里新建  &lt;code&gt;leak2&lt;/code&gt;  分支，把 workflow 改成输出 secret 的 base64：&lt;/p&gt;
+&lt;figure class=&#34;highlight yaml&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attr&#34;&gt;name:&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;leak&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attr&#34;&gt;on:&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;pull_request_target&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attr&#34;&gt;jobs:&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;pwn:&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;attr&#34;&gt;runs-on:&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;ubuntu-latest&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;attr&#34;&gt;steps:&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;      &lt;span class=&#34;bullet&#34;&gt;-&lt;/span&gt; &lt;span class=&#34;attr&#34;&gt;run:&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;|&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;          &lt;span class=&#34;string&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;B64=$(printf &amp;#x27;%s&amp;#x27; &amp;#x27;$&lt;span class=&#34;template-variable&#34;&gt;&amp;#123;&amp;#123; secrets.FLAG &amp;#125;&amp;#125;&lt;/span&gt;&amp;#x27; | base64 -w0)&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;leak2&lt;/code&gt;  的 commit 是  &lt;code&gt;8cdbeaa12ba144085a0d63429b268311b7ba9f46&lt;/code&gt; 。attacker 先用  &lt;code&gt;leak2&lt;/code&gt;  向  &lt;code&gt;main&lt;/code&gt;  建普通 PR #3，让 base 仓库生成  &lt;code&gt;refs/pull/3/head&lt;/code&gt; ；再建  &lt;code&gt;pr4&lt;/code&gt;  分支，向  &lt;code&gt;main-1-g8cdbeaa12ba144085a0d63429b268311b7ba9f46&lt;/code&gt;  建 PR #4。PR #4 返回 201，数据库里的 base 和 merge_base 都落在  &lt;code&gt;8cdbeaa...&lt;/code&gt;  上， &lt;code&gt;action_run&lt;/code&gt;  表里出现第 2 行：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;trigger_event        = pull_request_target&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;workflow_id          = leak.yml&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;workflow_commit_sha  = 8cdbeaa12ba144085a0d63429b268311b7ba9f46&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ref                  = refs/pull/4/head&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;is_fork_pull_request = 1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;need_approval        = 0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;status               = 1 (success)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;runner 日志里，明文  &lt;code&gt;secrets.FLAG&lt;/code&gt;  被自动打码成  &lt;code&gt;***&lt;/code&gt; ，但 base64 后的字符串没有被拦：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;B64=RkxBR19zZWNyZXRfM2hhb19naXRlYV8yMDI2MTIyNQ==&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;# 解码 = FLAG_secret_3hao_gitea_20261225&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;div class=&#34;note warning&#34;&gt;
+&lt;p&gt;这里的  &lt;code&gt;FLAG&lt;/code&gt;  是靶场自己配置的测试 secret，不是任何真实凭据。输出 base64 只是为了绕开 runner 日志对明文 secret 的自动打码，方便证明拿到的是完整值。&lt;/p&gt;
+&lt;/div&gt;
+&lt;p&gt;同样的 describe base 请求在 29.0.0-dev 上（第一轮的 PR #2）仍然返回 201， &lt;code&gt;base_branch&lt;/code&gt;  也仍然原样存成 describe 串，但  &lt;code&gt;action_run&lt;/code&gt;  表是 0 行。原因是 #40440（ &lt;code&gt;e1d2e94a&lt;/code&gt; ，2026-11-21）把  &lt;code&gt;pull_request_target&lt;/code&gt;  改成从 default branch 读 workflow， &lt;code&gt;services/actions/notifier_helper.go:265-273&lt;/code&gt;  里多了一段  &lt;code&gt;defaultCommit&lt;/code&gt;  判断。注意：29-dev 的 PR 创建校验仍然没有 Forgejo 那种  &lt;code&gt;ErrBaseIsNotBranch&lt;/code&gt; ，它只是把 secrets 链在 workflow 读取处截断了。&lt;/p&gt;
+&lt;h3 id=&#34;为什么-29-dev-的缓解不算完整修复&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#为什么-29-dev-的缓解不算完整修复&#34;&gt;#&lt;/a&gt; 为什么 29-dev 的缓解不算完整修复&lt;/h3&gt;
+&lt;p&gt;#40440 只是把  &lt;code&gt;pull_request_target&lt;/code&gt;  的 workflow 来源固定到 default branch，确实切断了 “从攻击者 commit 读 workflow” 这条最危险的路径；但它没有回答 “PR 的 base 为什么可以不是分支”。在我们的 29-dev 实例里，PR #2 仍然能建出来，数据库里仍然存着  &lt;code&gt;main-1-g...&lt;/code&gt;  的 base，说明入口校验还是缺的。对只跑  &lt;code&gt;pull_request&lt;/code&gt; （非 target）的仓库，或者未来某个新的触发器又从 base 取 commit，这个口子仍可能被重新利用。更稳妥的做法还是把 Forgejo 补丁里的  &lt;code&gt;ErrBaseIsNotBranch&lt;/code&gt;  和  &lt;code&gt;show-ref --verify&lt;/code&gt;  一起 backport 过来，而不是只靠 default branch 这一层。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798149539053-d2a24-gitea_28_code_path.png?v=1&#34; alt=&#34;Gitea 28.5.0 入口与执行链&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;四-版本矩阵与-gogs&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#四-版本矩阵与-gogs&#34;&gt;#&lt;/a&gt; 四、版本矩阵与 Gogs&lt;/h2&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798149633194-4mn7k-gitea_version_matrix.png?v=1&#34; alt=&#34;Gitea / Gitea dev / Gogs 版本矩阵&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;Gogs 这边没有 Actions 模块，也不存在  &lt;code&gt;pull_request_target&lt;/code&gt; ；它的  &lt;code&gt;HasBranch&lt;/code&gt; / &lt;code&gt;RepoHasBranch&lt;/code&gt;  走  &lt;code&gt;git show-ref --verify --end-of-options refs/heads/&amp;lt;name&amp;gt;&lt;/code&gt; ，精确匹配 ref，不解析 revision 表达式；建 PR 前  &lt;code&gt;comparePull&lt;/code&gt;  先  &lt;code&gt;if !baseGitRepo.HasBranch(ctx, base) return 404&lt;/code&gt; 。所以 Gogs 0.14.4 和 main 都不在这条链上。&lt;/p&gt;
+&lt;h2 id=&#34;五-公网暴露面79-台可达-forgejo-里-671-仍在受影响版本&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#五-公网暴露面79-台可达-forgejo-里-671-仍在受影响版本&#34;&gt;#&lt;/a&gt; 五、公网暴露面：79 台可达 Forgejo 里 67.1% 仍在受影响版本&lt;/h2&gt;
+&lt;p&gt;写稿时我们顺手做了一轮只读测绘：把公开的实例列表和搜索引擎里的 “Powered by Forgejo” / “Gitea: Git with a cup of coffee” 命中并起来，去重得到 149 个域名；每个域名只打三个只读 GET—— &lt;code&gt;/api/v1/version&lt;/code&gt; 、 &lt;code&gt;/user/sign_up&lt;/code&gt; 、 &lt;code&gt;/api/v1/repos/search?limit=30&lt;/code&gt; ——84 台有响应（Forgejo 79，Gitea 5）。没登录、没提交任何表单、没碰业务数据。&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;版本分布（79 台 Forgejo）&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;受影响（15.0.x &amp;lt; 15.0.15、16.x、17.0.0–17.0.4）：53 台，67.1%&lt;/li&gt;
+&lt;li&gt;已修（17.0.5 ×20、15.0.15 ×1）：21 台，26.6%&lt;/li&gt;
+&lt;li&gt;11.x 老版 2 台；dev 版 3 台&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;单看版本号，17.0.5 有 20 台、17.0.4 还有 16 台 —— 补丁发了两天，停在 17.0.4 的比升上 17.0.5 的少不了几台。&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;配置特征&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Actions 在用：79 台里 58 台（73.4%）；53 台受影响实例里 39 台（73.6%）&lt;/li&gt;
+&lt;li&gt;开放注册：79 台里 9 台（11.4%）的  &lt;code&gt;/user/sign_up&lt;/code&gt;  直接给邮箱注册表单；50 台明确关闭；20 台被 Anubis / Cloudflare 挡住看不出&lt;/li&gt;
+&lt;li&gt;三样凑齐（受影响 + Actions 在用 + 开放注册）：5 台 —— 版本分别是 17.0.3、15.0.14、15.0.11、17.0.2、15.0.14&lt;/li&gt;
+&lt;li&gt;另有 8 台是「受影响 + Actions 在用 + 注册状态被 Anubis/CF 挡住」；26 台是「受影响 + Actions 在用 + 注册关闭」&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;Gitea 那 5 台&lt;/strong&gt;：28.3.0 一台（按本文前面的同源分析在射程内）、29.0.0-dev 一台（已缓解）、1.27.3 两台、1.15.9 一台。&lt;/p&gt;
+&lt;p&gt;口径说明： &lt;code&gt;has_actions&lt;/code&gt;  取的是  &lt;code&gt;/api/v1/repos/search&lt;/code&gt;  最近 30 个公开仓库的仓库字段，是抽样，不是实例级开关；「开放注册」只看  &lt;code&gt;/user/sign_up&lt;/code&gt;  给不给带  &lt;code&gt;name=&amp;quot;email&amp;quot;&lt;/code&gt;  的注册表单，没区分「注册需管理员批准」。全程只读三个 GET，没登录、没提交任何表单、没碰业务数据。&lt;/p&gt;
+&lt;p&gt;三样凑齐的 5 台未列名单，避免指路。&lt;/p&gt;
+&lt;h2 id=&#34;六-修复面与检测&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#六-修复面与检测&#34;&gt;#&lt;/a&gt; 六、修复面与检测&lt;/h2&gt;
+&lt;p&gt;截至 2026-12-25，Gitea 官方没有发布对应 advisory；公开的 NVD/GHSA/Corgea/ostorlab/rescana 分析也都只写了 Forgejo。我们把代码和本机实测整理在这里：28.5.0 接上  &lt;code&gt;act_runner&lt;/code&gt;  后， &lt;code&gt;pull_request_target&lt;/code&gt;  以  &lt;code&gt;need_approval=0&lt;/code&gt;  实跑，secret 被编成 base64 从 runner 日志带出。建议 Gitea 28.5.0 用户先按临时缓解处理：关闭 Actions，或至少禁止 fork PR 触发  &lt;code&gt;pull_request_target&lt;/code&gt; ；等 Gitea 把 #40440 和 PR 创建校验一起 backport 到稳定版再恢复。&lt;/p&gt;
+&lt;p&gt;如果要在自己的实例里排查，可以先从 PR 的 base 名称入手：&lt;/p&gt;
+&lt;figure class=&#34;highlight sql&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;-- Gitea 28.5.0 SQLite&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;id&lt;/span&gt;, base_branch, head_branch&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;FROM&lt;/span&gt; pull_request&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;WHERE&lt;/span&gt; base_branch GLOB &lt;span class=&#34;string&#34;&gt;&amp;#x27;*-g[0-9a-f]*&amp;#x27;&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;再关联  &lt;code&gt;action_run&lt;/code&gt; ，看  &lt;code&gt;trigger_event=&#39;pull_request_target&#39;&lt;/code&gt;  且  &lt;code&gt;workflow_commit_sha&lt;/code&gt;  不等于 base 仓库默认分支 head 的记录：&lt;/p&gt;
+&lt;figure class=&#34;highlight sql&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;id&lt;/span&gt;, trigger_event, workflow_id, workflow_commit_sha,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;       is_fork_pull_request, need_approval&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;FROM&lt;/span&gt; action_run&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;WHERE&lt;/span&gt; trigger_event = &lt;span class=&#34;string&#34;&gt;&amp;#x27;pull_request_target&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;AND&lt;/span&gt; workflow_commit_sha &lt;span class=&#34;keyword&#34;&gt;NOT&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;IN&lt;/span&gt; (&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt; commit_id &lt;span class=&#34;keyword&#34;&gt;FROM&lt;/span&gt; branch&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;WHERE&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;name&lt;/span&gt; = &lt;span class=&#34;string&#34;&gt;&amp;#x27;main&amp;#x27;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;AND&lt;/span&gt; repo_id = action_run.repo_id&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  );&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;对写检测规则的人来说，这里还有一个容易漏掉的点：不要只匹配标准的  &lt;code&gt;git describe&lt;/code&gt;  输出格式。describe 串里的 tag 段可以是任意字符串，真正起作用的是末尾的  &lt;code&gt;-g&amp;lt;hex&amp;gt;&lt;/code&gt; ；只按  &lt;code&gt;v1.0-1-g...&lt;/code&gt;  这种模板去匹配，会漏掉  &lt;code&gt;main-1-g...&lt;/code&gt; 、 &lt;code&gt;foo-1-g...&lt;/code&gt;  这类同样能被 git 解析的变体。更稳的检测是直接看 PR 的 base 是否等于仓库里真实存在的分支名，而不是做字符串正则。&lt;/p&gt;
+&lt;p&gt;最后放一张本机靶场的证据图：&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798151154263-rmjyq-gitea_lab_evidence.png?v=1&#34; alt=&#34;Gitea 28.5.0 本机靶场证据&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;七-结论&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#七-结论&#34;&gt;#&lt;/a&gt; 七、结论&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Gitea 28.5.0（当前 stable）和 Forgejo 15.0.14 共享同一条 base ref →  &lt;code&gt;GetCommit&lt;/code&gt;  →  &lt;code&gt;DetectWorkflows&lt;/code&gt;  链， &lt;code&gt;IsBranchExist&lt;/code&gt;  的  &lt;code&gt;cat-file&lt;/code&gt;  判断会被 describe 形态的 revision 表达式骗过。&lt;/li&gt;
+&lt;li&gt;本机 28.5.0 实测：describe base 的 PR #4 返回 201， &lt;code&gt;merge_base&lt;/code&gt;  指向 PR #3 的 head commit； &lt;code&gt;action_run&lt;/code&gt;  #2 以  &lt;code&gt;need_approval=0&lt;/code&gt;  实跑成功，runner 日志里的 base64 解码得到靶场  &lt;code&gt;FLAG&lt;/code&gt; 。29.0.0-dev 由 #40440 改成 default branch 读取后  &lt;code&gt;action_run=0&lt;/code&gt; ，但 PR 创建校验仍缺。&lt;/li&gt;
+&lt;li&gt;Gogs 无 Actions、分支校验用  &lt;code&gt;show-ref --verify&lt;/code&gt; ，不受影响。&lt;/li&gt;
+&lt;li&gt;Gitea 官方尚未发 advisory；建议先关闭 Actions 或限制 fork PR 的 target 事件，等稳定版修复。&lt;/li&gt;
+&lt;/ul&gt;
+</content>
+        <category term="CVE-2026-159194" />
+        <category term="Forgejo" />
+        <category term="漏洞分析" />
+        <category term="Gitea" />
+        <category term="Git" />
+        <updated>2026-12-24T22:02:15.000Z</updated>
+    </entry>
+</feed>
