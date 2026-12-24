@@ -56,13 +56,13 @@
     <category term="CVE-2026-143204" />
     <category term="CVE-2026-143466" />
     <category term="Use-After-Rebirth" />
-    <category term="网络" />
-    <category term="声音" />
-    <category term="重装" />
-    <category term="线路" />
+    <category term="系统" />
     <category term="更新" />
     <category term="蓝屏" />
-    <category term="系统" />
+    <category term="声音" />
+    <category term="网络" />
+    <category term="重装" />
+    <category term="线路" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/23/n8n-buffer-slab-65600-agentoptions-openssl-dso-25019/</id>
         <title>n8n 12-23 两条 High 补丁逆推：1 字节的 Buffer 视图读走 65,600 字节池，agentOptions 还能让 OpenSSL 加载 .so</title>

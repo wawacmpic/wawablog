@@ -59,13 +59,13 @@
         <category>CVE-2026-143204</category>
         <category>CVE-2026-143466</category>
         <category>Use-After-Rebirth</category>
-        <category>网络</category>
-        <category>声音</category>
-        <category>重装</category>
-        <category>线路</category>
+        <category>系统</category>
         <category>更新</category>
         <category>蓝屏</category>
-        <category>系统</category>
+        <category>声音</category>
+        <category>网络</category>
+        <category>重装</category>
+        <category>线路</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/23/grafana-cve-2026-142621-groupby-recursive-cte-race/</guid>
             <title>CVE-2026-142621 补丁逆推：一条递归 CTE 让 Grafana 的 GROUP BY 在两条 goroutine 上跑出 57% 错值</title>
