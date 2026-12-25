@@ -1030,149 +1030,6 @@
       </tags>
   </entry>
   <entry>
-    <title>CVE-2026-142621 补丁逆推：一条递归 CTE 让 Grafana 的 GROUP BY 在两条 goroutine 上跑出 57% 错值</title>
-    <url>/2026/12/23/grafana-cve-2026-142621-groupby-recursive-cte-race/</url>
-    <content><![CDATA[<p>2026 年 12 月 22 日，Grafana 发布 13.4.1，一次修掉 7 条 CVE，其中 CVE-2026-142621 落在 SQL Expressions：Viewer（或在开启匿名访问时的匿名 Viewer）可以提交一条带递归 CTE 的分组查询，触发 Go 的数据竞争。官方通告给出的最坏情况是崩溃，甚至「could be used to execute arbitrary code」（CVSS 4.0 9.2，OpenAI 报告）。公开讨论大多停在了补丁注释的定性描述上：go-mysql-server 的 GROUP BY 迭代器「读子行和更新聚合在两个 goroutine 上」。</p>
-<p>我们有三个问题想自己回答：这条查询的结果到底会错成什么样？-race 能不能把两条 goroutine 钉在同一行？13.4.1 把并发迭代器换成单 goroutine 之后，慢了多少、有没有新坑？</p>
-<a id="more"></a>
-<h2 id="一-结论速览"><a class="anchor" href="#一-结论速览">#</a> 一、结论速览</h2>
-<ul>
-<li>同一条「递归 CTE + GROUP BY」查询，正确值是 8.5：13.4.0 顺序打 100 次只有 43 次拿到 8.5，其余 57 次是 8.125、7.125、7.625、8、7.25、6.75 等每次都不一样的错值；13.4.1 跑 100 次 100/100 正确。</li>
-<li>16 并发 × 200 次 heavy 请求：13.4.0 全部 HTTP 200，无 500、无 panic，进程存活、RSS 328MB，累计约 700 次请求零崩溃；但 7 个分组全部正确的只有 32/200。它是<strong>确定性的错值</strong>，不是崩溃型 DoS。</li>
-<li>根因：groupByGroupingIter.compute () 用 errgroup 起了两条 goroutine；这条查询的 WHERE 里和 AVG 参数里各带一个 FROM r 子查询，两边各自推进同一个 recursiveCteIter，把 r.working.Buf（rel_iters.go:647）交替覆盖。</li>
-<li><code>go test -race</code>  一发就抓到 8 条 DATA RACE，写方、读方和行号都在（两条 goroutine 同写 rel_iters.go:647）；同一次运行结果也当场错了（a=10.375）。</li>
-<li>还有第二条竞态源：BaseSession.Warn（base_session.go:403）在没有锁的情况下 append 同一个 warnings 切片。</li>
-<li>13.4.1 的修法不是加锁，而是 Grafana 侧写了个 sequentialGroupByBuilder，把 go-mysql-server 的并发 GroupBy 迭代器整个换成单 goroutine 循环；go-mysql-server fork 本身（v0.20.2-grafana-4）没动。</li>
-<li>修复代价（预热后）：heavy 0.17s → 0.30s（1.7×）、xheavy 0.43s → 0.53s（1.2×）、xxheavy 0.47s → 0.99s（2.1×）；另有一处小回归：trace 里 plan.GroupBy span 从 1 个变成 0 个。</li>
-</ul>
-<div class="note warning">
-<p>不要把它写成 DoS / RCE 复现。公告原文是最坏情况定性（could crash … could be used to execute arbitrary code）；我们自己的～700 次请求（含 16 并发）没有观测到崩溃、500 或 panic，真机上能稳定复现的是数据竞争导致的静默错值。另外，这条 race 只在 GOMAXPROCS ≥ 2 时出现 ——GOMAXPROCS=1 时 4200/4200 全对。</p>
-</div>
-<h2 id="二-补丁拆解1341-改了什么"><a class="anchor" href="#二-补丁拆解1341-改了什么">#</a> 二、补丁拆解：13.4.1 改了什么</h2>
-<p>13.4.1 针对这条 CVE 的变更只有 3 个文件： <code>pkg/expr/sql/db.go</code>  多出 7 行，新增  <code>pkg/expr/sql/groupby_exec.go</code> （217 行）和  <code>groupby_exec_test.go</code> 。go-mysql-server 的 fork 版本没有动 ——13.4.0 与 13.4.1 都依赖  <code>grafana/go-mysql-server v0.20.2-grafana-4</code> 。</p>
-<p>db.go 里先加了一个只给测试用的开关，再在 analyzer 建好之后挂上自己的 PriorityBuilder：</p>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="keyword">type</span> DB <span class="keyword">struct</span> &#123;</span><br><span class="line">	...</span><br><span class="line">	<span class="comment">// stockGroupBy leaves the engine&#x27;s concurrent grouped aggregation in place.</span></span><br><span class="line">	<span class="comment">// It exists so tests can compare results against it; it is not safe to set otherwise.</span></span><br><span class="line">	stockGroupBy <span class="keyword">bool</span></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line">a := analyzer.NewDefault(pro)</span><br><span class="line"><span class="keyword">if</span> !db.stockGroupBy &#123;</span><br><span class="line">	a.ExecBuilder.PriorityBuilder = &amp;sequentialGroupByBuilder&#123;base: a.ExecBuilder&#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>PriorityBuilder 是 BaseBuilder 在每个节点上先问一次的钩子（node_builder.gen.go）。sequentialGroupByBuilder.Build 只接一种节点： <code>*plan.GroupBy</code>  且  <code>len(GroupByExprs) &gt; 0</code> 。</p>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="params">(b *sequentialGroupByBuilder)</span> <span class="title">Build</span><span class="params">(ctx *mysql.Context, n mysql.Node, row mysql.Row)</span> <span class="params">(mysql.RowIter, error)</span></span> &#123;</span><br><span class="line">	gb, ok := n.(*plan.GroupBy)</span><br><span class="line">	<span class="keyword">if</span> !ok || <span class="built_in">len</span>(gb.GroupByExprs) == <span class="number">0</span> &#123;</span><br><span class="line">		<span class="keyword">return</span> <span class="literal">nil</span>, <span class="literal">nil</span></span><br><span class="line">	&#125;</span><br><span class="line">	child, err := b.base.Build(ctx, gb.Child, row)</span><br><span class="line">	<span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">		<span class="keyword">return</span> <span class="literal">nil</span>, err</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">return</span> &amp;sequentialGroupByIter&#123;</span><br><span class="line">		selectedExprs: gb.SelectDeps,</span><br><span class="line">		groupByExprs:  gb.GroupByExprs,</span><br><span class="line">		child:         child,</span><br><span class="line">	&#125;, <span class="literal">nil</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>三个细节：</p>
-<ol>
-<li>返回  <code>nil, nil</code>  就回退给默认 builder，所以没有分组表达式的 GROUP BY 不受影响（那条路径本来就是单线程的 groupByIter）。</li>
-<li>子节点走  <code>b.base.Build</code> ，会再次进入 buildNodeExec → PriorityBuilder，嵌套的 GroupBy 以及子查询里的 GroupBy 都会被接管。</li>
-<li>新迭代器 compute () 只有一个 for 循环： <code>i.child.Next(ctx)</code>  →  <code>groupingKey()</code>  → 每个 buffer  <code>Update(ctx, row)</code> ；之后 Next () 按首次出现顺序（keys 切片）逐个  <code>Eval</code>  buffer 吐行。</li>
-</ol>
-<p>补丁源码的注释，基本就是漏洞的根因说明：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">The stock one reads child rows and updates aggregates on separate goroutines,</span><br><span class="line">so two parts of one plan run concurrently. The engine does not guard all the</span><br><span class="line">state both parts can reach: a recursive CTE keeps its working rows on a plan</span><br><span class="line">node, and the session appends warnings without a lock.</span><br></pre></td></tr></table></figure>
-<p>为了不改分组语义，新代码自己实现了 groupingKey /writeKeyValue：字符串按 collation 的 weight string 编码，浮点用 strconv.FormatFloat，-0 归成 0，nil 写成  <code>&quot;&lt;nil&gt;&quot;</code> ，非聚合表达式用 aggregation.NewFirst 包成缓冲。这也留下了一个可以检验的点 —— 重写的分组键有没有把某些边界归错组？我们用 13.4.1 里的  <code>DB&#123;stockGroupBy: true&#125;</code> （保留旧并发迭代器）对照默认串行版，跑了 25 条边缘 SQL 和 5000 组高基数：collation、ß/ss、NUL 字符串、NULL 与  <code>&quot;&lt;nil&gt;&quot;</code> 、-0.0 与 0.0、DECIMAL、时间、BOOL、GROUP BY 表达式、HAVING、COUNT DISTINCT、GROUP_CONCAT，结果逐字段一致。</p>
-<p>唯一找到的回归：sequential 的 Build 没有走 buildGroupBy 里的  <code>ctx.Span(&quot;plan.GroupBy&quot;)</code> ，13.4.1 的 trace 里 plan.GroupBy span 从 1 个变 0 个。不影响结果，但依赖这条 span 做按算子剖析的工具会看到一块空白。</p>
-<h2 id="三-两条-goroutine-撞在哪一行"><a class="anchor" href="#三-两条-goroutine-撞在哪一行">#</a> 三、两条 goroutine 撞在哪一行</h2>
-<p>最小复现就是 13.4.1 自带回归测试里那条 SQL：</p>
-<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="keyword">WITH</span> <span class="keyword">RECURSIVE</span></span><br><span class="line">  r(n, g) <span class="keyword">AS</span> (<span class="keyword">SELECT</span> <span class="number">0</span>, <span class="number">0</span> <span class="keyword">UNION</span> <span class="keyword">ALL</span> <span class="keyword">SELECT</span> n + <span class="number">1</span>, g <span class="keyword">FROM</span> r <span class="keyword">WHERE</span> n &lt; <span class="number">12</span>),</span><br><span class="line">  t(n, g) <span class="keyword">AS</span> (<span class="keyword">SELECT</span> <span class="number">1</span>, <span class="number">1</span> <span class="keyword">UNION</span> <span class="keyword">ALL</span> <span class="keyword">SELECT</span> n + <span class="number">1</span>, g <span class="keyword">FROM</span> t <span class="keyword">WHERE</span> n &lt; <span class="number">8</span>)</span><br><span class="line"><span class="keyword">SELECT</span> <span class="keyword">AVG</span>((<span class="keyword">SELECT</span> <span class="keyword">COUNT</span>(*) <span class="keyword">FROM</span> r ci <span class="keyword">WHERE</span> i.n &lt;= ci.n)) <span class="keyword">AS</span> a, <span class="keyword">COUNT</span>(*) <span class="keyword">AS</span> c</span><br><span class="line"><span class="keyword">FROM</span> t i <span class="keyword">WHERE</span> (<span class="keyword">SELECT</span> <span class="keyword">COUNT</span>(*) <span class="keyword">FROM</span> r cj <span class="keyword">WHERE</span> i.n &lt;= cj.n) &gt; <span class="number">-1</span></span><br><span class="line"><span class="keyword">GROUP</span> <span class="keyword">BY</span> i.g</span><br></pre></td></tr></table></figure>
-<p>正确值是 a = 8.5、c = 8。</p>
-<p>看上去它只是「带分组和两个标量子查询的一条 SELECT」。但 go-mysql-server 的 groupByGroupingIter.compute () 是这样写的（sql/rowexec/agg.go:170）：</p>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line">eg, subCtx := ctx.NewErrgroup()</span><br><span class="line"><span class="keyword">var</span> rowChan = <span class="built_in">make</span>(<span class="keyword">chan</span> sql.Row, <span class="number">512</span>)</span><br><span class="line">errguard.Go(eg, <span class="function"><span class="keyword">func</span><span class="params">()</span> <span class="title">error</span></span> &#123; <span class="comment">// 生产者：拉子行</span></span><br><span class="line">	...</span><br><span class="line">	row, err := i.child.Next(subCtx)</span><br><span class="line">	...</span><br><span class="line">	rowChan &lt;- row</span><br><span class="line">&#125;)</span><br><span class="line">errguard.Go(eg, <span class="function"><span class="keyword">func</span><span class="params">()</span> <span class="title">error</span></span> &#123; <span class="comment">// 消费者：更新聚合</span></span><br><span class="line">	...</span><br><span class="line">	key, err := i.groupingKey(subCtx, row)</span><br><span class="line">	...</span><br><span class="line">	err = updateBuffers(subCtx, buf, row)</span><br><span class="line">&#125;)</span><br><span class="line">err := eg.Wait()</span><br></pre></td></tr></table></figure>
-<p>生产者的 child 是 FilterIter：过滤时要算 WHERE 里的  <code>(SELECT COUNT(*) FROM r cj …)</code> 。消费者在 updateBuffers 里要算 AVG 的参数  <code>(SELECT COUNT(*) FROM r ci …)</code> 。两条子查询都 FROM r，而 r 这个递归 CTE 的工作表是挂在 plan 节点上的：CTE 引用的浅拷贝只复制节点外壳， <code>RecursiveCte.WithChildren</code>  里  <code>ret := *r</code> ， <code>Working</code>  指针原样共享。</p>
-<p>于是两边各自推进同一个 recursiveCteIter，在 resetIter 撞车：</p>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="params">(r *recursiveCteIter)</span> <span class="title">resetIter</span><span class="params">(ctx *sql.Context)</span> <span class="title">error</span></span> &#123;</span><br><span class="line">	...</span><br><span class="line">	<span class="keyword">if</span> r.working != <span class="literal">nil</span> &#123;</span><br><span class="line">		r.working.Buf = r.temp   <span class="comment">// rel_iters.go:647</span></span><br><span class="line">		r.temp = <span class="built_in">make</span>([]sql.Row, <span class="number">0</span>)</span><br><span class="line">	&#125;</span><br><span class="line">	r.iter.Close(ctx)</span><br><span class="line">	r.iter, err = r.b.buildNodeExec(ctx, r.rec, r.row)</span><br><span class="line">	...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798067062560-px8sf-gf1_mechanism.png?v=2" alt="同一条 GROUP BY 查询的两条 goroutine 各自推进同一个 RecursiveCte" /></p>
-<p>13.4.0 源码树 + go1.27.5 + CGO_ENABLED=1，把这条 SQL 放进 pkg/expr/sql 的测试里跑  <code>go test -race</code> ，第一条就是：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">WARNING: DATA RACE</span><br><span class="line">Write at 0x00c00089fd78 by goroutine 21:</span><br><span class="line">  rowexec.(*recursiveCteIter).resetIter()        sql/rowexec/rel_iters.go:647</span><br><span class="line">  rowexec.(*recursiveCteIter).Next()             sql/rowexec/rel_iters.go:601</span><br><span class="line">  ...</span><br><span class="line">  rowexec.(*groupByGroupingIter).compute.func2() sql/rowexec/agg.go:215</span><br><span class="line">  errguard.Go.func1 ...</span><br><span class="line">Previous write at 0x00c00089fd78 by goroutine 20:</span><br><span class="line">  rowexec.(*recursiveCteIter).resetIter()        sql/rowexec/rel_iters.go:647</span><br><span class="line">  ...</span><br><span class="line">  rowexec.(*groupByGroupingIter).compute.func1() sql/rowexec/agg.go:177</span><br></pre></td></tr></table></figure>
-<p>同一次运行一共打出 8 条 WARNING: DATA RACE，而且顺手把结果算错了：a = 10.375（正确 8.5）、c = 8。所以 -race 报的不只是理论上的竞争。</p>
-<p>同一批栈里还有这些对撞（行号均对应 13.4.0）：</p>
-<ul>
-<li>读 buildRecursiveTable（sql/rowexec/rel.go:352）对 写 resetIter（rel_iters.go:647）；</li>
-<li>读 RecursiveTableIter.Next（sql/iters/rel_iters.go:482）对 写 store 的  <code>r.temp = append(r.temp, row)</code> （rel_iters.go:632）；</li>
-<li>读 GetField.Eval（sql/expression/get_field.go:141）对 写 Row.Append（sql/rows.go:43）；</li>
-<li>Close 里的  <code>r.working.Buf = nil</code> （rel_iters.go:664）也撞上 resetIter 的写。</li>
-</ul>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798067082495-h6lgh-gf2_race_stack.png?v=2" alt="go test -race 抓到的两写一读：同一地址 0x00c00089fd78、同一行 rel_iters.go:647" /></p>
-<p>第二条竞态源在 session 上。这条查询的算术运算会发 warning，两边各自调用 BaseSession.Warn：</p>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="params">(s *BaseSession)</span> <span class="title">Warn</span><span class="params">(warn *Warning)</span></span> &#123;</span><br><span class="line">	s.warnings = <span class="built_in">append</span>(s.warnings, warn)   <span class="comment">// base_session.go:403</span></span><br><span class="line">	s.warningCount = <span class="keyword">uint16</span>(<span class="built_in">len</span>(s.warnings))</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>一个 2000 行的用例在 -race 下报了 9 条 BaseSession.Warn 的读写冲突：消费侧 countBuffer.Update → arithmeticWarning → Warn，生产侧 FilterIter → IsNull → Div → arithmeticWarning → Warn。补丁注释那句「the session appends warnings without a lock」说的就是这里。递归 CTE 那个用例一共打出 14 次 DATA RACE（4 个子用例 × 50 轮）。</p>
-<p>还有一组很关键的调度实验：这条 race 只在 ≥2 个 P 时出现。同一份 13.4.0 源码，GOMAXPROCS=1 时 4200/4200 全对（两条 goroutine 只能轮转执行）；GOMAXPROCS=2 时 1 worker 54/200 对（27%），4 workers 786/800，16 workers 3176/3200；GOMAXPROCS=4 时 1 worker 87/200 对（43.5%，与真机顺序 43/100 对上），4 workers 713/800，16 workers 2950/3200。13.4.1 的 1/4/16 worker 全部 100%（200/800/3200）。也就是说，在 2 核容器里 worker 调多，错值率反而降低 —— 两条竞争 goroutine 被几十条 goroutine 抢 2 个 P，很少能同时上核。所以结论要写严谨：错值率取决于 GOMAXPROCS 与负载，不是单调随并发上升；真机上「16 并发 32/200」的判定口径是 7 个分组全对才算对，和 Go 级压测并不矛盾。</p>
-<h2 id="四-双版本真机基线"><a class="anchor" href="#四-双版本真机基线">#</a> 四、双版本真机基线</h2>
-<p>靶场是 13.4.0 和 13.4.1 两个官方包。入口面：开启 auth.anonymous、匿名角色为 Viewer 时，直接 POST /api/ds/query 调 SQL 表达式就返回 200，无需登录；不配 feature toggle 的 13.4.0 第三个实例同样返回 200（featureToggles.sqlExpressions 默认已开，和公告「13.1.0 起默认开启」一致）。</p>
-<p>正确率（同一条查询，正确值 8.5 / 8）：</p>
-<ul>
-<li>13.4.0 顺序 100 次：43 次 8.5，57 次错值（8.125、7.125、7.625、8、7.25、6.75…… 每次不同）；13.4.1 100 次全部 8.5。</li>
-<li>三种变体（分组查询放派生表 / 标量子查询 / 递归 CTE 写进派生表）：13.4.0 各 30 次分别只有 7、17、17 次正确；13.4.1 各 10 次全对。</li>
-<li>16 并发 × 200 次 heavy 请求：全部 HTTP 200，无 500、无 panic，RSS 328MB；7 个分组全部正确只有 32/200。累计约 700 次请求零崩溃。</li>
-<li>错值样例：medium 期望 42.5，13.4.0 还会出现 47.833；heavy 期望 102，出现 100.31、95.10、91.83；xheavy 期望 302，出现 294.8、267.6、276.4。</li>
-</ul>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798067100333-xv1w0-gf3_baseline.png?v=2" alt="13.4.0 与 13.4.1 在五种场景下的正确率对比" /></p>
-<h2 id="五-修复的代价"><a class="anchor" href="#五-修复的代价">#</a> 五、修复的代价</h2>
-<p>改成单 goroutine 后，重查询的耗时明显上升（预热后 4 次中位）：</p>
-<table>
-<thead>
-<tr>
-<th>档位</th>
-<th>13.4.0</th>
-<th>13.4.1</th>
-<th>倍数</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>heavy（r=200, t=200, 7 组）</td>
-<td>0.17s</td>
-<td>0.30s</td>
-<td>1.7×</td>
-</tr>
-<tr>
-<td>xheavy（r=400, t=200）</td>
-<td>0.43s</td>
-<td>0.53s</td>
-<td>1.2×</td>
-</tr>
-<tr>
-<td>xxheavy（r=800, t=200）</td>
-<td>0.47s</td>
-<td>0.99s</td>
-<td>2.1×</td>
-</tr>
-</tbody>
-</table>
-<p>light /medium 两档都在 30~70ms，看不出差异。顺手更正一个流传的数字：早先说的「0.2s → 1.7s」是 13.4.1 冷启动后第一发请求（要编译查询计划）的耗时，不代表稳态代价。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798067118850-ii7bq-gf4_cost.png?v=2" alt="串行化后的重查询耗时对比" /></p>
-<h2 id="六-同族的无锁共享状态补丁只堵了-group-by"><a class="anchor" href="#六-同族的无锁共享状态补丁只堵了-group-by">#</a> 六、同族的无锁共享状态：补丁只堵了 GROUP BY</h2>
-<p>「plan 节点上保存执行期状态」在 13.4.0 里并不只这一处。按代码审读，还有三处同样没有锁保护的字段（对照 13.4.0 /go-mysql-server v0.20.2-grafana-4）：</p>
-<ul>
-<li>plan.HashLookup：EOF 时  <code>h.n.Lookup = h.lookup</code> （other_iters.go:234）不持锁，读侧 buildHashLookup（rel.go:227）持 n.Mutex—— 读有锁、写没锁；</li>
-<li>plan.CachedResults： <code>parent.Finalized = true</code> （other_iters.go:177）与 Disposed（cached_results.go:77-79）无锁写，读侧（other.go:113）持锁；</li>
-<li>Grafana 侧 FrameTable.Schema ()（pkg/expr/sql/frame_table.go:82-87）的懒初始化也没有锁；正常在 analyze 阶段已经填过，风险低。</li>
-</ul>
-<p>对照面：plan.Max1Row 是加了 Mu 的（rel.go:501/532/544），Subquery.cache 有 cacheMu，MemoryManager 有 mu。这说明引擎作者知道「plan 节点上有执行期可变状态就得加锁」，但只补了 Max1Row 这一处。</p>
-<p>根因也解释了为什么「给 RecursiveTable.Buf 加把锁」不够：CTE 引用的浅拷贝把 Working 指针原样传给每一份引用，同一类的 HashLookup / CachedResults 只要被包进「被引用两次」的 CTE，就会以同样的方式撞上。13.4.1 索性取消 GroupBy 的并发源，比只补一把锁彻底。</p>
-<div class="note info">
-<p>边界说明：HashLookup.Lookup 和 CachedResults.Finalized 是代码审读结论，没有单独用 -race 复现（需要把对应节点包进被引用两次的 CTE 里）。13.4.1 之后我们在模块里查过剩余的  <code>go func</code>  /errgroup：这条查询路径上只剩 agg.go:174/188 那两处，而 GroupBy（含子查询里嵌套的）会被 sequentialGroupByBuilder 接管。</p>
-</div>
-<h2 id="七-处置与检测建议"><a class="anchor" href="#七-处置与检测建议">#</a> 七、处置与检测建议</h2>
-<ol>
-<li>升级到 13.4.1 及以上（13.4.1 的 CHANGELOG 明确列了 CVE-2026-142621）。13.1.0 起 SQL Expressions 默认开启，均受影响。</li>
-<li>升不了级：关闭 featureToggles.sqlExpressions（通告写明可规避）；同时收紧 anonymous / Viewer 对 /api/ds/query 的暴露面。</li>
-<li>日志侧几乎没有可用的检测特征：约 700 次请求里没有崩溃、没有 500、没有 panic，RSS 328MB 平稳 —— 这是静默错值，不会留下日志痕迹。</li>
-<li>能查的是输入：对审计日志 / 代理日志做规则匹配 ——SQL 表达式同时包含  <code>WITH RECURSIVE</code>  与  <code>GROUP BY</code>  的请求，值得告警或直接拒绝。这是我们根据机制推出来的检测点，公开分析里还没有；是否误报要按自有仪表盘里的 SQL 表达式基线定。</li>
-<li>自研或复用 grafana/go-mysql-server 的团队：13.4.1 没改 fork 本身，sequentialGroupByBuilder 是 Grafana 侧的；如果你们的程序也在 stock 的 groupByGroupingIter 上用递归 CTE，需要自己评估。</li>
-</ol>
-<h2 id="八-复现步骤"><a class="anchor" href="#八-复现步骤">#</a> 八、复现步骤</h2>
-<p>拉 13.4.0 源码（GitHub tag v13.4.0），在  <code>pkg/expr/sql</code>  下放一个测试文件：</p>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">TestRaceProbe_RecursiveCTE</span><span class="params">(t *testing.T)</span></span> &#123;</span><br><span class="line">	<span class="keyword">const</span> q = <span class="string">`WITH RECURSIVE</span></span><br><span class="line"><span class="string">	  r(n, g) AS (SELECT 0, 0 UNION ALL SELECT n + 1, g FROM r WHERE n &lt; 12),</span></span><br><span class="line"><span class="string">	  t(n, g) AS (SELECT 1, 1 UNION ALL SELECT n + 1, g FROM t WHERE n &lt; 8)</span></span><br><span class="line"><span class="string">	SELECT AVG((SELECT COUNT(*) FROM r ci WHERE i.n &lt;= ci.n)) AS a, COUNT(*) AS c</span></span><br><span class="line"><span class="string">	FROM t i WHERE (SELECT COUNT(*) FROM r cj WHERE i.n &lt;= cj.n) &gt; -1</span></span><br><span class="line"><span class="string">	GROUP BY i.g`</span></span><br><span class="line">	frame, err := (&amp;DB&#123;&#125;).QueryFrames(t.Context(), &amp;testTracer&#123;&#125;, <span class="string">&quot;A&quot;</span>, q, <span class="literal">nil</span>)</span><br><span class="line">	<span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">		t.Fatal(err)</span><br><span class="line">	&#125;</span><br><span class="line">	a, _ := frame.Fields[<span class="number">0</span>].FloatAt(<span class="number">0</span>)</span><br><span class="line">	t.Logf(<span class="string">&quot;rows=%d a=%v&quot;</span>, frame.Rows(), a) <span class="comment">// 正确应为 8.5</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>然后跑：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">go <span class="built_in">test</span> -race ./pkg/expr/sql -run TestRaceProbe_RecursiveCTE -count=1 -v</span><br></pre></td></tr></table></figure>
-<p>13.4.0 第一次运行就会报 DATA RACE（同一次运行出现 a=10.375 这种错值也不奇怪）；13.4.1 走单 goroutine，同样输入应当 100 次全对。想对比新旧的语义，可在 13.4.1 里把  <code>DB&#123;stockGroupBy: true&#125;</code>  打开跑同一组边缘输入（我们测的 25 条 + 5000 组高基数逐字段一致）。</p>
-<p>想把两条 goroutine 的完整栈都拿走：我们把这组  <code>-race</code>  的 7 块原始栈贴在 <span class="exturl" data-url="aHR0cHM6Ly9kcGFzdGUuY29tLzhTM0tRQ1BYNSVFMyU4MCU4Mg==">https://dpaste.com/8S3KQCPX5。</span></p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>漏洞分析</tag>
-        <tag>CVE-2026-142621</tag>
-        <tag>Grafana</tag>
-        <tag>Go</tag>
-        <tag>数据竞争</tag>
-      </tags>
-  </entry>
-  <entry>
     <title>HAProxy 3.5 OCSP 客户端证书堆溢出：16KB trash 缓冲与一字节越界（CVE-2026-159626）</title>
     <url>/2026/12/25/haproxy-ocsp-client-cert-heap-overflow-cve-2026-159626/</url>
     <content><![CDATA[<h2 id="漏洞速写"><a class="anchor" href="#漏洞速写">#</a> 漏洞速写</h2>
@@ -1321,6 +1178,149 @@
         <tag>OCSP</tag>
         <tag>堆溢出</tag>
         <tag>ASan</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>CVE-2026-142621 补丁逆推：一条递归 CTE 让 Grafana 的 GROUP BY 在两条 goroutine 上跑出 57% 错值</title>
+    <url>/2026/12/23/grafana-cve-2026-142621-groupby-recursive-cte-race/</url>
+    <content><![CDATA[<p>2026 年 12 月 22 日，Grafana 发布 13.4.1，一次修掉 7 条 CVE，其中 CVE-2026-142621 落在 SQL Expressions：Viewer（或在开启匿名访问时的匿名 Viewer）可以提交一条带递归 CTE 的分组查询，触发 Go 的数据竞争。官方通告给出的最坏情况是崩溃，甚至「could be used to execute arbitrary code」（CVSS 4.0 9.2，OpenAI 报告）。公开讨论大多停在了补丁注释的定性描述上：go-mysql-server 的 GROUP BY 迭代器「读子行和更新聚合在两个 goroutine 上」。</p>
+<p>我们有三个问题想自己回答：这条查询的结果到底会错成什么样？-race 能不能把两条 goroutine 钉在同一行？13.4.1 把并发迭代器换成单 goroutine 之后，慢了多少、有没有新坑？</p>
+<a id="more"></a>
+<h2 id="一-结论速览"><a class="anchor" href="#一-结论速览">#</a> 一、结论速览</h2>
+<ul>
+<li>同一条「递归 CTE + GROUP BY」查询，正确值是 8.5：13.4.0 顺序打 100 次只有 43 次拿到 8.5，其余 57 次是 8.125、7.125、7.625、8、7.25、6.75 等每次都不一样的错值；13.4.1 跑 100 次 100/100 正确。</li>
+<li>16 并发 × 200 次 heavy 请求：13.4.0 全部 HTTP 200，无 500、无 panic，进程存活、RSS 328MB，累计约 700 次请求零崩溃；但 7 个分组全部正确的只有 32/200。它是<strong>确定性的错值</strong>，不是崩溃型 DoS。</li>
+<li>根因：groupByGroupingIter.compute () 用 errgroup 起了两条 goroutine；这条查询的 WHERE 里和 AVG 参数里各带一个 FROM r 子查询，两边各自推进同一个 recursiveCteIter，把 r.working.Buf（rel_iters.go:647）交替覆盖。</li>
+<li><code>go test -race</code>  一发就抓到 8 条 DATA RACE，写方、读方和行号都在（两条 goroutine 同写 rel_iters.go:647）；同一次运行结果也当场错了（a=10.375）。</li>
+<li>还有第二条竞态源：BaseSession.Warn（base_session.go:403）在没有锁的情况下 append 同一个 warnings 切片。</li>
+<li>13.4.1 的修法不是加锁，而是 Grafana 侧写了个 sequentialGroupByBuilder，把 go-mysql-server 的并发 GroupBy 迭代器整个换成单 goroutine 循环；go-mysql-server fork 本身（v0.20.2-grafana-4）没动。</li>
+<li>修复代价（预热后）：heavy 0.17s → 0.30s（1.7×）、xheavy 0.43s → 0.53s（1.2×）、xxheavy 0.47s → 0.99s（2.1×）；另有一处小回归：trace 里 plan.GroupBy span 从 1 个变成 0 个。</li>
+</ul>
+<div class="note warning">
+<p>不要把它写成 DoS / RCE 复现。公告原文是最坏情况定性（could crash … could be used to execute arbitrary code）；我们自己的～700 次请求（含 16 并发）没有观测到崩溃、500 或 panic，真机上能稳定复现的是数据竞争导致的静默错值。另外，这条 race 只在 GOMAXPROCS ≥ 2 时出现 ——GOMAXPROCS=1 时 4200/4200 全对。</p>
+</div>
+<h2 id="二-补丁拆解1341-改了什么"><a class="anchor" href="#二-补丁拆解1341-改了什么">#</a> 二、补丁拆解：13.4.1 改了什么</h2>
+<p>13.4.1 针对这条 CVE 的变更只有 3 个文件： <code>pkg/expr/sql/db.go</code>  多出 7 行，新增  <code>pkg/expr/sql/groupby_exec.go</code> （217 行）和  <code>groupby_exec_test.go</code> 。go-mysql-server 的 fork 版本没有动 ——13.4.0 与 13.4.1 都依赖  <code>grafana/go-mysql-server v0.20.2-grafana-4</code> 。</p>
+<p>db.go 里先加了一个只给测试用的开关，再在 analyzer 建好之后挂上自己的 PriorityBuilder：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="keyword">type</span> DB <span class="keyword">struct</span> &#123;</span><br><span class="line">	...</span><br><span class="line">	<span class="comment">// stockGroupBy leaves the engine&#x27;s concurrent grouped aggregation in place.</span></span><br><span class="line">	<span class="comment">// It exists so tests can compare results against it; it is not safe to set otherwise.</span></span><br><span class="line">	stockGroupBy <span class="keyword">bool</span></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line">a := analyzer.NewDefault(pro)</span><br><span class="line"><span class="keyword">if</span> !db.stockGroupBy &#123;</span><br><span class="line">	a.ExecBuilder.PriorityBuilder = &amp;sequentialGroupByBuilder&#123;base: a.ExecBuilder&#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>PriorityBuilder 是 BaseBuilder 在每个节点上先问一次的钩子（node_builder.gen.go）。sequentialGroupByBuilder.Build 只接一种节点： <code>*plan.GroupBy</code>  且  <code>len(GroupByExprs) &gt; 0</code> 。</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="params">(b *sequentialGroupByBuilder)</span> <span class="title">Build</span><span class="params">(ctx *mysql.Context, n mysql.Node, row mysql.Row)</span> <span class="params">(mysql.RowIter, error)</span></span> &#123;</span><br><span class="line">	gb, ok := n.(*plan.GroupBy)</span><br><span class="line">	<span class="keyword">if</span> !ok || <span class="built_in">len</span>(gb.GroupByExprs) == <span class="number">0</span> &#123;</span><br><span class="line">		<span class="keyword">return</span> <span class="literal">nil</span>, <span class="literal">nil</span></span><br><span class="line">	&#125;</span><br><span class="line">	child, err := b.base.Build(ctx, gb.Child, row)</span><br><span class="line">	<span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">		<span class="keyword">return</span> <span class="literal">nil</span>, err</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">return</span> &amp;sequentialGroupByIter&#123;</span><br><span class="line">		selectedExprs: gb.SelectDeps,</span><br><span class="line">		groupByExprs:  gb.GroupByExprs,</span><br><span class="line">		child:         child,</span><br><span class="line">	&#125;, <span class="literal">nil</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>三个细节：</p>
+<ol>
+<li>返回  <code>nil, nil</code>  就回退给默认 builder，所以没有分组表达式的 GROUP BY 不受影响（那条路径本来就是单线程的 groupByIter）。</li>
+<li>子节点走  <code>b.base.Build</code> ，会再次进入 buildNodeExec → PriorityBuilder，嵌套的 GroupBy 以及子查询里的 GroupBy 都会被接管。</li>
+<li>新迭代器 compute () 只有一个 for 循环： <code>i.child.Next(ctx)</code>  →  <code>groupingKey()</code>  → 每个 buffer  <code>Update(ctx, row)</code> ；之后 Next () 按首次出现顺序（keys 切片）逐个  <code>Eval</code>  buffer 吐行。</li>
+</ol>
+<p>补丁源码的注释，基本就是漏洞的根因说明：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">The stock one reads child rows and updates aggregates on separate goroutines,</span><br><span class="line">so two parts of one plan run concurrently. The engine does not guard all the</span><br><span class="line">state both parts can reach: a recursive CTE keeps its working rows on a plan</span><br><span class="line">node, and the session appends warnings without a lock.</span><br></pre></td></tr></table></figure>
+<p>为了不改分组语义，新代码自己实现了 groupingKey /writeKeyValue：字符串按 collation 的 weight string 编码，浮点用 strconv.FormatFloat，-0 归成 0，nil 写成  <code>&quot;&lt;nil&gt;&quot;</code> ，非聚合表达式用 aggregation.NewFirst 包成缓冲。这也留下了一个可以检验的点 —— 重写的分组键有没有把某些边界归错组？我们用 13.4.1 里的  <code>DB&#123;stockGroupBy: true&#125;</code> （保留旧并发迭代器）对照默认串行版，跑了 25 条边缘 SQL 和 5000 组高基数：collation、ß/ss、NUL 字符串、NULL 与  <code>&quot;&lt;nil&gt;&quot;</code> 、-0.0 与 0.0、DECIMAL、时间、BOOL、GROUP BY 表达式、HAVING、COUNT DISTINCT、GROUP_CONCAT，结果逐字段一致。</p>
+<p>唯一找到的回归：sequential 的 Build 没有走 buildGroupBy 里的  <code>ctx.Span(&quot;plan.GroupBy&quot;)</code> ，13.4.1 的 trace 里 plan.GroupBy span 从 1 个变 0 个。不影响结果，但依赖这条 span 做按算子剖析的工具会看到一块空白。</p>
+<h2 id="三-两条-goroutine-撞在哪一行"><a class="anchor" href="#三-两条-goroutine-撞在哪一行">#</a> 三、两条 goroutine 撞在哪一行</h2>
+<p>最小复现就是 13.4.1 自带回归测试里那条 SQL：</p>
+<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="keyword">WITH</span> <span class="keyword">RECURSIVE</span></span><br><span class="line">  r(n, g) <span class="keyword">AS</span> (<span class="keyword">SELECT</span> <span class="number">0</span>, <span class="number">0</span> <span class="keyword">UNION</span> <span class="keyword">ALL</span> <span class="keyword">SELECT</span> n + <span class="number">1</span>, g <span class="keyword">FROM</span> r <span class="keyword">WHERE</span> n &lt; <span class="number">12</span>),</span><br><span class="line">  t(n, g) <span class="keyword">AS</span> (<span class="keyword">SELECT</span> <span class="number">1</span>, <span class="number">1</span> <span class="keyword">UNION</span> <span class="keyword">ALL</span> <span class="keyword">SELECT</span> n + <span class="number">1</span>, g <span class="keyword">FROM</span> t <span class="keyword">WHERE</span> n &lt; <span class="number">8</span>)</span><br><span class="line"><span class="keyword">SELECT</span> <span class="keyword">AVG</span>((<span class="keyword">SELECT</span> <span class="keyword">COUNT</span>(*) <span class="keyword">FROM</span> r ci <span class="keyword">WHERE</span> i.n &lt;= ci.n)) <span class="keyword">AS</span> a, <span class="keyword">COUNT</span>(*) <span class="keyword">AS</span> c</span><br><span class="line"><span class="keyword">FROM</span> t i <span class="keyword">WHERE</span> (<span class="keyword">SELECT</span> <span class="keyword">COUNT</span>(*) <span class="keyword">FROM</span> r cj <span class="keyword">WHERE</span> i.n &lt;= cj.n) &gt; <span class="number">-1</span></span><br><span class="line"><span class="keyword">GROUP</span> <span class="keyword">BY</span> i.g</span><br></pre></td></tr></table></figure>
+<p>正确值是 a = 8.5、c = 8。</p>
+<p>看上去它只是「带分组和两个标量子查询的一条 SELECT」。但 go-mysql-server 的 groupByGroupingIter.compute () 是这样写的（sql/rowexec/agg.go:170）：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line">eg, subCtx := ctx.NewErrgroup()</span><br><span class="line"><span class="keyword">var</span> rowChan = <span class="built_in">make</span>(<span class="keyword">chan</span> sql.Row, <span class="number">512</span>)</span><br><span class="line">errguard.Go(eg, <span class="function"><span class="keyword">func</span><span class="params">()</span> <span class="title">error</span></span> &#123; <span class="comment">// 生产者：拉子行</span></span><br><span class="line">	...</span><br><span class="line">	row, err := i.child.Next(subCtx)</span><br><span class="line">	...</span><br><span class="line">	rowChan &lt;- row</span><br><span class="line">&#125;)</span><br><span class="line">errguard.Go(eg, <span class="function"><span class="keyword">func</span><span class="params">()</span> <span class="title">error</span></span> &#123; <span class="comment">// 消费者：更新聚合</span></span><br><span class="line">	...</span><br><span class="line">	key, err := i.groupingKey(subCtx, row)</span><br><span class="line">	...</span><br><span class="line">	err = updateBuffers(subCtx, buf, row)</span><br><span class="line">&#125;)</span><br><span class="line">err := eg.Wait()</span><br></pre></td></tr></table></figure>
+<p>生产者的 child 是 FilterIter：过滤时要算 WHERE 里的  <code>(SELECT COUNT(*) FROM r cj …)</code> 。消费者在 updateBuffers 里要算 AVG 的参数  <code>(SELECT COUNT(*) FROM r ci …)</code> 。两条子查询都 FROM r，而 r 这个递归 CTE 的工作表是挂在 plan 节点上的：CTE 引用的浅拷贝只复制节点外壳， <code>RecursiveCte.WithChildren</code>  里  <code>ret := *r</code> ， <code>Working</code>  指针原样共享。</p>
+<p>于是两边各自推进同一个 recursiveCteIter，在 resetIter 撞车：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="params">(r *recursiveCteIter)</span> <span class="title">resetIter</span><span class="params">(ctx *sql.Context)</span> <span class="title">error</span></span> &#123;</span><br><span class="line">	...</span><br><span class="line">	<span class="keyword">if</span> r.working != <span class="literal">nil</span> &#123;</span><br><span class="line">		r.working.Buf = r.temp   <span class="comment">// rel_iters.go:647</span></span><br><span class="line">		r.temp = <span class="built_in">make</span>([]sql.Row, <span class="number">0</span>)</span><br><span class="line">	&#125;</span><br><span class="line">	r.iter.Close(ctx)</span><br><span class="line">	r.iter, err = r.b.buildNodeExec(ctx, r.rec, r.row)</span><br><span class="line">	...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798067062560-px8sf-gf1_mechanism.png?v=2" alt="同一条 GROUP BY 查询的两条 goroutine 各自推进同一个 RecursiveCte" /></p>
+<p>13.4.0 源码树 + go1.27.5 + CGO_ENABLED=1，把这条 SQL 放进 pkg/expr/sql 的测试里跑  <code>go test -race</code> ，第一条就是：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">WARNING: DATA RACE</span><br><span class="line">Write at 0x00c00089fd78 by goroutine 21:</span><br><span class="line">  rowexec.(*recursiveCteIter).resetIter()        sql/rowexec/rel_iters.go:647</span><br><span class="line">  rowexec.(*recursiveCteIter).Next()             sql/rowexec/rel_iters.go:601</span><br><span class="line">  ...</span><br><span class="line">  rowexec.(*groupByGroupingIter).compute.func2() sql/rowexec/agg.go:215</span><br><span class="line">  errguard.Go.func1 ...</span><br><span class="line">Previous write at 0x00c00089fd78 by goroutine 20:</span><br><span class="line">  rowexec.(*recursiveCteIter).resetIter()        sql/rowexec/rel_iters.go:647</span><br><span class="line">  ...</span><br><span class="line">  rowexec.(*groupByGroupingIter).compute.func1() sql/rowexec/agg.go:177</span><br></pre></td></tr></table></figure>
+<p>同一次运行一共打出 8 条 WARNING: DATA RACE，而且顺手把结果算错了：a = 10.375（正确 8.5）、c = 8。所以 -race 报的不只是理论上的竞争。</p>
+<p>同一批栈里还有这些对撞（行号均对应 13.4.0）：</p>
+<ul>
+<li>读 buildRecursiveTable（sql/rowexec/rel.go:352）对 写 resetIter（rel_iters.go:647）；</li>
+<li>读 RecursiveTableIter.Next（sql/iters/rel_iters.go:482）对 写 store 的  <code>r.temp = append(r.temp, row)</code> （rel_iters.go:632）；</li>
+<li>读 GetField.Eval（sql/expression/get_field.go:141）对 写 Row.Append（sql/rows.go:43）；</li>
+<li>Close 里的  <code>r.working.Buf = nil</code> （rel_iters.go:664）也撞上 resetIter 的写。</li>
+</ul>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798067082495-h6lgh-gf2_race_stack.png?v=2" alt="go test -race 抓到的两写一读：同一地址 0x00c00089fd78、同一行 rel_iters.go:647" /></p>
+<p>第二条竞态源在 session 上。这条查询的算术运算会发 warning，两边各自调用 BaseSession.Warn：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="params">(s *BaseSession)</span> <span class="title">Warn</span><span class="params">(warn *Warning)</span></span> &#123;</span><br><span class="line">	s.warnings = <span class="built_in">append</span>(s.warnings, warn)   <span class="comment">// base_session.go:403</span></span><br><span class="line">	s.warningCount = <span class="keyword">uint16</span>(<span class="built_in">len</span>(s.warnings))</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>一个 2000 行的用例在 -race 下报了 9 条 BaseSession.Warn 的读写冲突：消费侧 countBuffer.Update → arithmeticWarning → Warn，生产侧 FilterIter → IsNull → Div → arithmeticWarning → Warn。补丁注释那句「the session appends warnings without a lock」说的就是这里。递归 CTE 那个用例一共打出 14 次 DATA RACE（4 个子用例 × 50 轮）。</p>
+<p>还有一组很关键的调度实验：这条 race 只在 ≥2 个 P 时出现。同一份 13.4.0 源码，GOMAXPROCS=1 时 4200/4200 全对（两条 goroutine 只能轮转执行）；GOMAXPROCS=2 时 1 worker 54/200 对（27%），4 workers 786/800，16 workers 3176/3200；GOMAXPROCS=4 时 1 worker 87/200 对（43.5%，与真机顺序 43/100 对上），4 workers 713/800，16 workers 2950/3200。13.4.1 的 1/4/16 worker 全部 100%（200/800/3200）。也就是说，在 2 核容器里 worker 调多，错值率反而降低 —— 两条竞争 goroutine 被几十条 goroutine 抢 2 个 P，很少能同时上核。所以结论要写严谨：错值率取决于 GOMAXPROCS 与负载，不是单调随并发上升；真机上「16 并发 32/200」的判定口径是 7 个分组全对才算对，和 Go 级压测并不矛盾。</p>
+<h2 id="四-双版本真机基线"><a class="anchor" href="#四-双版本真机基线">#</a> 四、双版本真机基线</h2>
+<p>靶场是 13.4.0 和 13.4.1 两个官方包。入口面：开启 auth.anonymous、匿名角色为 Viewer 时，直接 POST /api/ds/query 调 SQL 表达式就返回 200，无需登录；不配 feature toggle 的 13.4.0 第三个实例同样返回 200（featureToggles.sqlExpressions 默认已开，和公告「13.1.0 起默认开启」一致）。</p>
+<p>正确率（同一条查询，正确值 8.5 / 8）：</p>
+<ul>
+<li>13.4.0 顺序 100 次：43 次 8.5，57 次错值（8.125、7.125、7.625、8、7.25、6.75…… 每次不同）；13.4.1 100 次全部 8.5。</li>
+<li>三种变体（分组查询放派生表 / 标量子查询 / 递归 CTE 写进派生表）：13.4.0 各 30 次分别只有 7、17、17 次正确；13.4.1 各 10 次全对。</li>
+<li>16 并发 × 200 次 heavy 请求：全部 HTTP 200，无 500、无 panic，RSS 328MB；7 个分组全部正确只有 32/200。累计约 700 次请求零崩溃。</li>
+<li>错值样例：medium 期望 42.5，13.4.0 还会出现 47.833；heavy 期望 102，出现 100.31、95.10、91.83；xheavy 期望 302，出现 294.8、267.6、276.4。</li>
+</ul>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798067100333-xv1w0-gf3_baseline.png?v=2" alt="13.4.0 与 13.4.1 在五种场景下的正确率对比" /></p>
+<h2 id="五-修复的代价"><a class="anchor" href="#五-修复的代价">#</a> 五、修复的代价</h2>
+<p>改成单 goroutine 后，重查询的耗时明显上升（预热后 4 次中位）：</p>
+<table>
+<thead>
+<tr>
+<th>档位</th>
+<th>13.4.0</th>
+<th>13.4.1</th>
+<th>倍数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>heavy（r=200, t=200, 7 组）</td>
+<td>0.17s</td>
+<td>0.30s</td>
+<td>1.7×</td>
+</tr>
+<tr>
+<td>xheavy（r=400, t=200）</td>
+<td>0.43s</td>
+<td>0.53s</td>
+<td>1.2×</td>
+</tr>
+<tr>
+<td>xxheavy（r=800, t=200）</td>
+<td>0.47s</td>
+<td>0.99s</td>
+<td>2.1×</td>
+</tr>
+</tbody>
+</table>
+<p>light /medium 两档都在 30~70ms，看不出差异。顺手更正一个流传的数字：早先说的「0.2s → 1.7s」是 13.4.1 冷启动后第一发请求（要编译查询计划）的耗时，不代表稳态代价。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798067118850-ii7bq-gf4_cost.png?v=2" alt="串行化后的重查询耗时对比" /></p>
+<h2 id="六-同族的无锁共享状态补丁只堵了-group-by"><a class="anchor" href="#六-同族的无锁共享状态补丁只堵了-group-by">#</a> 六、同族的无锁共享状态：补丁只堵了 GROUP BY</h2>
+<p>「plan 节点上保存执行期状态」在 13.4.0 里并不只这一处。按代码审读，还有三处同样没有锁保护的字段（对照 13.4.0 /go-mysql-server v0.20.2-grafana-4）：</p>
+<ul>
+<li>plan.HashLookup：EOF 时  <code>h.n.Lookup = h.lookup</code> （other_iters.go:234）不持锁，读侧 buildHashLookup（rel.go:227）持 n.Mutex—— 读有锁、写没锁；</li>
+<li>plan.CachedResults： <code>parent.Finalized = true</code> （other_iters.go:177）与 Disposed（cached_results.go:77-79）无锁写，读侧（other.go:113）持锁；</li>
+<li>Grafana 侧 FrameTable.Schema ()（pkg/expr/sql/frame_table.go:82-87）的懒初始化也没有锁；正常在 analyze 阶段已经填过，风险低。</li>
+</ul>
+<p>对照面：plan.Max1Row 是加了 Mu 的（rel.go:501/532/544），Subquery.cache 有 cacheMu，MemoryManager 有 mu。这说明引擎作者知道「plan 节点上有执行期可变状态就得加锁」，但只补了 Max1Row 这一处。</p>
+<p>根因也解释了为什么「给 RecursiveTable.Buf 加把锁」不够：CTE 引用的浅拷贝把 Working 指针原样传给每一份引用，同一类的 HashLookup / CachedResults 只要被包进「被引用两次」的 CTE，就会以同样的方式撞上。13.4.1 索性取消 GroupBy 的并发源，比只补一把锁彻底。</p>
+<div class="note info">
+<p>边界说明：HashLookup.Lookup 和 CachedResults.Finalized 是代码审读结论，没有单独用 -race 复现（需要把对应节点包进被引用两次的 CTE 里）。13.4.1 之后我们在模块里查过剩余的  <code>go func</code>  /errgroup：这条查询路径上只剩 agg.go:174/188 那两处，而 GroupBy（含子查询里嵌套的）会被 sequentialGroupByBuilder 接管。</p>
+</div>
+<h2 id="七-处置与检测建议"><a class="anchor" href="#七-处置与检测建议">#</a> 七、处置与检测建议</h2>
+<ol>
+<li>升级到 13.4.1 及以上（13.4.1 的 CHANGELOG 明确列了 CVE-2026-142621）。13.1.0 起 SQL Expressions 默认开启，均受影响。</li>
+<li>升不了级：关闭 featureToggles.sqlExpressions（通告写明可规避）；同时收紧 anonymous / Viewer 对 /api/ds/query 的暴露面。</li>
+<li>日志侧几乎没有可用的检测特征：约 700 次请求里没有崩溃、没有 500、没有 panic，RSS 328MB 平稳 —— 这是静默错值，不会留下日志痕迹。</li>
+<li>能查的是输入：对审计日志 / 代理日志做规则匹配 ——SQL 表达式同时包含  <code>WITH RECURSIVE</code>  与  <code>GROUP BY</code>  的请求，值得告警或直接拒绝。这是我们根据机制推出来的检测点，公开分析里还没有；是否误报要按自有仪表盘里的 SQL 表达式基线定。</li>
+<li>自研或复用 grafana/go-mysql-server 的团队：13.4.1 没改 fork 本身，sequentialGroupByBuilder 是 Grafana 侧的；如果你们的程序也在 stock 的 groupByGroupingIter 上用递归 CTE，需要自己评估。</li>
+</ol>
+<h2 id="八-复现步骤"><a class="anchor" href="#八-复现步骤">#</a> 八、复现步骤</h2>
+<p>拉 13.4.0 源码（GitHub tag v13.4.0），在  <code>pkg/expr/sql</code>  下放一个测试文件：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">TestRaceProbe_RecursiveCTE</span><span class="params">(t *testing.T)</span></span> &#123;</span><br><span class="line">	<span class="keyword">const</span> q = <span class="string">`WITH RECURSIVE</span></span><br><span class="line"><span class="string">	  r(n, g) AS (SELECT 0, 0 UNION ALL SELECT n + 1, g FROM r WHERE n &lt; 12),</span></span><br><span class="line"><span class="string">	  t(n, g) AS (SELECT 1, 1 UNION ALL SELECT n + 1, g FROM t WHERE n &lt; 8)</span></span><br><span class="line"><span class="string">	SELECT AVG((SELECT COUNT(*) FROM r ci WHERE i.n &lt;= ci.n)) AS a, COUNT(*) AS c</span></span><br><span class="line"><span class="string">	FROM t i WHERE (SELECT COUNT(*) FROM r cj WHERE i.n &lt;= cj.n) &gt; -1</span></span><br><span class="line"><span class="string">	GROUP BY i.g`</span></span><br><span class="line">	frame, err := (&amp;DB&#123;&#125;).QueryFrames(t.Context(), &amp;testTracer&#123;&#125;, <span class="string">&quot;A&quot;</span>, q, <span class="literal">nil</span>)</span><br><span class="line">	<span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">		t.Fatal(err)</span><br><span class="line">	&#125;</span><br><span class="line">	a, _ := frame.Fields[<span class="number">0</span>].FloatAt(<span class="number">0</span>)</span><br><span class="line">	t.Logf(<span class="string">&quot;rows=%d a=%v&quot;</span>, frame.Rows(), a) <span class="comment">// 正确应为 8.5</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>然后跑：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">go <span class="built_in">test</span> -race ./pkg/expr/sql -run TestRaceProbe_RecursiveCTE -count=1 -v</span><br></pre></td></tr></table></figure>
+<p>13.4.0 第一次运行就会报 DATA RACE（同一次运行出现 a=10.375 这种错值也不奇怪）；13.4.1 走单 goroutine，同样输入应当 100 次全对。想对比新旧的语义，可在 13.4.1 里把  <code>DB&#123;stockGroupBy: true&#125;</code>  打开跑同一组边缘输入（我们测的 25 条 + 5000 组高基数逐字段一致）。</p>
+<p>想把两条 goroutine 的完整栈都拿走：我们把这组  <code>-race</code>  的 7 块原始栈贴在 <span class="exturl" data-url="aHR0cHM6Ly9kcGFzdGUuY29tLzhTM0tRQ1BYNSVFMyU4MCU4Mg==">https://dpaste.com/8S3KQCPX5。</span></p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞分析</tag>
+        <tag>CVE-2026-142621</tag>
+        <tag>Grafana</tag>
+        <tag>Go</tag>
+        <tag>数据竞争</tag>
       </tags>
   </entry>
   <entry>
@@ -2928,6 +2928,102 @@
       </tags>
   </entry>
   <entry>
+    <title>SMB3 AES-128-GMAC 签名 nonce 重用：从 Samba 4.23.14 的删算法补丁到一条伪造的 TREE_CONNECT</title>
+    <url>/2026/12/25/smb3-aes128-gmac-nonce-reuse-cve-2026-126983/</url>
+    <content><![CDATA[<h2 id="先说结论"><a class="anchor" href="#先说结论">#</a> 先说结论</h2>
+<p>SMB 3.1.1 的 AES-128-GMAC 签名把 nonce 直接钉在 MessageId 上： <code>nonce = LE64(MessageId) || LE32(flags &amp; 1)</code> 。MessageId 只在一条连接内唯一，而会话的签名密钥是跨连接共用的。一个会话绑到第二条连接时，新连接的 MessageId 从 1 重新数，绑定用的 SESSION_SETUP 又照旧用会话密钥签名 —— 同一把密钥、同一个 nonce，签了两条不同的消息。GMAC 的安全前提（同一把 key 下 nonce 绝不重复）就这么被打破了。</p>
+<p>在 Samba 4.23.13 上把整条链路搭了一遍：三次 multichannel bind 拿到三条 nonce 相同、内容不同的响应，解出 GHASH 子密钥 H；再从一条见过的 mid=7 请求签名里取出 E_K (J0₇)，在另一条通道上用 mid=7 发出一条伪造的 TREE_CONNECT，服务器回了 STATUS_SUCCESS。另外还测到一条不依赖 multichannel 的路：Samba 会给「指向别人会话的 SESSION_SETUP」的错误响应签名，MessageId 由攻击者定，所以把 multichannel 关掉照样能凑出同 nonce 的多个签名。</p>
+<a id="more"></a>
+<h2 id="nonce-里只有-messageid"><a class="anchor" href="#nonce-里只有-messageid">#</a> nonce 里只有 MessageId</h2>
+<p>SMB 3.1.1 把签名算法也做成了可协商项：NEGOTIATE 里带一个 0x0008（SMB2_SIGNING_CAPABILITIES）上下文，双方在三种算法里挑一种：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">0x0000  HMAC-SHA256     （&lt;= 3.0.2 的默认）</span><br><span class="line">0x0001  AES-128-CMAC    （&gt;= 3.0.2 的默认）</span><br><span class="line">0x0002  AES-128-GMAC    （只有 3.1.1 有）</span><br></pre></td></tr></table></figure>
+<p>Samba 从 4.15.0 起支持 AES-128-GMAC，并且在  <code>server smb3 signing algorithms</code>  和  <code>client smb3 signing algorithms</code>  的默认值里把它排在第一 —— 两台默认配置的 Samba 3.1.1 连起来，协商出来的就是 GMAC。</p>
+<p>GMAC 就是 AES-GCM 只做认证的那一半：把 Signature 字段清零后的整条 PDU 当 AAD，输出 16 字节 tag。它的 12 字节 nonce 是这么拼的：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">nonce = LE64(MessageId) || LE32(flags &amp; 1)      // bit0: 服务器→客户端；bit1: SMB2 CANCEL</span><br></pre></td></tr></table></figure>
+<p>这是 MS-SMB2 写死的规定。GCM/GMAC 要求同一把 key 下 nonce 绝不重复；重复一次，两个 tag 相减就能把 GHASH 的乘法子密钥 H 解出来，之后任意伪造。</p>
+<p>在一条连接里 MessageId 递增，看起来没问题。问题出在「一条连接」这个边界：session 的签名密钥是 session 级的，MessageId 是 connection 级的。</p>
+<h2 id="两条路"><a class="anchor" href="#两条路">#</a> 两条路</h2>
+<h3 id="路-amultichannel-的-session-bind"><a class="anchor" href="#路-amultichannel-的-session-bind">#</a> 路 A：multichannel 的 session bind</h3>
+<p>SMB Multichannel 允许把同一个会话绑到多条连接上。MS-SMB2 3.3.5.2.4 规定：新连接发来的、带 SMB2_SESSION_FLAG_BINDING（0x0002）的 SESSION_SETUP，服务器要用<strong>这个会话的 Session.SigningKey</strong> 去验签；这个请求和它的 MPR 响应也都是用会话密钥签的。</p>
+<p>于是每次 bind：新连接的 MessageId 从 1 开始，签名密钥还是那把 K。两次 bind 就在 mid=1 上撞出同一个 nonce。中间人不需要持有任何密钥 —— 会话 ID 和 ClientGuid 都在明文头里，开新连接发 bind 就能让服务器用会话密钥签出响应。攻击者还可以主动把客户端的副通道打断，逼客户端重连、重新 bind。</p>
+<h3 id="路-bsession_setup-的错误响应-oracle"><a class="anchor" href="#路-bsession_setup-的错误响应-oracle">#</a> 路 B：SESSION_SETUP 的错误响应 oracle</h3>
+<p>Samba 的调度层里 SESSION_SETUP 是个特例：做签名校验的时候，这条请求还没绑定到 session 对象上，于是它被排除在通用验签之外。结果就是 —— 随便开一条新连接，发一条 SESSION_SETUP，把 header 里的 SessionId 填成受害会话，签名随便填 16 字节。服务器查到了这个 session，于是<strong>用受害会话的签名密钥</strong>给这条错误响应签名，而且 MessageId 是攻击者自己选的。</p>
+<p>这一条不需要 multichannel。三种请求形状能拿到三种不同的 status，于是同一个 MessageId 下就有三条内容不同的消息、三个不同的 tag：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">plain   status=0xc0000203   （普通 SESSION_SETUP，带一个 SPNEGO blob）</span><br><span class="line">bind    status=0xc00000d0   （带 BINDING flag）</span><br><span class="line">noblob  status=0xc000000d   （SecurityBufferOffset/Length 都不给）</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798231810200-gdqkv-gmac-fig1.png?v=2" alt="两条 nonce 重用路径与 GHASH 密钥恢复流程" /></p>
+<h2 id="靶场实测samba-42313"><a class="anchor" href="#靶场实测samba-42313">#</a> 靶场实测（Samba 4.23.13）</h2>
+<p>环境：自己编译的 Samba 4.23.13， <code>server min protocol = SMB3_11</code> 、 <code>server multi channel support = yes</code> 、 <code>server smb3 signing algorithms = AES-128-GMAC AES-128-CMAC</code> ；客户端用 impacket 的 NTLM 拼原始 SMB2 报文，签名自己算。</p>
+<h3 id="1-三次-bind同一个-nonce三个-tag"><a class="anchor" href="#1-三次-bind同一个-nonce三个-tag">#</a> 1. 三次 bind：同一个 nonce，三个 tag</h3>
+<p>会话在连接 A 上正常建好（ss1 → 0xc0000016，ss2 → 0x0）。然后开三条新连接 B/C/D，ClientGuid 相同，第一条消息就是带 BINDING 标志的 SESSION_SETUP，MessageId=1：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">[A] dialect=0x311 sign_algo=AES-128-GMAC cipher=None ctx=[(1, 38), (8, 4)]</span><br><span class="line">[A] ss1 status=0xc0000016 session_id=0x9af4e543</span><br><span class="line">[A] ss2 status=0x0 session_id=0x9af4e543</span><br><span class="line">[A] signing key = 65f4e508…03dff3</span><br><span class="line">[A] echo status=0x0 sig_ok=True</span><br><span class="line">[B] bind resp status=0xc0000016 mid=1 flags=0x9 sig_ok=True nonce=010000000000000001000000 tag=f1697daeb4f0252c8f5fc1fb560121b1</span><br><span class="line">[C] bind resp status=0xc0000016 mid=1 flags=0x9 sig_ok=True nonce=010000000000000001000000 tag=7ffdec63321e0d1cca22eacedcff33b4</span><br><span class="line">[D] bind resp status=0xc0000016 mid=1 flags=0x9 sig_ok=True nonce=010000000000000001000000 tag=5ad7d844f9b3755e3991cf17a945cf9b</span><br></pre></td></tr></table></figure>
+<p>nonce 那 12 个字节  <code>010000000000000001000000</code>  就是 LE64 (1) 加 LE32 (1)：MessageId=1，flags bit0=1（响应方向）。三条消息的 NTLM challenge 各不相同，tag 自然不同。</p>
+<h3 id="2-解-ghash-子密钥-h"><a class="anchor" href="#2-解-ghash-子密钥-h">#</a> 2. 解 GHASH 子密钥 H</h3>
+<p>两条消息 z₁、z₂ 的 tag 相减，未知量 E_K (J0) 被消掉，剩下一个关于 H 的 GF (2¹²⁸) 多项式：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">t₁ ⊕ t₂ = GHASH_H(z₁) ⊕ GHASH_H(z₂)</span><br></pre></td></tr></table></figure>
+<p>13 次的多项式求根，再用第三条 bind 响应过滤：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">[gf2_128] polynomial degree 13 -&gt; 1 roots</span><br><span class="line">root candidates: 1</span><br><span class="line">after 3rd-pair filter: 1 candidate(s): [&#x27;a2ce4f439dcada54fa1dca159cc1c636&#x27;]</span><br><span class="line">recovered H = a2ce4f439dcada54fa1dca159cc1c636  matches true H: True</span><br></pre></td></tr></table></figure>
+<p><code>matches true H</code>  是实验里拿会话密钥算 AES_K (0) 对照的（攻击者没有 K，这一行只是为了确认数学没错）。多跑几次，候选根的个数在 1~4 之间浮动，拿第三个 bind 响应一对，总能收敛到 1 个。</p>
+<h3 id="3-取-e_kj07伪造-tree_connect"><a class="anchor" href="#3-取-e_kj07伪造-tree_connect">#</a> 3. 取 E_K (J0₇)，伪造 TREE_CONNECT</h3>
+<p>H 到手以后，从通道 B 上一条合法的 mid=7 请求签名（TREE_CONNECT，中间人看得到它的 tag）就能反出这条 nonce 的掩码：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">E_K(J0_7) = t7 ⊕ GHASH_H(z7)</span><br></pre></td></tr></table></figure>
+<p>于是通道 C 上 mid=7 还没用过的位置，可以塞任意内容：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">E_K(J0_7) = bf7e7385823d331df30323e7bb90fa66</span><br><span class="line">forged TREE_CONNECT mid=7 tag=94011d909c3eedf812318efabff1cfbb</span><br><span class="line">[C] forged TREE_CONNECT status=0x0 tree_id=0xa8bd655</span><br></pre></td></tr></table></figure>
+<p>服务器验签通过，返回 STATUS_SUCCESS 并建了树连接。全程没碰过会话密钥。</p>
+<h3 id="4-关掉-multichanneloracle-还在"><a class="anchor" href="#4-关掉-multichanneloracle-还在">#</a> 4. 关掉 multichannel，oracle 还在</h3>
+<p>把  <code>server multi channel support = no</code>  之后，bind 那条路被堵死（带 BINDING 的请求回 0xc00000d0）。但路 B 还活着 —— 换三种请求形状、同一个 MessageId=7：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">negotiated sign_algo=AES-128-GMAC  victim sid=0x100b319e</span><br><span class="line">plain   status=0xc0000203 len=73 signed_ok=True tag=695efaea66d3aa0f8c8a602fba1ff757</span><br><span class="line">bind    status=0xc00000d0 len=73 signed_ok=True tag=0179adad2eea142c5cf290c785dd78da</span><br><span class="line">noblob  status=0xc000000d len=73 signed_ok=True tag=e82001e14f3f233a239d12d631511d9f</span><br><span class="line">[gf2_128] polynomial degree 6 -&gt; 3 roots</span><br><span class="line">roots=3  filtered=3</span><br><span class="line">H_true in candidates: True</span><br><span class="line">candidate 0 -&gt; forged response verifies: False</span><br><span class="line">candidate 1 -&gt; forged response verifies: False</span><br><span class="line">candidate 2 -&gt; forged response verifies: True</span><br><span class="line">accepted candidate matches true H: True</span><br></pre></td></tr></table></figure>
+<p>三条 73 字节的响应只差 4 字节 status，差分多项式同构，过滤不掉 ——3 个候选根里只有一个是真 H，攻击者只能逐个拿伪造响应去试（这里用真实密钥验签代替客户端反应）。试中一个就够。</p>
+<h3 id="5-aes-128-cmac-对照"><a class="anchor" href="#5-aes-128-cmac-对照">#</a> 5. AES-128-CMAC 对照</h3>
+<p>同一个 oracle，把服务器配成  <code>server smb3 signing algorithms = AES-128-CMAC</code>  再跑一遍：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">negotiated sign_algo=AES-128-CMAC (1 = AES-128-CMAC)</span><br><span class="line">ss2 status=0x0  cmac_verify=True</span><br><span class="line">oracle mid=7 status=0xc0000203 flags=0x9 signed=True cmac_verify=True tag=34cbfbe178a4ec268d852ba01d2286a4</span><br><span class="line">second oracle mid=7 tag=34cbfbe178a4ec268d852ba01d2286a4 identical=True</span><br></pre></td></tr></table></figure>
+<p>oracle 一模一样地存在（服务器照样用受害会话的密钥给错误响应签名），但 CMAC 是纯 PRF，没有 nonce：同样的消息两次签出来是同一个 tag（ <code>identical=True</code> ）。拿不到任何能解的东西。这就是为什么这个洞是 GMAC 专属的。</p>
+<h2 id="补丁逆推42313-42314"><a class="anchor" href="#补丁逆推42313-42314">#</a> 补丁逆推：4.23.13 → 4.23.14</h2>
+<p>Samba 安全公告（CVE-2026-126983，12 月 23 日）说得很直白：bind 的 nonce 重用是协议规格本身的问题，改不了，所以把 AES-128-GMAC 从客户端和服务器里整个删掉。4.23.13 → 4.23.14 这批补丁里有 14 条挂在这个 CVE 上，几条关键的：</p>
+<ul>
+<li><strong>patch 24</strong> —— 不再 offer GMAC。提交信息原话：&quot;This can't be fixed without changing the protocol, so remove AES-128-GMAC from the list of known signing algorithms and from the defaults&quot;。旧配置里还写着 GMAC 的，忽略并告警。</li>
+<li><strong>patch 25</strong> —— 删实现。smb2_signing.c 里 87 行签名代码、smb2_signing_key_create () 的 GMAC 分支、smbstatus 的输出，一并去掉。</li>
+<li><strong>patch 23</strong> —— 一个必须一起修的枚举 bug。smb311_capabilities_parse () 里判断未知枚举值用的是 INT32_MAX，可 parse_enum_val () 返回的是 INT32_MIN。不修的话，删掉 GMAC 之后旧配置里那句  <code>AES-128-GMAC</code>  会被截成 0x0000，也就是静默变成 HMAC-SHA256。补丁之后，未知值真的被忽略。</li>
+<li><strong>patch 26</strong> —— 三处「&gt;= SMB2_SIGNING_AES128_GMAC」的规则改成「&gt; SMB2_SIGNING_AES128_CMAC」（bind 换算法只允许 legacy 算法、Cancel 的 mid=0 只对 legacy 开放、带 ASYNC_ID 的 Cancel 用请求的 mid）。原来拿 GMAC 当分界线，GMAC 没了就得换基线。</li>
+<li><strong>patch 27</strong> —— 0x0002 改名 SMB2_SIGNING_AES128_GMAC_BROKEN，编号保留不复用；将来修好的版本要拿新的算法 id。</li>
+<li><strong>patch 30~32</strong> —— testparm /samba-tool testparm 对配置里的 GMAC 告警。</li>
+<li><strong>patch 33</strong> —— WHATSNEW 写明原因和迁移提示。</li>
+</ul>
+<p>升级时有个坑：如果配置里只写了  <code>server smb3 signing algorithms = AES-128-GMAC</code> ，升级后列表变空，SMB2/3 直接连不上。要么把这行删掉用默认值，要么写  <code>-AES-128-GMAC</code> （大写）。旧版本上的缓解写法也是这句：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="section">[global]</span></span><br><span class="line">server smb3 signing algorithms = -AES-128-GMAC</span><br><span class="line">client smb3 signing algorithms = -AES-128-GMAC</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798231814094-wirh2-gmac-fig2.png?v=2" alt="Samba 4.23.14 补丁与 ksmbd v3 六连补丁对照" /></p>
+<h2 id="ksmbdv2-四连-v3-六连"><a class="anchor" href="#ksmbdv2-四连-v3-六连">#</a> ksmbd：v2 四连 → v3 六连</h2>
+<p>同一时间，ksmbd 正打算加 AES-GMAC 支持（前面那版补丁 2/2 就把 GMAC 实现了）。Ian Bridges 指出 multichannel bind 分支只检查了 SMB2_FLAGS_SIGNED 标志、根本没验签，于是这组补丁变成了「先修好签名顺序，再谈加 GMAC」。v2 是 4 条，评审后又补了 2 条，v3 六连：</p>
+<ol>
+<li><strong>1/6</strong> —— multichannel bind 请求用 Session.SigningKey 验签（MS-SMB2 3.3.5.2.4）。原来  <code>__process_request()</code>  的通用验签对 SESSION_SETUP 豁免（那时 work-&gt;sess 还没设），请求就一路走到认证，响应还用会话密钥签了。同时补了一个取反漏写的 bug：multichannel 关掉时，SMB3 的 bind 请求会掉进 reauth 分支。</li>
+<li><strong>2/6</strong> —— 按协商出来的算法签，不再永远 CMAC（decode_sign_cap_ctxt 存的算法在 init_smb3_11_server 里被 CMAC 覆盖了）；同一会话的不同连接可能用不同算法，签名密钥要跟自己那把算法绑定。</li>
+<li><strong>3/6</strong> —— 重认证（reauth）也验签；已经绑定的通道上用 channel key，不再一律用 session key。原来一条伪造签名的 reauth 也能换到会话密钥签出来的响应。</li>
+<li><strong>4/6</strong> —— 签 STATUS_NETWORK_SESSION_EXPIRED 之前，先验 MessageId 和请求签名。原先是先签后验，同样是签名 oracle。</li>
+<li><strong>5/6</strong> —— compound 请求按每条命令自己的 header 判签，不再只看第一条的 Flags。</li>
+<li><strong>6/6</strong> —— 未知 / 无效 / 过期会话的请求也要消耗 MessageId，错误路径原来跳过了这一步。</li>
+</ol>
+<h2 id="为什么-messageid-归零不等于-key-换新"><a class="anchor" href="#为什么-messageid-归零不等于-key-换新">#</a> 为什么 MessageId 归零不等于 key 换新</h2>
+<p>这是最容易想歪的一点：看到「新连接 MessageId 从 1 重新开始」，第一反应是「那它的密钥应该也是新的吧」。</p>
+<p>不是。SMB 3.1.1 的 session 签名密钥是建会话时从 SessionKey 用 KDF 一次性派生出来的（label &quot;SMBSigningKey&quot;，喂进 preauth integrity hash），之后这个 session 的所有连接共用它。bind 的 SESSION_SETUP 明确要求用 Session.SigningKey 验签 —— 它没有、也不会因为换了连接就重新派生一把密钥。每条连接只是各自维护一套 MessageId 计数器（这是 MS-SMB2 的设计，用来去重和匹配请求），它跟密钥的生命周期不是一个层级。</p>
+<p>所以准确的说法是：<strong>MessageId 是连接级的，签名密钥是会话级的</strong>；GMAC 的 nonce 只由前者决定，于是「换个连接」这个动作就把 nonce 空间重放了一遍。ksmbd 的 2/6 里有句话说的就是这个 ——session signing key 属于建立会话的那条连接，channel key 才是每条通道自己的；而绑定交换用的是前者。</p>
+<h2 id="和-aes-cmac-的对照以及-windows-三项缓解的盲区"><a class="anchor" href="#和-aes-cmac-的对照以及-windows-三项缓解的盲区">#</a> 和 AES-CMAC 的对照，以及 Windows 三项缓解的盲区</h2>
+<p>CMAC 的对照上面已经给了：oracle 还在，签出来的东西是确定的（同消息同 tag），没有 nonce 可重用，解不出任何东西。这个洞的全部密码学来源就是「nonce 撞了」四个字。</p>
+<p>Windows 这边，微软 12 月 23 日发了 ADV260003（CVSS 7.4，Spoofing），说补丁还在做，先给了三个缓解选项。对着实测结果，每个都有覆盖不到的地方：</p>
+<p><strong>选项 3：关掉 SMB Multichannel。</strong> 微软的说法是「eliminates the session-binding nonce reuse path」—— 它只承诺堵 bind 那条路。在 Samba 4.23.13 上实测：multichannel=no 时，路 B 的 oracle 照样工作（三条同 nonce 不同消息 → 3 个候选根 → 逐个试出一个 → 伪造响应验签通过）。所以「关了 multichannel 就安全」对未打补丁的 Samba 是错误的安全感；对 Windows 来说，只要它也有「给别人的会话的错误响应签名」这种行为，这个盲区就一样存在 —— 微软的公告没有提这一条，Samba 的公告专门写了「doesn't even need multichannel」。</p>
+<p><strong>选项 2：把 AES-GMAC 从签名算法顺序里拿掉。</strong> 这是本端策略（SigningAlgorithmOrder，客户端和服务端各配各的，重启后生效）。它不改 oracle 本身 ——CMAC 下那个签名 oracle 依然在，只是没 nonce；也不约束同一张网里的其它 SMB 实现（Samba、ksmbd、NAS 固件）。还有个 Samba 侧的坑：升级后旧配置里写死的 GMAC 会变成空列表直接连不上（见 patch 30~32 的告警）。另外 SMB over RDMA 的机器不能用这个选项 —— 微软说 RDMA 下换非 GMAC 算法会触发 0x27 bugcheck。</p>
+<p><strong>选项 1：强制 SMB 加密。</strong> 它保护的是「加密了的流量」：加密后的 PDU 不用签名，伪造的签名驱动不了文件操作。但它没有改变 nonce 重用这件事本身 ——bind 的 SESSION_SETUP 交换还是签名（不加密）的，H 照样能恢复，只是拿不到能用的伪造面。而且它只在「所有相关共享都真的要求加密」时成立，同一台服务器上没开 RequireEncryption 的共享仍然走签名。RDMA 环境只有这一个选项可用。</p>
+<p><strong>检测上的盲区</strong>：三样都只是把暴露面切掉，不产生任何告警。伪造成功的签名验签是通过的；bind 是正常的 multichannel 行为；路 B 的请求在 Samba 上只会打一条 DEBUG (0) 的  <code>Bad SMB2 (sign_algo_id=2) signature for message</code> ，和普通错包混在一起。也就是说，在别人已经恢复出 H 之后，日志里不会有「有人在伪造我的 SMB 会话」这种信号 —— 只有 nonce 重用发生过这件事，而它不留痕。</p>
+]]></content>
+      <categories>
+        <category>安全研究</category>
+      </categories>
+      <tags>
+        <tag>漏洞复现</tag>
+        <tag>漏洞分析</tag>
+        <tag>Samba</tag>
+        <tag>CVE-2026-126983</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>Use-After-Rebirth：socket 换了身份还带着旧门牌（CVE-2026-143204 / 143466）</title>
     <url>/2026/12/23/use-after-rebirth-cve-2026-143204-143466-socket-uapi-probe/</url>
     <content><![CDATA[<h2 id="两个被删掉的-socket-用法"><a class="anchor" href="#两个被删掉的-socket-用法">#</a> 两个被删掉的 socket 用法</h2>
@@ -3079,6 +3175,35 @@
       </tags>
   </entry>
   <entry>
+    <title>公告-2022/1/27</title>
+    <url>/2022/01/27/%E5%85%AC%E5%91%8A-2022-1-27/</url>
+    <content><![CDATA[<h1 id="1网站ssl安全"><a class="anchor" href="#1网站ssl安全">#</a> 1. 网站 SSL 安全</h1>
+<p>娃娃团队现在开始对旗下的所有静态网站，考虑到访问速度原因，解除网站 SSL 强制跳转 (并不代表不启用 SSL)；</p>
+<p>动态网站按照惯例强制跳转，并且采用最新的 SSL 加密方式；</p>
+<h1 id="2问答关闭"><a class="anchor" href="#2问答关闭">#</a> 2. 问答关闭</h1>
+<p>问答系统由于用户访问较少以及提问方式复杂等原因，于现在开始正式关站，全部线路暂停访问。</p>
+<h1 id="3云黑系统"><a class="anchor" href="#3云黑系统">#</a> 3. 云黑系统</h1>
+<p>娃娃团队于 2020/1/24 正式上线<span class="exturl" data-url="aHR0cHM6Ly9jaGVhdC53YXdhY20uY29tLw==">云黑系统</span></p>
+<h1 id="4境外与境内网站公布"><a class="anchor" href="#4境外与境内网站公布">#</a> 4. 境外与境内网站公布</h1>
+<p>娃娃团队考虑到中国大陆境内采取 ICP 备案，且路由线路问题，采取境内外分线分域名模式。</p>
+<p>娃娃团队官方博客：</p>
+<p><span class="exturl" data-url="aHR0cDovL2Jsb2cud2F3YWNtLmNvbS8=">境内线路</span></p>
+<p><a href="http://blog.wxl.pw/">境外线路</a></p>
+<p>官网:</p>
+<p><span class="exturl" data-url="aHR0cDovL29zLndhd2FjbS5jb20v">境内线路</span></p>
+<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3Lw==">境外线路</span></p>
+<p>其他网站无影响；</p>
+<h1 id="5网站防御"><a class="anchor" href="#5网站防御">#</a> 5. 网站防御</h1>
+<p>娃娃团队对 sec，love，cheat 等网站加入了 WAF 防御</p>
+<p>海外采取 CF PRO 版加回原 WAF 中间节点加源站主机云锁防御</p>
+<p>国内采取融合 CDN 加回原 WAF 中间节点加源站主机安全狗防御</p>
+<p>SEC 的 CC 防御测试：95M DDOS 防御测试 (因加入了 CDN 仅测试源站):150G</p>
+<p>love 的 CC 防御测试：5M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
+<p>cheat 的 CC 防御测试：30M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
+<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3">www.yava.pw</span> 、 <span class="exturl" data-url="aHR0cDovL2Fib3V0Lndhd2FjbS5jb20=">about.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL3JhbmRvbXBhc3Mud2F3YWNtLmNvbQ==">randompass.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL2ltYWdlY29tcHJlc3Npb24ud2F3YWNtLmNvbQ==">imagecompression.wawacm.com</span>、blog.wxl.pw 无视任何攻击；</p>
+]]></content>
+  </entry>
+  <entry>
     <title>修复系统</title>
     <url>/2022/01/27/%E4%BF%AE%E5%A4%8D%E7%B3%BB%E7%BB%9F/</url>
     <content><![CDATA[<h1 id="一般电脑修复"><a class="anchor" href="#一般电脑修复">#</a> 一般电脑修复</h1>
@@ -3117,50 +3242,6 @@
       </categories>
       <tags>
         <tag>系统</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>公告-2022/1/27</title>
-    <url>/2022/01/27/%E5%85%AC%E5%91%8A-2022-1-27/</url>
-    <content><![CDATA[<h1 id="1网站ssl安全"><a class="anchor" href="#1网站ssl安全">#</a> 1. 网站 SSL 安全</h1>
-<p>娃娃团队现在开始对旗下的所有静态网站，考虑到访问速度原因，解除网站 SSL 强制跳转 (并不代表不启用 SSL)；</p>
-<p>动态网站按照惯例强制跳转，并且采用最新的 SSL 加密方式；</p>
-<h1 id="2问答关闭"><a class="anchor" href="#2问答关闭">#</a> 2. 问答关闭</h1>
-<p>问答系统由于用户访问较少以及提问方式复杂等原因，于现在开始正式关站，全部线路暂停访问。</p>
-<h1 id="3云黑系统"><a class="anchor" href="#3云黑系统">#</a> 3. 云黑系统</h1>
-<p>娃娃团队于 2020/1/24 正式上线<span class="exturl" data-url="aHR0cHM6Ly9jaGVhdC53YXdhY20uY29tLw==">云黑系统</span></p>
-<h1 id="4境外与境内网站公布"><a class="anchor" href="#4境外与境内网站公布">#</a> 4. 境外与境内网站公布</h1>
-<p>娃娃团队考虑到中国大陆境内采取 ICP 备案，且路由线路问题，采取境内外分线分域名模式。</p>
-<p>娃娃团队官方博客：</p>
-<p><span class="exturl" data-url="aHR0cDovL2Jsb2cud2F3YWNtLmNvbS8=">境内线路</span></p>
-<p><a href="http://blog.wxl.pw/">境外线路</a></p>
-<p>官网:</p>
-<p><span class="exturl" data-url="aHR0cDovL29zLndhd2FjbS5jb20v">境内线路</span></p>
-<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3Lw==">境外线路</span></p>
-<p>其他网站无影响；</p>
-<h1 id="5网站防御"><a class="anchor" href="#5网站防御">#</a> 5. 网站防御</h1>
-<p>娃娃团队对 sec，love，cheat 等网站加入了 WAF 防御</p>
-<p>海外采取 CF PRO 版加回原 WAF 中间节点加源站主机云锁防御</p>
-<p>国内采取融合 CDN 加回原 WAF 中间节点加源站主机安全狗防御</p>
-<p>SEC 的 CC 防御测试：95M DDOS 防御测试 (因加入了 CDN 仅测试源站):150G</p>
-<p>love 的 CC 防御测试：5M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
-<p>cheat 的 CC 防御测试：30M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
-<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3">www.yava.pw</span> 、 <span class="exturl" data-url="aHR0cDovL2Fib3V0Lndhd2FjbS5jb20=">about.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL3JhbmRvbXBhc3Mud2F3YWNtLmNvbQ==">randompass.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL2ltYWdlY29tcHJlc3Npb24ud2F3YWNtLmNvbQ==">imagecompression.wawacm.com</span>、blog.wxl.pw 无视任何攻击；</p>
-]]></content>
-  </entry>
-  <entry>
-    <title>关闭系统更新</title>
-    <url>/2023/03/19/%E5%85%B3%E9%97%AD%E7%B3%BB%E7%BB%9F%E6%9B%B4%E6%96%B0/</url>
-    <content><![CDATA[<p>1、同时按下键盘的 Win+R 键，在弹出的运行框内输入 services.msc 后点确定。</p>
-<p>​    <img data-src="https://qa.wawacm.com/wawacdn/20230322010208.png" alt="0" /></p>
-<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010127.png" alt="0" /></p>
-<p>2、在弹出的服务窗口中向下拖找到 Windows Update 并双击打开。</p>
-<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010149.png" alt="0" /></p>
-<p>3、在弹出的窗口中点停止，再将启用类型点开改为禁用。再点开上面的恢复选项卡，将所有的失败操作改为无操作，全部改完后点确定，重启生效。</p>
-<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010208.png" alt="0" /></p>
-]]></content>
-      <tags>
-        <tag>更新</tag>
       </tags>
   </entry>
   <entry>
@@ -3645,6 +3726,21 @@
 ]]></content>
       <tags>
         <tag>蓝屏</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>关闭系统更新</title>
+    <url>/2023/03/19/%E5%85%B3%E9%97%AD%E7%B3%BB%E7%BB%9F%E6%9B%B4%E6%96%B0/</url>
+    <content><![CDATA[<p>1、同时按下键盘的 Win+R 键，在弹出的运行框内输入 services.msc 后点确定。</p>
+<p>​    <img data-src="https://qa.wawacm.com/wawacdn/20230322010208.png" alt="0" /></p>
+<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010127.png" alt="0" /></p>
+<p>2、在弹出的服务窗口中向下拖找到 Windows Update 并双击打开。</p>
+<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010149.png" alt="0" /></p>
+<p>3、在弹出的窗口中点停止，再将启用类型点开改为禁用。再点开上面的恢复选项卡，将所有的失败操作改为无操作，全部改完后点确定，重启生效。</p>
+<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010208.png" alt="0" /></p>
+]]></content>
+      <tags>
+        <tag>更新</tag>
       </tags>
   </entry>
   <entry>
