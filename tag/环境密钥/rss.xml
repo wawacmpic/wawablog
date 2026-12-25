@@ -31,11 +31,11 @@
         <category>Git</category>
         <category>pull_request_target</category>
         <category>Actions</category>
-        <category>Gitea</category>
         <category>CVE-2026-142621</category>
         <category>Grafana</category>
         <category>Go</category>
         <category>数据竞争</category>
+        <category>Gitea</category>
         <category>CVE-2026-159626</category>
         <category>HAProxy</category>
         <category>OCSP</category>
