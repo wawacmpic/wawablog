@@ -8,21 +8,28 @@
         <pubDate>Thu, 24 Dec 2026 22:54:50 +0000</pubDate>
         <lastBuildDate>Thu, 24 Dec 2026 22:54:50 +0000</lastBuildDate>
         <category>重置</category>
+        <category>Adminer</category>
+        <category>PostgreSQL</category>
+        <category>PDO</category>
+        <category>libpq</category>
+        <category>OpenSSL</category>
+        <category>NUL byte</category>
+        <category>RCE</category>
+        <category>漏洞复现</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
-        <category>漏洞复现</category>
         <category>恶意代码分析</category>
-        <category>CVE-2026-143665</category>
-        <category>Linux内核</category>
         <category>漏洞分析</category>
-        <category>BLKSECDISCARD</category>
-        <category>页缓存</category>
-        <category>块设备</category>
         <category>CVE-2026-159595</category>
         <category>BlueZ</category>
         <category>SDP</category>
         <category>堆越界</category>
+        <category>CVE-2026-143665</category>
+        <category>Linux内核</category>
+        <category>BLKSECDISCARD</category>
+        <category>页缓存</category>
+        <category>块设备</category>
         <category>CVE-2026-145930</category>
         <category>kTLS</category>
         <category>page-cache</category>
@@ -30,34 +37,32 @@
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
+        <category>Gitea</category>
         <category>Actions</category>
         <category>CVE-2026-142621</category>
         <category>Grafana</category>
         <category>Go</category>
         <category>数据竞争</category>
-        <category>Gitea</category>
-        <category>CVE-2026-159626</category>
-        <category>HAProxy</category>
-        <category>OCSP</category>
-        <category>堆溢出</category>
-        <category>ASan</category>
         <category>TLS指纹</category>
         <category>JA4</category>
         <category>JA3</category>
         <category>HTTP/2</category>
         <category>指纹识别</category>
-        <category>n8n</category>
-        <category>Node.js</category>
-        <category>isolated-vm</category>
-        <category>OpenSSL</category>
+        <category>CVE-2026-159626</category>
+        <category>HAProxy</category>
+        <category>OCSP</category>
+        <category>堆溢出</category>
+        <category>ASan</category>
         <category>CVE-2026-142748</category>
         <category>IIS</category>
         <category>ASP.NET</category>
-        <category>RCE</category>
         <category>nginx</category>
         <category>TLS 1.3</category>
         <category>CVE-2026-141128</category>
         <category>事件驱动</category>
+        <category>n8n</category>
+        <category>Node.js</category>
+        <category>isolated-vm</category>
         <category>CVE-2026-143945</category>
         <category>V8</category>
         <category>UAF</category>
@@ -84,8 +89,8 @@
         <category>Use-After-Rebirth</category>
         <category>系统</category>
         <category>更新</category>
-        <category>蓝屏</category>
         <category>声音</category>
+        <category>蓝屏</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
@@ -94,9 +99,9 @@
             <title>BLKSECDISCARD(0,0) 清空整盘页缓存：CVE-2026-143665 补丁逆推、双内核 QEMU 实测与 4Kn 残留</title>
             <link>https://blog.wxl.pw/2026/12/24/blksecdiscard-zero-length-pagecache-cve-2026-143665-4kn/</link>
             <category>漏洞复现</category>
+            <category>漏洞分析</category>
             <category>CVE-2026-143665</category>
             <category>Linux内核</category>
-            <category>漏洞分析</category>
             <category>BLKSECDISCARD</category>
             <category>页缓存</category>
             <category>块设备</category>
@@ -326,8 +331,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/23/use-after-rebirth-cve-2026-143204-143466-socket-uapi-probe/</guid>
             <title>Use-After-Rebirth：socket 换了身份还带着旧门牌（CVE-2026-143204 / 143466）</title>
             <link>https://blog.wxl.pw/2026/12/23/use-after-rebirth-cve-2026-143204-143466-socket-uapi-probe/</link>
-            <category>Linux内核</category>
             <category>漏洞分析</category>
+            <category>Linux内核</category>
             <category>CVE-2026-143204</category>
             <category>CVE-2026-143466</category>
             <category>Use-After-Rebirth</category>
@@ -455,8 +460,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/23/dirty-wrap-cve-2026-145930-ktls-pagecache-4051/</guid>
             <title>Dirty Wrap（CVE-2026-145930）复现：16 字节 gap、4051 字节的 4K 墙与 page-cache 写原语</title>
             <link>https://blog.wxl.pw/2026/12/23/dirty-wrap-cve-2026-145930-ktls-pagecache-4051/</link>
-            <category>Linux内核</category>
             <category>漏洞分析</category>
+            <category>Linux内核</category>
             <category>CVE-2026-145930</category>
             <category>kTLS</category>
             <category>page-cache</category>
