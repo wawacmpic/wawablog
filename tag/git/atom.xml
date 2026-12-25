@@ -4,13 +4,15 @@
     <title>娃娃团队 • Posts by &#34;git&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-24T22:59:08.000Z</updated>
+    <category term="漏洞复现" />
+    <category term="恶意代码分析" />
+    <category term="ASan" />
     <category term="重置" />
     <category term="CVE-2026-143665" />
     <category term="Linux内核" />
     <category term="漏洞分析" />
     <category term="BLKSECDISCARD" />
     <category term="页缓存" />
-    <category term="漏洞复现" />
     <category term="块设备" />
     <category term="CVE-2026-145930" />
     <category term="kTLS" />
@@ -52,21 +54,12 @@
     <category term="Pendlock" />
     <category term="免杀对抗" />
     <category term="环境密钥" />
-    <category term="恶意代码分析" />
     <category term="Proxmox" />
     <category term="spiceterm" />
     <category term="CVE-2026-157312" />
     <category term="CVE-2026-157311" />
     <category term="CVE-2026-157310" />
     <category term="整数溢出" />
-    <category term="ASan" />
-    <category term="系统" />
-    <category term="更新" />
-    <category term="蓝屏" />
-    <category term="声音" />
-    <category term="网络" />
-    <category term="重装" />
-    <category term="线路" />
     <category term="Samba" />
     <category term="CVE-2026-125632" />
     <category term="堆越界读" />
@@ -74,6 +67,13 @@
     <category term="CVE-2026-143204" />
     <category term="CVE-2026-143466" />
     <category term="Use-After-Rebirth" />
+    <category term="系统" />
+    <category term="更新" />
+    <category term="蓝屏" />
+    <category term="声音" />
+    <category term="网络" />
+    <category term="重装" />
+    <category term="线路" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/24/forgejo-159194-revision-expression-variants/</id>
         <title>不止 describe：旧 IsBranchExist 放行的是整族 revision 表达式</title>

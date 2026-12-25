@@ -4,13 +4,15 @@
     <title>娃娃团队 • Posts by &#34;pendlock&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-22T20:09:17.000Z</updated>
+    <category term="漏洞复现" />
+    <category term="恶意代码分析" />
+    <category term="ASan" />
     <category term="重置" />
     <category term="CVE-2026-143665" />
     <category term="Linux内核" />
     <category term="漏洞分析" />
     <category term="BLKSECDISCARD" />
     <category term="页缓存" />
-    <category term="漏洞复现" />
     <category term="块设备" />
     <category term="CVE-2026-145930" />
     <category term="kTLS" />
@@ -52,21 +54,12 @@
     <category term="Pendlock" />
     <category term="免杀对抗" />
     <category term="环境密钥" />
-    <category term="恶意代码分析" />
     <category term="Proxmox" />
     <category term="spiceterm" />
     <category term="CVE-2026-157312" />
     <category term="CVE-2026-157311" />
     <category term="CVE-2026-157310" />
     <category term="整数溢出" />
-    <category term="ASan" />
-    <category term="系统" />
-    <category term="更新" />
-    <category term="蓝屏" />
-    <category term="声音" />
-    <category term="网络" />
-    <category term="重装" />
-    <category term="线路" />
     <category term="Samba" />
     <category term="CVE-2026-125632" />
     <category term="堆越界读" />
@@ -74,6 +67,13 @@
     <category term="CVE-2026-143204" />
     <category term="CVE-2026-143466" />
     <category term="Use-After-Rebirth" />
+    <category term="系统" />
+    <category term="更新" />
+    <category term="蓝屏" />
+    <category term="声音" />
+    <category term="网络" />
+    <category term="重装" />
+    <category term="线路" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/22/pendlock-approval-gate-env-keying/</id>
         <title>只对一台机器解锁：拆 Pendlock 的审批闸门与环境密钥</title>
@@ -130,10 +130,10 @@
 &lt;p&gt;可量化的结论：loader 18,944 字节、unknown.ico 154 KB、stager 约 200 KB、implant 515 KB / 40 条命令、3 个 loader 版本 / 9 天、pending 间隔 14.6~25.4 秒、载荷阈值 256 字节、配置块 1,024 字节、keying 模式 4 种、HKDF 输出 32 字节 AES-256-GCM key。行为规则 6 条，10 条合成事件命中 7 次、4 条正常事件零误报。&lt;/p&gt;
 &lt;/div&gt;
 </content>
+        <category term="恶意代码分析" />
         <category term="Pendlock" />
         <category term="免杀对抗" />
         <category term="环境密钥" />
-        <category term="恶意代码分析" />
         <updated>2026-12-22T20:09:17.000Z</updated>
     </entry>
 </feed>

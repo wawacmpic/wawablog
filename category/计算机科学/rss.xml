@@ -7,13 +7,15 @@
         <language>zh-CN</language>
         <pubDate>Thu, 24 Dec 2026 22:54:50 +0000</pubDate>
         <lastBuildDate>Thu, 24 Dec 2026 22:54:50 +0000</lastBuildDate>
+        <category>漏洞复现</category>
+        <category>恶意代码分析</category>
+        <category>ASan</category>
         <category>重置</category>
         <category>CVE-2026-143665</category>
         <category>Linux内核</category>
         <category>漏洞分析</category>
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
-        <category>漏洞复现</category>
         <category>块设备</category>
         <category>CVE-2026-145930</category>
         <category>kTLS</category>
@@ -55,21 +57,12 @@
         <category>Pendlock</category>
         <category>免杀对抗</category>
         <category>环境密钥</category>
-        <category>恶意代码分析</category>
         <category>Proxmox</category>
         <category>spiceterm</category>
         <category>CVE-2026-157312</category>
         <category>CVE-2026-157311</category>
         <category>CVE-2026-157310</category>
         <category>整数溢出</category>
-        <category>ASan</category>
-        <category>系统</category>
-        <category>更新</category>
-        <category>蓝屏</category>
-        <category>声音</category>
-        <category>网络</category>
-        <category>重装</category>
-        <category>线路</category>
         <category>Samba</category>
         <category>CVE-2026-125632</category>
         <category>堆越界读</category>
@@ -77,16 +70,23 @@
         <category>CVE-2026-143204</category>
         <category>CVE-2026-143466</category>
         <category>Use-After-Rebirth</category>
+        <category>系统</category>
+        <category>更新</category>
+        <category>蓝屏</category>
+        <category>声音</category>
+        <category>网络</category>
+        <category>重装</category>
+        <category>线路</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/24/blksecdiscard-zero-length-pagecache-cve-2026-143665-4kn/</guid>
             <title>BLKSECDISCARD(0,0) 清空整盘页缓存：CVE-2026-143665 补丁逆推、双内核 QEMU 实测与 4Kn 残留</title>
             <link>https://blog.wxl.pw/2026/12/24/blksecdiscard-zero-length-pagecache-cve-2026-143665-4kn/</link>
+            <category>漏洞复现</category>
             <category>CVE-2026-143665</category>
             <category>Linux内核</category>
             <category>漏洞分析</category>
             <category>BLKSECDISCARD</category>
             <category>页缓存</category>
-            <category>漏洞复现</category>
             <category>块设备</category>
             <pubDate>Thu, 24 Dec 2026 22:54:50 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;blksecdiscard00-清空整盘页缓存cve-2026-143665-补丁逆推-双内核-qemu-实测与-4kn-残留&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#blksecdiscard00-清空整盘页缓存cve-2026-143665-补丁逆推-双内核-qemu-实测与-4kn-残留&#34;&gt;#&lt;/a&gt; BLKSECDISCARD (0,0) 清空整盘页缓存：CVE-2026-143665 补丁逆推、双内核 QEMU 实测与 4Kn 残留&lt;/h2&gt;
@@ -1633,6 +1633,7 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/22/proxmox-console-spiceterm-int-wrap-cve-2026-157312-asan/</guid>
             <title>把 34 GiB 的界面塞进 2 MiB：Proxmox spiceterm/vncterm 五连洞补丁逆推与 ASan 实测（CVE-2026-157312 系列）</title>
             <link>https://blog.wxl.pw/2026/12/22/proxmox-console-spiceterm-int-wrap-cve-2026-157312-asan/</link>
+            <category>ASan</category>
             <category>漏洞分析</category>
             <category>Proxmox</category>
             <category>spiceterm</category>
@@ -1640,7 +1641,6 @@
             <category>CVE-2026-157311</category>
             <category>CVE-2026-157310</category>
             <category>整数溢出</category>
-            <category>ASan</category>
             <pubDate>Tue, 22 Dec 2026 22:47:23 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;从一个-2-mib-的-calloc-说起&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#从一个-2-mib-的-calloc-说起&#34;&gt;#&lt;/a&gt; 从一个 2 MiB 的 calloc 说起&lt;/h2&gt;
 &lt;p&gt;12 月 22 日 Proxmox 发布 PSA-2026-00144-1，spiceterm 3.4.3、vncterm 1.9.3 一次修掉 5 个 CVE：CVE-2026-157310（vncterm CSI 越界写）、CVE-2026-157311（spiceterm CSI 越界写）、CVE-2026-157312（spiceterm 整型溢出，9.9）、CVE-2026-157313（spiceterm 剪贴板堆越界读）、CVE-2026-157866（vncterm 内嵌 LibVNCServer 的 Tight 编码器堆溢出）。发现者 John JEAN（Wargan），修复 Fabian Grünbichler。&lt;/p&gt;
