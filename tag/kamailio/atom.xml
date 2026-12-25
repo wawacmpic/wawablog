@@ -1,0 +1,271 @@
+<?xml version="1.0"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+    <id>https://blog.wxl.pw</id>
+    <title>娃娃团队 • Posts by &#34;kamailio&#34; tag</title>
+    <link href="https://blog.wxl.pw" />
+    <updated>2026-12-25T22:28:48.000Z</updated>
+    <category term="重置" />
+    <category term="Adminer" />
+    <category term="PostgreSQL" />
+    <category term="PDO" />
+    <category term="libpq" />
+    <category term="OpenSSL" />
+    <category term="NUL byte" />
+    <category term="RCE" />
+    <category term="漏洞复现" />
+    <category term="CVE-2026-159651" />
+    <category term="anacron" />
+    <category term="供应链后门" />
+    <category term="恶意代码分析" />
+    <category term="CVE-2026-143665" />
+    <category term="Linux内核" />
+    <category term="漏洞分析" />
+    <category term="BLKSECDISCARD" />
+    <category term="页缓存" />
+    <category term="块设备" />
+    <category term="CVE-2026-159595" />
+    <category term="BlueZ" />
+    <category term="SDP" />
+    <category term="堆越界" />
+    <category term="CVE-2026-145930" />
+    <category term="kTLS" />
+    <category term="page-cache" />
+    <category term="CVE-2026-159194" />
+    <category term="Forgejo" />
+    <category term="Git" />
+    <category term="pull_request_target" />
+    <category term="Actions" />
+    <category term="Gitea" />
+    <category term="CVE-2026-142621" />
+    <category term="Grafana" />
+    <category term="Go" />
+    <category term="数据竞争" />
+    <category term="CVE-2026-159626" />
+    <category term="HAProxy" />
+    <category term="OCSP" />
+    <category term="堆溢出" />
+    <category term="ASan" />
+    <category term="TLS指纹" />
+    <category term="JA4" />
+    <category term="JA3" />
+    <category term="HTTP/2" />
+    <category term="指纹识别" />
+    <category term="CVE-2026-159625" />
+    <category term="Kamailio" />
+    <category term="栈溢出" />
+    <category term="SIP" />
+    <category term="n8n" />
+    <category term="Node.js" />
+    <category term="isolated-vm" />
+    <category term="CVE-2026-142748" />
+    <category term="IIS" />
+    <category term="ASP.NET" />
+    <category term="nginx" />
+    <category term="TLS 1.3" />
+    <category term="CVE-2026-141128" />
+    <category term="事件驱动" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
+    <category term="OpenWrt" />
+    <category term="uhttpd" />
+    <category term="libubox" />
+    <category term="越界写" />
+    <category term="Pendlock" />
+    <category term="免杀对抗" />
+    <category term="环境密钥" />
+    <category term="Proxmox" />
+    <category term="spiceterm" />
+    <category term="CVE-2026-157312" />
+    <category term="CVE-2026-157311" />
+    <category term="CVE-2026-157310" />
+    <category term="整数溢出" />
+    <category term="Samba" />
+    <category term="CVE-2026-125632" />
+    <category term="堆越界读" />
+    <category term="DCE/RPC" />
+    <category term="CVE-2026-126983" />
+    <category term="CVE-2026-143204" />
+    <category term="CVE-2026-143466" />
+    <category term="Use-After-Rebirth" />
+    <category term="系统" />
+    <category term="更新" />
+    <category term="蓝屏" />
+    <category term="声音" />
+    <category term="网络" />
+    <category term="重装" />
+    <category term="线路" />
+    <entry>
+        <id>https://blog.wxl.pw/2026/12/25/kamailio-imc-inv-callback-256-stack-buffers-cve-2026-159625/</id>
+        <title>Kamailio imc 邀请回调（CVE-2026-159625）：三个 256 字节栈缓冲的阈值实测与 21 字节窗口</title>
+        <link rel="alternate" href="https://blog.wxl.pw/2026/12/25/kamailio-imc-inv-callback-256-stack-buffers-cve-2026-159625/"/>
+        <content type="html">&lt;p&gt;12 月 25 日 NVD 公开了 Kamailio 的一条栈溢出：CVE-2026-159625（GHSA-f99c-pvv7-f95w，CVSS 4.0 8.8、3.1 8.2，CWE-121）。公开描述只有一句「imc 模块的 imc_inv_callback () 把房间 URI 拷进 256 字节缓冲、不查长度」，附带的 PR #5257 给了一条 600 字符房间名的复现，阈值和余量都没写。我们把 6.1.6 的 imc 模块拉下来用 ASan 编了一遍，把同一帧里三个 256 字节栈数组逐条打到越界，量出每个入口的精确阈值和溢出量；顺手量出两条公开描述没写的路线 —— 不用长房间名，一张 240 字节的被邀请 URI 就够；以及一次排在读路径上的越界读。&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;结论速览&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#结论速览&#34;&gt;#&lt;/a&gt; 结论速览&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;三个 256 字节栈数组都在  &lt;code&gt;imc_inv_callback()&lt;/code&gt; ： &lt;code&gt;from_uri_buf&lt;/code&gt; 、 &lt;code&gt;to_uri_buf&lt;/code&gt; 、 &lt;code&gt;body_buf&lt;/code&gt; （6.1.6 的  &lt;code&gt;src/modules/imc/imc_cmd.c:1698-1700&lt;/code&gt; ）。&lt;/li&gt;
+&lt;li&gt;路线 A（长房间名）： &lt;code&gt;room-&amp;gt;uri.len = n + 14&lt;/code&gt; （n 为  &lt;code&gt;#create&lt;/code&gt;  的房间名长度，回环域名 127.0.0.1 长 9）。n=242 时 256 字节刚好，不报；&lt;strong&gt;n=243 起 ASan 报 WRITE of size 257&lt;/strong&gt;（ &lt;code&gt;imc_cmd.c:1756&lt;/code&gt;  的 strncpy），溢出 n−242 字节，&lt;strong&gt;不封顶&lt;/strong&gt; ——n=4000 时是 WRITE of size 4014。&lt;/li&gt;
+&lt;li&gt;路线 B（长被邀请 URI）：被邀请用户名长 u， &lt;code&gt;inv_uri.len = u + 14&lt;/code&gt; 。 &lt;code&gt;1744&lt;/code&gt;  行的检查只算了 URI 部分（ &lt;code&gt;uri.len − 4&lt;/code&gt;  对 256），后面还要再补 21 字节的  &lt;code&gt;&amp;quot; is not registered.  &amp;quot;&lt;/code&gt; ：&lt;strong&gt;u=225 不报；u=226 起 ASan 报 WRITE of size 21&lt;/strong&gt;（ &lt;code&gt;1748&lt;/code&gt; ，body_buf），最大 21 字节（u=246，uri 260）；u=247（uri 261）被原检查拦下。&lt;strong&gt;这条路不需要长房间名&lt;/strong&gt;，房间名只有 10 个字符也行。&lt;/li&gt;
+&lt;li&gt;路线 C（to_uri_buf）：只在 u=243~246 时越界 1~4 字节（uri 257~260）。它的拷贝排在 body_buf 的 memcpy 之后，halt 的 ASan 构建里永远走不到 —— 把 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL2ltYy5zbw==&#34;&gt;imc.so&lt;/span&gt; 用  &lt;code&gt;-fsanitize-recover=address&lt;/code&gt;  重编后，u=244 跑出  &lt;code&gt;1762: WRITE of size 258&lt;/code&gt; 。&lt;/li&gt;
+&lt;li&gt;同一帧里的第三个问题：strncpy 之后  &lt;code&gt;to_uri_s.len&lt;/code&gt;  是 258、缓冲只有 256，接着  &lt;code&gt;t_request()&lt;/code&gt;  的  &lt;code&gt;str_duplicate()&lt;/code&gt;  按 258 去读 ——ASan 报 &lt;strong&gt;READ of size 258&lt;/strong&gt;（1768）。越界读到的栈数据会被拼进出站 URI。&lt;/li&gt;
+&lt;li&gt;没有 ASan 的构建真会崩：n=250/300/400/500 时 SIP worker 收到 SIGSEGV（core 已生成）；n=243/260/280 反而没崩 —— 崩不崩看覆写到栈上哪个局部变量。&lt;/li&gt;
+&lt;li&gt;默认配置不暴露：上游  &lt;code&gt;etc/kamailio.cfg&lt;/code&gt;  和 Debian 包的  &lt;code&gt;/etc/kamailio/kamailio.cfg&lt;/code&gt;  里  &lt;code&gt;imc&lt;/code&gt;  都是 0 命中；&lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL2ltYy5zbw==&#34;&gt;imc.so&lt;/span&gt; 在包里，但要配置里显式  &lt;code&gt;loadmodule &amp;quot;imc.so&amp;quot;&lt;/code&gt;  并在路由里调用  &lt;code&gt;imc_manager()&lt;/code&gt;  才会进入 service。&lt;/li&gt;
+&lt;li&gt;补丁只有一份： &lt;code&gt;81243a5&lt;/code&gt; （master）和  &lt;code&gt;39a9837&lt;/code&gt; （6.1 分支）是同一笔 36 插 35 删的 cherry-pick，不是「create 一处、invite 一处」。6.1.6 仍是当前最新正式版，上游还没有 6.1.7；Debian tracker（bug #1159105）上 bookworm/trixie/sid 全列 vulnerable。打上补丁重编，4 个边界输入全部不再触发。&lt;/li&gt;
+&lt;li&gt;对照公开材料：advisory 只写了「#create 长房间名再 #invite 失败」这一条；PR #5257 的 description 提到 to_uri_buf /body_buf/ UAF，但没有数字。我们补的是三条路线各自的阈值、被邀请 URI 单独就能触发、to_uri_buf 的 4 字节窗口，以及 t_request 的越界读。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&#34;触发链两条-message一个失败回调&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#触发链两条-message一个失败回调&#34;&gt;#&lt;/a&gt; 触发链：两条 MESSAGE，一个失败回调&lt;/h2&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798237060669-qtnq4-img-1798237060669.png?v=3&#34; alt=&#34;CVE-2026-159625 imc 两条 MESSAGE 触发链&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;imc 是 Kamailio 的 IRC 风格会议模块，所有命令都是 SIP MESSAGE 的 body： &lt;code&gt;#create &amp;lt;room&amp;gt;&lt;/code&gt; 、 &lt;code&gt;#invite &amp;lt;user&amp;gt; [&amp;lt;room&amp;gt;]&lt;/code&gt; 、 &lt;code&gt;#join&lt;/code&gt; 、 &lt;code&gt;#leave&lt;/code&gt; …… 模块自身不做鉴权，发送者身份就是 From 头的 URI。 &lt;code&gt;#create&lt;/code&gt;  把发送者加成房间 owner，于是紧接着的  &lt;code&gt;#invite&lt;/code&gt;  天然满足「只有 owner/admin 能邀请」那道检查 —— 攻击者自己开房、自己当 owner，不需要任何已有房间或者凭据。&lt;/p&gt;
+&lt;p&gt;本地靶场只用了四行模块加载和一个 route：&lt;/p&gt;
+&lt;figure class=&#34;highlight nginx&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;15&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;16&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attribute&#34;&gt;loadpath&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;modules/&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;loadmodule &lt;span class=&#34;string&#34;&gt;&amp;quot;textops.so&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;loadmodule &lt;span class=&#34;string&#34;&gt;&amp;quot;tm.so&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;loadmodule &lt;span class=&#34;string&#34;&gt;&amp;quot;sl.so&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;loadmodule &lt;span class=&#34;string&#34;&gt;&amp;quot;imc.so&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;modparam(&lt;span class=&#34;string&#34;&gt;&amp;quot;tm&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;fr_timer&amp;quot;&lt;/span&gt;, &lt;span class=&#34;number&#34;&gt;1000&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;request_route &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;attribute&#34;&gt;if&lt;/span&gt; (is_method(&lt;span class=&#34;string&#34;&gt;&amp;quot;MESSAGE&amp;quot;&lt;/span&gt;)) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;attribute&#34;&gt;if&lt;/span&gt; (imc_manager()) sl_send_reply(&lt;span class=&#34;string&#34;&gt;&amp;quot;200&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;ok&amp;quot;&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;attribute&#34;&gt;else&lt;/span&gt; sl_send_reply(&lt;span class=&#34;string&#34;&gt;&amp;quot;500&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;command error&amp;quot;&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        exit;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    sl_send_reply(&amp;quot;405&amp;quot;, &amp;quot;Method Not Allowed&amp;quot;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    exit;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;两条 MESSAGE 的 body 很朴素（这里省略 SIP 头，发包用 Python socket 拼）：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;#create rrrrrrrrrrrrrrrrrrrrrrrrrr...(n 个 r)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;第二条发给这个房间的 URI，被邀请者填一个不存在的用户：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;#invite sip:uuuuuuuuuuuu...(u 个 u)@127.0.0.1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;imc_handle_invite()&lt;/code&gt;  把被邀请者加进房间（ &lt;code&gt;imc_add_member&lt;/code&gt; ），然后  &lt;code&gt;tmb.t_request()&lt;/code&gt;  给它发一条 MESSAGE，事务回调设成  &lt;code&gt;TMCB_LOCAL_COMPLETED → imc_inv_callback&lt;/code&gt; 。回调第一句是  &lt;code&gt;if (ps-&amp;gt;code &amp;lt; 300) return;&lt;/code&gt; ——&lt;strong&gt; 只有这条邀请发出去之后失败（≥300）才会往下走&lt;/strong&gt;。我们让被邀请者指向  &lt;code&gt;sip:ghost@127.0.0.1&lt;/code&gt; ：127.0.0.1:5060 就是靶场自己，不存在的房间让  &lt;code&gt;imc_manager()&lt;/code&gt;  返回 -200，route 回 500—— 不用第二台服务器就踩进了失败分支。真实部署里 404（查无此人）、480、408 超时都是同一效果。&lt;/p&gt;
+&lt;h2 id=&#34;三个-256-缓冲的账&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#三个-256-缓冲的账&#34;&gt;#&lt;/a&gt; 三个 256 缓冲的账&lt;/h2&gt;
+&lt;p&gt;6.1.6 的回调核心就这么几行（行号是 6.1.6 原样）：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;15&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;body_final.len = member-&amp;gt;uri.len - &lt;span class=&#34;number&#34;&gt;4&lt;/span&gt; &lt;span class=&#34;comment&#34;&gt;/* sip: part of URI */&lt;/span&gt; + &lt;span class=&#34;number&#34;&gt;20&lt;/span&gt;;         &lt;span class=&#34;comment&#34;&gt;/* 1743 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt;(member-&amp;gt;uri.len - &lt;span class=&#34;number&#34;&gt;4&lt;/span&gt; &amp;gt; &lt;span class=&#34;keyword&#34;&gt;sizeof&lt;/span&gt;(body_buf)) &amp;#123;                               &lt;span class=&#34;comment&#34;&gt;/* 1744 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;goto&lt;/span&gt; error;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;memcpy&lt;/span&gt;(body_final.s, member-&amp;gt;uri.s + &lt;span class=&#34;number&#34;&gt;4&lt;/span&gt;, member-&amp;gt;uri.len - &lt;span class=&#34;number&#34;&gt;4&lt;/span&gt;);              &lt;span class=&#34;comment&#34;&gt;/* 1747 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;memcpy&lt;/span&gt;(body_final.s + member-&amp;gt;uri.len - &lt;span class=&#34;number&#34;&gt;4&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot; is not registered.  &amp;quot;&lt;/span&gt;, &lt;span class=&#34;number&#34;&gt;21&lt;/span&gt;);  &lt;span class=&#34;comment&#34;&gt;/* 1748 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;from_uri_s.len = room-&amp;gt;uri.len;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;strncpy&lt;/span&gt;(from_uri_s.s, room-&amp;gt;uri.s, room-&amp;gt;uri.len);                        &lt;span class=&#34;comment&#34;&gt;/* 1756 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;to_uri_s.len = ((&lt;span class=&#34;keyword&#34;&gt;del_member_t&lt;/span&gt; *)(*ps-&amp;gt;param))-&amp;gt;inv_uri.len;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;strncpy&lt;/span&gt;(to_uri_s.s, ((&lt;span class=&#34;keyword&#34;&gt;del_member_t&lt;/span&gt; *)(*ps-&amp;gt;param))-&amp;gt;inv_uri.s,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        ((&lt;span class=&#34;keyword&#34;&gt;del_member_t&lt;/span&gt; *)(*ps-&amp;gt;param))-&amp;gt;inv_uri.len);                     &lt;span class=&#34;comment&#34;&gt;/* 1762 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;tmb.t_request(&amp;amp;uac_r, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;, &amp;amp;to_uri_s, &amp;amp;from_uri_s, ...);                  &lt;span class=&#34;comment&#34;&gt;/* 1768 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;三笔账：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;code&gt;body_final.len&lt;/code&gt;  写的是  &lt;code&gt;+20&lt;/code&gt; ，memcpy 的是 21 字节（ &lt;code&gt;&amp;quot; is not registered.  &amp;quot;&lt;/code&gt;  数出来 21 个字符，尾部两个空格）—— 一字节的长度记录不一致； &lt;code&gt;1744&lt;/code&gt;  的检查也只算了 URI 那段，没算后面这 21 字节。&lt;/li&gt;
+&lt;li&gt;检查写的是  &lt;code&gt;&amp;gt;&lt;/code&gt; ：uri.len−4 正好等于 256 时通过。于是 uri 260 的邀请对象，第一段 memcpy 把 256 字节填满，第二段 memcpy 从偏移 256 起写 21 字节 —— 越界 21 字节。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;from_uri_buf&lt;/code&gt;  与  &lt;code&gt;to_uri_buf&lt;/code&gt;  的  &lt;code&gt;strncpy&lt;/code&gt;  连长度检查都没有，而且  &lt;code&gt;strncpy(dst, src, src.len)&lt;/code&gt;  不会写结尾 NUL。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;div class=&#34;note info&#34;&gt;
+&lt;p&gt;&lt;code&gt;1743&lt;/code&gt;  的  &lt;code&gt;+20&lt;/code&gt;  和  &lt;code&gt;1748&lt;/code&gt;  的  &lt;code&gt;21&lt;/code&gt;  差 1 字节：长度字段比实写少 1， &lt;code&gt;body_final.len&lt;/code&gt;  和真实拷贝永远对不上；而  &lt;code&gt;1744&lt;/code&gt;  的检查只比对了  &lt;code&gt;uri.len − 4&lt;/code&gt; ，把后面追加的 21 字节当成了空气。&lt;/p&gt;
+&lt;/div&gt;
+&lt;h2 id=&#34;边界矩阵&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#边界矩阵&#34;&gt;#&lt;/a&gt; 边界矩阵&lt;/h2&gt;
+&lt;p&gt;把三条路线的阈值放在一张表里（域名都用 127.0.0.1，长 9，所以长度统一是 名字 + 14）：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;路线&lt;/th&gt;
+&lt;th&gt;输入&lt;/th&gt;
+&lt;th&gt;长度&lt;/th&gt;
+&lt;th&gt;触发条件&lt;/th&gt;
+&lt;th&gt;ASan 报告&lt;/th&gt;
+&lt;th&gt;溢出量&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;A  &lt;code&gt;from_uri_buf&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;房间名 n&lt;/td&gt;
+&lt;td&gt;n+14&lt;/td&gt;
+&lt;td&gt;n ≥ 243&lt;/td&gt;
+&lt;td&gt;1756 strncpy，WRITE of size n+14&lt;/td&gt;
+&lt;td&gt;n−242&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;A 边界&lt;/td&gt;
+&lt;td&gt;n=242&lt;/td&gt;
+&lt;td&gt;256&lt;/td&gt;
+&lt;td&gt;不报&lt;/td&gt;
+&lt;td&gt;—&lt;/td&gt;
+&lt;td&gt;0&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;B  &lt;code&gt;body_buf&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;被邀请用户名 u&lt;/td&gt;
+&lt;td&gt;u+14&lt;/td&gt;
+&lt;td&gt;u=226~246&lt;/td&gt;
+&lt;td&gt;1748 memcpy，WRITE of size 21&lt;/td&gt;
+&lt;td&gt;u−225（最多 21）&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;B 边界&lt;/td&gt;
+&lt;td&gt;u=247&lt;/td&gt;
+&lt;td&gt;261&lt;/td&gt;
+&lt;td&gt;1744 拦下（261−4=257&amp;gt;256）&lt;/td&gt;
+&lt;td&gt;—&lt;/td&gt;
+&lt;td&gt;0&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;C  &lt;code&gt;to_uri_buf&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;同 B&lt;/td&gt;
+&lt;td&gt;u+14&lt;/td&gt;
+&lt;td&gt;u=243~246&lt;/td&gt;
+&lt;td&gt;1762 strncpy，WRITE of size u+14&lt;/td&gt;
+&lt;td&gt;1~4&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798237065737-h5vyd-img-1798237065737.png?v=3&#34; alt=&#34;两条入口的越界字节数曲线&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;A 路线是直线：房间名多长，越界就有多长，只受 SIP 报文大小限制。B 路线是一个宽 21 的三角窗：u&amp;lt;226 安全，226 到 246 每多一个字符多漏 1 字节，到 247 被  &lt;code&gt;1744&lt;/code&gt;  的检查拦死。C 的窗口更窄，就在 u=243~246 这 4 个字符里，而且每次都被 B 先抢跑。&lt;/p&gt;
+&lt;div class=&#34;note warning&#34;&gt;
+&lt;p&gt;只看 advisory 那条「#create 长房间名」会漏掉 B 路线：被邀请 URI 只要 240 字节（u=226）起，房间名哪怕只有 10 个字符， &lt;code&gt;body_buf&lt;/code&gt;  照样溢出。&lt;/p&gt;
+&lt;/div&gt;
+&lt;h2 id=&#34;asan-现场三个报告其中一个是读&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#asan-现场三个报告其中一个是读&#34;&gt;#&lt;/a&gt; ASan 现场：三个报告，其中一个是读&lt;/h2&gt;
+&lt;p&gt;A 路线，n=250（room-&amp;gt;uri 长 264）：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x... at pc 0x...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;WRITE of size 264 at 0x... thread T0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    #0 in strncpy&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    #1 in imc_inv_callback src/modules/imc/imc_cmd.c:1756&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    #2 in run_trans_callbacks_internal src/modules/tm/t_hooks.c:238&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    #3 in run_trans_callbacks src/modules/tm/t_hooks.c:257&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    #4 in local_reply src/modules/tm/t_reply.c:2335&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    [864, 1120) &amp;#x27;from_uri_buf&amp;#x27; (line 1698)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    [1184, 1440) &amp;#x27;to_uri_buf&amp;#x27; (line 1699) &amp;lt;== Memory access at offset 1120 partially underflows this variable&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;B 路线，u=246（inv_uri 长 260）：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;WRITE of size 21 at 0x... thread T0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    #1 in imc_inv_callback src/modules/imc/imc_cmd.c:1748&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    [1504, 1760) &amp;#x27;body_buf&amp;#x27; (line 1700) &amp;lt;== Memory access at offset 1760 overflows this variable&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;C 路线要看全得先把模块用  &lt;code&gt;-fsanitize-recover=address&lt;/code&gt;  重编，然后  &lt;code&gt;ASAN_OPTIONS=halt_on_error=0&lt;/code&gt;  跑 u=244（inv_uri 258）。同一个输入依次吐出三条：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;① imc_cmd.c:1748 → AddressSanitizer: ... WRITE of size 21  (body_buf)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;② imc_cmd.c:1762 → AddressSanitizer: ... WRITE of size 258 (to_uri_buf, strncpy)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;③ imc_cmd.c:1768 → t_request → str_duplicate → new_dlg_uac&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;                    AddressSanitizer: ... READ of size 258 (to_uri_buf, memcpy)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;第 ③ 条是 PR 的 diff 里没提的部分： &lt;code&gt;strncpy&lt;/code&gt;  之后  &lt;code&gt;to_uri_s.len&lt;/code&gt;  已经等于 258，但缓冲只有 256； &lt;code&gt;t_request()&lt;/code&gt;  里的  &lt;code&gt;str_duplicate()&lt;/code&gt;  照 258 去读，把越过缓冲末尾的 2 个字节复制进去了。同样的读也会发生在 A 路线的  &lt;code&gt;from_uri_s.len=264&lt;/code&gt;  上。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798237070054-4njrq-img-1798237070054.png?v=3&#34; alt=&#34;ASan 栈帧布局与三连报告&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;没有-asan-的构建真会崩但不单调&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#没有-asan-的构建真会崩但不单调&#34;&gt;#&lt;/a&gt; 没有 ASan 的构建：真会崩，但不单调&lt;/h2&gt;
+&lt;p&gt;同样的 6.1.6 源码不带 sanitizer 编出来，用同一套发包脚本跑 n 从 243 到 500：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;房间名 n&lt;/th&gt;
+&lt;th&gt;243&lt;/th&gt;
+&lt;th&gt;250&lt;/th&gt;
+&lt;th&gt;260&lt;/th&gt;
+&lt;th&gt;280&lt;/th&gt;
+&lt;th&gt;300&lt;/th&gt;
+&lt;th&gt;400&lt;/th&gt;
+&lt;th&gt;500&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;worker 收到 SIGSEGV&lt;/td&gt;
+&lt;td&gt;否&lt;/td&gt;
+&lt;td&gt;是&lt;/td&gt;
+&lt;td&gt;否&lt;/td&gt;
+&lt;td&gt;否&lt;/td&gt;
+&lt;td&gt;是&lt;/td&gt;
+&lt;td&gt;是&lt;/td&gt;
+&lt;td&gt;是&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;崩不崩不随 n 单调 ——n=250 崩、n=260 和 280 又不崩。道理也直白：越界写进去的是房间 URI 的尾部字节，覆写到的栈槽是哪些、有没有正好踩坏指针和长度，随长度而变。n=600 那次 worker 死前的日志留下了两条线索：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;ERROR: tm [t_msgbuilder.c:1454]: print_content_length(): content_len too big&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ERROR: tm [t_uac_prepare]: Error while building message&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ALERT: &amp;lt;core&amp;gt; [main.c:825]: handle_sigs(): child process ... exited by a signal 11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ALERT: &amp;lt;core&amp;gt; [main.c:829]: handle_sigs(): core was generated&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;溢出发生在  &lt;code&gt;strncpy&lt;/code&gt;  之后、 &lt;code&gt;t_request&lt;/code&gt;  组包之前，已经被写坏的局部变量让 Content-Length 变成一个离谱的数，组包失败后 worker 在别处踩到坏指针，SIGSEGV 收场。&lt;/p&gt;
+&lt;h2 id=&#34;一条-message-能带多长的房间名&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#一条-message-能带多长的房间名&#34;&gt;#&lt;/a&gt; 一条 MESSAGE 能带多长的房间名&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;#create&lt;/code&gt;  的房间名是  &lt;code&gt;imc_parse_cmd()&lt;/code&gt;  按空白切出来的一个参数，不能跨消息拼接；它的长度只受 SIP 报文大小限制。6.1.6 的 core 参数  &lt;code&gt;msg_recv_max_size&lt;/code&gt;  默认 32767（ &lt;code&gt;main.c:556&lt;/code&gt; ，2^15 − 1； &lt;code&gt;udp_server.c:703&lt;/code&gt;  超了就丢包并打日志），配置里可以调到上限  &lt;code&gt;BUF_SIZE = 65535&lt;/code&gt; 。实测：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;房间名 n=20000 的  &lt;code&gt;#create&lt;/code&gt;  得到  &lt;code&gt;SIP/2.0 200 ok&lt;/code&gt; ；&lt;/li&gt;
+&lt;li&gt;n=60000 的请求被丢：日志  &lt;code&gt;udp_rcv_loop(): read message too large: 60307 (cfg msg recv max size: 32767)&lt;/code&gt; 。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;也就是说默认配置下一条 UDP MESSAGE 就能把约 32 KB 的房间名送进 256 字节的  &lt;code&gt;from_uri_buf&lt;/code&gt; ，溢出量接近 32 KB。&lt;/p&gt;
+&lt;h2 id=&#34;补丁-版本和暴露面&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#补丁-版本和暴露面&#34;&gt;#&lt;/a&gt; 补丁、版本和暴露面&lt;/h2&gt;
+&lt;p&gt;PR #5257 合入于 2026-12-15。两个 commit 是同一份补丁： &lt;code&gt;81243a5&lt;/code&gt;  在 master， &lt;code&gt;39a9837&lt;/code&gt;  是 6.1 分支的 cherry-pick（commit message 里写着  &lt;code&gt;cherry picked from commit 81243a5b...&lt;/code&gt; ），都是  &lt;code&gt;imc_cmd.c&lt;/code&gt;  的 36 插入 / 35 删除，不是「create 修一处、invite 修一处」。&lt;/p&gt;
+&lt;p&gt;补丁干的事：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;删掉  &lt;code&gt;from_uri_buf&lt;/code&gt;  /  &lt;code&gt;to_uri_buf&lt;/code&gt;  两个固定副本， &lt;code&gt;t_request()&lt;/code&gt;  直接用  &lt;code&gt;&amp;amp;room-&amp;gt;uri&lt;/code&gt;  和  &lt;code&gt;inv_uri&lt;/code&gt; ；&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;cback_param&lt;/code&gt;  改成一块变长 shm：尾部紧跟  &lt;code&gt;room_name&lt;/code&gt; 、 &lt;code&gt;room_domain&lt;/code&gt; 、 &lt;code&gt;inv_uri&lt;/code&gt;  的拷贝，不再指向会被  &lt;code&gt;#remove&lt;/code&gt;  /  &lt;code&gt;#destroy&lt;/code&gt;  释放的 member/room；&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;body_buf&lt;/code&gt;  的检查换成  &lt;code&gt;inv_uri-&amp;gt;len - 4 + not_registered.len &amp;gt; sizeof(body_buf)&lt;/code&gt; ，过了才 memcpy， &lt;code&gt;not_registered&lt;/code&gt;  也改成 20 字节的单尾空格常量。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;打上补丁重编 ASan 版，四个边界输入（n=243 /n=250 /u=226 /u=246）全部 0 命中；u=246 时日志出现  &lt;code&gt;imc_inv_callback(): uri [...] too long for the notification&lt;/code&gt; （ &lt;code&gt;imc_cmd.c:1757&lt;/code&gt; ），长度闸生效。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798237074055-zohk8-img-1798237074055.png?v=3&#34; alt=&#34;时间线与版本矩阵&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;版本和时间线：6.1.6 发布于 11 月 25 日，到现在仍是最新的正式 release，没有 6.1.7；PR 12 月 10 日提交、12 月 15 日合入；CVE-2026-159625 12 月 25 日 03:18 UTC 上了 NVD。Debian tracker（bug #1159105）上 bookworm 5.6.3-2、trixie 6.0.1-1+deb13u1、trixie-security 6.0.1-1+deb13u2、forky/sid 6.1.6-1 全部  &lt;code&gt;vulnerable&lt;/code&gt; ，unstable  &lt;code&gt;unfixed&lt;/code&gt; 。我们抽查了 6.0.1 的  &lt;code&gt;imc_cmd.c&lt;/code&gt; ，同一段代码在。&lt;/p&gt;
+&lt;p&gt;暴露面这块，答案比 CVE 描述要窄：上游  &lt;code&gt;etc/kamailio.cfg&lt;/code&gt;  和 Debian 包内  &lt;code&gt;/etc/kamailio/kamailio.cfg&lt;/code&gt;  里 grep  &lt;code&gt;imc&lt;/code&gt;  都是 0 次；Debian 包里倒确实带着  &lt;code&gt;/usr/lib/x86_64-linux-gnu/kamailio/modules/imc.so&lt;/code&gt; 。想走到  &lt;code&gt;imc_manager()&lt;/code&gt; ，配置里必须有  &lt;code&gt;loadmodule &amp;quot;imc.so&amp;quot;&lt;/code&gt;  和一个调用它的 MESSAGE 路由 ——README 示例的写法是匹配  &lt;code&gt;sip:chat-*&lt;/code&gt;  或  &lt;code&gt;sip:chat-manager@&lt;/code&gt; ，照这个开过会、做过聊天室的部署才是受影响面。CVSS 的  &lt;code&gt;AV:N/PR:N&lt;/code&gt;  在「已加载 imc 且没在路由里加鉴权」的前提下成立。&lt;/p&gt;
+&lt;p&gt;还有一处 UAF：6.1.6 里  &lt;code&gt;imc_del_member()&lt;/code&gt;  先  &lt;code&gt;shm_free(member)&lt;/code&gt; ，紧接着  &lt;code&gt;build_inform&lt;/code&gt;  继续读  &lt;code&gt;member-&amp;gt;uri&lt;/code&gt;  拼正文。我们这轮日志里的 body 仍能正常拼出  &lt;code&gt;ghost@127.0.0.1 is not registered.&lt;/code&gt; —— 这块 shm 刚 free 还没被覆写，是一次能观察到的悬空读。想把它做成可控崩溃需要别的进程恰好复用那块 shm，我们没做到，就不往那个方向写了。&lt;/p&gt;
+&lt;h2 id=&#34;收尾&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#收尾&#34;&gt;#&lt;/a&gt; 收尾&lt;/h2&gt;
+&lt;p&gt;给运维的排查命令：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# 配置里有没有加载 imc / 调用 imc_manager&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;grep -rn &lt;span class=&#34;string&#34;&gt;&amp;quot;imc&amp;quot;&lt;/span&gt; /etc/kamailio/*.cfg&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# 是否带这个模块&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ls -l /usr/lib/*/kamailio/modules/imc.so&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# 是否出现回调里的溢出字样或 worker 崩溃&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;journalctl -u kamailio | grep -E &lt;span class=&#34;string&#34;&gt;&amp;quot;is not registered|exited by a signal|AddressSanitizer&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;修复的落点很干净：等下一版带 81243a5 的 release，或者自己 cherry-pick 到 6.1 分支；还没条件升级的话，把 imc 从配置里摘掉，或者至少在  &lt;code&gt;imc_manager()&lt;/code&gt;  之前加来源鉴权。对写代码的人来说，这一条的教训也不新鲜 —— 往栈上固定缓冲里拷字符串之前先把长度量好，检查要把「后面还要追加的常量」算进去， &lt;code&gt;&amp;gt;&lt;/code&gt;  和  &lt;code&gt;&amp;gt;=&lt;/code&gt;  的边界要自己拿最大值过一遍。&lt;/p&gt;
+</content>
+        <category term="漏洞分析" />
+        <category term="CVE-2026-159625" />
+        <category term="Kamailio" />
+        <category term="栈溢出" />
+        <category term="SIP" />
+        <updated>2026-12-25T22:28:48.000Z</updated>
+    </entry>
+</feed>

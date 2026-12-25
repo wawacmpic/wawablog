@@ -23,18 +23,18 @@
     <category term="BLKSECDISCARD" />
     <category term="页缓存" />
     <category term="块设备" />
+    <category term="CVE-2026-159595" />
+    <category term="BlueZ" />
+    <category term="SDP" />
+    <category term="堆越界" />
     <category term="CVE-2026-145930" />
     <category term="kTLS" />
     <category term="page-cache" />
     <category term="CVE-2026-159194" />
     <category term="Forgejo" />
-    <category term="Actions" />
-    <category term="pull_request_target" />
-    <category term="CVE-2026-159595" />
-    <category term="BlueZ" />
-    <category term="SDP" />
-    <category term="堆越界" />
     <category term="Git" />
+    <category term="pull_request_target" />
+    <category term="Actions" />
     <category term="Gitea" />
     <category term="CVE-2026-142621" />
     <category term="Grafana" />
@@ -45,14 +45,18 @@
     <category term="OCSP" />
     <category term="堆溢出" />
     <category term="ASan" />
-    <category term="n8n" />
-    <category term="Node.js" />
-    <category term="isolated-vm" />
     <category term="TLS指纹" />
     <category term="JA4" />
     <category term="JA3" />
     <category term="HTTP/2" />
     <category term="指纹识别" />
+    <category term="CVE-2026-159625" />
+    <category term="Kamailio" />
+    <category term="栈溢出" />
+    <category term="SIP" />
+    <category term="n8n" />
+    <category term="Node.js" />
+    <category term="isolated-vm" />
     <category term="CVE-2026-142748" />
     <category term="IIS" />
     <category term="ASP.NET" />
@@ -81,16 +85,16 @@
     <category term="堆越界读" />
     <category term="DCE/RPC" />
     <category term="CVE-2026-126983" />
-    <category term="系统" />
     <category term="CVE-2026-143204" />
     <category term="CVE-2026-143466" />
     <category term="Use-After-Rebirth" />
+    <category term="系统" />
     <category term="更新" />
+    <category term="蓝屏" />
     <category term="声音" />
     <category term="网络" />
-    <category term="蓝屏" />
-    <category term="线路" />
     <category term="重装" />
+    <category term="线路" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/25/smb3-aes128-gmac-nonce-reuse-cve-2026-126983/</id>
         <title>SMB3 AES-128-GMAC 签名 nonce 重用：从 Samba 4.23.14 的删算法补丁到一条伪造的 TREE_CONNECT</title>
