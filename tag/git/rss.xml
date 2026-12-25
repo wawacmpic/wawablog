@@ -20,13 +20,9 @@
         <category>anacron</category>
         <category>供应链后门</category>
         <category>恶意代码分析</category>
-        <category>漏洞分析</category>
-        <category>CVE-2026-159595</category>
-        <category>BlueZ</category>
-        <category>SDP</category>
-        <category>堆越界</category>
         <category>CVE-2026-143665</category>
         <category>Linux内核</category>
+        <category>漏洞分析</category>
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
         <category>块设备</category>
@@ -35,24 +31,31 @@
         <category>page-cache</category>
         <category>CVE-2026-159194</category>
         <category>Forgejo</category>
-        <category>Git</category>
-        <category>pull_request_target</category>
-        <category>Gitea</category>
         <category>Actions</category>
+        <category>pull_request_target</category>
+        <category>CVE-2026-159595</category>
+        <category>BlueZ</category>
+        <category>SDP</category>
+        <category>堆越界</category>
+        <category>Git</category>
+        <category>Gitea</category>
         <category>CVE-2026-142621</category>
         <category>Grafana</category>
         <category>Go</category>
         <category>数据竞争</category>
-        <category>TLS指纹</category>
-        <category>JA4</category>
-        <category>JA3</category>
-        <category>HTTP/2</category>
-        <category>指纹识别</category>
         <category>CVE-2026-159626</category>
         <category>HAProxy</category>
         <category>OCSP</category>
         <category>堆溢出</category>
         <category>ASan</category>
+        <category>n8n</category>
+        <category>Node.js</category>
+        <category>isolated-vm</category>
+        <category>TLS指纹</category>
+        <category>JA4</category>
+        <category>JA3</category>
+        <category>HTTP/2</category>
+        <category>指纹识别</category>
         <category>CVE-2026-142748</category>
         <category>IIS</category>
         <category>ASP.NET</category>
@@ -60,9 +63,6 @@
         <category>TLS 1.3</category>
         <category>CVE-2026-141128</category>
         <category>事件驱动</category>
-        <category>n8n</category>
-        <category>Node.js</category>
-        <category>isolated-vm</category>
         <category>CVE-2026-143945</category>
         <category>V8</category>
         <category>UAF</category>
@@ -84,16 +84,16 @@
         <category>堆越界读</category>
         <category>DCE/RPC</category>
         <category>CVE-2026-126983</category>
+        <category>系统</category>
         <category>CVE-2026-143204</category>
         <category>CVE-2026-143466</category>
         <category>Use-After-Rebirth</category>
-        <category>系统</category>
         <category>更新</category>
         <category>声音</category>
-        <category>蓝屏</category>
         <category>网络</category>
-        <category>重装</category>
+        <category>蓝屏</category>
         <category>线路</category>
+        <category>重装</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/24/forgejo-159194-revision-expression-variants/</guid>
             <title>不止 describe：旧 IsBranchExist 放行的是整族 revision 表达式</title>
@@ -101,8 +101,8 @@
             <category>漏洞分析</category>
             <category>CVE-2026-159194</category>
             <category>Forgejo</category>
-            <category>Git</category>
             <category>pull_request_target</category>
+            <category>Git</category>
             <pubDate>Thu, 24 Dec 2026 22:59:08 +0000</pubDate>
             <description><![CDATA[ &lt;p&gt;Forgejo 在 12 月 23 日发布 15.0.15 / 17.0.5，修掉了 CVE-2026-159194（CVSS 9.9）：创建 PR 时 base 字段可以填一段 git 能解析、但根本不是分支的名字， &lt;code&gt;pull_request_target&lt;/code&gt;  workflow 于是从攻击者的 commit 上被读出来，在 base 仓库的上下文里跑。公开分析（Corgea 的补丁解读）把这条链归到「git describe 形态的 base ref」上。&lt;/p&gt;
 &lt;p&gt;我们想弄清三个问题：真的只有 describe 吗？旧判据到底放行了多少东西？修完之后还剩哪些边界？于是把同一套判据放进一个普通 git 仓库逐条跑，26 条样本里旧判据放行 18 条；又在本机起了一台 15.0.15 单机靶场，把修后的六组边界逐个碰了一遍。有两个结论和公开说法不一样，还有一个补丁没提到的小瑕疵。&lt;/p&gt;

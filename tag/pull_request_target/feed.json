@@ -14,8 +14,8 @@
                 "漏洞分析",
                 "CVE-2026-159194",
                 "Forgejo",
-                "Git",
-                "pull_request_target"
+                "pull_request_target",
+                "Git"
             ]
         },
         {
@@ -28,8 +28,8 @@
                 "漏洞复现",
                 "CVE-2026-159194",
                 "Forgejo",
-                "pull_request_target",
-                "Actions"
+                "Actions",
+                "pull_request_target"
             ]
         }
     ]

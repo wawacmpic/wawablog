@@ -20,13 +20,9 @@
         <category>anacron</category>
         <category>供应链后门</category>
         <category>恶意代码分析</category>
-        <category>漏洞分析</category>
-        <category>CVE-2026-159595</category>
-        <category>BlueZ</category>
-        <category>SDP</category>
-        <category>堆越界</category>
         <category>CVE-2026-143665</category>
         <category>Linux内核</category>
+        <category>漏洞分析</category>
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
         <category>块设备</category>
@@ -35,24 +31,31 @@
         <category>page-cache</category>
         <category>CVE-2026-159194</category>
         <category>Forgejo</category>
-        <category>Git</category>
-        <category>pull_request_target</category>
-        <category>Gitea</category>
         <category>Actions</category>
+        <category>pull_request_target</category>
+        <category>CVE-2026-159595</category>
+        <category>BlueZ</category>
+        <category>SDP</category>
+        <category>堆越界</category>
+        <category>Git</category>
+        <category>Gitea</category>
         <category>CVE-2026-142621</category>
         <category>Grafana</category>
         <category>Go</category>
         <category>数据竞争</category>
-        <category>TLS指纹</category>
-        <category>JA4</category>
-        <category>JA3</category>
-        <category>HTTP/2</category>
-        <category>指纹识别</category>
         <category>CVE-2026-159626</category>
         <category>HAProxy</category>
         <category>OCSP</category>
         <category>堆溢出</category>
         <category>ASan</category>
+        <category>n8n</category>
+        <category>Node.js</category>
+        <category>isolated-vm</category>
+        <category>TLS指纹</category>
+        <category>JA4</category>
+        <category>JA3</category>
+        <category>HTTP/2</category>
+        <category>指纹识别</category>
         <category>CVE-2026-142748</category>
         <category>IIS</category>
         <category>ASP.NET</category>
@@ -60,9 +63,6 @@
         <category>TLS 1.3</category>
         <category>CVE-2026-141128</category>
         <category>事件驱动</category>
-        <category>n8n</category>
-        <category>Node.js</category>
-        <category>isolated-vm</category>
         <category>CVE-2026-143945</category>
         <category>V8</category>
         <category>UAF</category>
@@ -84,16 +84,16 @@
         <category>堆越界读</category>
         <category>DCE/RPC</category>
         <category>CVE-2026-126983</category>
+        <category>系统</category>
         <category>CVE-2026-143204</category>
         <category>CVE-2026-143466</category>
         <category>Use-After-Rebirth</category>
-        <category>系统</category>
         <category>更新</category>
         <category>声音</category>
-        <category>蓝屏</category>
         <category>网络</category>
-        <category>重装</category>
+        <category>蓝屏</category>
         <category>线路</category>
+        <category>重装</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/25/adminer-ppcf-545x-q33p-pdo-pgsql-nul-libpq-engine-rce/</guid>
             <title>Adminer GHSA-ppcf-545x-q33p：PDO PostgreSQL 的 NUL 字节把数据库名变成 libpq 选项（9.8 预认证 RCE）</title>
@@ -824,8 +824,8 @@
             <category>漏洞分析</category>
             <category>CVE-2026-159194</category>
             <category>Forgejo</category>
-            <category>Git</category>
             <category>pull_request_target</category>
+            <category>Git</category>
             <pubDate>Thu, 24 Dec 2026 22:59:08 +0000</pubDate>
             <description><![CDATA[ &lt;p&gt;Forgejo 在 12 月 23 日发布 15.0.15 / 17.0.5，修掉了 CVE-2026-159194（CVSS 9.9）：创建 PR 时 base 字段可以填一段 git 能解析、但根本不是分支的名字， &lt;code&gt;pull_request_target&lt;/code&gt;  workflow 于是从攻击者的 commit 上被读出来，在 base 仓库的上下文里跑。公开分析（Corgea 的补丁解读）把这条链归到「git describe 形态的 base ref」上。&lt;/p&gt;
 &lt;p&gt;我们想弄清三个问题：真的只有 describe 吗？旧判据到底放行了多少东西？修完之后还剩哪些边界？于是把同一套判据放进一个普通 git 仓库逐条跑，26 条样本里旧判据放行 18 条；又在本机起了一台 15.0.15 单机靶场，把修后的六组边界逐个碰了一遍。有两个结论和公开说法不一样，还有一个补丁没提到的小瑕疵。&lt;/p&gt;
@@ -984,9 +984,9 @@
             <title>BLKSECDISCARD(0,0) 清空整盘页缓存：CVE-2026-143665 补丁逆推、双内核 QEMU 实测与 4Kn 残留</title>
             <link>https://blog.wxl.pw/2026/12/24/blksecdiscard-zero-length-pagecache-cve-2026-143665-4kn/</link>
             <category>漏洞复现</category>
-            <category>漏洞分析</category>
             <category>CVE-2026-143665</category>
             <category>Linux内核</category>
+            <category>漏洞分析</category>
             <category>BLKSECDISCARD</category>
             <category>页缓存</category>
             <category>块设备</category>
@@ -1219,8 +1219,8 @@
             <category>漏洞复现</category>
             <category>CVE-2026-159194</category>
             <category>Forgejo</category>
-            <category>pull_request_target</category>
             <category>Actions</category>
+            <category>pull_request_target</category>
             <pubDate>Thu, 24 Dec 2026 22:05:29 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;开始&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#开始&#34;&gt;#&lt;/a&gt; 开始&lt;/h2&gt;
 &lt;p&gt;2026-12-24 01:18 UTC，NVD 上线 CVE-2026-159194：Forgejo 在创建 PR 时对 base 的校验挡不住非分支的 git revision 表达式， &lt;code&gt;pull_request_target&lt;/code&gt;  工作流会跟着这个 base 去解析 commit，CVSS 3.1 打了 9.9（CWE-843）。官方在 15.0.15 / 17.0.5 修掉，Codeberg 在 12-22 关掉全站 Forgejo Actions，并确认一名 Forgejo 贡献者用这条链打过自家组织。&lt;/p&gt;
@@ -1864,8 +1864,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/23/use-after-rebirth-cve-2026-143204-143466-socket-uapi-probe/</guid>
             <title>Use-After-Rebirth：socket 换了身份还带着旧门牌（CVE-2026-143204 / 143466）</title>
             <link>https://blog.wxl.pw/2026/12/23/use-after-rebirth-cve-2026-143204-143466-socket-uapi-probe/</link>
-            <category>漏洞分析</category>
             <category>Linux内核</category>
+            <category>漏洞分析</category>
             <category>CVE-2026-143204</category>
             <category>CVE-2026-143466</category>
             <category>Use-After-Rebirth</category>
@@ -1993,8 +1993,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/23/dirty-wrap-cve-2026-145930-ktls-pagecache-4051/</guid>
             <title>Dirty Wrap（CVE-2026-145930）复现：16 字节 gap、4051 字节的 4K 墙与 page-cache 写原语</title>
             <link>https://blog.wxl.pw/2026/12/23/dirty-wrap-cve-2026-145930-ktls-pagecache-4051/</link>
-            <category>漏洞分析</category>
             <category>Linux内核</category>
+            <category>漏洞分析</category>
             <category>CVE-2026-145930</category>
             <category>kTLS</category>
             <category>page-cache</category>
