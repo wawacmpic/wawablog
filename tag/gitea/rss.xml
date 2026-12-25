@@ -7,10 +7,12 @@
         <language>zh-CN</language>
         <pubDate>Thu, 24 Dec 2026 22:02:15 +0000</pubDate>
         <lastBuildDate>Thu, 24 Dec 2026 22:02:15 +0000</lastBuildDate>
+        <category>重置</category>
+        <category>CVE-2026-159651</category>
+        <category>anacron</category>
+        <category>供应链后门</category>
         <category>漏洞复现</category>
         <category>恶意代码分析</category>
-        <category>ASan</category>
-        <category>重置</category>
         <category>CVE-2026-143665</category>
         <category>Linux内核</category>
         <category>漏洞分析</category>
@@ -30,6 +32,11 @@
         <category>Grafana</category>
         <category>Go</category>
         <category>数据竞争</category>
+        <category>CVE-2026-159626</category>
+        <category>HAProxy</category>
+        <category>OCSP</category>
+        <category>堆溢出</category>
+        <category>ASan</category>
         <category>TLS指纹</category>
         <category>JA4</category>
         <category>JA3</category>

@@ -4,10 +4,12 @@
     <title>娃娃团队 • Posts by &#34;声音&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2020-10-10T11:39:25.000Z</updated>
+    <category term="重置" />
+    <category term="CVE-2026-159651" />
+    <category term="anacron" />
+    <category term="供应链后门" />
     <category term="漏洞复现" />
     <category term="恶意代码分析" />
-    <category term="ASan" />
-    <category term="重置" />
     <category term="CVE-2026-143665" />
     <category term="Linux内核" />
     <category term="漏洞分析" />
@@ -27,6 +29,11 @@
     <category term="Grafana" />
     <category term="Go" />
     <category term="数据竞争" />
+    <category term="CVE-2026-159626" />
+    <category term="HAProxy" />
+    <category term="OCSP" />
+    <category term="堆溢出" />
+    <category term="ASan" />
     <category term="TLS指纹" />
     <category term="JA4" />
     <category term="JA3" />
