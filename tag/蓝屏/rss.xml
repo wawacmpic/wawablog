@@ -7,7 +7,6 @@
         <language>zh-CN</language>
         <pubDate>Sun, 19 Mar 2023 18:51:01 +0000</pubDate>
         <lastBuildDate>Sun, 19 Mar 2023 18:51:01 +0000</lastBuildDate>
-        <category>漏洞分析</category>
         <category>重置</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
@@ -16,9 +15,14 @@
         <category>恶意代码分析</category>
         <category>CVE-2026-143665</category>
         <category>Linux内核</category>
+        <category>漏洞分析</category>
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
         <category>块设备</category>
+        <category>CVE-2026-159595</category>
+        <category>BlueZ</category>
+        <category>SDP</category>
+        <category>堆越界</category>
         <category>CVE-2026-145930</category>
         <category>kTLS</category>
         <category>page-cache</category>
@@ -61,6 +65,15 @@
         <category>uhttpd</category>
         <category>libubox</category>
         <category>越界写</category>
+        <category>Pendlock</category>
+        <category>免杀对抗</category>
+        <category>环境密钥</category>
+        <category>Proxmox</category>
+        <category>spiceterm</category>
+        <category>CVE-2026-157312</category>
+        <category>CVE-2026-157311</category>
+        <category>CVE-2026-157310</category>
+        <category>整数溢出</category>
         <category>Samba</category>
         <category>CVE-2026-125632</category>
         <category>堆越界读</category>
@@ -76,15 +89,6 @@
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
-        <category>Pendlock</category>
-        <category>免杀对抗</category>
-        <category>环境密钥</category>
-        <category>Proxmox</category>
-        <category>spiceterm</category>
-        <category>CVE-2026-157312</category>
-        <category>CVE-2026-157311</category>
-        <category>CVE-2026-157310</category>
-        <category>整数溢出</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2023/03/19/%E5%B8%B8%E8%A7%81%E7%94%B5%E8%84%91%E8%93%9D%E5%B1%8F%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</guid>
             <title>常见电脑蓝屏解决方案</title>

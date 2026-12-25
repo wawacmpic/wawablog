@@ -1,0 +1,248 @@
+<?xml version="1.0"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+    <id>https://blog.wxl.pw</id>
+    <title>娃娃团队 • Posts by &#34;堆越界&#34; tag</title>
+    <link href="https://blog.wxl.pw" />
+    <updated>2026-12-25T21:39:36.000Z</updated>
+    <category term="重置" />
+    <category term="CVE-2026-159651" />
+    <category term="anacron" />
+    <category term="供应链后门" />
+    <category term="漏洞复现" />
+    <category term="恶意代码分析" />
+    <category term="CVE-2026-143665" />
+    <category term="Linux内核" />
+    <category term="漏洞分析" />
+    <category term="BLKSECDISCARD" />
+    <category term="页缓存" />
+    <category term="块设备" />
+    <category term="CVE-2026-159595" />
+    <category term="BlueZ" />
+    <category term="SDP" />
+    <category term="堆越界" />
+    <category term="CVE-2026-145930" />
+    <category term="kTLS" />
+    <category term="page-cache" />
+    <category term="CVE-2026-159194" />
+    <category term="Forgejo" />
+    <category term="Git" />
+    <category term="pull_request_target" />
+    <category term="Actions" />
+    <category term="Gitea" />
+    <category term="CVE-2026-142621" />
+    <category term="Grafana" />
+    <category term="Go" />
+    <category term="数据竞争" />
+    <category term="CVE-2026-159626" />
+    <category term="HAProxy" />
+    <category term="OCSP" />
+    <category term="堆溢出" />
+    <category term="ASan" />
+    <category term="TLS指纹" />
+    <category term="JA4" />
+    <category term="JA3" />
+    <category term="HTTP/2" />
+    <category term="指纹识别" />
+    <category term="n8n" />
+    <category term="Node.js" />
+    <category term="isolated-vm" />
+    <category term="OpenSSL" />
+    <category term="CVE-2026-142748" />
+    <category term="IIS" />
+    <category term="ASP.NET" />
+    <category term="RCE" />
+    <category term="nginx" />
+    <category term="TLS 1.3" />
+    <category term="CVE-2026-141128" />
+    <category term="事件驱动" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
+    <category term="OpenWrt" />
+    <category term="uhttpd" />
+    <category term="libubox" />
+    <category term="越界写" />
+    <category term="Pendlock" />
+    <category term="免杀对抗" />
+    <category term="环境密钥" />
+    <category term="Proxmox" />
+    <category term="spiceterm" />
+    <category term="CVE-2026-157312" />
+    <category term="CVE-2026-157311" />
+    <category term="CVE-2026-157310" />
+    <category term="整数溢出" />
+    <category term="Samba" />
+    <category term="CVE-2026-125632" />
+    <category term="堆越界读" />
+    <category term="DCE/RPC" />
+    <category term="CVE-2026-126983" />
+    <category term="CVE-2026-143204" />
+    <category term="CVE-2026-143466" />
+    <category term="Use-After-Rebirth" />
+    <category term="系统" />
+    <category term="更新" />
+    <category term="蓝屏" />
+    <category term="声音" />
+    <category term="网络" />
+    <category term="重装" />
+    <category term="线路" />
+    <entry>
+        <id>https://blog.wxl.pw/2026/12/25/bluez-sdp-two-pass-serializer-heap-overflow-cve-2026-159595/</id>
+        <title>漏算 2 字节的 sequence 头：BlueZ SDP 两趟序列化器堆越界（CVE-2026-159595）</title>
+        <link rel="alternate" href="https://blog.wxl.pw/2026/12/25/bluez-sdp-two-pass-serializer-heap-overflow-cve-2026-159595/"/>
+        <content type="html">&lt;p&gt;12 月 24 日，Red Hat 公开了 BlueZ 的一条堆越界写：CVE-2026-159595（GHSA-63w5-4736-wjq8，CVSS 3.1 5.8，AV:L，CWE-787）。它出在 SDP 记录的序列化器  &lt;code&gt;sdp_gen_record_pdu()&lt;/code&gt; ：第一趟只数字节，第二趟真写，两趟之间少算了一个 2 字节的外层 sequence 头；写趟的容量检查又排在补这 2 字节之前，于是「单属性是 scalar/string」的记录会往堆缓冲区后面多写 2 个字节 —— 如果记录大到要把 SEQ8 头提升成 SEQ16，还会再多 1 个字节。&lt;/p&gt;
+&lt;p&gt;公开的 advisory 只有两段话，没有复现、没有 PoC，也没说这种记录从哪里来。我们把这 200 多行的两趟来回拆开、用 ASan 把两种越界都复现出来，然后把「谁能把畸形记录送进 SDP server」这条链从头走到尾：远端 SDP 查询不配对就能进到序列化器，但它只能触发已有记录；本地 D-Bus 的  &lt;code&gt;ProfileManager1.RegisterProfile&lt;/code&gt;  任意本地用户都能调，可它过不了  &lt;code&gt;svclass&lt;/code&gt;  闸；最后能造出触发形态的只剩  &lt;code&gt;-C&lt;/code&gt;  启动的 compat unix socket，或  &lt;code&gt;--experimental&lt;/code&gt;  下的  &lt;code&gt;GetServiceRecords&lt;/code&gt; 。&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;一-结论速览&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#一-结论速览&#34;&gt;#&lt;/a&gt; 一、结论速览&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;2 字节缺口来自 sizing 趟的一个死条件： &lt;code&gt;sdp_gen_buffer()&lt;/code&gt;  只在  &lt;code&gt;buf-&amp;gt;buf_size == 0 &amp;amp;&amp;amp; d-&amp;gt;dtd == 0&lt;/code&gt;  时给外层 sequence 头 +2，而  &lt;code&gt;SDP_DATA_NIL&lt;/code&gt;  才是  &lt;code&gt;0x00&lt;/code&gt; （ &lt;code&gt;sdp.h:353&lt;/code&gt; ），普通属性的 dtd 是  &lt;code&gt;0x0a&lt;/code&gt; （UINT32）或  &lt;code&gt;0x25&lt;/code&gt; （STR8）—— 正常记录永远不进这个分支。写趟  &lt;code&gt;sdp_append_to_buf()&lt;/code&gt;  的容量检查在 2853 行，补头的  &lt;code&gt;data_size == 0 &amp;amp;&amp;amp; dtd == 0&lt;/code&gt;  在 2858-2863 行，顺序颠倒。&lt;/li&gt;
+&lt;li&gt;单属性 uint32 记录： &lt;code&gt;buf_size = 3 + 1 + 4 = 8&lt;/code&gt; ，追加长度也是 8， &lt;code&gt;0 + 8 &amp;gt; 8&lt;/code&gt;  为假、过闸；接着补 2 字节头把  &lt;code&gt;data_size&lt;/code&gt;  变成 2， &lt;code&gt;memcpy&lt;/code&gt;  的落点被抬到 +2——ASan 报  &lt;code&gt;WRITE of size 8&lt;/code&gt; ， &lt;code&gt;0 bytes to the right of 8-byte region&lt;/code&gt; ，越界 2 字节。&lt;/li&gt;
+&lt;li&gt;单属性 string：长度 L ≥ 249 时，追加后  &lt;code&gt;data_size = L + 7 &amp;gt; 255&lt;/code&gt; ，触发  &lt;code&gt;SEQ8 → SEQ16&lt;/code&gt;  提升（2870-2876 行： &lt;code&gt;memmove&lt;/code&gt;  整段后移 1 字节、 &lt;code&gt;data_size += 1&lt;/code&gt; ），越界从 2 变成 3 字节。L=248 就是边界： &lt;code&gt;data_size=255&lt;/code&gt; ，不提升，仍然 2 字节。&lt;/li&gt;
+&lt;li&gt;越界写出去的是&lt;strong&gt;属性值的最后 2 个字节&lt;/strong&gt;：uint32 用  &lt;code&gt;0xdeadbeef&lt;/code&gt;  时落在堆块外的是  &lt;code&gt;be ef&lt;/code&gt; ；string 例子里是串尾的  &lt;code&gt;0x41&lt;/code&gt; 。值可控。&lt;/li&gt;
+&lt;li&gt;带任意 sequence 属性的记录不溢出：sizing 趟会把 seq 子项尺寸&lt;strong&gt;双算&lt;/strong&gt;（ &lt;code&gt;get_data_size()&lt;/code&gt;  递归调  &lt;code&gt;sdp_gen_buffer(child)&lt;/code&gt;  已经把尺寸加进  &lt;code&gt;buf-&amp;gt;buf_size&lt;/code&gt; ，返回值又被  &lt;code&gt;sdp_gen_buffer()&lt;/code&gt;  加了一遍）。最小合规记录  &lt;code&gt;0x0000 uint32 + 0x0001 SEQ8(uuid16)&lt;/code&gt;  实测  &lt;code&gt;buf_size=25 / data_size=18&lt;/code&gt; ，7 字节 slack 正好把 2 字节缺口吃掉。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;sdp_gen_record_pdu()&lt;/code&gt;  全仓 3 个调用点：SDP 请求路径的  &lt;code&gt;extract_attrs()&lt;/code&gt; （ &lt;code&gt;src/sdpd-request.c:609&lt;/code&gt; ）、 &lt;code&gt;device.c:3651&lt;/code&gt;  的  &lt;code&gt;GetServiceRecords&lt;/code&gt; （实验性方法）、 &lt;code&gt;device.c:6011&lt;/code&gt;  的  &lt;code&gt;store_sdp_record()&lt;/code&gt; 。远端 SDP 查询不用配对就能进  &lt;code&gt;extract_attrs()&lt;/code&gt; ，但它只能&lt;strong&gt;触发&lt;/strong&gt;已有记录： &lt;code&gt;SDP_SVC_REGISTER_REQ/UPDATE/REMOVE&lt;/code&gt;  只在  &lt;code&gt;req-&amp;gt;local==1&lt;/code&gt; （unix socket）时放行。&lt;/li&gt;
+&lt;li&gt;本地 D-Bus  &lt;code&gt;ProfileManager1.RegisterProfile&lt;/code&gt;  确实任何本地用户都能调（ &lt;code&gt;bluetooth.conf&lt;/code&gt;  的 default context 就写着  &lt;code&gt;allow send_destination=&amp;quot;org.bluez&amp;quot;&lt;/code&gt; ，handler 里没有 uid 检查），但  &lt;code&gt;adapter_service_add()&lt;/code&gt;  要求  &lt;code&gt;rec-&amp;gt;svclass&lt;/code&gt;  有效，而  &lt;code&gt;svclass&lt;/code&gt;  只有 0x0001 是 &lt;strong&gt;sequence&lt;/strong&gt; 时才会被赋值（ &lt;code&gt;extract_svclass_uuid()&lt;/code&gt;  只认  &lt;code&gt;SDP_IS_SEQ&lt;/code&gt; ）→ 记录里必带 seq → 有 slack → 不溢出。&lt;/li&gt;
+&lt;li&gt;能造出触发形态的只有两条入口：bluetoothd 带  &lt;code&gt;-C/--compat&lt;/code&gt;  时的  &lt;code&gt;/var/run/sdp&lt;/code&gt; （0660 root:bluetooth）→  &lt;code&gt;SDP_SVC_REGISTER_REQ&lt;/code&gt;  →  &lt;code&gt;service_register_req()&lt;/code&gt;  →  &lt;code&gt;extract_pdu_server()&lt;/code&gt;  直接从 PDU 建记录、&lt;strong&gt;没有 svclass 检查&lt;/strong&gt;；或  &lt;code&gt;--experimental&lt;/code&gt;  下  &lt;code&gt;GetServiceRecords&lt;/code&gt;  对  &lt;code&gt;device-&amp;gt;tmp_records&lt;/code&gt;  全量序列化（那张表不过 svclass 闸）。&lt;/li&gt;
+&lt;li&gt;默认配置（不带  &lt;code&gt;-C&lt;/code&gt; 、不带  &lt;code&gt;--experimental&lt;/code&gt; ）：远程能走到序列化器，但库里不会存在能触发它的记录 → &lt;strong&gt;远端单独完成不了攻击&lt;/strong&gt;。CVSS 把攻击向量记为 L 与这个结论一致，没必要往「远程 RCE」上吹。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&#34;二-两趟序列化2-字节丢在哪&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#二-两趟序列化2-字节丢在哪&#34;&gt;#&lt;/a&gt; 二、两趟序列化：2 字节丢在哪&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;sdp_gen_record_pdu()&lt;/code&gt;  本身很短（ &lt;code&gt;lib/bluetooth/sdp.c:914&lt;/code&gt; ）：先  &lt;code&gt;sdp_list_foreach(rec-&amp;gt;attrlist, sdp_attr_size, buf)&lt;/code&gt;  数总长度， &lt;code&gt;bt_malloc0(buf-&amp;gt;buf_size)&lt;/code&gt;  分配，再  &lt;code&gt;sdp_list_foreach(rec-&amp;gt;attrlist, sdp_attr_pdu, buf)&lt;/code&gt;  逐个属性写。&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;int&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;sdp_gen_record_pdu&lt;/span&gt;&lt;span class=&#34;params&#34;&gt;(&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;sdp_record_t&lt;/span&gt; *rec, &lt;span class=&#34;keyword&#34;&gt;sdp_buf_t&lt;/span&gt; *buf)&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;/span&gt;&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;built_in&#34;&gt;memset&lt;/span&gt;(buf, &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;, &lt;span class=&#34;keyword&#34;&gt;sizeof&lt;/span&gt;(&lt;span class=&#34;keyword&#34;&gt;sdp_buf_t&lt;/span&gt;));&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	sdp_list_foreach(rec-&amp;gt;attrlist, sdp_attr_size, buf);  &lt;span class=&#34;comment&#34;&gt;/* 第 1 趟：只数字节 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	buf-&amp;gt;data = bt_malloc0(buf-&amp;gt;buf_size);                 &lt;span class=&#34;comment&#34;&gt;/* 按数出来的尺寸分配 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!buf-&amp;gt;data)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; -ENOMEM;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	buf-&amp;gt;data_size = &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	sdp_list_foreach(rec-&amp;gt;attrlist, sdp_attr_pdu, buf);   &lt;span class=&#34;comment&#34;&gt;/* 第 2 趟：真写 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;第 1 趟的  &lt;code&gt;sdp_attr_size&lt;/code&gt;  就是  &lt;code&gt;sdp_gen_buffer()&lt;/code&gt; （764 行）。它给每个属性加「3 字节属性 ID + 类型长度 + 数据长度」，而&lt;strong&gt;外层 sequence 头的那 2 个字节&lt;/strong&gt;，只在下面这个条件里留：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;static&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;int&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;sdp_gen_buffer&lt;/span&gt;&lt;span class=&#34;params&#34;&gt;(&lt;span class=&#34;keyword&#34;&gt;sdp_buf_t&lt;/span&gt; *buf, &lt;span class=&#34;keyword&#34;&gt;sdp_data_t&lt;/span&gt; *d)&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;/span&gt;&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;int&lt;/span&gt; orig = buf-&amp;gt;buf_size;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (buf-&amp;gt;buf_size == &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt; &amp;amp;&amp;amp; d-&amp;gt;dtd == &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;) &amp;#123;   &lt;span class=&#34;comment&#34;&gt;/* 外层 sequence 头：2 字节 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		buf-&amp;gt;buf_size += &lt;span class=&#34;keyword&#34;&gt;sizeof&lt;/span&gt;(&lt;span class=&#34;keyword&#34;&gt;uint8_t&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		buf-&amp;gt;buf_size += &lt;span class=&#34;keyword&#34;&gt;sizeof&lt;/span&gt;(&lt;span class=&#34;keyword&#34;&gt;uint8_t&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	buf-&amp;gt;buf_size += &lt;span class=&#34;keyword&#34;&gt;sizeof&lt;/span&gt;(&lt;span class=&#34;keyword&#34;&gt;uint8_t&lt;/span&gt;) + &lt;span class=&#34;keyword&#34;&gt;sizeof&lt;/span&gt;(&lt;span class=&#34;keyword&#34;&gt;uint16_t&lt;/span&gt;);  &lt;span class=&#34;comment&#34;&gt;/* 属性 ID：3 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	buf-&amp;gt;buf_size += sdp_get_data_type_size(d-&amp;gt;dtd);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	buf-&amp;gt;buf_size += sdp_get_data_size(buf, d);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;d-&amp;gt;dtd == 0&lt;/code&gt;  是什么？ &lt;code&gt;sdp.h&lt;/code&gt;  里  &lt;code&gt;SDP_DATA_NIL&lt;/code&gt;  的值就是  &lt;code&gt;0x00&lt;/code&gt; ， &lt;code&gt;SDP_UINT32&lt;/code&gt;  是  &lt;code&gt;0x0a&lt;/code&gt; ， &lt;code&gt;SDP_TEXT_STR8&lt;/code&gt;  是  &lt;code&gt;0x25&lt;/code&gt; ， &lt;code&gt;SDP_SEQ8&lt;/code&gt;  是  &lt;code&gt;0x35&lt;/code&gt; 。一条正常记录的第一个属性 dtd 永远不会是 0，所以这个「给外层头留 2 字节」的分支是一次都没执行过的死代码。记录属性的顺序由  &lt;code&gt;sdp_attr_add()&lt;/code&gt;  按 attrId 排序（ &lt;code&gt;sdp_list_insert_sorted&lt;/code&gt;  +  &lt;code&gt;sdp_attrid_comp_func&lt;/code&gt; ），所以「第一个属性」就是 attrId 最小的那个。&lt;/p&gt;
+&lt;p&gt;写趟在  &lt;code&gt;sdp_append_to_buf()&lt;/code&gt; （2844 行）。它在补头&lt;strong&gt;之前&lt;/strong&gt;先做了容量检查：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (dst-&amp;gt;data_size + len &amp;gt; dst-&amp;gt;buf_size) &amp;#123;   &lt;span class=&#34;comment&#34;&gt;/* 2853：先查容量 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	SDPERR(&lt;span class=&#34;string&#34;&gt;&amp;quot;Cannot append&amp;quot;&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (dst-&amp;gt;data_size == &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt; &amp;amp;&amp;amp; dtd == &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;) &amp;#123;         &lt;span class=&#34;comment&#34;&gt;/* 2858：再补 2 字节头 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	*p = SDP_SEQ8;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	dst-&amp;gt;data_size += &lt;span class=&#34;keyword&#34;&gt;sizeof&lt;/span&gt;(&lt;span class=&#34;keyword&#34;&gt;uint8_t&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	dst-&amp;gt;data_size += &lt;span class=&#34;keyword&#34;&gt;sizeof&lt;/span&gt;(&lt;span class=&#34;keyword&#34;&gt;uint8_t&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;memcpy&lt;/span&gt;(dst-&amp;gt;data + dst-&amp;gt;data_size, data, len); &lt;span class=&#34;comment&#34;&gt;/* 2866：起点已经被抬到 +2 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;dst-&amp;gt;data_size += len;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;sdp_append_to_pdu()&lt;/code&gt;  对每个属性单独准备一小块  &lt;code&gt;append&lt;/code&gt; （ &lt;code&gt;sdp_set_attrid&lt;/code&gt;  写 3 字节 ID、 &lt;code&gt;sdp_gen_pdu&lt;/code&gt;  写值），再整块  &lt;code&gt;sdp_append_to_buf()&lt;/code&gt;  进记录缓冲区。第一条属性进来时  &lt;code&gt;dst-&amp;gt;data_size == 0&lt;/code&gt; ， &lt;code&gt;dst-&amp;gt;data&lt;/code&gt;  是  &lt;code&gt;bt_malloc0&lt;/code&gt;  出来的全零， &lt;code&gt;dtd = *p&lt;/code&gt;  自然也是 0，于是 2858 行的条件成立。问题是容量检查在 2853 行已经放行了： &lt;code&gt;0 + 8 &amp;gt; 8&lt;/code&gt;  不成立，过闸之后才  &lt;code&gt;data_size += 2&lt;/code&gt; ，接着  &lt;code&gt;memcpy&lt;/code&gt;  从 +2 开始写 8 个字节，落在  &lt;code&gt;[2..9]&lt;/code&gt; —— 缓冲区只有 8 个字节。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798234040169-5z2ti-bf1_flow.png?v=3&#34; alt=&#34;两趟序列化的尺寸差：sizing 趟没算 2 字节外层 sequence 头，写趟在容量检查之后才补&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;这里有个容易忽略的细节： &lt;code&gt;sdp_gen_buffer()&lt;/code&gt;  的 782 行和  &lt;code&gt;sdp_append_to_buf()&lt;/code&gt;  的 2870 行都有 SEQ8→SEQ16 的提升逻辑，两边算的却不是一个量：写趟判断的是  &lt;code&gt;dst-&amp;gt;data_size &amp;gt; UCHAR_MAX&lt;/code&gt; （追加完之后的累计长度），sizing 趟判断的是  &lt;code&gt;buf-&amp;gt;buf_size &amp;gt; UCHAR_MAX &amp;amp;&amp;amp; d-&amp;gt;dtd == SDP_SEQ8&lt;/code&gt; —— 它只对「本身是顶层 SEQ8 的属性」加 1 字节，对外层记录头怎么变长完全没管。所以第一节里「提升多 1 字节」的账，sizing 趟也从来没算过。&lt;/p&gt;
+&lt;h2 id=&#34;三-asan-实测两种越界落点&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#三-asan-实测两种越界落点&#34;&gt;#&lt;/a&gt; 三、ASan 实测：两种越界落点&lt;/h2&gt;
+&lt;p&gt;BlueZ 的这个库函数可以脱离 bluetoothd 单独编译：把  &lt;code&gt;lib/bluetooth/sdp.c&lt;/code&gt; 、 &lt;code&gt;uuid.c&lt;/code&gt; 、 &lt;code&gt;bluetooth.c&lt;/code&gt; 、 &lt;code&gt;hci.c&lt;/code&gt;  四个文件用  &lt;code&gt;-fsanitize=address -g -O1&lt;/code&gt;  编译，写一个小 harness 直接造  &lt;code&gt;sdp_record_t&lt;/code&gt; ：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;sdp_record_t&lt;/span&gt; *rec = sdp_record_alloc();&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;uint32_t&lt;/span&gt; v = &lt;span class=&#34;number&#34;&gt;0xdeadbeef&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;sdp_attr_add(rec, SDP_ATTR_RECORD_HANDLE, sdp_data_alloc(SDP_UINT32, &amp;amp;v));&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;sdp_buf_t&lt;/span&gt; buf;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;memset&lt;/span&gt;(&amp;amp;buf, &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;, &lt;span class=&#34;keyword&#34;&gt;sizeof&lt;/span&gt;(buf));&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;sdp_gen_record_pdu(rec, &amp;amp;buf);       &lt;span class=&#34;comment&#34;&gt;/* 记录只有 1 个属性：0x0000 = 0xdeadbeef */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;单属性 uint32 的实测结果：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;==…==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x602000000038 ...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;WRITE of size 8 at 0x602000000038 thread T0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    #0 ... __interceptor_memcpy&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    #1 ... in sdp_append_to_buf lib/bluetooth/sdp.c:2866&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    #2 ... in sdp_append_to_pdu lib/bluetooth/sdp.c:2904&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    #3 ... in sdp_attr_pdu lib/bluetooth/sdp.c:906&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    #4 ... in sdp_list_foreach lib/bluetooth/sdp_lib.h:56&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    #5 ... in sdp_gen_record_pdu lib/bluetooth/sdp.c:924&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;0x602000000038 is located 0 bytes to the right of 8-byte region [0x602000000030,0x602000000038)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;sdp_gen_record_pdu()&lt;/code&gt;  之前的 sizing 只数出 8 字节（ &lt;code&gt;3 + 1 + 4&lt;/code&gt; ）， &lt;code&gt;bt_malloc0(8)&lt;/code&gt;  是 8 字节堆块， &lt;code&gt;memcpy&lt;/code&gt;  写 8 字节、从 +2 起 —— 越界 2 字节正好落在 0x…038。把  &lt;code&gt;halt_on_error&lt;/code&gt;  关掉看不带 ASan 的内存转储更直观：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;offset:  0   1   2   3   4   5   6   7 |  8   9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;bytes:  35  08  09  00  00  0a  de  ad | be  ef&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        SEQ8 len  attr-id   UINT32  值 0xdeadbeef&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;35&lt;/code&gt;  是外层 SEQ8 头， &lt;code&gt;08&lt;/code&gt;  是它记的长度（ &lt;code&gt;data_size - 2 = 8&lt;/code&gt; ）， &lt;code&gt;09 00 00&lt;/code&gt;  是属性 ID（类型  &lt;code&gt;SDP_UINT16&lt;/code&gt;  + id  &lt;code&gt;0x0000&lt;/code&gt; ）， &lt;code&gt;0a&lt;/code&gt;  是  &lt;code&gt;SDP_UINT32&lt;/code&gt; ，接着 4 个字节是值。堆块 [0..7] 装到  &lt;code&gt;ad&lt;/code&gt;  就满了，值的后 2 个字节  &lt;code&gt;be ef&lt;/code&gt;  被写到堆块外的 8、9 号位置 —— 所以越界写的值就是&lt;strong&gt;属性值的最后 2 个字节&lt;/strong&gt;，对 string 就是最后 2 个字符，完全由记录内容控制。&lt;/p&gt;
+&lt;p&gt;string 的越界分两段。 &lt;code&gt;SDP_TEXT_STR8&lt;/code&gt;  的属性长度是  &lt;code&gt;3 + 2 + L&lt;/code&gt; （属性 ID 3 字节 + 类型 / 长度 2 字节 + L 字节串）， &lt;code&gt;buf_size = L + 5&lt;/code&gt; ；追加后  &lt;code&gt;data_size = 2 + (L + 5) = L + 7&lt;/code&gt; 。只要  &lt;code&gt;L + 7 &amp;gt; 255&lt;/code&gt;  即  &lt;code&gt;L ≥ 249&lt;/code&gt; ， &lt;code&gt;sdp_append_to_buf()&lt;/code&gt;  末尾的  &lt;code&gt;if (dst-&amp;gt;data_size &amp;gt; UCHAR_MAX &amp;amp;&amp;amp; dtd == SDP_SEQ8)&lt;/code&gt;  就会触发：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (dst-&amp;gt;data_size &amp;gt; UCHAR_MAX &amp;amp;&amp;amp; dtd == SDP_SEQ8) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;short&lt;/span&gt; offset = &lt;span class=&#34;keyword&#34;&gt;sizeof&lt;/span&gt;(&lt;span class=&#34;keyword&#34;&gt;uint8_t&lt;/span&gt;) + &lt;span class=&#34;keyword&#34;&gt;sizeof&lt;/span&gt;(&lt;span class=&#34;keyword&#34;&gt;uint8_t&lt;/span&gt;);   &lt;span class=&#34;comment&#34;&gt;/* 2 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	memmove(dst-&amp;gt;data + offset + &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;, dst-&amp;gt;data + offset,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;			dst-&amp;gt;data_size - offset);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	*p = SDP_SEQ16;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	dst-&amp;gt;data_size += &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;它把 [2..] 整段后移 1 字节，把  &lt;code&gt;*p&lt;/code&gt;  改成  &lt;code&gt;SDP_SEQ16&lt;/code&gt; （ &lt;code&gt;0x36&lt;/code&gt; ），再  &lt;code&gt;data_size += 1&lt;/code&gt; 。于是： &lt;code&gt;memcpy&lt;/code&gt;  那一下已经写出 2 字节， &lt;code&gt;memmove&lt;/code&gt;  又多推出 1 字节 → 一共 3 字节。&lt;/p&gt;
+&lt;p&gt;用 L=250 跑，ASan 在 2866 行的  &lt;code&gt;memcpy&lt;/code&gt;  先报一次；把  &lt;code&gt;halt_on_error=0&lt;/code&gt;  放它继续跑，2872 行的  &lt;code&gt;memmove&lt;/code&gt;  会报第二次：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;==…==ERROR: AddressSanitizer: heap-buffer-overflow ...  (2866 memcpy)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;==…==ERROR: AddressSanitizer: heap-buffer-overflow ...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    #1 ... in sdp_append_to_buf lib/bluetooth/sdp.c:2872&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    #2 ... in sdp_append_to_pdu lib/bluetooth/sdp.c:2904&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;非 ASan 的转储能看到提升后的头： &lt;code&gt;36 00 ff 09 01 00 25 fa 41 41 …&lt;/code&gt; ， &lt;code&gt;36&lt;/code&gt;  是 SEQ16、 &lt;code&gt;00 ff&lt;/code&gt;  是长度 255，尾巴多出来的 3 个字节都是  &lt;code&gt;0x41&lt;/code&gt; （串里的  &lt;code&gt;A&lt;/code&gt; ）。 &lt;code&gt;data_size&lt;/code&gt;  停在 258，缓冲区是 255 ⇒ 3 字节越界。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798234045168-huic0-bf2_landing.png?v=3&#34; alt=&#34;越界落点：单属性 uint32 的 8 字节堆块 +2 字节；string L=250 经 SEQ8→SEQ16 提升变 3 字节&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;四-边界矩阵为什么带-sequence-的记录不越界&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#四-边界矩阵为什么带-sequence-的记录不越界&#34;&gt;#&lt;/a&gt; 四、边界矩阵：为什么带 sequence 的记录不越界&lt;/h2&gt;
+&lt;p&gt;把几种记录形态都放进 harness 里跑，结果分成三档。下面这张表里的数都是实测值（ &lt;code&gt;buf_size&lt;/code&gt;  是 sizing 趟的产物， &lt;code&gt;data_size&lt;/code&gt;  是  &lt;code&gt;sdp_gen_record_pdu()&lt;/code&gt;  返回后的  &lt;code&gt;buf-&amp;gt;data_size&lt;/code&gt; ）：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;记录形态&lt;/th&gt;
+&lt;th&gt;buf_size&lt;/th&gt;
+&lt;th&gt;追加后 data_size&lt;/th&gt;
+&lt;th&gt;外层头&lt;/th&gt;
+&lt;th&gt;越界&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;单属性 uint32（0x0000 = 0xdeadbeef）&lt;/td&gt;
+&lt;td&gt;8&lt;/td&gt;
+&lt;td&gt;10&lt;/td&gt;
+&lt;td&gt;SEQ8&lt;/td&gt;
+&lt;td&gt;+2&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;单属性 STR8，L=243&lt;/td&gt;
+&lt;td&gt;248&lt;/td&gt;
+&lt;td&gt;250&lt;/td&gt;
+&lt;td&gt;SEQ8&lt;/td&gt;
+&lt;td&gt;+2&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;单属性 STR8，L=248&lt;/td&gt;
+&lt;td&gt;253&lt;/td&gt;
+&lt;td&gt;255&lt;/td&gt;
+&lt;td&gt;SEQ8&lt;/td&gt;
+&lt;td&gt;+2&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;单属性 STR8，L=249&lt;/td&gt;
+&lt;td&gt;254&lt;/td&gt;
+&lt;td&gt;257&lt;/td&gt;
+&lt;td&gt;SEQ16&lt;/td&gt;
+&lt;td&gt;+3&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;单属性 STR8，L=250&lt;/td&gt;
+&lt;td&gt;255&lt;/td&gt;
+&lt;td&gt;258&lt;/td&gt;
+&lt;td&gt;SEQ16&lt;/td&gt;
+&lt;td&gt;+3&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2 个 scalar 属性（uint32 + uint16）&lt;/td&gt;
+&lt;td&gt;14&lt;/td&gt;
+&lt;td&gt;10&lt;/td&gt;
+&lt;td&gt;—&lt;/td&gt;
+&lt;td&gt;0&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;0x0000 uint32 + 0x0001 SEQ8(uuid16)&lt;/td&gt;
+&lt;td&gt;25&lt;/td&gt;
+&lt;td&gt;18&lt;/td&gt;
+&lt;td&gt;—&lt;/td&gt;
+&lt;td&gt;0&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;表里最后两行的行为不一样，值得各说一句。&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;2 个纯 scalar 属性：不越界，但会静默丢属性。&lt;/strong&gt; 第一条属性追加完， &lt;code&gt;data_size&lt;/code&gt;  就是  &lt;code&gt;2 + 8 = 10&lt;/code&gt; ；第二条是 uint16（3 + 1 + 2 = 6）， &lt;code&gt;10 + 6 = 16 &amp;gt; 14&lt;/code&gt; ，2853 行的检查直接  &lt;code&gt;SDPERR(&amp;quot;Cannot append&amp;quot;)&lt;/code&gt;  返回。记录就这样少了一个属性，没有任何报错返回给调用者 —— &lt;code&gt;sdp_gen_record_pdu()&lt;/code&gt;  返回 0，这是这个函数里另一处独立的毛病（不算安全，但算 bug）。同样的逻辑放在单属性记录上，第一条恰好  &lt;code&gt;0 + len == buf_size&lt;/code&gt;  过闸，才轮到那 2 字节头咬人。&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;带 sequence 属性：有 7 字节 slack 兜着。&lt;/strong&gt; 这是 sizing 趟的另一个怪处： &lt;code&gt;get_data_size()&lt;/code&gt; （673 行）在 pass 1（ &lt;code&gt;buf-&amp;gt;data == NULL&lt;/code&gt; ）时对每个子项调  &lt;code&gt;sdp_gen_buffer(buf, child)&lt;/code&gt; —— 这个调用会把子项的尺寸加进  &lt;code&gt;buf-&amp;gt;buf_size&lt;/code&gt;  并返回一个新增量； &lt;code&gt;get_data_size()&lt;/code&gt;  把这些增量累加当自己的返回值， &lt;code&gt;sdp_gen_buffer()&lt;/code&gt;  又把它  &lt;code&gt;+=&lt;/code&gt;  了一次。一个 seq 属性里的子项尺寸被算了两遍，每个子项至少多算 4 字节。 &lt;code&gt;0x0001 SEQ8(uuid16)&lt;/code&gt;  的记录里，这 7 字节 slack 正好吃掉 2 字节缺口， &lt;code&gt;data_size=18 &amp;lt; buf_size=25&lt;/code&gt; ，不越界。&lt;/p&gt;
+&lt;p&gt;这也解释了两件事：一是为什么把「第一个属性是 scalar/string」当成触发条件 —— 只要先出现一个 seq 属性，slack 就把缺口盖住了；二是为什么 D-Bus 注册入口打不响 —— 它能注册的记录，必须带一个 0x0001 的 seq 属性（下一节）。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798234049648-nxlba-bf3_matrix.png?v=3&#34; alt=&#34;边界矩阵：越界 / 静默丢属性 / slack 兜住三档，以及 SEQ8→SEQ16 的提升阈值&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;五-谁能把畸形记录送进来&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#五-谁能把畸形记录送进来&#34;&gt;#&lt;/a&gt; 五、谁能把畸形记录送进来&lt;/h2&gt;
+&lt;p&gt;把  &lt;code&gt;sdp_gen_record_pdu()&lt;/code&gt;  的调用点全仓翻一遍，只有 3 个：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;src/sdpd-request.c:609&lt;/code&gt;  的  &lt;code&gt;extract_attrs()&lt;/code&gt; ，被  &lt;code&gt;service_attr_req()&lt;/code&gt; （SDP_SVC_ATTR_REQ 0x0006）和  &lt;code&gt;service_search_attr_req()&lt;/code&gt; （0x0007）调用；&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;src/device.c:3651&lt;/code&gt;  的  &lt;code&gt;get_service_records()&lt;/code&gt; ，对应 D-Bus  &lt;code&gt;org.bluez.Device1.GetServiceRecords&lt;/code&gt; ，方法表里标的是  &lt;code&gt;GDBUS_EXPERIMENTAL_METHOD&lt;/code&gt; ；&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;src/device.c:6011&lt;/code&gt;  的  &lt;code&gt;store_sdp_record()&lt;/code&gt; ，在远端设备的 SDP 浏览结果落盘  &lt;code&gt;cache/&amp;lt;dev&amp;gt;/sdp&lt;/code&gt;  时序列化。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;远端 SDP 查询：能进序列化器，但只能触发。&lt;/strong&gt; SDP server 的 L2CAP PSM 1 在  &lt;code&gt;src/sdpd-server.c&lt;/code&gt;  里就是裸 bind/listen，没有设 security level；内核  &lt;code&gt;net/bluetooth/l2cap_core.c&lt;/code&gt;  对  &lt;code&gt;L2CAP_PSM_SDP&lt;/code&gt;  会把  &lt;code&gt;BT_SECURITY_LOW&lt;/code&gt;  降成  &lt;code&gt;BT_SECURITY_SDP&lt;/code&gt; （无认证、无加密）—— 所以远处一台没配对过的设备就能发 SDP 请求。 &lt;code&gt;service_attr_req()&lt;/code&gt;  按 handle  &lt;code&gt;sdp_record_find()&lt;/code&gt;  到记录后调  &lt;code&gt;extract_attrs()&lt;/code&gt; ，而  &lt;code&gt;extract_attrs()&lt;/code&gt;  的第一行、不管你请求哪个 attribute，都是  &lt;code&gt;sdp_gen_record_pdu(rec, &amp;amp;pdu)&lt;/code&gt; —— 会无脑全量序列化一遍。另一条  &lt;code&gt;service_search_attr_req()&lt;/code&gt;  更宽： &lt;code&gt;sdp_get_record_list()&lt;/code&gt;  遍历全库，UUID pattern 命中的每一条记录都进  &lt;code&gt;extract_attrs()&lt;/code&gt; 。可惜远端只能&lt;strong&gt;触发&lt;/strong&gt;已有记录， &lt;code&gt;SDP_SVC_REGISTER_REQ&lt;/code&gt; / &lt;code&gt;UPDATE&lt;/code&gt; / &lt;code&gt;REMOVE&lt;/code&gt;  这几个只能在  &lt;code&gt;req-&amp;gt;local == 1&lt;/code&gt;  时走 —— &lt;code&gt;process_request()&lt;/code&gt;  里的  &lt;code&gt;if (req-&amp;gt;local)&lt;/code&gt;  就是这道闸，L2CAP 上来  &lt;code&gt;local&lt;/code&gt;  永远是 0。&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;本地 D-Bus 注册：任意本地用户能调，但过不了 svclass 闸。&lt;/strong&gt;  &lt;code&gt;src/bluetooth.conf&lt;/code&gt;  的  &lt;code&gt;&amp;lt;policy context=&amp;quot;default&amp;quot;&amp;gt;&lt;/code&gt;  写着  &lt;code&gt;allow send_destination=&amp;quot;org.bluez&amp;quot;&lt;/code&gt; ， &lt;code&gt;register_profile()&lt;/code&gt; （profile.c:2542）里也没有 uid/polkit 的检查， &lt;code&gt;options[&amp;quot;ServiceRecord&amp;quot;]&lt;/code&gt;  里的 XML 被  &lt;code&gt;sdp_xml_parse_record()&lt;/code&gt;  解析后走  &lt;code&gt;adapter_service_add()&lt;/code&gt;  →  &lt;code&gt;add_record_to_server()&lt;/code&gt;  进  &lt;code&gt;service_db&lt;/code&gt; 。问题是  &lt;code&gt;adapter_service_add()&lt;/code&gt; （adapter.c:1433）开头就是：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;svc_uuid = bt_uuid2string(&amp;amp;rec-&amp;gt;svclass);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!svc_uuid)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; -ENOMEM;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;rec-&amp;gt;svclass&lt;/code&gt;  只有在 attr 0x0001 存在、且&lt;strong&gt;是 sequence&lt;/strong&gt;（ &lt;code&gt;extract_svclass_uuid()&lt;/code&gt;  要求  &lt;code&gt;SDP_IS_SEQ(dtd)&lt;/code&gt; ）、且首子项是 UUID 的时候才会被赋值。我们实测：0x0001 给一个 scalar 的 UUID16 →  &lt;code&gt;svclass.type == 0&lt;/code&gt; ， &lt;code&gt;bt_uuid2string&lt;/code&gt;  返回 NULL、记录被拒；给 SEQ8 (uuid16) → 过了，但这份记录带 seq → 7 字节 slack → 不越界。注册这一步本身也不调序列化器， &lt;code&gt;ext_register_record()&lt;/code&gt;  只把记录插进库里，要等后续 SDP 查询才会被  &lt;code&gt;extract_attrs()&lt;/code&gt;  序列化。&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;能造出触发形态的入口只剩两个。&lt;/strong&gt; 一个是 bluetoothd 带  &lt;code&gt;-C/--compat&lt;/code&gt;  时才会开的 unix socket  &lt;code&gt;/var/run/sdp&lt;/code&gt; （ &lt;code&gt;sdpd-server.c&lt;/code&gt;  里  &lt;code&gt;chmod 0660&lt;/code&gt; ，root:bluetooth 组可写）。本地进程在它上面发  &lt;code&gt;SDP_SVC_REGISTER_REQ&lt;/code&gt;  →  &lt;code&gt;service_register_req()&lt;/code&gt; （sdpd-service.c:803）→  &lt;code&gt;extract_pdu_server()&lt;/code&gt;  直接从 PDU 建记录 —— 这条路&lt;strong&gt;没有 svclass 检查&lt;/strong&gt;，可以塞一条单属性 scalar/string 记录进  &lt;code&gt;service_db&lt;/code&gt; ；之后无论本地还是任一台远处设备发一条  &lt;code&gt;SDP_SVC_ATTR_REQ&lt;/code&gt; （或者  &lt;code&gt;SEARCH_ATTR&lt;/code&gt;  用 UUID 命中它， &lt;code&gt;service_register_req()&lt;/code&gt;  会给缺 browse group 的记录补  &lt;code&gt;PUBLIC_BROWSE_GROUP&lt;/code&gt;  的 pattern），就会在  &lt;code&gt;extract_attrs()&lt;/code&gt;  里撞上那 2 / 3 字节越界。另一个是  &lt;code&gt;--experimental&lt;/code&gt;  下的  &lt;code&gt;GetServiceRecords&lt;/code&gt; ：它对  &lt;code&gt;device-&amp;gt;tmp_records&lt;/code&gt;  全量调  &lt;code&gt;sdp_gen_record_pdu()&lt;/code&gt; ，而  &lt;code&gt;tmp_records&lt;/code&gt;  是远端设备 SDP 响应里解析出来的全部记录、不过 svclass 闸 —— 一台恶意设备在响应里塞一条单属性记录，本地用户一调这个方法就溢出。至于  &lt;code&gt;store_sdp_record()&lt;/code&gt;  那条远端记录落盘的路， &lt;code&gt;update_bredr_services()&lt;/code&gt;  里先有  &lt;code&gt;profile_uuid = bt_uuid2string(&amp;amp;rec-&amp;gt;svclass); if (!profile_uuid) continue;&lt;/code&gt; —— 能落盘的记录必带 0x0001 seq，不越界。GATT 数据库那边由  &lt;code&gt;record_new()&lt;/code&gt;  造的记录也都自带 seq 属性。&lt;/p&gt;
+&lt;h2 id=&#34;六-前置条件与影响面&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#六-前置条件与影响面&#34;&gt;#&lt;/a&gt; 六、前置条件与影响面&lt;/h2&gt;
+&lt;p&gt;把上面几条拼起来，默认配置（不带  &lt;code&gt;-C&lt;/code&gt; 、不带  &lt;code&gt;--experimental&lt;/code&gt; ）下的结论很朴素：&lt;strong&gt;默认配置下远程不能单独完成攻击，必须本地具有 bluetooth 组权限，或启用  &lt;code&gt;--experimental&lt;/code&gt; &lt;/strong&gt;。远端 SDP 查询能进到  &lt;code&gt;sdp_gen_record_pdu()&lt;/code&gt; ，但库里所有正常注册的记录都带 seq 属性（或者根本不是单属性 scalar/string 形态），缺口被 slack 吃掉；能造出触发形态的记录，只有本地进程才有机会塞进服务库。&lt;/p&gt;
+&lt;p&gt;要凑齐这条链，前置条件至少是下面之一：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;bluetoothd 以  &lt;code&gt;-C/--compat&lt;/code&gt;  启动（为了兼容老  &lt;code&gt;sdptool&lt;/code&gt;  那种「本地注册 SDP 记录」的用法），且攻击者在  &lt;code&gt;bluetooth&lt;/code&gt;  组（ &lt;code&gt;/var/run/sdp&lt;/code&gt;  是 0660 root:bluetooth）—— 本地注册一条畸形记录，然后等任意一台附近设备（或自己）发一条 SDP 查询触发；&lt;/li&gt;
+&lt;li&gt;bluetoothd 以  &lt;code&gt;--experimental&lt;/code&gt;  启动，且本地有 D-Bus 访问权限 + 附近有一台恶意设备在 SDP 响应里塞畸形记录，再触发  &lt;code&gt;GetServiceRecords&lt;/code&gt; 。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;触发后的后果是 bluetoothd 进程堆上多写 2 或 3 个字节，值可控（属性值的尾巴）。这通常先把 bluetoothd 打崩（崩溃循环、蓝牙不可用），是否能进一步利用取决于堆布局、glibc 分配器行为以及那个字节能不能落到相邻对象上；advisory 自己也给的是  &lt;code&gt;C:L/I:L/A:H&lt;/code&gt; ，5.8 分，AV 写的是 L。我们在文章里不往「远程 RCE」那个方向说。&lt;/p&gt;
+&lt;h2 id=&#34;七-修复方向与排查&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#七-修复方向与排查&#34;&gt;#&lt;/a&gt; 七、修复方向与排查&lt;/h2&gt;
+&lt;p&gt;截至 12 月 24 日 advisory 公开时，上游 master 的  &lt;code&gt;lib/bluetooth/sdp.c&lt;/code&gt;  最近一次提交还停在 10 月 8 日（ &lt;code&gt;sdp: Prevent integer underflow in string attribute length calculation&lt;/code&gt; ），这个 bug 的补丁没有公开。按代码看，要修干净至少要动两处：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;sizing 趟：把  &lt;code&gt;if (buf-&amp;gt;buf_size == 0 &amp;amp;&amp;amp; d-&amp;gt;dtd == 0)&lt;/code&gt;  的  &lt;code&gt;d-&amp;gt;dtd == 0&lt;/code&gt;  这个条件去掉 —— 第一个属性进来时，外层 sequence 头总得算 2 字节；同时 top-level SEQ8 提升那一条  &lt;code&gt;if (buf-&amp;gt;buf_size &amp;gt; UCHAR_MAX &amp;amp;&amp;amp; d-&amp;gt;dtd == SDP_SEQ8) buf-&amp;gt;buf_size += 1&lt;/code&gt;  得按「整个记录的长度」来算，而不是按某个属性的长度。&lt;/li&gt;
+&lt;li&gt;写趟：容量检查放到补头之后，或者按「补头 + 可能提升」后的最终长度重查一次； &lt;code&gt;data_size &amp;gt; UCHAR_MAX&lt;/code&gt;  那个提升本身也需要再确认一次缓冲区够不够。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;排查方面，最直接的是看 bluetoothd 是怎么起的：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;systemctl cat bluetooth | grep -i ExecStart&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ps -eo args | grep &lt;span class=&#34;string&#34;&gt;&amp;#x27;[b]luetoothd&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ls -l /var/run/sdp 2&amp;gt;/dev/null&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;看  &lt;code&gt;ExecStart&lt;/code&gt;  里有没有  &lt;code&gt;-C&lt;/code&gt; / &lt;code&gt;--compat&lt;/code&gt;  或  &lt;code&gt;--experimental&lt;/code&gt; ，以及  &lt;code&gt;/var/run/sdp&lt;/code&gt;  是否存在。带  &lt;code&gt;-C&lt;/code&gt;  的主机，这个 socket 就是本地任意 bluetooth 组用户往里灌记录的门；不带  &lt;code&gt;-C&lt;/code&gt;  的话，本地的  &lt;code&gt;SDP_SVC_REGISTER_REQ&lt;/code&gt;  路径是关着的。日志侧可以翻  &lt;code&gt;journalctl -u bluetooth&lt;/code&gt;  里  &lt;code&gt;Cannot append&lt;/code&gt; （ &lt;code&gt;SDPERR&lt;/code&gt; ）和 bluetoothd 的 core dump—— 真被触发时，进程是崩在  &lt;code&gt;sdp_append_to_buf&lt;/code&gt;  那一行 memcpy/memmove 上的。&lt;/p&gt;
+&lt;h2 id=&#34;八-小结&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#八-小结&#34;&gt;#&lt;/a&gt; 八、小结&lt;/h2&gt;
+&lt;p&gt;这条 CVE 的公开描述把「2 字节 / 3 字节」和  &lt;code&gt;SEQ8→SEQ16&lt;/code&gt;  讲对了，但没说清楚「为什么偏偏是第一个属性是 scalar/string 才中」—— 答案是 sizing 趟对 sequence 子项的双算，给了带 seq 的记录至少 7 字节 slack 去吃掉这 2 字节缺口；也没说清楚「谁能把这种记录送进来」—— 远端 SDP 查询不配对就能触发，本地 D-Bus 的  &lt;code&gt;RegisterProfile&lt;/code&gt;  被 svclass 闸挡住，真正能造出形态的是  &lt;code&gt;-C&lt;/code&gt;  的 compat unix socket 和  &lt;code&gt;--experimental&lt;/code&gt;  的  &lt;code&gt;GetServiceRecords&lt;/code&gt; 。把这几层剥开之后，「默认配置下远程不能单独完成，得本地 bluetooth 组权限或开启实验开关」这个前置条件，和 CVSS 里那个  &lt;code&gt;AV:L&lt;/code&gt;  终于是对得上的。&lt;/p&gt;
+&lt;p&gt;参考：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;GHSA-63w5-4736-wjq8 / CVE-2026-159595 — &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9naXRodWIuY29tL2Fkdmlzb3JpZXMvR0hTQS02M3c1LTQ3MzYtd2pxOA==&#34;&gt;https://github.com/advisories/GHSA-63w5-4736-wjq8&lt;/span&gt;&lt;/li&gt;
+&lt;li&gt;Red Hat: CVE-2026-159595 — &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9hY2Nlc3MucmVkaGF0LmNvbS9zZWN1cml0eS9jdmUvQ1ZFLTIwMjYtMTU5NTk1&#34;&gt;https://access.redhat.com/security/cve/CVE-2026-159595&lt;/span&gt;&lt;/li&gt;
+&lt;li&gt;BlueZ 源码  &lt;code&gt;lib/bluetooth/sdp.c&lt;/code&gt; （文中行号取自 12 月中旬的 master）&lt;/li&gt;
+&lt;/ul&gt;
+</content>
+        <category term="漏洞分析" />
+        <category term="CVE-2026-159595" />
+        <category term="BlueZ" />
+        <category term="SDP" />
+        <category term="堆越界" />
+        <updated>2026-12-25T21:39:36.000Z</updated>
+    </entry>
+</feed>

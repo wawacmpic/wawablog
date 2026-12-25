@@ -7,7 +7,6 @@
         <language>zh-CN</language>
         <pubDate>Tue, 22 Dec 2026 20:15:21 +0000</pubDate>
         <lastBuildDate>Tue, 22 Dec 2026 20:15:21 +0000</lastBuildDate>
-        <category>漏洞分析</category>
         <category>重置</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
@@ -16,9 +15,14 @@
         <category>恶意代码分析</category>
         <category>CVE-2026-143665</category>
         <category>Linux内核</category>
+        <category>漏洞分析</category>
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
         <category>块设备</category>
+        <category>CVE-2026-159595</category>
+        <category>BlueZ</category>
+        <category>SDP</category>
+        <category>堆越界</category>
         <category>CVE-2026-145930</category>
         <category>kTLS</category>
         <category>page-cache</category>
@@ -61,6 +65,15 @@
         <category>uhttpd</category>
         <category>libubox</category>
         <category>越界写</category>
+        <category>Pendlock</category>
+        <category>免杀对抗</category>
+        <category>环境密钥</category>
+        <category>Proxmox</category>
+        <category>spiceterm</category>
+        <category>CVE-2026-157312</category>
+        <category>CVE-2026-157311</category>
+        <category>CVE-2026-157310</category>
+        <category>整数溢出</category>
         <category>Samba</category>
         <category>CVE-2026-125632</category>
         <category>堆越界读</category>
@@ -76,15 +89,6 @@
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
-        <category>Pendlock</category>
-        <category>免杀对抗</category>
-        <category>环境密钥</category>
-        <category>Proxmox</category>
-        <category>spiceterm</category>
-        <category>CVE-2026-157312</category>
-        <category>CVE-2026-157311</category>
-        <category>CVE-2026-157310</category>
-        <category>整数溢出</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/22/ja3-drift-ja4-http2-cross-layer-fingerprint/</guid>
             <title>伪装成 Chrome 之后，还会在哪一层露馅？——JA3 漂移与 JA4 / HTTP2 跨层指纹实测</title>
