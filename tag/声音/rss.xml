@@ -63,13 +63,6 @@
         <category>CVE-2026-157310</category>
         <category>整数溢出</category>
         <category>ASan</category>
-        <category>Samba</category>
-        <category>CVE-2026-125632</category>
-        <category>堆越界读</category>
-        <category>DCE/RPC</category>
-        <category>CVE-2026-143204</category>
-        <category>CVE-2026-143466</category>
-        <category>Use-After-Rebirth</category>
         <category>系统</category>
         <category>更新</category>
         <category>蓝屏</category>
@@ -77,6 +70,13 @@
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
+        <category>Samba</category>
+        <category>CVE-2026-125632</category>
+        <category>堆越界读</category>
+        <category>DCE/RPC</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E6%9C%89%E5%A3%B0%E9%9F%B3%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</guid>
             <title>电脑没有声音解决方案</title>

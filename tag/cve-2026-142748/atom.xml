@@ -60,13 +60,6 @@
     <category term="CVE-2026-157310" />
     <category term="整数溢出" />
     <category term="ASan" />
-    <category term="Samba" />
-    <category term="CVE-2026-125632" />
-    <category term="堆越界读" />
-    <category term="DCE/RPC" />
-    <category term="CVE-2026-143204" />
-    <category term="CVE-2026-143466" />
-    <category term="Use-After-Rebirth" />
     <category term="系统" />
     <category term="更新" />
     <category term="蓝屏" />
@@ -74,6 +67,13 @@
     <category term="网络" />
     <category term="重装" />
     <category term="线路" />
+    <category term="Samba" />
+    <category term="CVE-2026-125632" />
+    <category term="堆越界读" />
+    <category term="DCE/RPC" />
+    <category term="CVE-2026-143204" />
+    <category term="CVE-2026-143466" />
+    <category term="Use-After-Rebirth" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/22/nemesiis-cve-2026-142748-iis-aspnet-rce/</id>
         <title>NemesIIS (CVE-2026-142748)：三个逻辑缺陷串起的 IIS/ASP.NET 免认证 RCE 全链复盘</title>

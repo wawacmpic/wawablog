@@ -63,13 +63,6 @@
         <category>CVE-2026-157310</category>
         <category>整数溢出</category>
         <category>ASan</category>
-        <category>Samba</category>
-        <category>CVE-2026-125632</category>
-        <category>堆越界读</category>
-        <category>DCE/RPC</category>
-        <category>CVE-2026-143204</category>
-        <category>CVE-2026-143466</category>
-        <category>Use-After-Rebirth</category>
         <category>系统</category>
         <category>更新</category>
         <category>蓝屏</category>
@@ -77,6 +70,13 @@
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
+        <category>Samba</category>
+        <category>CVE-2026-125632</category>
+        <category>堆越界读</category>
+        <category>DCE/RPC</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2020/10/10/%E7%94%B5%E8%84%91%E9%87%8D%E8%A3%85%E7%B3%BB%E7%BB%9F%E6%95%99%E7%A8%8B/</guid>
             <title>电脑重装系统教程</title>
