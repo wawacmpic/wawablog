@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://blog.wxl.pw/</loc><lastmod>2026-12-26</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://blog.wxl.pw/2026/12/26/wolfssl-x509-verify-cert-fail-open-candidate-retry-5-9-2-5-9-4-5-9-6/</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
   <url><loc>https://blog.wxl.pw/2026/12/26/codefever-cve-2026-160227-totp-reset-default-session-key-gateway-token/</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
   <url><loc>https://blog.wxl.pw/2026/12/26/kotori-cve-2026-160222-from-eval-400-echo-influxdb-mqtt/</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
   <url><loc>https://blog.wxl.pw/2026/12/25/kamailio-imc-inv-callback-256-stack-buffers-cve-2026-159625/</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
@@ -133,6 +134,9 @@
   <url><loc>https://blog.wxl.pw/tags/CVE-2026-143204/</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/CVE-2026-143466/</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/Use-After-Rebirth/</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://blog.wxl.pw/tags/wolfSSL/</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://blog.wxl.pw/tags/X509-verify-cert/</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://blog.wxl.pw/tags/%E8%AF%81%E4%B9%A6%E9%93%BE/</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/%E7%B3%BB%E7%BB%9F/</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/%E6%9B%B4%E6%96%B0/</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/%E8%93%9D%E5%B1%8F/</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>

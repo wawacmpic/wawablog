@@ -98,6 +98,9 @@
         <category>CVE-2026-143204</category>
         <category>CVE-2026-143466</category>
         <category>Use-After-Rebirth</category>
+        <category>wolfSSL</category>
+        <category>X509_verify_cert</category>
+        <category>证书链</category>
         <category>系统</category>
         <category>更新</category>
         <category>蓝屏</category>

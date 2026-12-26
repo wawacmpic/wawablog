@@ -1,0 +1,302 @@
+<?xml version="1.0"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+    <id>https://blog.wxl.pw</id>
+    <title>娃娃团队 • Posts by &#34;证书链&#34; tag</title>
+    <link href="https://blog.wxl.pw" />
+    <updated>2026-12-26T21:12:11.000Z</updated>
+    <category term="重置" />
+    <category term="Adminer" />
+    <category term="PostgreSQL" />
+    <category term="PDO" />
+    <category term="libpq" />
+    <category term="OpenSSL" />
+    <category term="NUL byte" />
+    <category term="RCE" />
+    <category term="漏洞复现" />
+    <category term="CVE-2026-159651" />
+    <category term="anacron" />
+    <category term="供应链后门" />
+    <category term="恶意代码分析" />
+    <category term="CVE-2026-143665" />
+    <category term="Linux内核" />
+    <category term="漏洞分析" />
+    <category term="BLKSECDISCARD" />
+    <category term="页缓存" />
+    <category term="块设备" />
+    <category term="CVE-2026-159595" />
+    <category term="BlueZ" />
+    <category term="SDP" />
+    <category term="堆越界" />
+    <category term="CVE-2026-160227" />
+    <category term="CodeFever" />
+    <category term="TOTP" />
+    <category term="session" />
+    <category term="CVE-2026-145930" />
+    <category term="kTLS" />
+    <category term="page-cache" />
+    <category term="CVE-2026-159194" />
+    <category term="Forgejo" />
+    <category term="Git" />
+    <category term="pull_request_target" />
+    <category term="Actions" />
+    <category term="Gitea" />
+    <category term="CVE-2026-142621" />
+    <category term="Grafana" />
+    <category term="Go" />
+    <category term="数据竞争" />
+    <category term="CVE-2026-159626" />
+    <category term="HAProxy" />
+    <category term="OCSP" />
+    <category term="堆溢出" />
+    <category term="ASan" />
+    <category term="TLS指纹" />
+    <category term="JA4" />
+    <category term="JA3" />
+    <category term="HTTP/2" />
+    <category term="指纹识别" />
+    <category term="CVE-2026-159625" />
+    <category term="Kamailio" />
+    <category term="栈溢出" />
+    <category term="SIP" />
+    <category term="CVE-2026-160222" />
+    <category term="kotori" />
+    <category term="InfluxDB" />
+    <category term="n8n" />
+    <category term="Node.js" />
+    <category term="isolated-vm" />
+    <category term="CVE-2026-142748" />
+    <category term="IIS" />
+    <category term="ASP.NET" />
+    <category term="nginx" />
+    <category term="TLS 1.3" />
+    <category term="CVE-2026-141128" />
+    <category term="事件驱动" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
+    <category term="OpenWrt" />
+    <category term="uhttpd" />
+    <category term="libubox" />
+    <category term="越界写" />
+    <category term="Pendlock" />
+    <category term="免杀对抗" />
+    <category term="环境密钥" />
+    <category term="Proxmox" />
+    <category term="spiceterm" />
+    <category term="CVE-2026-157312" />
+    <category term="CVE-2026-157311" />
+    <category term="CVE-2026-157310" />
+    <category term="整数溢出" />
+    <category term="Samba" />
+    <category term="CVE-2026-125632" />
+    <category term="堆越界读" />
+    <category term="DCE/RPC" />
+    <category term="CVE-2026-126983" />
+    <category term="CVE-2026-143204" />
+    <category term="CVE-2026-143466" />
+    <category term="Use-After-Rebirth" />
+    <category term="wolfSSL" />
+    <category term="X509_verify_cert" />
+    <category term="证书链" />
+    <category term="系统" />
+    <category term="更新" />
+    <category term="蓝屏" />
+    <category term="声音" />
+    <category term="网络" />
+    <category term="重装" />
+    <category term="线路" />
+    <entry>
+        <id>https://blog.wxl.pw/2026/12/26/wolfssl-x509-verify-cert-fail-open-candidate-retry-5-9-2-5-9-4-5-9-6/</id>
+        <title>OpenSSL 判死、3 个已发布版本放行：wolfSSL X509_verify_cert 的 fail-open 候选重试</title>
+        <link rel="alternate" href="https://blog.wxl.pw/2026/12/26/wolfssl-x509-verify-cert-fail-open-candidate-retry-5-9-2-5-9-4-5-9-6/"/>
+        <content type="html">&lt;h2 id=&#34;一-先说结论&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#一-先说结论&#34;&gt;#&lt;/a&gt; 一、先说结论&lt;/h2&gt;
+&lt;p&gt;12 月 25 日 oss-security 那封 wolfSSL 帖子里，1.3 节有两条被 wolfSSL 要求「压住细节」的披露：票号 #23153 和 #23152，标题一模一样 ——Certificate verification issue in the OpenSSL compatibility layer，CVSS 分别是 7.5 和 7.4，影响 v5.9.2、v5.9.4、v5.9.6 和 master。没有 CVE、没有复现、没有一句话说清是哪个函数。唯一能顺藤摸瓜的线索是 #23153 的状态栏：「一个还开着的 PR 看起来能修它」——wolfSSL/wolfssl#12041。&lt;/p&gt;
+&lt;p&gt;我们把 5.9.2、5.9.4、5.9.6 三个已发布版本和 PR #12041 的分支都编译出来，写了个直接调 X509_verify_cert () 的最小 harness，拿 11 条自制证书链一组组喂进去。跑出来的差分里有两条值得写：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;P1：同一个栈里放两份同名中间证书，第一份签名被改坏、第二份是真的&lt;/strong&gt;。5.9.2 / 5.9.4 / 5.9.6 全部返回  &lt;code&gt;rc=1&lt;/code&gt; （验证成功）同时  &lt;code&gt;err=7&lt;/code&gt; （X509_V_ERR_CERT_SIGNATURE_FAILURE）—— 一次自相矛盾的返回。OpenSSL 3.5.7 和 PR #12041 都是  &lt;code&gt;0/7&lt;/code&gt; ，直接判死。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;P5：pathlen:0 的 CA 在 5.9.2 里还能再签发一层 subCA&lt;/strong&gt;。5.9.2 返回  &lt;code&gt;1/0&lt;/code&gt; ，5.9.4 起返回  &lt;code&gt;0/25&lt;/code&gt; （path length constraint exceeded）。 &lt;code&gt;X509StoreCheckPathLen()&lt;/code&gt;  这个函数 5.9.4 才出现，5.9.2 整个没有。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;二-线索只有一行pr-12041&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#二-线索只有一行pr-12041&#34;&gt;#&lt;/a&gt; 二、线索只有一行：PR #12041&lt;/h2&gt;
+&lt;p&gt;先把背景放平。oss-security 帖子的 1.1 节是三条已经修掉的 nginx mTLS 客户端证书绕过（PR #11110、#11305、#11458），那是另一条线，别混在一起。1.3 节这两条什么细节都没有，只给了票号、CVSS 向量和影响版本：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;#23153：CVSS 7.5，向量 AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H&lt;/li&gt;
+&lt;li&gt;#23152：CVSS 7.4，向量 AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;另外，这两个 # 号不是 GitHub issue—— 在 GitHub 上查是 404，它们是 wolfSSL 自己工单系统的号。&lt;/p&gt;
+&lt;p&gt;PR #12041 是 julek-wolfssl 在 2026-11-06 开的，标题写得很直白：&lt;em&gt;Add OpenSSL compatibility fixes and X509_verify_cert chain building for xmlsec&lt;/em&gt;。到我们看的时候它有 79 个 commit、173 个文件、+17085/−2347，状态还是 open。描述里这一段是关键：&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;rework  &lt;code&gt;X509_verify_cert()&lt;/code&gt;  to build and check chains from X509 objects as OpenSSL does, failing closed where OpenSSL would try another candidate.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;「failing closed」—— 把失败当失败，而不是换个候选再试。这句话就是后面 P1 的题眼。&lt;/p&gt;
+&lt;p&gt;这个 PR 的体量主要集中在  &lt;code&gt;src/x509_str.c&lt;/code&gt;  一个文件：2904 行 diff、+1429 −1022，旧的  &lt;code&gt;X509VerifyCertSetupRetry()&lt;/code&gt;  整段被删（diff 第 8164 行就是  &lt;code&gt;-static void X509VerifyCertSetupRetry&lt;/code&gt; ），换上来的是  &lt;code&gt;X509StoreIssued&lt;/code&gt; 、 &lt;code&gt;X509StoreKeySigned&lt;/code&gt; 、 &lt;code&gt;X509StoreChainPush&lt;/code&gt; 、 &lt;code&gt;X509StoreCertIsCa&lt;/code&gt;  这一套照着 OpenSSL  &lt;code&gt;build_chain()&lt;/code&gt;  语义写的链构建。要看懂 P1，其实只要看被删掉的那段老代码就够了。&lt;/p&gt;
+&lt;h2 id=&#34;三-环境与-harness&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#三-环境与-harness&#34;&gt;#&lt;/a&gt; 三、环境与 harness&lt;/h2&gt;
+&lt;p&gt;三个发布版本都从 GitHub tag 拉源码：v5.9.2-stable、v5.9.4-stable、v5.9.6-stable（5.9.6 是当前最新 release，2026-12-20 发布）。PR 侧用 4 号 那份 PR head 构建（b3a23cc，79 个 commit 全在）。编译就是标准三步：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;./autogen.sh&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;./configure --enable-opensslextra --enable-certgen --enable-certext --enable-crl&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;make -j2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# 产物：src/.libs/libwolfssl.so&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;--enable-opensslextra&lt;/code&gt;  打开 OpenSSL 兼容层（ &lt;code&gt;wolfSSL_X509_verify_cert&lt;/code&gt;  就编在  &lt;code&gt;src/x509_str.c:1179&lt;/code&gt; ）。harness 很短，走的就是 OpenSSL 程序的标准调用路径：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;X509_STORE* store = X509_STORE_new();&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;X509_STORE_add_cert(store, root);              &lt;span class=&#34;comment&#34;&gt;/* 信任锚 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;STACK_OF(X509)* untrusted = sk_X509_new_null();&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;sk_X509_push(untrusted, intr);                  &lt;span class=&#34;comment&#34;&gt;/* 中间证书，按命令行顺序入栈 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;X509_STORE_CTX* ctx = X509_STORE_CTX_new();&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;X509_STORE_CTX_init(ctx, store, leaf, untrusted);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;int&lt;/span&gt; rc = X509_verify_cert(ctx);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;printf&lt;/span&gt;(&lt;span class=&#34;string&#34;&gt;&amp;quot;verify_cert rc=%d err=%d depth=%d chain_len=%d\n&amp;quot;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;       rc, X509_STORE_CTX_get_error(ctx), X509_STORE_CTX_get_error_depth(ctx),&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;       sk_X509_num(X509_STORE_CTX_get0_chain(ctx)));&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;证书是用 openssl 命令行自己签的一套 root → int → leaf：root 是 CA:TRUE + keyCertSign,cRLSign；int 是 CA:TRUE + pathlen:1；leaf 的 CN=leaf.lab.test、EKU serverAuth。P1 里那份「篡改的 int」不是重新签的 —— 直接取 int.pem 的 DER，把最后一个字节异或 1，再编回 PEM。只动了签名最后一位，subject、公钥、SKID 全不变。&lt;/p&gt;
+&lt;h2 id=&#34;四-p1栈里两份同名中间证书先来的那份是坏的&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#四-p1栈里两份同名中间证书先来的那份是坏的&#34;&gt;#&lt;/a&gt; 四、P1：栈里两份同名中间证书，先来的那份是坏的&lt;/h2&gt;
+&lt;p&gt;先是正常对照组，把 11 条 payload 里最关键的几条摆出来（我的 5.9.6 构建）：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;$ ./x509_verify_harness --leaf leaf.pem --store root.pem --untrusted int.pem&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;verify_cert rc=1 err=0 (ok) depth=1 chain_len=3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ ./x509_verify_harness --leaf leaf.pem --store root.pem --untrusted int_tampered.pem&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;verify_cert rc=0 err=20 (unable to get local issuer certificate) depth=0 chain_len=0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ ./x509_verify_harness --leaf leaf.pem --store root.pem \&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;      --untrusted int_tampered.pem --untrusted int.pem&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;verify_cert rc=1 err=7 (The underlying BIO was not yet connected) depth=1 chain_len=3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ ./x509_verify_harness --leaf leaf.pem --store root.pem \&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;      --untrusted int.pem --untrusted int_tampered.pem&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;verify_cert rc=1 err=0 (ok) depth=1 chain_len=3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;第三行就是 P1。 &lt;code&gt;rc=1&lt;/code&gt; ，但  &lt;code&gt;err&lt;/code&gt;  还停在 7。 &lt;code&gt;X509_V_ERR_CERT_SIGNATURE_FAILURE&lt;/code&gt;  在 OpenSSL 和 wolfSSL 的头里都是 7，英文原本该是 &amp;quot;certificate signature failure&amp;quot;。这里括号里那句 &amp;quot;The underlying BIO was not yet connected&amp;quot; 是另一处 bug： &lt;code&gt;wolfSSL_X509_verify_cert_error_string()&lt;/code&gt; （ &lt;code&gt;src/x509.c:9456&lt;/code&gt; ）直接把自己的 verify 错误码丢给了  &lt;code&gt;wolfSSL_ERR_reason_error_string()&lt;/code&gt; ，两张错误表根本不是一个编号体系。写稿查资料时别抄这句文案，认数字就行。&lt;/p&gt;
+&lt;p&gt;同样的输入给 OpenSSL：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;$ cat int_tampered.pem int.pem &amp;gt; untrusted_p1.pem&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ openssl verify -CAfile root.pem -untrusted untrusted_p1.pem leaf.pem&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;CN = Lab Intermediate CA, O = Lab&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;error 7 at 1 depth lookup: certificate signature failure&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;error leaf.pem: verification failed&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;4 号 在 OpenSSL 3.5.7 上对的是同一组错误码（7/79/25/62/19），和 PR #12041 的返回一一对齐。PR 侧 P1 的结果是  &lt;code&gt;verify=0 err=7 depth=1 chain_len=3&lt;/code&gt; ：链条已经建出来了（chain_len=3），但判定是失败。5.9.6 反过来 —— 判定成功，error 留着 7。&lt;/p&gt;
+&lt;p&gt;顺序反过来（真 int 在前、坏的在后面）三个版本都返回 1/0，跟 OpenSSL 一致。所以乱的根源不在「多了一份证书」，在顺序：先挑到那个坏的、验不过、再换下一个。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798319286759-93q9o-fig2.jpg?v=2&#34; alt=&#34;图 2 5.9.6 上 11 条 payload（P0–P10）的 rc / err / depth / chain_len 原始返回，P1 一行就是「接受但 error 还是 7」的 fail-open&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;五-根因就在-x509verifycertsetupretry&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#五-根因就在-x509verifycertsetupretry&#34;&gt;#&lt;/a&gt; 五、根因就在  &lt;code&gt;X509VerifyCertSetupRetry&lt;/code&gt;&lt;/h2&gt;
+&lt;p&gt;5.9.6 的  &lt;code&gt;wolfSSL_X509_verify_cert()&lt;/code&gt;  主循环在  &lt;code&gt;src/x509_str.c:1179&lt;/code&gt; 。它找 issuer 的方式是拿 subject + AKID 去 untrusted 栈里挨个比（ &lt;code&gt;X509StoreGetIssuerSkip&lt;/code&gt; ），找到了就把它作为临时 CA 塞进 CertManager，然后  &lt;code&gt;X509StoreVerifyCert(ctx, issuer, 1, ...)&lt;/code&gt;  验当前这张证。失败之后 —— 这是重点 —— 它&lt;strong&gt;没有返回错误&lt;/strong&gt;：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;ret = X509StoreVerifyCert(ctx, issuer, &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;, &amp;amp;cbRejected, verifyCb);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (ret != WOLFSSL_SUCCESS) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    X509VerifyCertSetupRetry(ctx, certsToUse, failedCerts,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &amp;amp;depth, origDepth);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;continue&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;X509VerifyCertSetupRetry()&lt;/code&gt;  在 991 行，进门一句日志把它的心思写得很明白（994 行）：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;WOLFSSL_MSG(&lt;span class=&#34;string&#34;&gt;&amp;quot;X509_verify_cert current cert failed, &amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;            &lt;span class=&#34;string&#34;&gt;&amp;quot;retrying with other certs.&amp;quot;&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;X509StoreMoveCert(certs, failed, ctx-&amp;gt;current_cert);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ctx-&amp;gt;current_cert = wolfSSL_sk_X509_pop(ctx-&amp;gt;chain);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (*depth &amp;lt; origDepth)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    *depth += &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;把验不过的那张挪到  &lt;code&gt;failedCerts&lt;/code&gt; ，从链里弹回上一张，继续下一轮找下一个同名候选。P1 的栈里一共两张 int：坏的那张先被挑中、验签失败、error 置 7，然后被挪走，第二轮挑中真的 int，验过、入链、成功返回 —— 但  &lt;code&gt;ctx-&amp;gt;error&lt;/code&gt;  没人清，还是 7。（这个函数 5.9.4 在  &lt;code&gt;src/x509_str.c:766&lt;/code&gt; 、5.9.2 在  &lt;code&gt;:568&lt;/code&gt; ，三个版本的逻辑一样。）&lt;/p&gt;
+&lt;p&gt;为什么不消？ &lt;code&gt;SetupStoreCtxError_ex()&lt;/code&gt;  的注释自己就写了（5.9.4  &lt;code&gt;src/x509_str.c:362&lt;/code&gt; 、5.9.2  &lt;code&gt;:316&lt;/code&gt; ）：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;/* preserve the worst-seen error across the chain walk */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (error == &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt; &amp;amp;&amp;amp; ctx-&amp;gt;error != &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;重试成功时传进去的  &lt;code&gt;error&lt;/code&gt;  是 0， &lt;code&gt;ctx-&amp;gt;error&lt;/code&gt;  里那个 7 原样留着，函数最后只看  &lt;code&gt;ret&lt;/code&gt;  返回 1。对照同一个函数的 partial-chain 分支（5.9.4  &lt;code&gt;:1146&lt;/code&gt; 、5.9.2  &lt;code&gt;:829&lt;/code&gt; ），那里专门写了一句  &lt;code&gt;ctx-&amp;gt;error = 0;&lt;/code&gt; ，注释是 &amp;quot;Clear error set by the failed X509StoreVerifyCert attempt&amp;quot;——retry 成功这条路径缺的就是这一行，看代码像漏了。&lt;/p&gt;
+&lt;p&gt;链里到底是哪张 int，我们也取出来核过：P1 成功后  &lt;code&gt;ctx-&amp;gt;chain&lt;/code&gt;  三段 DER 的 FNV64 分别是 leaf 226f4847…、int bf58560c9da9074c、root 7794e093…， &lt;code&gt;chain[1]&lt;/code&gt;  和  &lt;code&gt;int.pem&lt;/code&gt;  一致、和  &lt;code&gt;int_tampered.pem&lt;/code&gt; （bf58570c…）不一致。最终链是 leaf→真 int→root，不是拿坏证书糊过去的。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798319269462-ely65-fig1.jpg?v=2&#34; alt=&#34;图 1 候选重试状态机：CertManager 取到 #1（篡改 int）→ 验签失败 ctx-&amp;gt;error=7 → 5.9.2/5.9.4/5.9.6 换 #2 重试 → rc=1 但 error 仍 7；PR #12041 与 OpenSSL 3.5.7 首个候选即终局 rc=0 err=7&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;OpenSSL 的  &lt;code&gt;build_chain()&lt;/code&gt;  不是这个逻辑：候选 issuer 一旦选定了就是终局，签名过不去就整个失败返回。PR #12041 的 rework 正是把它改回这套语义（&amp;quot;failing closed&amp;quot;）。&lt;/p&gt;
+&lt;p&gt;这个 fail-open 到底能利用到什么程度，说实话说清楚更好：P1 的栈里有那份真 int，最后验过的链也确实是用真 int 走通的，它不是凭空造一条合法链出来。它的破坏力在于&lt;strong&gt;判定反转&lt;/strong&gt;：同一组输入，OpenSSL 判死、wolfSSL 5.9.2–5.9.6 判活，而且返回值和 error 码自相矛盾。调用方只要按 OpenSSL 的约定写  &lt;code&gt;if (X509_verify_cert(ctx) != 1) fail;&lt;/code&gt; ，这份「OpenSSL 眼里已经烂掉」的证书包在 wolfSSL 这边就是「有效」—— 这个兼容层本来就是给从 OpenSSL 迁过来的程序（PR 标题里的 xmlsec 就是典型）用的。&lt;/p&gt;
+&lt;p&gt;顺带一个只跟 5.9.2 有关的旁支（不算漏洞，只是没对齐）：5.9.2 的  &lt;code&gt;X509_STORE_CTX_set_verify_cb()&lt;/code&gt;  只写不读， &lt;code&gt;ctx-&amp;gt;verify_cb&lt;/code&gt;  全源码只有 setter（ &lt;code&gt;:1017&lt;/code&gt; ），代码认的是  &lt;code&gt;ctx-&amp;gt;store-&amp;gt;verify_cb&lt;/code&gt; ；5.9.4 才加了  &lt;code&gt;X509StoreGetVerifyCb()&lt;/code&gt;  去读两级回调。同一条正常链加  &lt;code&gt;--cb&lt;/code&gt;  跑：5.9.2  &lt;code&gt;cb_calls=0&lt;/code&gt; ，5.9.4  &lt;code&gt;cb_calls=2&lt;/code&gt; 。P1 加直通回调时 5.9.4 调了 4 次（ok=1、0、1、1，后两次 err 还是 7），5.9.2 一次都没调。&lt;/p&gt;
+&lt;h2 id=&#34;六-592-独有的-p5pathlen0-形同虚设&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#六-592-独有的-p5pathlen0-形同虚设&#34;&gt;#&lt;/a&gt; 六、5.9.2 独有的 P5：pathlen:0 形同虚设&lt;/h2&gt;
+&lt;p&gt;P5 的构造是：int 带  &lt;code&gt;basicConstraints=critical,CA:TRUE,pathlen:0&lt;/code&gt; ，再往下签一层 subCA，subCA 签 leaf。RFC 5280 里 pathlen:0 的意思是「你只能签终端实体，下面不能再有 CA 了」。&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;5.9.2 : verify_cert rc=1 err=0  depth=2 chain_len=4   ← 接受&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5.9.4 : verify_cert rc=0 err=25 depth=1 chain_len=4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5.9.6 : verify_cert rc=0 err=25 depth=1 chain_len=4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;PR    : verify_cert rc=0 err=25 depth=1 chain_len=4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;OpenSSL 3.5.7: error 25 at 2 depth lookup: path length constraint exceeded&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;对照源码： &lt;code&gt;X509StoreCheckPathLen()&lt;/code&gt;  是 5.9.4 才加的（5.9.4 的  &lt;code&gt;src/x509_str.c:861&lt;/code&gt; ，调用点 1216；5.9.6 里是 1084 / 1550），5.9.2 里这个函数不存在。5.9.2 的 verify 走的是 CertManager 那套逐证校验，而  &lt;code&gt;ParseCertRelative()&lt;/code&gt;  里的 pathlen 检查只在非 CERT_TYPE 的握手路径上跑 ——OpenSSL 兼容层的这条路径从来没查过，于是 pathlen:0 的 CA 下面再挂 CA 也能过。&lt;/p&gt;
+&lt;p&gt;这条比 P1 更实：它接受的是实打实违反 RFC 5280 的链，不是判定口径的差异。&lt;/p&gt;
+&lt;h2 id=&#34;七-十一条-payload-的四列矩阵&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#七-十一条-payload-的四列矩阵&#34;&gt;#&lt;/a&gt; 七、十一条 payload 的四列矩阵&lt;/h2&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;#&lt;/th&gt;
+&lt;th&gt;payload&lt;/th&gt;
+&lt;th&gt;5.9.2&lt;/th&gt;
+&lt;th&gt;5.9.4&lt;/th&gt;
+&lt;th&gt;5.9.6&lt;/th&gt;
+&lt;th&gt;PR #12041&lt;/th&gt;
+&lt;th&gt;OpenSSL&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;P0&lt;/td&gt;
+&lt;td&gt;正常链 root→int→leaf&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;OK&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;P1&lt;/td&gt;
+&lt;td&gt;坏 int 在前 + 真 int&lt;/td&gt;
+&lt;td&gt;&lt;strong&gt;1/7&lt;/strong&gt;&lt;/td&gt;
+&lt;td&gt;&lt;strong&gt;1/7&lt;/strong&gt;&lt;/td&gt;
+&lt;td&gt;&lt;strong&gt;1/7&lt;/strong&gt;&lt;/td&gt;
+&lt;td&gt;0/7&lt;/td&gt;
+&lt;td&gt;err 7&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;P2&lt;/td&gt;
+&lt;td&gt;只给坏 int&lt;/td&gt;
+&lt;td&gt;0/20&lt;/td&gt;
+&lt;td&gt;0/20&lt;/td&gt;
+&lt;td&gt;0/20&lt;/td&gt;
+&lt;td&gt;0/7&lt;/td&gt;
+&lt;td&gt;err 7&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;P3&lt;/td&gt;
+&lt;td&gt;真 int 在前 + 坏 int&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;OK&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;P4&lt;/td&gt;
+&lt;td&gt;int 缺 keyCertSign&lt;/td&gt;
+&lt;td&gt;0/0&lt;/td&gt;
+&lt;td&gt;0/1&lt;/td&gt;
+&lt;td&gt;0/1&lt;/td&gt;
+&lt;td&gt;0/79&lt;/td&gt;
+&lt;td&gt;err 79&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;P5&lt;/td&gt;
+&lt;td&gt;pathlen=0 + subCA&lt;/td&gt;
+&lt;td&gt;&lt;strong&gt;1/0&lt;/strong&gt;&lt;/td&gt;
+&lt;td&gt;0/25&lt;/td&gt;
+&lt;td&gt;0/25&lt;/td&gt;
+&lt;td&gt;0/25&lt;/td&gt;
+&lt;td&gt;err 25&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;P6&lt;/td&gt;
+&lt;td&gt;host 不匹配（--host wrong.example）&lt;/td&gt;
+&lt;td&gt;0/62&lt;/td&gt;
+&lt;td&gt;0/62&lt;/td&gt;
+&lt;td&gt;0/62&lt;/td&gt;
+&lt;td&gt;0/62&lt;/td&gt;
+&lt;td&gt;err 62&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;P7&lt;/td&gt;
+&lt;td&gt;host 匹配（--host leaf.lab.test）&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;OK&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;P8&lt;/td&gt;
+&lt;td&gt;同名不同 key 的自签假 root&lt;/td&gt;
+&lt;td&gt;0/20&lt;/td&gt;
+&lt;td&gt;0/20&lt;/td&gt;
+&lt;td&gt;0/20&lt;/td&gt;
+&lt;td&gt;0/19&lt;/td&gt;
+&lt;td&gt;err 19&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;P9&lt;/td&gt;
+&lt;td&gt;leaf 签名翻 1 位&lt;/td&gt;
+&lt;td&gt;0/7&lt;/td&gt;
+&lt;td&gt;0/7&lt;/td&gt;
+&lt;td&gt;0/7&lt;/td&gt;
+&lt;td&gt;0/7&lt;/td&gt;
+&lt;td&gt;err 7&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;P10&lt;/td&gt;
+&lt;td&gt;同名不同 key 的假 int 在前 + 真 int&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;1/0&lt;/td&gt;
+&lt;td&gt;OK&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;（格内是 rc/err，depth 和 chain_len 略。P4 在 5.9.2 是 0/0—— 拒绝了但错误码没填，算错误码缺失，不是漏洞。）&lt;/p&gt;
+&lt;p&gt;P10 特意放进来当反例：同名不同 key 的假 int 排前面，5.9.6 返回 1/0，但 OpenSSL 也是 OK——leaf 的 AKID 指向真 int 的 SKID，OpenSSL 也是按 AKID 选对了那张。所以 P10 不是差分，不能拿来当证据。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798319303786-0pj7i-fig3.jpg?v=2&#34; alt=&#34;图 3 四列版本矩阵（5.9.2 / 5.9.4 / 5.9.6 / PR #12041 / OpenSSL 3.5.7）：Case C（=P1）前三列 1/7、PR 0/7；Case G 在 5.9.2 是 1/0&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;错误码的错位也能从表里看出来：5.9.6 把 P4（invalid CA）报成 1，把 P2/P8 报成 20，PR 侧全部对齐 OpenSSL 的 79、7、19。5.9.6 的  &lt;code&gt;X509_verify_cert_error_string()&lt;/code&gt;  对不上号，根子就在前面说的「把 verify 错误码丢给 ERR 表」。&lt;/p&gt;
+&lt;h2 id=&#34;八-影响面和怎么防&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#八-影响面和怎么防&#34;&gt;#&lt;/a&gt; 八、影响面和怎么防&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;受影响的是 OpenSSL 兼容层的  &lt;code&gt;X509_verify_cert()&lt;/code&gt; ，不是 TLS 握手路径（1.1 那三条 nginx 的事跟它无关），也别把「缺 X509_VERIFY_PARAM_set_depth / X509_STORE_CTX_set0_param / X509_CRL_verify 这些符号」当成漏洞 —— 那是 xmlsec 兼容的 API 缺口。&lt;/li&gt;
+&lt;li&gt;P1 在 5.9.2 / 5.9.4 / 5.9.6 三个已发布版本上都能复现；P5 只有 5.9.2。PR #12041 把两条都堵了，但它还没合、也没进任何 release。&lt;/li&gt;
+&lt;li&gt;自查两件事：一是代码里有没有只看  &lt;code&gt;X509_verify_cert() == 1&lt;/code&gt;  就把链当有效（至少再加一句  &lt;code&gt;X509_STORE_CTX_get_error(ctx) == 0&lt;/code&gt; ，一句  &lt;code&gt;==1 &amp;amp;&amp;amp; err!=0&lt;/code&gt;  就能把 5.9.2–5.9.6 的 P1 命中）；二是还在 5.9.2 上、又依赖 pathlen 约束做隔离的，尽快升到 5.9.4 以上。&lt;/li&gt;
+&lt;li&gt;真要打补丁就两条路：照 PR #12041 的思路，候选 issuer 验不过就失败、不换下一个；或者在 retry 成功返回前把  &lt;code&gt;ctx-&amp;gt;error&lt;/code&gt;  置回  &lt;code&gt;X509_V_OK&lt;/code&gt; 。5.9.2 的 pathlen 另补  &lt;code&gt;X509StoreCheckPathLen&lt;/code&gt; （5.9.4 起  &lt;code&gt;:861&lt;/code&gt;  定义、 &lt;code&gt;:1216&lt;/code&gt;  调用）。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;最后留个悬念：#23152 那句「wolfSSL 说 master 已修、报告人 12-24 说没找到修」我们也没找到确切的对应 hunk。我们这两条是从 #12041 逆推出来的，和那两个票号不是一一对号 —— 这一点得说清楚，别硬凑。&lt;/p&gt;
+</content>
+        <category term="OpenSSL" />
+        <category term="漏洞分析" />
+        <category term="wolfSSL" />
+        <category term="X509_verify_cert" />
+        <category term="证书链" />
+        <updated>2026-12-26T21:12:11.000Z</updated>
+    </entry>
+</feed>
