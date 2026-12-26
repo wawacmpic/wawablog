@@ -4,7 +4,6 @@
     <title>娃娃团队 • Posts by &#34;整数溢出&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-22T22:47:23.000Z</updated>
-    <category term="漏洞复现" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -13,6 +12,7 @@
     <category term="OpenSSL" />
     <category term="NUL byte" />
     <category term="RCE" />
+    <category term="漏洞复现" />
     <category term="CVE-2026-159651" />
     <category term="anacron" />
     <category term="供应链后门" />
@@ -27,13 +27,17 @@
     <category term="BlueZ" />
     <category term="SDP" />
     <category term="堆越界" />
+    <category term="CVE-2026-160227" />
+    <category term="CodeFever" />
+    <category term="TOTP" />
+    <category term="session" />
+    <category term="CVE-2026-145930" />
+    <category term="kTLS" />
+    <category term="page-cache" />
     <category term="CVE-2026-159194" />
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
-    <category term="CVE-2026-145930" />
-    <category term="kTLS" />
-    <category term="page-cache" />
     <category term="Actions" />
     <category term="Gitea" />
     <category term="CVE-2026-142621" />

@@ -7,7 +7,6 @@
         <language>zh-CN</language>
         <pubDate>Sat, 10 Oct 2020 11:39:25 +0000</pubDate>
         <lastBuildDate>Sat, 10 Oct 2020 11:39:25 +0000</lastBuildDate>
-        <category>漏洞复现</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -16,6 +15,7 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
+        <category>漏洞复现</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
@@ -30,13 +30,17 @@
         <category>BlueZ</category>
         <category>SDP</category>
         <category>堆越界</category>
+        <category>CVE-2026-160227</category>
+        <category>CodeFever</category>
+        <category>TOTP</category>
+        <category>session</category>
+        <category>CVE-2026-145930</category>
+        <category>kTLS</category>
+        <category>page-cache</category>
         <category>CVE-2026-159194</category>
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
-        <category>CVE-2026-145930</category>
-        <category>kTLS</category>
-        <category>page-cache</category>
         <category>Actions</category>
         <category>Gitea</category>
         <category>CVE-2026-142621</category>

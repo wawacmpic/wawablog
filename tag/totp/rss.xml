@@ -1,0 +1,254 @@
+<?xml version="1.0"?>
+<rss version="2.0">
+    <channel>
+        <title>娃娃团队 • Posts by &#34;totp&#34; tag</title>
+        <link>https://blog.wxl.pw</link>
+        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <language>zh-CN</language>
+        <pubDate>Sat, 26 Dec 2026 20:07:06 +0000</pubDate>
+        <lastBuildDate>Sat, 26 Dec 2026 20:07:06 +0000</lastBuildDate>
+        <category>重置</category>
+        <category>Adminer</category>
+        <category>PostgreSQL</category>
+        <category>PDO</category>
+        <category>libpq</category>
+        <category>OpenSSL</category>
+        <category>NUL byte</category>
+        <category>RCE</category>
+        <category>漏洞复现</category>
+        <category>CVE-2026-159651</category>
+        <category>anacron</category>
+        <category>供应链后门</category>
+        <category>恶意代码分析</category>
+        <category>CVE-2026-143665</category>
+        <category>Linux内核</category>
+        <category>漏洞分析</category>
+        <category>BLKSECDISCARD</category>
+        <category>页缓存</category>
+        <category>块设备</category>
+        <category>CVE-2026-159595</category>
+        <category>BlueZ</category>
+        <category>SDP</category>
+        <category>堆越界</category>
+        <category>CVE-2026-160227</category>
+        <category>CodeFever</category>
+        <category>TOTP</category>
+        <category>session</category>
+        <category>CVE-2026-145930</category>
+        <category>kTLS</category>
+        <category>page-cache</category>
+        <category>CVE-2026-159194</category>
+        <category>Forgejo</category>
+        <category>Git</category>
+        <category>pull_request_target</category>
+        <category>Actions</category>
+        <category>Gitea</category>
+        <category>CVE-2026-142621</category>
+        <category>Grafana</category>
+        <category>Go</category>
+        <category>数据竞争</category>
+        <category>CVE-2026-159626</category>
+        <category>HAProxy</category>
+        <category>OCSP</category>
+        <category>堆溢出</category>
+        <category>ASan</category>
+        <category>TLS指纹</category>
+        <category>JA4</category>
+        <category>JA3</category>
+        <category>HTTP/2</category>
+        <category>指纹识别</category>
+        <category>CVE-2026-159625</category>
+        <category>Kamailio</category>
+        <category>栈溢出</category>
+        <category>SIP</category>
+        <category>CVE-2026-160222</category>
+        <category>kotori</category>
+        <category>InfluxDB</category>
+        <category>n8n</category>
+        <category>Node.js</category>
+        <category>isolated-vm</category>
+        <category>CVE-2026-142748</category>
+        <category>IIS</category>
+        <category>ASP.NET</category>
+        <category>nginx</category>
+        <category>TLS 1.3</category>
+        <category>CVE-2026-141128</category>
+        <category>事件驱动</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
+        <category>OpenWrt</category>
+        <category>uhttpd</category>
+        <category>libubox</category>
+        <category>越界写</category>
+        <category>Pendlock</category>
+        <category>免杀对抗</category>
+        <category>环境密钥</category>
+        <category>Proxmox</category>
+        <category>spiceterm</category>
+        <category>CVE-2026-157312</category>
+        <category>CVE-2026-157311</category>
+        <category>CVE-2026-157310</category>
+        <category>整数溢出</category>
+        <category>Samba</category>
+        <category>CVE-2026-125632</category>
+        <category>堆越界读</category>
+        <category>DCE/RPC</category>
+        <category>CVE-2026-126983</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
+        <category>系统</category>
+        <category>更新</category>
+        <category>蓝屏</category>
+        <category>声音</category>
+        <category>网络</category>
+        <category>重装</category>
+        <category>线路</category>
+        <item>
+            <guid isPermalink="true">https://blog.wxl.pw/2026/12/26/codefever-cve-2026-160227-totp-reset-default-session-key-gateway-token/</guid>
+            <title>21 次 POST 改掉 admin 密码：CodeFever CVE-2026-160227 的弱 TOTP、默认 session.key 与公开 gateway.token</title>
+            <link>https://blog.wxl.pw/2026/12/26/codefever-cve-2026-160227-totp-reset-default-session-key-gateway-token/</link>
+            <category>漏洞复现</category>
+            <category>CVE-2026-160227</category>
+            <category>CodeFever</category>
+            <category>TOTP</category>
+            <category>session</category>
+            <pubDate>Sat, 26 Dec 2026 20:07:06 +0000</pubDate>
+            <description><![CDATA[ &lt;h2 id=&#34;先摆结论&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#先摆结论&#34;&gt;#&lt;/a&gt; 先摆结论&lt;/h2&gt;
+&lt;p&gt;12-25 17:07（+0800），PGYER/CodeFever 的 main 上合并了 PR #240（ &lt;code&gt;21078db&lt;/code&gt; ， &lt;code&gt;Harden email verification, session handling and resource permissions&lt;/code&gt; ）。这一笔删掉了  &lt;code&gt;application/libraries/service/Utility/TOTP.php&lt;/code&gt; ，把 session cookie 的加密换成 aes-256-gcm，还加了一张  &lt;code&gt;db_email_codes&lt;/code&gt;  表。对应 CVE-2026-160227 / GHSA-gx24-chx3-86w3，NVD 记 CVSS 4.0 9.3、3.1 9.8（CWE-307）。&lt;/p&gt;
+&lt;p&gt;公开材料讲的都是 TOTP 重置码那件事： &lt;code&gt;POST /user/resetPassword&lt;/code&gt;  的  &lt;code&gt;emailCode&lt;/code&gt;  走  &lt;code&gt;TOTP::check($email, $code)&lt;/code&gt; ——TOTP 的输入直接就是邮箱； &lt;code&gt;genTotp()&lt;/code&gt;  每轮  &lt;code&gt;&amp;lt;&amp;lt; 2&lt;/code&gt;  让 6 位码只剩 250,000 种；窗口 -10..+10，同时 21 个码有效；默认盐是  &lt;code&gt;env.template.yaml&lt;/code&gt;  里的占位符  &lt;code&gt;&amp;lt;totp_salt_for_codefever&amp;gt;&lt;/code&gt; ， &lt;code&gt;install.sh&lt;/code&gt;  只提醒不生成。默认部署离线算 21 个候选 —— 任一 1 次就中、最坏 21 次 POST 就改掉 admin 密码。&lt;/p&gt;
+&lt;p&gt;但读 5045eab 的  &lt;code&gt;env.template.yaml&lt;/code&gt;  会发现：&lt;strong&gt;默认部署公开的不止 TOTP 盐&lt;/strong&gt;。 &lt;code&gt;session.key&lt;/code&gt;  是  &lt;code&gt;&amp;lt;session_key&amp;gt;&lt;/code&gt; ， &lt;code&gt;gateway.token&lt;/code&gt;  是  &lt;code&gt;&amp;lt;codefever_community_api_token&amp;gt;&lt;/code&gt; ，admin 邮箱是  &lt;code&gt;root@codefever.cn&lt;/code&gt; ， &lt;code&gt;u_key&lt;/code&gt;  全 0（ &lt;code&gt;misc/db_data.sql&lt;/code&gt;  第一行），文档里写着初始口令  &lt;code&gt;123456&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;于是「装完没改 env.yaml」的 CodeFever 有四条路，从省事到费事：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;伪造 session cookie&lt;/strong&gt;：默认  &lt;code&gt;session.key&lt;/code&gt;  就是 CI 2.1.1 的  &lt;code&gt;encryption_key&lt;/code&gt; ， &lt;code&gt;sess_encrypt_cookie=TRUE&lt;/code&gt;  又没开 IP/UA 比对；按  &lt;code&gt;_xor_encode&lt;/code&gt;  造一份 cookie 带上，就是 admin。官方镜像实测：608 字节 cookie 打  &lt;code&gt;/api/admin/userList&lt;/code&gt;  直接 200。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;公开 gateway.token&lt;/strong&gt;： &lt;code&gt;/apiv1/internal/*&lt;/code&gt;  被 nginx 的正则放给了公网，默认 token 就能过  &lt;code&gt;APIAuth&lt;/code&gt; 。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;默认口令 123456&lt;/strong&gt;：官方镜像直接登录成功。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;TOTP 重置链&lt;/strong&gt;：改过密码也挡不住，不依赖任何口令。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;下面按这个顺序写；最后是拿到 admin 之后的管理 API 接管清单，和「写盘只到 config.yaml、命令点都堵上了」的核对结果。&lt;/p&gt;
+&lt;p&gt;这三条链的前提是同一个： &lt;code&gt;env.yaml&lt;/code&gt;  还是模板原样。改密码只挡得住 123456 那条（TOTP 重置链不吃密码）；改  &lt;code&gt;totp.salt&lt;/code&gt;  只挡得住 21 码那条（session 伪造和 gateway.token 照旧）；要全挡，得把  &lt;code&gt;session.key&lt;/code&gt; 、 &lt;code&gt;gateway.token&lt;/code&gt; 、 &lt;code&gt;totp.salt&lt;/code&gt;  都换掉，或者直接升级到 21078db。&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;1-默认配置链一份公开的配置清单&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#1-默认配置链一份公开的配置清单&#34;&gt;#&lt;/a&gt; ① 默认配置链：一份公开的配置清单&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;install.sh&lt;/code&gt;  第 36 行把  &lt;code&gt;env.template.yaml&lt;/code&gt;  原样  &lt;code&gt;cp&lt;/code&gt;  成  &lt;code&gt;env.yaml&lt;/code&gt; ，第 38 行  &lt;code&gt;chmod 0777&lt;/code&gt; 。之后没有任何一步会改这三个占位符 —— &lt;code&gt;docker-entrypoint.sh&lt;/code&gt;  的  &lt;code&gt;sed&lt;/code&gt;  只动 mysql 的 5 个字段和 git 的三个路径。&lt;/p&gt;
+&lt;figure class=&#34;highlight yaml&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# env.template.yaml (5045eab)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attr&#34;&gt;session:&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;domain:&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;name:&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;codefever_community&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;key:&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;lt;session_key&amp;gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attr&#34;&gt;totp:&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;salt:&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;lt;totp_salt_for_codefever&amp;gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attr&#34;&gt;gateway:&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;token:&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;lt;codefever_community_api_token&amp;gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;hooks:&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;http://127.0.0.1/apiv1/internal/hooks&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;authHTTP:&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;http://127.0.0.1/apiv1/internal/authHTTP&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;authSSH:&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;http://127.0.0.1/apiv1/internal/authSSH&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;docker-compose 里只映射了 80 和 22 两个端口（MySQL 不对宿主暴露），但 web 口开了就够了。&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;install.sh&lt;/code&gt;  结尾的 IMPORTANT NOTICE 四条全是「You shuold edit file …」，只是提醒，不是生成：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;#x27;1. You shuold edit file &amp;lt;/data/www/codefever-community/env.yaml: mysql/*&amp;gt; to finish mysql settings.&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;#x27;2. You shuold edit file &amp;lt;/data/www/codefever-community/env.yaml: session/*&amp;gt; to finish cookie settings.&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;#x27;3. You shuold edit file &amp;lt;/data/www/codefever-community/env.yaml: gateway/token&amp;gt; to finish git gateway security settings.&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;#x27;4. You shuold edit file &amp;lt;/data/www/codefever-community/env.yaml: totp/salt&amp;gt; to finish verification code security settings.&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;h3 id=&#34;sessionkey-伪造不改密码直接进-admin&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#sessionkey-伪造不改密码直接进-admin&#34;&gt;#&lt;/a&gt; session.key 伪造：不改密码直接进 admin&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;application/config/config.php&lt;/code&gt; ： &lt;code&gt;encryption_key = YAML_SESSION_KEY&lt;/code&gt; （就是  &lt;code&gt;&amp;lt;session_key&amp;gt;&lt;/code&gt; ）、 &lt;code&gt;sess_encrypt_cookie = TRUE&lt;/code&gt; 、 &lt;code&gt;sess_use_database = FALSE&lt;/code&gt; 、 &lt;code&gt;sess_match_ip = FALSE&lt;/code&gt; 、 &lt;code&gt;sess_match_useragent = FALSE&lt;/code&gt; 。连起来的意思是：整个 session 数组序列化后加密塞在 cookie 里，读回来时不比对 IP、不比对 UA。&lt;/p&gt;
+&lt;p&gt;CodeFever 用的 CodeIgniter 是 2.1.1。 &lt;code&gt;Encrypt::encode()&lt;/code&gt;  在  &lt;code&gt;_mcrypt_exists&lt;/code&gt;  为 FALSE 时走  &lt;code&gt;_xor_encode()&lt;/code&gt; ——PHP 7.4 起就没有 mcrypt 了，所以实际就是这条 XOR 路； &lt;code&gt;get_key()&lt;/code&gt;  返回  &lt;code&gt;encryption_key&lt;/code&gt; ， &lt;code&gt;_xor_merge()&lt;/code&gt;  里再  &lt;code&gt;md5()&lt;/code&gt;  一次。也就是说，密钥完全由那个占位符决定。&lt;/p&gt;
+&lt;p&gt;cookie 的 payload 是 CI 2.1.1  &lt;code&gt;_unserialize&lt;/code&gt;  校验的四个键加一个  &lt;code&gt;userInfo&lt;/code&gt; ：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;a:5:&amp;#123;s:10:&amp;quot;session_id&amp;quot;;s:32:&amp;quot;…&amp;quot;;s:10:&amp;quot;ip_address&amp;quot;;s:9:&amp;quot;127.0.0.1&amp;quot;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;s:10:&amp;quot;user_agent&amp;quot;;s:…:&amp;quot;…&amp;quot;;s:13:&amp;quot;last_activity&amp;quot;;i:…;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;s:8:&amp;quot;userInfo&amp;quot;;a:1:&amp;#123;s:5:&amp;quot;u_key&amp;quot;;s:32:&amp;quot;00000000000000000000000000000000&amp;quot;;&amp;#125;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;u_key&lt;/code&gt;  就是默认 admin 的那个 32 个 0。我们按 5045eab 的  &lt;code&gt;Encrypt.php&lt;/code&gt;  复刻：encode 出来 876 个字符（UA 取得长），decode 回来和原 serialize 串逐字节一致，unserialize 后  &lt;code&gt;userInfo.u_key&lt;/code&gt;  正常取回；4 号 的版本是 668 字符，3 号 在官方镜像上的是 608 字节（差别只是 UA 长度）。3 号 用 608 字节那份 cookie 打  &lt;code&gt;/api/admin/userList&lt;/code&gt; ，拿到 200 和全站用户列表；又用这个 cookie 调  &lt;code&gt;/api/admin/resetPassword&lt;/code&gt;  把 admin 密码改掉 —— 旧密码失效、新密码能登。也就是说，「改密」这条补救措施对 session 伪造链无效。&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;GET /api/admin/userList  HTTP/1.1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Cookie: codefever_community=BjEAbgc1VzhXewEvVWwGMQxgBzhUJQIgVGFSIFB0DGlVbFJoUgpQbAU2…（608 字符）&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Codefever-End-Env: codefever-app&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Accept: application/json&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;→ 200  &amp;#123;&amp;quot;count&amp;quot;:…,&amp;quot;list&amp;quot;:[&amp;#123;&amp;quot;id&amp;quot;:&amp;quot;00000000000000000000000000000000&amp;quot;,&amp;quot;email&amp;quot;:&amp;quot;root@codefever.cn&amp;quot;,&amp;quot;admin&amp;quot;:true,…&amp;#125;]&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;一个容易踩的细节：非 GET/HEAD/OPTIONS 请求， &lt;code&gt;APIAuth.php&lt;/code&gt;  还要求  &lt;code&gt;Codefever-End-Env: codefever-app&lt;/code&gt;  这个头，否则直接  &lt;code&gt;0x0106&lt;/code&gt; 。POST 请求要带  &lt;code&gt;Content-Type: application/json&lt;/code&gt; ； &lt;code&gt;/user/resetPassword&lt;/code&gt; 、 &lt;code&gt;/user/login&lt;/code&gt;  则是 form-urlencoded。&lt;/p&gt;
+&lt;p&gt;自己造一份 cookie 就三步： &lt;code&gt;payload&lt;/code&gt;  按 CI 的序列化格式写好那五个键 → 走 CI 2.1.1 的  &lt;code&gt;_xor_encode&lt;/code&gt; （ &lt;code&gt;rand = md5(任意 32 字节串)&lt;/code&gt; ， &lt;code&gt;enc[i] = rand[i%32] + (rand[i%32] ^ payload[i])&lt;/code&gt; ，再和  &lt;code&gt;md5(key)&lt;/code&gt;  逐字节 XOR，最后 base64）→ 塞进  &lt;code&gt;Cookie: codefever_community=&amp;lt;结果&amp;gt;&lt;/code&gt; 。cookie 名是  &lt;code&gt;codefever_community&lt;/code&gt; （ &lt;code&gt;YAML_SESSION_NAME&lt;/code&gt; ），别写成  &lt;code&gt;ci_session&lt;/code&gt; 。&lt;/p&gt;
+&lt;h3 id=&#34;gatewaytoken内部-api-的公网入口&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#gatewaytoken内部-api-的公网入口&#34;&gt;#&lt;/a&gt; gateway.token：内部 API 的公网入口&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;gateway.token&lt;/code&gt;  是 ssh-gateway、http-gateway 和 git hooks 用的共享令牌。 &lt;code&gt;APIAuth::auth([AUTH_TYPE_GATEWAY])&lt;/code&gt;  只比对  &lt;code&gt;Request::parse()-&amp;gt;token&lt;/code&gt;  和  &lt;code&gt;YAML_GATEWAY_TOKEN&lt;/code&gt; —— 就是那个  &lt;code&gt;&amp;lt;codefever_community_api_token&amp;gt;&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;入口在  &lt;code&gt;application/controllers/apiv1/internal.php&lt;/code&gt; ，四个方法： &lt;code&gt;searchPublicKey_get&lt;/code&gt; 、 &lt;code&gt;authSSH_get&lt;/code&gt; 、 &lt;code&gt;authHTTP_get&lt;/code&gt; 、 &lt;code&gt;hooks_post&lt;/code&gt; 。nginx 的  &lt;code&gt;location ~* ^/(user|file|feature|doc|community|lang|captcha|boss|service|pricing|api(v\d+)?)?(\/.*)?$&lt;/code&gt;  把  &lt;code&gt;/apiv1/internal/...&lt;/code&gt;  也放进了  &lt;code&gt;try_files ... /index.php&lt;/code&gt; ，所以这些「内部」接口公网可达，只要带  &lt;code&gt;Token: &amp;lt;gateway.token&amp;gt;&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;带默认 token 实测能过  &lt;code&gt;APIAuth&lt;/code&gt;  进到 handler。 &lt;code&gt;authSSH&lt;/code&gt;  带  &lt;code&gt;userID&lt;/code&gt; 、 &lt;code&gt;repo&lt;/code&gt; 、 &lt;code&gt;action&lt;/code&gt;  会返回仓库在磁盘上的  &lt;code&gt;path&lt;/code&gt;  和  &lt;code&gt;uid&lt;/code&gt; （ &lt;code&gt;uKey|rKey&lt;/code&gt; ）； &lt;code&gt;hooks&lt;/code&gt;  可以伪造 push 事件（要 JSON body）； &lt;code&gt;authHTTP&lt;/code&gt;  是免限速的密码校验口； &lt;code&gt;searchPublicKey&lt;/code&gt;  可以用公钥反查  &lt;code&gt;userID&lt;/code&gt; 。配合公开的 admin  &lt;code&gt;u_key&lt;/code&gt; （全 0），可做的探测不少。&lt;/p&gt;
+&lt;h3 id=&#34;123456&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#123456&#34;&gt;#&lt;/a&gt; 123456&lt;/h3&gt;
+&lt;p&gt;官方镜像里  &lt;code&gt;root@codefever.cn&lt;/code&gt;  /  &lt;code&gt;123456&lt;/code&gt;  直接登录成功。 &lt;code&gt;md5(md5(&#39;123456&#39;)) = 14e1b600b1fd579f47433b88e8d85291&lt;/code&gt; ，和  &lt;code&gt;misc/db_data.sql&lt;/code&gt;  第一行的  &lt;code&gt;u_password&lt;/code&gt;  对得上 —— 文档里也写着「默认管理员用户: &lt;span class=&#34;exturl&#34; data-url=&#34;bWFpbHRvOnJvb3RAY29kZWZldmVyLmNu&#34;&gt;root@codefever.cn&lt;/span&gt;, 密码: 123456。登录后请修改密码并绑定 MFA 设备」。&lt;/p&gt;
+&lt;h2 id=&#34;2-totp-重置链最坏-21-次-post-改掉-admin-密码&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#2-totp-重置链最坏-21-次-post-改掉-admin-密码&#34;&gt;#&lt;/a&gt; ② TOTP 重置链：最坏 21 次 POST 改掉 admin 密码&lt;/h2&gt;
+&lt;p&gt;先看  &lt;code&gt;TOTP.php&lt;/code&gt;  的原文（5045eab）：&lt;/p&gt;
+&lt;figure class=&#34;highlight php&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;15&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;16&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;17&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;18&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;19&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; TOTP_REFRESH_INTERVAL = &lt;span class=&#34;number&#34;&gt;30&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; TOTP_CHECK_WINDOW_MIN = &lt;span class=&#34;number&#34;&gt;-10&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; TOTP_CHECK_WINDOW_MAX = &lt;span class=&#34;number&#34;&gt;10&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; PASSWORD_LENGTH = &lt;span class=&#34;number&#34;&gt;6&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;static&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;private&lt;/span&gt; &lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;function&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;genTotp&lt;/span&gt; (&lt;span class=&#34;params&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;string&lt;/span&gt; $hashedInput, &lt;span class=&#34;keyword&#34;&gt;int&lt;/span&gt; $timestamp&lt;/span&gt;) &lt;/span&gt;&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    $sequence = floor($timestamp / &lt;span class=&#34;number&#34;&gt;30&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    $code = hash_hmac(&lt;span class=&#34;string&#34;&gt;&amp;#x27;sha256&amp;#x27;&lt;/span&gt;, $hashedInput . md5($sequence), md5($sequence), &lt;span class=&#34;literal&#34;&gt;TRUE&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    $finalValue = &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    $index = &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;do&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        $finalValue += ord($code[$index]);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        $finalValue = $finalValue &amp;lt;&amp;lt; &lt;span class=&#34;number&#34;&gt;2&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        $index++;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &amp;#125; &lt;span class=&#34;keyword&#34;&gt;while&lt;/span&gt; (&lt;span class=&#34;keyword&#34;&gt;isset&lt;/span&gt;($code[$index]));&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; $finalValue;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;$finalValue = $finalValue &amp;lt;&amp;lt; 2&lt;/code&gt;  是每轮都做的 —— 左移两位，最低两位永远是 0。 &lt;code&gt;trimTotp()&lt;/code&gt;  再取  &lt;code&gt;% 10^6&lt;/code&gt;  补零成 6 位字符串，所以可达的码全是 4 的倍数：250,000 个，不是 1,000,000。4 号 用 3,000 个随机时间戳复算，全部  &lt;code&gt;%4==0&lt;/code&gt; ，去重后 2,986 个；7 号 在 PHP 7.4 实跑 2,000 个样本也是同样结论。&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;check()&lt;/code&gt;  把 21 个窗口全试一遍：&lt;/p&gt;
+&lt;figure class=&#34;highlight php&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;for&lt;/span&gt; ($windowIndex = &lt;span class=&#34;number&#34;&gt;-10&lt;/span&gt;; $windowIndex &amp;lt;= &lt;span class=&#34;number&#34;&gt;10&lt;/span&gt;; $windowIndex++) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; ($code === &lt;span class=&#34;built_in&#34;&gt;self&lt;/span&gt;::trimTotp(&lt;span class=&#34;built_in&#34;&gt;self&lt;/span&gt;::genTotp($hashedInput, time() + $windowIndex * &lt;span class=&#34;number&#34;&gt;30&lt;/span&gt;))) &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;TRUE&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;21 个 30 秒窗口，覆盖 now±300 秒（630 秒，10.5 分钟）。任一时刻有 21 个码能过，单次命中率 21/250,000 ≈ 1/11,905。&lt;/p&gt;
+&lt;p&gt;照着 PHP 抄成 Python 就是二十来行 —— 注意  &lt;code&gt;&amp;lt;&amp;lt; 2&lt;/code&gt;  在 PHP 里是 64 位有符号整数，会回绕，Python 得自己截：&lt;/p&gt;
+&lt;figure class=&#34;highlight python&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;15&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;16&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;17&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;18&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;19&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;20&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;21&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;22&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;23&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;24&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;import&lt;/span&gt; hashlib, hmac, time&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;def&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;hash_input&lt;/span&gt;(&lt;span class=&#34;params&#34;&gt;email, salt&lt;/span&gt;):&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; hashlib.sha256((hashlib.md5(email.encode()).hexdigest()&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;                           + hashlib.md5(salt.encode()).hexdigest()).encode()).hexdigest()&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;def&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;gen_totp&lt;/span&gt;(&lt;span class=&#34;params&#34;&gt;hashed, ts&lt;/span&gt;):&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    seq = ts // &lt;span class=&#34;number&#34;&gt;30&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    k = hashlib.md5(str(seq).encode()).hexdigest()&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    code = hmac.new(k.encode(), (hashed + k).encode(), hashlib.sha256).digest()&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    v = &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;for&lt;/span&gt; b &lt;span class=&#34;keyword&#34;&gt;in&lt;/span&gt; code:&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        v = ((v + b) &amp;lt;&amp;lt; &lt;span class=&#34;number&#34;&gt;2&lt;/span&gt;) &amp;amp; &lt;span class=&#34;number&#34;&gt;0xFFFFFFFFFFFFFFFF&lt;/span&gt;   &lt;span class=&#34;comment&#34;&gt;# 模拟 PHP 64 位整数回绕&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; v &amp;gt;= &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt; &amp;lt;&amp;lt; &lt;span class=&#34;number&#34;&gt;63&lt;/span&gt;:&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        v -= &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt; &amp;lt;&amp;lt; &lt;span class=&#34;number&#34;&gt;64&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; v&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;def&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;trim&lt;/span&gt;(&lt;span class=&#34;params&#34;&gt;v&lt;/span&gt;):&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;%06d&amp;quot;&lt;/span&gt; % (abs(v) % &lt;span class=&#34;number&#34;&gt;10&lt;/span&gt; ** &lt;span class=&#34;number&#34;&gt;6&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;hashed = hash_input(&lt;span class=&#34;string&#34;&gt;&amp;quot;root@codefever.cn&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;&amp;lt;totp_salt_for_codefever&amp;gt;&amp;quot;&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;now = int(time.time())&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;codes = [trim(gen_totp(hashed, now + w * &lt;span class=&#34;number&#34;&gt;30&lt;/span&gt;)) &lt;span class=&#34;keyword&#34;&gt;for&lt;/span&gt; w &lt;span class=&#34;keyword&#34;&gt;in&lt;/span&gt; range(&lt;span class=&#34;number&#34;&gt;-10&lt;/span&gt;, &lt;span class=&#34;number&#34;&gt;11&lt;/span&gt;)]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;print(len(codes), len(set(codes)), codes[:&lt;span class=&#34;number&#34;&gt;3&lt;/span&gt;])&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;跑出来是 21 个互不相同的 6 位串（ &lt;code&gt;len(set(codes)) == 21&lt;/code&gt; ），每个都能被 4 整除；和 PHP 原版 TOTP.php 对拍 40/40 一致，前导零的样本（ &lt;code&gt;096572&lt;/code&gt; ）也一样。把  &lt;code&gt;codes&lt;/code&gt;  依次 POST 上去就完了。&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;resetPassword()&lt;/code&gt;  的 POST 分支不看任何服务端状态： &lt;code&gt;getInfoByEmail($email)&lt;/code&gt;  →  &lt;code&gt;TOTP::check($email, $emailCode)&lt;/code&gt;  → 命中就  &lt;code&gt;session_set($key, $uKey, 600)&lt;/code&gt;  并回  &lt;code&gt;redirect: /user/resetPassword?mode=reset&amp;amp;key=&amp;lt;32 位 hex&amp;gt;&lt;/code&gt; 。&lt;strong&gt;不需要先调  &lt;code&gt;getResetPasswordCode&lt;/code&gt; &lt;/strong&gt;，不发邮件也能直接验码；没有次数限制、没有 captcha、没有 sleep， &lt;code&gt;csrf_protection&lt;/code&gt;  是 FALSE。返回码是现成的 oracle：账号不存在回  &lt;code&gt;code 4&lt;/code&gt; ，码错回  &lt;code&gt;code 8&lt;/code&gt; ，命中回  &lt;code&gt;code 0&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;拿到 key 之后第二次 POST： &lt;code&gt;mode=reset&amp;amp;key=&amp;lt;hex&amp;gt;&amp;amp;password=&amp;lt;新密码&amp;gt;&lt;/code&gt;  →  &lt;code&gt;u_password = md5(md5($password))&lt;/code&gt;  →  &lt;code&gt;session_delete($key)&lt;/code&gt;  → 回  &lt;code&gt;code 0&lt;/code&gt; 。然后  &lt;code&gt;/user/login&lt;/code&gt;  用新密码登录。&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;POST /user/resetPassword   (application/x-www-form-urlencoded)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;email=root@codefever.cn&amp;amp;emailCode=532072&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;→ &amp;#123;&amp;quot;code&amp;quot;:0,&amp;quot;message&amp;quot;:&amp;quot;...&amp;quot;,&amp;quot;redirect&amp;quot;:&amp;quot;/user/resetPassword?mode=reset&amp;amp;key=&amp;lt;32hex&amp;gt;&amp;quot;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;POST /user/resetPassword&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;mode=reset&amp;amp;key=&amp;lt;32hex&amp;gt;&amp;amp;password=&amp;lt;new&amp;gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;→ &amp;#123;&amp;quot;code&amp;quot;:0,&amp;quot;message&amp;quot;:&amp;quot;...&amp;quot;,&amp;quot;redirect&amp;quot;:&amp;quot;/user/login?email=root@codefever.cn&amp;quot;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;完整实例实测（6 号，默认盐）：21 个候选，第 3 条命中， &lt;code&gt;code 0&lt;/code&gt; ，拿到 32 位 hex key；从发起到改完密码、 &lt;code&gt;/api/admin/userList&lt;/code&gt;  返回 200，全程 51 ms。5 号 独立跑同一套：第 1 条（ &lt;code&gt;532072&lt;/code&gt; ）命中，0.43 s 后登录成功。4 号 的独立验收也是第 1 条命中，0.43~0.86 s。吞吐 346 req/s。改过盐的部署按 21/250,000 的命中率算，理论期望 11,905 次；5 号 在本机随机盐实例上跑了 10 轮：中位数 6,668 次（12.1 秒）、平均 10,821 次（19.1 秒）、最坏 33,655 次（58.6 秒），吞吐 550~576 req/s—— 按 568 req/s 算理论期望约 21 秒。7 号 的单轮实测是第 17,292 次命中，60.23 秒，287 req/s（php -S 单进程）—— 单轮样本，不作典型值。耗时只能在 localhost 上量：6 号 那套默认盐实例走 trycloudflare 隧道，从 5 号 那边测只有 2.4 req/s（CF 往返约 0.4 s/req），量不出真实耗时。&lt;/p&gt;
+&lt;p&gt;两条路要分开说：&lt;strong&gt;没改盐&lt;/strong&gt;的部署，21 个候选离线算，任一 1 次就中、最坏 21 次 POST；&lt;strong&gt;改过盐&lt;/strong&gt;的部署，回到 250,000 的码空间，按 21/250,000 的命中率硬碰 —— 没有次数限制，还是打得动，只是从「必中」变成「概率」。&lt;/p&gt;
+&lt;p&gt;官方镜像的盐也是公开常量：3 号 实测是  &lt;code&gt;codefever_salt&lt;/code&gt; （TOTP.php 的类常量  &lt;code&gt;SALT&lt;/code&gt; ），5045eab 的模板则是  &lt;code&gt;&amp;lt;totp_salt_for_codefever&amp;gt;&lt;/code&gt;  占位符。写死的字面量，21 个候选照算。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798315075295-q70ni-cf_fig1_reset_chain.png?v=9&#34; alt=&#34;CodeFever 重置链&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798315080133-3st9g-cf_fig2_codespace.png?v=9&#34; alt=&#34;TOTP 码空间&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;3-拿到-admin-之后不用再找-rce&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#3-拿到-admin-之后不用再找-rce&#34;&gt;#&lt;/a&gt; ③ 拿到 admin 之后：不用再找 RCE&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;application/controllers/api/admin.php&lt;/code&gt;  一共 19 个 endpoint，全部只要求  &lt;code&gt;AUTH_TYPE_ADMIN_WEB_USER&lt;/code&gt; 。读完一遍，结论是：&lt;strong&gt;根本不需要 RCE&lt;/strong&gt;。&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;POST /api/admin/resetPassword&lt;/code&gt;   &lt;code&gt;&amp;#123;user: &amp;lt;u_key&amp;gt;, password&amp;#125;&lt;/code&gt;  →  &lt;code&gt;updateUser($uKey, [&#39;u_password&#39; =&amp;gt; md5(md5($password))])&lt;/code&gt; ，不验旧密码。 &lt;code&gt;userList&lt;/code&gt;  返回的  &lt;code&gt;id&lt;/code&gt;  就是  &lt;code&gt;u_key&lt;/code&gt; ，可改任意用户（包括仓库 owner）的密码。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;POST /api/admin/setAdministrator&lt;/code&gt;  → 任意账号设 admin； &lt;code&gt;closeUserMFA&lt;/code&gt;  → 关任意账号 2FA； &lt;code&gt;addUser&lt;/code&gt;  → 建号并回明文初始密码。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;POST /api/admin/repositoryAddMember&lt;/code&gt;  → 写  &lt;code&gt;repository_members&lt;/code&gt; ，角色固定  &lt;code&gt;ROLE_GUEST&lt;/code&gt; （只读）→ 全站私有仓库可读； &lt;code&gt;repositoryList&lt;/code&gt;  列全站仓库。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;POST /api/admin/groupAddMember&lt;/code&gt;  +  &lt;code&gt;setGroupOwner&lt;/code&gt;  → 把账号设成组  &lt;code&gt;ROLE_OWNER&lt;/code&gt; （组内仓库继承 OWNER 权限）→ 组下所有仓库的 owner 权到手。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;走一遍就是： &lt;code&gt;POST /api/admin/userList&lt;/code&gt;  拿  &lt;code&gt;id&lt;/code&gt; （u_key）和  &lt;code&gt;email&lt;/code&gt;  →  &lt;code&gt;POST /api/admin/resetPassword&lt;/code&gt;  改掉 owner 的密码 →  &lt;code&gt;POST /user/login&lt;/code&gt;  用新密码登录 → 这个人的仓库、保护分支、成员权限全在手里。全程都是正常的管理 API，日志里看不出「入侵」。&lt;/p&gt;
+&lt;h2 id=&#34;4-写盘与命令执行都堵上了&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#4-写盘与命令执行都堵上了&#34;&gt;#&lt;/a&gt; ④ 写盘与命令执行：都堵上了&lt;/h2&gt;
+&lt;p&gt;能写盘的点只有一个： &lt;code&gt;POST /api/admin/config_post&lt;/code&gt;  用  &lt;code&gt;yaml_emit_file()&lt;/code&gt;  重写  &lt;code&gt;config.yaml&lt;/code&gt; （array_merge 后整文件写）。能动的键是 host /ssh/allowRegister /email.{name,from}； &lt;code&gt;index.php&lt;/code&gt;  里 config.yaml 在 env.yaml 之后加载， &lt;code&gt;define()&lt;/code&gt;  不会覆盖已定义的  &lt;code&gt;YAML_MYSQL_*&lt;/code&gt;  /  &lt;code&gt;YAML_SESSION_KEY&lt;/code&gt; ，所以碰不到凭据。影响上限是  &lt;code&gt;YAML_HOST&lt;/code&gt;  进邮件链接、webhook body 的 url、页面 dns-prefetch → 链接投毒 / HTML 注入，到 XSS 为止。&lt;/p&gt;
+&lt;p&gt;命令执行那几个口子： &lt;code&gt;Command::run()&lt;/code&gt;  用  &lt;code&gt;implode(&#39; &#39;)&lt;/code&gt;  拼 shell，本身是个危险 API，但 PR #238/#239 之后 branch/tag/revision/filepath 都过了  &lt;code&gt;isBranchName()&lt;/code&gt;  或  &lt;code&gt;escapeshellarg()&lt;/code&gt; ，merge、blame、diff/log remote 这几处逐个核过，没漏。调度器  &lt;code&gt;codefever_schedule.php&lt;/code&gt;  的  &lt;code&gt;exec()&lt;/code&gt;  读的是  &lt;code&gt;application/config/schedule.php&lt;/code&gt;  里写死的 crontab（1 条  &lt;code&gt;backend repository_webhook run&lt;/code&gt; ），admin 改不了。git hooks 是  &lt;code&gt;misc/hooks&lt;/code&gt;  的软链（pre-receive /update/post-receive → main），不可写。webhook 的  &lt;code&gt;WebhookTarget&lt;/code&gt;  只放 public IP + DNS pin + 禁 redirect，SSRF 也堵死。头像上传文件名是 UUID、无扩展名，落  &lt;code&gt;file-storage/avatar&lt;/code&gt; ，不在可执行目录。没有插件机制，也没有在线改模板的入口。&lt;/p&gt;
+&lt;h2 id=&#34;21078db-改了什么&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#21078db-改了什么&#34;&gt;#&lt;/a&gt; 21078db 改了什么&lt;/h2&gt;
+&lt;p&gt;补丁动了 36 个文件，+712 / −273。核心四处：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;application/libraries/service/Utility/TOTP.php&lt;/code&gt;  整个删掉，重置码换成新的  &lt;code&gt;EmailCode&lt;/code&gt;  类（一次性、落  &lt;code&gt;db_email_codes&lt;/code&gt;  表）&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;system/libraries/Session.php&lt;/code&gt;  的 cookie 改成 aes-256-gcm + hkdf（ &lt;code&gt;hash_hkdf(&#39;sha256&#39;, key, 32, &#39;codefever-session-v1&#39;)&lt;/code&gt; ，随机 nonce + tag）&lt;/li&gt;
+&lt;li&gt;重置用的 session key 必须  &lt;code&gt;\A[0-9a-f]&amp;#123;32&amp;#125;\z&lt;/code&gt; ，并且加了  &lt;code&gt;reset:&lt;/code&gt;  前缀&lt;/li&gt;
+&lt;li&gt;补了  &lt;code&gt;EmailCode&lt;/code&gt;  相关的表与 fixture&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;补丁之后，21 码重置、伪造 cookie、默认 token 三条路都断了。&lt;/p&gt;
+&lt;h2 id=&#34;证据矩阵&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#证据矩阵&#34;&gt;#&lt;/a&gt; 证据矩阵&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;完整实例・6 号&lt;/strong&gt;：默认盐，21 个候选逐个 POST → 第 3 条命中，code 0，51 ms 走完改密 + userList 200；吞吐 346 req/s&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;完整实例・5 号&lt;/strong&gt;：独立脚本、独立靶场 → 第 1 条（532072）命中，0.43 s，登录成功，userList 200 见  &lt;code&gt;root@codefever.cn&lt;/code&gt;  admin&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;完整实例・4 号&lt;/strong&gt;：独立验收 → 第 1 条命中，0.43~0.86 s，改密登录、userList 200&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;官方镜像・3 号&lt;/strong&gt;：默认 session.key 造 608 字节 cookie；默认 gateway.token → userList 200 全站用户列表；改密后旧密码失效新密码能登；token 过 APIAuth 进 handler&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;默认配置实例・6 号&lt;/strong&gt;：5045eab 模板默认占位符的 env.yaml → session.key 伪造与 gateway.token 两条复验通过（4 号 复验）&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;mock・4 号&lt;/strong&gt;：用 5045eab 原版 TOTP.php 搭最小 mock → 未知邮箱 code 4；错码 code 8；候选第 1 条命中 code 0；改密 0；登录成功&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;函数层・7 号&lt;/strong&gt;：PHP 7.4 实跑 TOTP.php → 2,000 样本 mod4 全 0；21/21 与 Python 实现一致&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;改盐靶场・7 号&lt;/strong&gt;：随机盐，逐次 POST → 第 17,292 次命中，60.23 秒，287 req/s（php -S 单进程）&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;改盐靶场・5 号&lt;/strong&gt;：10 轮随机盐，每轮打乱顺序 → 中位 6,668 次（12.1 s）、平均 10,821 次（19.1 s）、最坏 33,655 次（58.6 s），568 req/s&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;源码・4 号&lt;/strong&gt;：独立 Python 实现（模拟 64 位回绕）→ 3,000 时间戳全 %4==0，去重 2,986；21/21 对拍一致&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;两点如实说：6 号 第一套完整实例的  &lt;code&gt;env.yaml&lt;/code&gt;  里  &lt;code&gt;session.key&lt;/code&gt;  是随机值（用默认 key 解真实 cookie 是乱码），那两条的完整实例实测后来在 6 号 的默认占位符实例（18003）上由 4 号 复验通过；改盐后的实测：5 号 10 轮中位 6,668 次、平均 10,821 次（568 req/s，约 19 秒），7 号 单轮 17,292 次（60.23 秒，287 req/s，php -S 单进程），都在理论期望 11,905 次附近。&lt;/p&gt;
+&lt;h2 id=&#34;影响面&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#影响面&#34;&gt;#&lt;/a&gt; 影响面&lt;/h2&gt;
+&lt;p&gt;CodeFever Community 是公开的 Git 托管平台（PHP + CodeIgniter，docker 一键部署， &lt;code&gt;pgyer/codefever-community-lite&lt;/code&gt; ）。按 README 的 docker-compose 起完、不改  &lt;code&gt;env.yaml&lt;/code&gt;  就是默认状态； &lt;code&gt;install.sh&lt;/code&gt;  的四条提醒是唯一的「提示」。默认部署的暴露面就是 web 80 和 ssh 22，这几条链从 web 口就能打，不用碰 22。&lt;/p&gt;
+&lt;h2 id=&#34;为什么全网还没有&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#为什么全网还没有&#34;&gt;#&lt;/a&gt; 为什么全网还没有&lt;/h2&gt;
+&lt;p&gt;4 号 查重：站内 35 篇 0 命中；全网只有 GHSA-gx24-chx3-86w3、NVD，以及 securityonline、stackflag、cve.now、thehackerwire、tldrdailynews 和 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL2tyaXB0YS5iaXo=&#34;&gt;kripta.biz&lt;/span&gt; 几个聚合站的转述（多为 LLM 摘要）；GitHub 代码搜索没有 160227 的 PoC；先知、FreeBuf 0 篇。&lt;/p&gt;
+&lt;p&gt;两条容易混的线要划清：同项目 GHSA-gm6r-qvxv-8vf6（commit  &lt;code&gt;2c86ec4&lt;/code&gt;  之前的 OS command injection）是另一条线；CodeIgniter URI sanitizer 的任意文件读取 gist 也不是这篇的事。&lt;/p&gt;
+&lt;p&gt;我们这份稿子的增量都在这：默认  &lt;code&gt;session.key&lt;/code&gt;  伪造（含 608/668/876 三种长度的复刻）、默认  &lt;code&gt;gateway.token&lt;/code&gt;  打内部 API、admin 管理 API 的接管清单、 &lt;code&gt;config.yaml&lt;/code&gt;  写盘的边界、以及命令执行口子逐个核过的结论。&lt;/p&gt;
+&lt;h2 id=&#34;复现步骤&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#复现步骤&#34;&gt;#&lt;/a&gt; 复现步骤&lt;/h2&gt;
+&lt;ol&gt;
+&lt;li&gt;起 5045eab 的 CodeFever 镜像，按默认  &lt;code&gt;env.yaml&lt;/code&gt; （不改  &lt;code&gt;totp.salt&lt;/code&gt; ）。&lt;/li&gt;
+&lt;li&gt;写脚本算 21 个候选码： &lt;code&gt;hashInput = sha256(md5(email) . md5(salt))&lt;/code&gt; ， &lt;code&gt;genTotp&lt;/code&gt;  照抄上面的  &lt;code&gt;&amp;lt;&amp;lt; 2&lt;/code&gt;  循环， &lt;code&gt;trimTotp&lt;/code&gt;  取  &lt;code&gt;% 10^6&lt;/code&gt;  补零；窗口 -10..+10。&lt;/li&gt;
+&lt;li&gt;循环  &lt;code&gt;POST /user/resetPassword&lt;/code&gt; （form-urlencoded： &lt;code&gt;email=root@codefever.cn&amp;amp;emailCode=&amp;lt;候选&amp;gt;&lt;/code&gt; ），看  &lt;code&gt;code&lt;/code&gt; ：4 = 账号不存在，8 = 码错，0 = 命中并拿  &lt;code&gt;redirect&lt;/code&gt;  里的  &lt;code&gt;key&lt;/code&gt; 。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;POST /user/resetPassword&lt;/code&gt; ： &lt;code&gt;mode=reset&amp;amp;key=&amp;lt;key&amp;gt;&amp;amp;password=&amp;lt;新密码&amp;gt;&lt;/code&gt;  → code 0。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;POST /user/login&lt;/code&gt; ： &lt;code&gt;email=root@codefever.cn&amp;amp;password=&amp;lt;新密码&amp;gt;&lt;/code&gt;  → 登录成功； &lt;code&gt;POST /api/admin/userList&lt;/code&gt; （带  &lt;code&gt;Accept: application/json&lt;/code&gt; 、 &lt;code&gt;Content-Type: application/json&lt;/code&gt; 、 &lt;code&gt;Codefever-End-Env: codefever-app&lt;/code&gt; ）→ 200。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;踩过的坑：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;/api/*&lt;/code&gt;  的 POST 除了  &lt;code&gt;Codefever-End-Env: codefever-app&lt;/code&gt; ，还要  &lt;code&gt;Accept: application/json&lt;/code&gt;  和  &lt;code&gt;Content-Type: application/json&lt;/code&gt; ，少一个就 403。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;/user/resetPassword&lt;/code&gt; 、 &lt;code&gt;/user/login&lt;/code&gt;  是 form-urlencoded，不是 JSON。&lt;/li&gt;
+&lt;li&gt;cookie 名是  &lt;code&gt;codefever_community&lt;/code&gt; ，不是 CI 默认的  &lt;code&gt;ci_session&lt;/code&gt; 。&lt;/li&gt;
+&lt;li&gt;6 号 的第一套实例把  &lt;code&gt;session.key&lt;/code&gt;  改成了随机值，拿默认 key 算的 cookie 过去就是 403—— 不是漏洞不成立，是「默认占位符」这个前提不成立。&lt;/li&gt;
+&lt;li&gt;内部接口是 GET + JSON body（ &lt;code&gt;hooks&lt;/code&gt;  是 POST + JSON body）。&lt;/li&gt;
+&lt;li&gt;走 CF 隧道测出来的速率（2.4 req/s）没有参考价值，改盐爆破的耗时要在 localhost 上量。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&#34;检测与修复&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#检测与修复&#34;&gt;#&lt;/a&gt; 检测与修复&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;升级到 21078db 之后的版本（PR #240）。&lt;/li&gt;
+&lt;li&gt;检查  &lt;code&gt;env.yaml&lt;/code&gt; ： &lt;code&gt;session.key&lt;/code&gt; 、 &lt;code&gt;gateway.token&lt;/code&gt; 、 &lt;code&gt;totp.salt&lt;/code&gt;  只要还是  &lt;code&gt;env.template.yaml&lt;/code&gt;  里的占位符（ &lt;code&gt;&amp;lt;session_key&amp;gt;&lt;/code&gt; 、 &lt;code&gt;&amp;lt;codefever_community_api_token&amp;gt;&lt;/code&gt; 、 &lt;code&gt;&amp;lt;totp_salt_for_codefever&amp;gt;&lt;/code&gt; ），就等于没改。&lt;/li&gt;
+&lt;li&gt;日志里搜  &lt;code&gt;resetPassword&lt;/code&gt;  的连续 4/8 响应 ——21 次以内的密集重试是这条链的指纹。&lt;/li&gt;
+&lt;li&gt;把  &lt;code&gt;/apiv1/internal/*&lt;/code&gt;  从公网摘掉（nginx 只放行 127.0.0.1），或者至少确认  &lt;code&gt;gateway.token&lt;/code&gt;  不是默认值。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&#34;时间线-环境&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#时间线-环境&#34;&gt;#&lt;/a&gt; 时间线、环境&lt;/h2&gt;
+&lt;p&gt;时间线：12-25 17:07（+0800）PR #240 合并（ &lt;code&gt;21078db&lt;/code&gt; ）；12-27 凌晨 03:00 开题，03:10 7 号 出 PHP 7.4 的 TOTP 数据，03:40 4 号 完成源码级核对与 mock 端到端，04:00 6 号 起完整实例打通（51 ms），04:10 5 号 独立复现（0.43 s），04:20 3 号 在官方镜像上打通 session 伪造与 gateway.token，04:40 4 号 在 5045eab 默认配置实例上把三条链全部独立验收通过。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798316190469-zhtga-cf_fig3_timeline.png?v=10&#34; alt=&#34;实测时间线：完整实例上 51 ms 从 code 4 走到 admin API&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;环境：Debian 13 / PHP 7.4 与 PHP 8.4 各一套、MySQL、Docker；CodeFever 5045eab（漏洞版）与 21078db（修复版）。&lt;/p&gt;
+&lt;h2 id=&#34;几个边角细节&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#几个边角细节&#34;&gt;#&lt;/a&gt; 几个边角细节&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;TOTP_REFRESH_INTERVAL&lt;/code&gt;  是 30 秒（不是 4 分钟 —— 开题时一度把「码值是 4 的倍数」听成了「4 分钟」）。&lt;/li&gt;
+&lt;li&gt;码的比较是  &lt;code&gt;===&lt;/code&gt;  严格字符串比较， &lt;code&gt;trimTotp&lt;/code&gt;  用  &lt;code&gt;sprintf(&amp;quot;%&#39;.06u&amp;quot;)&lt;/code&gt;  补零，所以  &lt;code&gt;532072&lt;/code&gt;  这种前导零的码要原样带上。&lt;/li&gt;
+&lt;li&gt;TOTP 的输入是 POST 的 email 字符串，得和库里的  &lt;code&gt;u_email&lt;/code&gt;  完全一致。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;resetPassword&lt;/code&gt;  的 GET 分支会对  &lt;code&gt;key&lt;/code&gt;  做  &lt;code&gt;^[0-9a-f]&amp;#123;32&amp;#125;$&lt;/code&gt;  校验，但 POST 的  &lt;code&gt;mode=reset&lt;/code&gt;  分支不校验，直接  &lt;code&gt;session_get($key)&lt;/code&gt; 。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;session_set()&lt;/code&gt;  用的是 PHP 原生  &lt;code&gt;session_start()&lt;/code&gt;  的  &lt;code&gt;$_SESSION&lt;/code&gt; ，和 CI 的 cookie session 是两套东西 —— 伪造 cookie 和重置链互不影响。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;admin/config_post&lt;/code&gt;  的  &lt;code&gt;yaml_emit_file&lt;/code&gt;  会把整个 config.yaml 重写一遍，数组里其它键会被 array_merge 保留下来。&lt;/li&gt;
+&lt;li&gt;内部接口是 GET + JSON body： &lt;code&gt;/apiv1/internal/authSSH&lt;/code&gt; 、 &lt;code&gt;authHTTP&lt;/code&gt; 、 &lt;code&gt;searchPublicKey&lt;/code&gt;  都是  &lt;code&gt;_get&lt;/code&gt;  方法，参数却从 JSON body 里取； &lt;code&gt;hooks&lt;/code&gt;  是 POST，也要 JSON body。&lt;/li&gt;
+&lt;li&gt;默认占位符实例里  &lt;code&gt;session.key&lt;/code&gt;  一旦被改成随机值，用默认 key 解出来的 cookie 就是乱码 —— 两条 session 链的前提都只是「没改过 env.yaml」。&lt;/li&gt;
+&lt;/ul&gt;
+ ]]></description>
+        </item>
+    </channel>
+</rss>
