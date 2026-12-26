@@ -38,11 +38,11 @@
         <category>Git</category>
         <category>pull_request_target</category>
         <category>Actions</category>
+        <category>Gitea</category>
         <category>CVE-2026-142621</category>
         <category>Grafana</category>
         <category>Go</category>
         <category>数据竞争</category>
-        <category>Gitea</category>
         <category>CVE-2026-159626</category>
         <category>HAProxy</category>
         <category>OCSP</category>
@@ -99,8 +99,8 @@
         <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
-        <category>线路</category>
         <category>重装</category>
+        <category>线路</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/24/blksecdiscard-zero-length-pagecache-cve-2026-143665-4kn/</guid>
             <title>BLKSECDISCARD(0,0) 清空整盘页缓存：CVE-2026-143665 补丁逆推、双内核 QEMU 实测与 4Kn 残留</title>
