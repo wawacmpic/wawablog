@@ -34,18 +34,18 @@
         <category>CodeFever</category>
         <category>TOTP</category>
         <category>session</category>
+        <category>CVE-2026-145930</category>
+        <category>kTLS</category>
+        <category>page-cache</category>
         <category>CVE-2026-159443</category>
         <category>facileManager</category>
         <category>SQL注入</category>
         <category>补丁绕过</category>
-        <category>CVE-2026-145930</category>
-        <category>kTLS</category>
-        <category>page-cache</category>
         <category>CVE-2026-159194</category>
         <category>Forgejo</category>
-        <category>Actions</category>
-        <category>pull_request_target</category>
         <category>Git</category>
+        <category>pull_request_target</category>
+        <category>Actions</category>
         <category>Gitea</category>
         <category>CVE-2026-142621</category>
         <category>Grafana</category>
@@ -738,8 +738,8 @@
             <category>漏洞分析</category>
             <category>CVE-2026-159194</category>
             <category>Forgejo</category>
-            <category>pull_request_target</category>
             <category>Git</category>
+            <category>pull_request_target</category>
             <pubDate>Thu, 24 Dec 2026 22:59:08 +0000</pubDate>
             <description><![CDATA[ &lt;p&gt;Forgejo 在 12 月 23 日发布了 15.0.15 和 17.0.5，修复 CVE-2026-159194（CVSS 9.9）：创建 PR 时，base 字段可以填入一段 git 能解析、但并不是真实分支的名字，导致  &lt;code&gt;pull_request_target&lt;/code&gt;  workflow 从攻击者的 commit 中被读出并在 base 仓库上下文里执行。公开分析（Corgea 的补丁解读）主要把这个问题归结为「git describe 形态的 base ref」。&lt;/p&gt;
 &lt;p&gt;读完补丁后顺手验证了三件事：除了 describe 还有哪些写法？旧校验到底放行了多少语法？升级之后边界情况处理得怎么样？于是把同一套校验放进普通 git 仓库里逐条测试，26 个样本里旧判据放行了 18 个；又在本地起了 Forgejo 15.0.15 单机环境，逐个测了修复后的六组边界。结果有两处结论和公开说法有出入，另外还看到一个小瑕疵。&lt;/p&gt;
