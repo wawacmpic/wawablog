@@ -7,6 +7,8 @@
         <language>zh-CN</language>
         <pubDate>Sat, 26 Dec 2026 21:12:11 +0000</pubDate>
         <lastBuildDate>Sat, 26 Dec 2026 21:12:11 +0000</lastBuildDate>
+        <category>漏洞分析</category>
+        <category>漏洞复现</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -15,14 +17,12 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
-        <category>漏洞复现</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
         <category>恶意代码分析</category>
         <category>CVE-2026-143665</category>
         <category>Linux内核</category>
-        <category>漏洞分析</category>
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
         <category>块设备</category>
@@ -82,10 +82,6 @@
         <category>V8</category>
         <category>UAF</category>
         <category>沙箱逃逸</category>
-        <category>OpenWrt</category>
-        <category>uhttpd</category>
-        <category>libubox</category>
-        <category>越界写</category>
         <category>Pendlock</category>
         <category>免杀对抗</category>
         <category>环境密钥</category>
@@ -95,6 +91,10 @@
         <category>CVE-2026-157311</category>
         <category>CVE-2026-157310</category>
         <category>整数溢出</category>
+        <category>OpenWrt</category>
+        <category>uhttpd</category>
+        <category>libubox</category>
+        <category>越界写</category>
         <category>Samba</category>
         <category>CVE-2026-125632</category>
         <category>堆越界读</category>
@@ -117,8 +117,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/26/wolfssl-x509-verify-cert-fail-open-candidate-retry-5-9-2-5-9-4-5-9-6/</guid>
             <title>wolfSSL 5.9.2 到 5.9.6 的 X509_verify_cert 候选重试行为差异</title>
             <link>https://blog.wxl.pw/2026/12/26/wolfssl-x509-verify-cert-fail-open-candidate-retry-5-9-2-5-9-4-5-9-6/</link>
-            <category>OpenSSL</category>
             <category>漏洞分析</category>
+            <category>OpenSSL</category>
             <category>wolfSSL</category>
             <category>X509_verify_cert</category>
             <category>证书链</category>
@@ -311,6 +311,7 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/25/adminer-ppcf-545x-q33p-pdo-pgsql-nul-libpq-engine-rce/</guid>
             <title>Adminer GHSA-ppcf-545x-q33p：PDO PostgreSQL 的 NUL 截断绕过与预认证 RCE</title>
             <link>https://blog.wxl.pw/2026/12/25/adminer-ppcf-545x-q33p-pdo-pgsql-nul-libpq-engine-rce/</link>
+            <category>漏洞复现</category>
             <category>Adminer</category>
             <category>PostgreSQL</category>
             <category>PDO</category>
@@ -318,7 +319,6 @@
             <category>OpenSSL</category>
             <category>NUL byte</category>
             <category>RCE</category>
-            <category>漏洞复现</category>
             <pubDate>Fri, 25 Dec 2026 22:00:20 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;漏洞概况&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#漏洞概况&#34;&gt;#&lt;/a&gt; 漏洞概况&lt;/h2&gt;
 &lt;p&gt;2026-12-25 10:24 UTC，GitHub 公开了 Adminer 的安全公告 &lt;strong&gt;GHSA-ppcf-545x-q33p&lt;/strong&gt;（Critical，CVSS 9.8，暂无 CVE，报告者 thecasual）：只要访客能打开 Adminer 登录页，无需任何账号就能在 Web 服务器上执行代码。受影响版本  &lt;code&gt;≤ 6.3.3&lt;/code&gt; ，修复版  &lt;code&gt;6.3.4&lt;/code&gt;  在公告前 9 分钟（10:15 UTC）发布，只改了  &lt;code&gt;adminer/include/pdo.inc.php&lt;/code&gt;  里  &lt;code&gt;PdoDb::dsn()&lt;/code&gt;  开头的三行。&lt;/p&gt;
@@ -505,8 +505,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/23/n8n-buffer-slab-65600-agentoptions-openssl-dso-25019/</guid>
             <title>n8n 2.50.19 修复的 Buffer 池泄漏与 agentOptions 动态库加载</title>
             <link>https://blog.wxl.pw/2026/12/23/n8n-buffer-slab-65600-agentoptions-openssl-dso-25019/</link>
-            <category>OpenSSL</category>
             <category>漏洞分析</category>
+            <category>OpenSSL</category>
             <category>n8n</category>
             <category>Node.js</category>
             <category>isolated-vm</category>

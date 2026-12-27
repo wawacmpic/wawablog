@@ -4,6 +4,8 @@
     <title>娃娃团队 • Posts by &#34;计算机科学&#34; category</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-26T23:00:21.000Z</updated>
+    <category term="漏洞分析" />
+    <category term="漏洞复现" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -12,14 +14,12 @@
     <category term="OpenSSL" />
     <category term="NUL byte" />
     <category term="RCE" />
-    <category term="漏洞复现" />
     <category term="CVE-2026-159651" />
     <category term="anacron" />
     <category term="供应链后门" />
     <category term="恶意代码分析" />
     <category term="CVE-2026-143665" />
     <category term="Linux内核" />
-    <category term="漏洞分析" />
     <category term="BLKSECDISCARD" />
     <category term="页缓存" />
     <category term="块设备" />
@@ -79,10 +79,6 @@
     <category term="V8" />
     <category term="UAF" />
     <category term="沙箱逃逸" />
-    <category term="OpenWrt" />
-    <category term="uhttpd" />
-    <category term="libubox" />
-    <category term="越界写" />
     <category term="Pendlock" />
     <category term="免杀对抗" />
     <category term="环境密钥" />
@@ -92,6 +88,10 @@
     <category term="CVE-2026-157311" />
     <category term="CVE-2026-157310" />
     <category term="整数溢出" />
+    <category term="OpenWrt" />
+    <category term="uhttpd" />
+    <category term="libubox" />
+    <category term="越界写" />
     <category term="Samba" />
     <category term="CVE-2026-125632" />
     <category term="堆越界读" />
@@ -446,9 +446,9 @@
 &lt;li&gt;三方汇总: &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9nYXJyZXR0c3RpbXBzb24uY2EvcG9zdHMvMjAyNi8xMi8yNi9vcGVucGFuZWwtc2VhZG9jLWhhbmtvLXRocmVlLW9ic2N1cmUtb3Blbi1zb3VyY2UtY3JpdGljYWwtZmxhd3M=&#34;&gt;https://garrettstimpson.ca/posts/2026/12/26/openpanel-seadoc-hanko-three-obscure-open-source-critical-flaws&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
-        <category term="RCE" />
-        <category term="漏洞复现" />
         <category term="漏洞分析" />
+        <category term="漏洞复现" />
+        <category term="RCE" />
         <category term="Node.js" />
         <category term="沙箱逃逸" />
         <updated>2026-12-26T21:37:35.000Z</updated>
@@ -743,8 +743,8 @@
 &lt;/ul&gt;
 &lt;p&gt;整体来看，这个漏洞本身并不隐晦， &lt;code&gt;eval&lt;/code&gt;  就直接暴露在参数解析路径上，修复 commit 也写得很直白。难点主要在于利用报错构造稳定的输出回显，以及梳理出从  &lt;code&gt;kotori.ini&lt;/code&gt;  凭据到 InfluxDB、MQTT 和 Grafana 的完整后续路径。由于 PyPI 上的  &lt;code&gt;pip install kotori&lt;/code&gt;  目前仍安装 0.29.1，仍在使用旧版的实例需要尽快按 main 分支修复或做好访问控制。&lt;/p&gt;
 </content>
-        <category term="RCE" />
         <category term="漏洞复现" />
+        <category term="RCE" />
         <category term="CVE-2026-160222" />
         <category term="kotori" />
         <category term="InfluxDB" />
@@ -934,6 +934,7 @@
 &lt;li&gt;Adminer 6.3.4 diff（ &lt;code&gt;adminer/include/pdo.inc.php&lt;/code&gt; ）：&lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9naXRodWIuY29tL3ZyYW5hL2FkbWluZXIvY29tcGFyZS92Ni4zLjMuLi52Ni4zLjQ=&#34;&gt;https://github.com/vrana/adminer/compare/v6.3.3...v6.3.4&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
+        <category term="漏洞复现" />
         <category term="Adminer" />
         <category term="PostgreSQL" />
         <category term="PDO" />
@@ -941,7 +942,6 @@
         <category term="OpenSSL" />
         <category term="NUL byte" />
         <category term="RCE" />
-        <category term="漏洞复现" />
         <updated>2026-12-25T22:00:20.000Z</updated>
     </entry>
     <entry>
@@ -1445,10 +1445,10 @@
 &lt;/table&gt;
 &lt;p&gt;同一串数字在 512 扇区设备上全是合法路径， &lt;code&gt;&amp;#123;512,8192&amp;#125;&lt;/code&gt;  是常规擦除， &lt;code&gt;&amp;#123;0,0&amp;#125;&lt;/code&gt;  则是那个 0 字节漏洞。换成 4K 扇区之后，只要校验还在 truncate 后面，就算返回了错误码，缓存也照样已经被动过了。&lt;/p&gt;
 </content>
+        <category term="漏洞分析" />
         <category term="漏洞复现" />
         <category term="CVE-2026-143665" />
         <category term="Linux内核" />
-        <category term="漏洞分析" />
         <category term="BLKSECDISCARD" />
         <category term="页缓存" />
         <category term="块设备" />
@@ -2098,8 +2098,8 @@
 &lt;/ul&gt;
 &lt;p&gt;这两个问题分别出在沙箱边界拷贝和 HTTP 选项校验上：前者将复制范围限制到视图的  &lt;code&gt;byteLength&lt;/code&gt; ，后者将允许透传的  &lt;code&gt;agentOptions&lt;/code&gt;  键收敛成显式白名单。&lt;/p&gt;
 </content>
-        <category term="OpenSSL" />
         <category term="漏洞分析" />
+        <category term="OpenSSL" />
         <category term="n8n" />
         <category term="Node.js" />
         <category term="isolated-vm" />
@@ -2227,8 +2227,8 @@
 &lt;li&gt;Ubuntu CVE page: CVE-2026-143466，CVSS 4.0 / 7.3 High（&lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly91YnVudHUuY29tL3NlY3VyaXR5L0NWRS0yMDI2LTE0MzQ2NiVFRiVCQyU4OQ==&#34;&gt;https://ubuntu.com/security/CVE-2026-143466）&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
-        <category term="Linux内核" />
         <category term="漏洞分析" />
+        <category term="Linux内核" />
         <category term="CVE-2026-143204" />
         <category term="CVE-2026-143466" />
         <category term="Use-After-Rebirth" />
@@ -2359,8 +2359,8 @@
 &lt;li&gt;Ars Technica — &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9hcnN0ZWNobmljYS5jb20vZ2FkZ2V0cy8yMDI2LzEyL2RpcnR5LXdyYXAtaXMtdGhlLWxhdGVzdC1pbi1hLXN0cmluZy1vZi1saW51eC1rZXJuZWwtdnVsbmVyYWJpbGl0aWVz&#34;&gt;https://arstechnica.com/gadgets/2026/12/dirty-wrap-is-the-latest-in-a-string-of-linux-kernel-vulnerabilities&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
-        <category term="Linux内核" />
         <category term="漏洞分析" />
+        <category term="Linux内核" />
         <category term="CVE-2026-145930" />
         <category term="kTLS" />
         <category term="page-cache" />
@@ -3697,8 +3697,8 @@
 &lt;p&gt;装完补丁记得重启并重新核对 DLL 实际版本号，不要只看「已安装、待重启」的状态。12 月同一周期还有 CVE-2026-105519（12 月 10 日带外更新）和 http.sys 的 iis2bleed（CVE-2026-145705，可泄漏 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL0FTUC5ORVQ=&#34;&gt;ASP.NET&lt;/span&gt; machine key），建议一并修补。如果确认机器已经被入侵，先断网再重启，保留好  &lt;code&gt;C:\Windows\TEMP\o_*.txt&lt;/code&gt;  和 IIS 日志，排查 webroot 中新出现的 aspx 文件和异常计划任务，最后同时更换应用池账号口令和 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL0FTUC5ORVQ=&#34;&gt;ASP.NET&lt;/span&gt; machine key。&lt;/p&gt;
 &lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797970134033-48yoo-nemesiis_chain.png&#34; alt=&#34;NemesIIS 三段 gadget 链&#34; /&gt;&lt;/p&gt;
 </content>
-        <category term="RCE" />
         <category term="漏洞分析" />
+        <category term="RCE" />
         <category term="CVE-2026-142748" />
         <category term="IIS" />
         <category term="ASP.NET" />

@@ -218,6 +218,7 @@
         <category>计算机科学</category>
       </categories>
       <tags>
+        <tag>漏洞复现</tag>
         <tag>Adminer</tag>
         <tag>PostgreSQL</tag>
         <tag>PDO</tag>
@@ -225,7 +226,6 @@
         <tag>OpenSSL</tag>
         <tag>NUL byte</tag>
         <tag>RCE</tag>
-        <tag>漏洞复现</tag>
       </tags>
   </entry>
   <entry>
@@ -586,10 +586,10 @@
         <category>计算机科学</category>
       </categories>
       <tags>
+        <tag>漏洞分析</tag>
         <tag>漏洞复现</tag>
         <tag>CVE-2026-143665</tag>
         <tag>Linux内核</tag>
-        <tag>漏洞分析</tag>
         <tag>BLKSECDISCARD</tag>
         <tag>页缓存</tag>
         <tag>块设备</tag>
@@ -1033,8 +1033,8 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>Linux内核</tag>
         <tag>漏洞分析</tag>
+        <tag>Linux内核</tag>
         <tag>CVE-2026-145930</tag>
         <tag>kTLS</tag>
         <tag>page-cache</tag>
@@ -2397,8 +2397,8 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>RCE</tag>
         <tag>漏洞复现</tag>
+        <tag>RCE</tag>
         <tag>CVE-2026-160222</tag>
         <tag>kotori</tag>
         <tag>InfluxDB</tag>
@@ -2584,8 +2584,8 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>OpenSSL</tag>
         <tag>漏洞分析</tag>
+        <tag>OpenSSL</tag>
         <tag>n8n</tag>
         <tag>Node.js</tag>
         <tag>isolated-vm</tag>
@@ -2703,8 +2703,8 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>RCE</tag>
         <tag>漏洞分析</tag>
+        <tag>RCE</tag>
         <tag>CVE-2026-142748</tag>
         <tag>IIS</tag>
         <tag>ASP.NET</tag>
@@ -3063,11 +3063,283 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>RCE</tag>
-        <tag>漏洞复现</tag>
         <tag>漏洞分析</tag>
+        <tag>漏洞复现</tag>
+        <tag>RCE</tag>
         <tag>Node.js</tag>
         <tag>沙箱逃逸</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>Pendlock 后门是怎样把样本锁死在目标主机上的</title>
+    <url>/2026/12/22/pendlock-approval-gate-env-keying/</url>
+    <content><![CDATA[<h2 id="被端侧拦下三次的投递过程"><a class="anchor" href="#被端侧拦下三次的投递过程">#</a> 被端侧拦下三次的投递过程</h2>
+<p>Bitdefender 在 12 月公开了 Rust 后门 Pendlock 的分析。英国一家机构在 10 月 13 日 11:55 落地  <code>C:\Users\Public\kcinst32.dll</code> ，11:57 由服务拉起  <code>cmd.exe /c start C:\Users\Public\kcinst.exe</code> （SYSTEM 权限），12:21 换第二版重试；9 天后 10 月 22 日 16:23 又换第三版，16:24 再次启动。三次 loader 都被端侧拦下，植入体一直没能运行，但攻击者没有停下换版本的节奏。</p>
+<a id="more"></a>
+<p>这条投递链各段都能在报告里对上：loader  <code>KcInst32.dll</code>  只有 18,944 字节，导出函数  <code>KcPostInstall</code>  是空的，逻辑都在  <code>DllMain</code>  里。它读取同目录的  <code>unknown.ico</code> （154 KB 的 Donut shellcode，Chaskey-CTR 加密），解密出约 200 KB 的 Rust stager，映射进隐藏且挂起的  <code>msiexec.exe</code>  里执行。stager 自带静态链接的 mbedTLS 1.2，直接通过 Winsock 发送  <code>POST /api/v2/sdk/init</code> ，User-Agent 写成  <code>WorkspaceCloud-SDK/4.2.1</code> ，C2 放在 CloudFront 后面。最终植入体是 515 KB 的 Rust DLL，编译时间 2026-09-20 04:32 UTC，比 stager 晚 10 分钟，包含 40 条命令。</p>
+<p>入侵入口被怀疑是内网的 AhsayCBS 备份服务器，对应 CVE-2026-105133 与 CVE-2026-105134。厂商热修发布于 10 月 12 日，恰好在首次投递前一天，不过报告也说明这只是时间窗口吻合，没有直接证据。</p>
+<p>这套样本对抗沙箱和哈希情报的思路比较明确：严格控制载荷的解密与下发条件，离开目标环境就直接退出。</p>
+<h2 id="四层过滤机制"><a class="anchor" href="#四层过滤机制">#</a> 四层过滤机制</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797969979371-z1q22-pendlock-layers.png?v=2" alt="Pendlock 四层过滤示意" /></p>
+<p><strong>第一层，loader 绑域。</strong> 第三版 loader 会读取本机的 AD DNS 域名，计算 SHA-256 后和内置哈希比对；对不上就静默返回，宿主进程照常运行，既不报错也不崩溃。匹配后，再用「域名 + 载荷头部盐」的 SHA-256 切出 AES-128-CBC 的 key 和 IV。因为域名没有明文写在 loader 里，样本副本脱离目标内网就无法解密。代价是攻击者在构建前必须已经拿到目标的内部域名。</p>
+<p><strong>第二层，C2 审批等待。</strong> stager 把主机指纹（计算机名、AD 域、PID、宿主进程名，英国版还加了 MAC）用 AES-256-GCM 加密后放进  <code>d</code>  字段， <code>fp</code>  实际是 build ID（AES key 的 SHA-256 前 16 位 hex）。C2 只有四种响应： <code>pending</code> （≤256 字节，睡眠 14.6~25.4 秒后再询问，实现为  <code>14600 + rand() % 10801</code>  毫秒）、 <code>denied</code> （直接退出）、大于 256 字节（视为加密载荷），以及其他内容（重试，连续失败三次后重新解析域名）。沙箱运行时通常只会停在反复  <code>pending</code>  或  <code>denied</code> 。</p>
+<p><strong>第三层，植入体绑单机。</strong> 配置块长 1024 字节，使用 AES-128-ECB 加密，key 拆成  <code>CONFIG_KEY_PART_0</code> ~ <code>3</code>  四个 dword 存放在  <code>.text</code>  段里，解密后开头是  <code>DE C0 AD DE BE EF CA FE</code> 。偏移  <code>0x23C</code>  是 keying 模式（0 关闭、1 计算机名、2 首块网卡 MAC 小写 12 位 hex、3 DNS 域）， <code>0x240</code>  存 32 字节 SHA-256 期望值。不匹配会在任何规避或网络代码执行前直接调用  <code>ExitProcess(0)</code> 。v2.5.3 相比 v2.5.2，在 1,243 个函数里有 1,240 个完全相同，只新增了两个函数并改动一处启动调用，可见加锁改动很小。</p>
+<p><strong>第四层，每次下载重加密。</strong> Bitdefender 间隔半小时从活 C2 取了两次载荷，两份文件除加密配置块及解开它的 key 外完全一致。C2 每次下发都会现生成随机 key 重封装配置，导致同一主机两次拿到的文件哈希也不同，基于哈希的情报共享也就失效了。</p>
+<div class="note warning">
+<p>第四层算不上真正的锁。key 会随文件一起下发，拿到文件就能解开配置，所以它主要干扰的是把同一个哈希复用给下一位受害者。真正让副本在其他机器上跑不起来的是第一层和第三层。</p>
+</div>
+<h2 id="在-linux-上模拟四层逻辑"><a class="anchor" href="#在-linux-上模拟四层逻辑">#</a> 在 Linux 上模拟四层逻辑</h2>
+<p>公开报告把协议和字段都写清楚了，下面用一段 160 行的 Python 脚本在 Linux 上模拟核心判定逻辑。脚本不联网，也不接触真实样本，只分成三段： <code>loader_build/loader_open</code>  负责域校验， <code>seal_config/implant_run</code>  负责主机名绑定， <code>C2.poll</code>  负责等待与重加密。</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">loader_open</span>(<span class="params">blob: bytes, domain: str</span>) -&gt; bytes | <span class="keyword">None</span>:</span></span><br><span class="line">    salt, want, ct = blob[:<span class="number">16</span>], blob[<span class="number">16</span>:<span class="number">48</span>], blob[<span class="number">48</span>:]</span><br><span class="line">    <span class="keyword">if</span> sha256(domain.encode()) != want:      <span class="comment"># 不匹配就安静返回</span></span><br><span class="line">        <span class="keyword">return</span> <span class="literal">None</span></span><br><span class="line">    kh = sha256(domain.encode() + salt)</span><br><span class="line">    dec = Cipher(algorithms.AES(kh[:<span class="number">16</span>]), modes.CBC(kh[<span class="number">16</span>:<span class="number">32</span>])).decryptor()</span><br><span class="line">    pt = dec.update(ct) + dec.finalize()</span><br><span class="line">    <span class="keyword">return</span> pt[:-pt[<span class="number">-1</span>]]</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">implant_run</span>(<span class="params">pkg: dict</span>) -&gt; int:</span></span><br><span class="line">    key = bytes.fromhex(pkg[<span class="string">&quot;key&quot;</span>])</span><br><span class="line">    dec = Cipher(algorithms.AES(key), modes.ECB()).decryptor()</span><br><span class="line">    raw = dec.update(bytes.fromhex(pkg[<span class="string">&quot;cfg_ct&quot;</span>])) + dec.finalize()</span><br><span class="line">    cfg = json.loads(raw.rstrip(<span class="string">b&quot;\x00&quot;</span>))</span><br><span class="line">    mode = cfg[<span class="string">&quot;keying_mode&quot;</span>]                     <span class="comment"># 1=主机名 2=MAC 3=域</span></span><br><span class="line">    got = sha256(host_value(mode)).hex()</span><br><span class="line">    <span class="keyword">if</span> <span class="keyword">not</span> hmac.compare_digest(got, cfg[<span class="string">&quot;sealed&quot;</span>]):</span><br><span class="line">        <span class="keyword">return</span> <span class="number">3</span>                                  <span class="comment"># 对应 ExitProcess(0) 之前退出</span></span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span></span><br></pre></td></tr></table></figure>
+<p>等待分支按报告里的时序实现： <code>pending</code>  时睡眠  <code>14.6 + rand(0,10.8)</code>  秒， <code>denied</code>  直接退出，批准后每次生成新的 32 字节 AES-GCM key 重新封装。</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py lock1</span><br><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py lock2</span><br><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py gate</span><br></pre></td></tr></table></figure>
+<p>在 Linux 上的原始输出如下：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[lock1] blob=640B  sha256=9b64e5081888119c</span><br><span class="line">[lock1] open in  corp.example.internal: OK</span><br><span class="line">[lock1] open in  lab.local: None (静默退出)</span><br><span class="line">[lock2] host=WS-0421 本机跑 -&gt; exit=0</span><br><span class="line">[lock2] 复制到 OTHER-PC -&gt; exit=3</span><br><span class="line">[lock2] mode2(MAC) exit=0  mode3(domain) exit=0</span><br><span class="line">[lock2] mode3 换域 wrong.local -&gt; exit=3</span><br><span class="line">[gate] sandbox init -&gt; &#123;&quot;status&quot;: &quot;pending&quot;&#125;</span><br><span class="line">[gate] sandbox poll #1 -&gt; b&#x27;&#123;&quot;status&quot;: &quot;pending&quot;&#125;&#x27; (23.5s)</span><br><span class="line">[gate] sandbox poll #2 -&gt; b&#x27;&#123;&quot;status&quot;: &quot;pending&quot;&#125;&#x27; (38.4s)</span><br><span class="line">[gate] approved payload1=2179B sha256=ccdbc5f9efa1a64a</span><br><span class="line">[gate] approved payload2=2179B sha256=d4ea203d278e9907</span><br><span class="line">[gate] same-hash? False</span><br><span class="line">[gate] payload1/payload2 内层配置相同? True  外层 key 不同? True</span><br><span class="line">[gate] payload1 本机跑 exit=0  payload2 本机跑 exit=0</span><br><span class="line">[gate] payload1 拷到 OTHER-PC exit=3</span><br></pre></td></tr></table></figure>
+<p>沙箱两次轮询实际耗了 23.5 秒和 38.4 秒（每轮随机 14.6~25.4 秒，外加脚本开销）。同一主机两次下载的哈希分别为  <code>ccdbc5f9…</code>  和  <code>d4ea203d…</code> ，内层配置字节完全相同，只是外层 key 变了；两份在原主机运行都返回 0，拷到  <code>OTHER-PC</code>  都返回 3。从编写到跑完耗时不到 10 分钟，这套校验和重加密本身实现起来并不复杂，真正有门槛的是前期获取目标内部域名以及初始投递。</p>
+<h2 id="复现和排查时容易弄错的地方"><a class="anchor" href="#复现和排查时容易弄错的地方">#</a> 复现和排查时容易弄错的地方</h2>
+<ol>
+<li><strong>哈希大小写。</strong> Windows 的  <code>GetComputerNameW</code>  返回的计算机名通常为大写。脚本初版直接取  <code>socket.gethostname()</code>  的小写值去比对，同一台机器也返回了  <code>exit=3</code> 。分析样本复算 keying 哈希对不上时，可以先检查大小写和字符编码，再确认 keying 模式。</li>
+<li><strong>判载荷看长度，不看内容。</strong> 按报告描述，只有 HTTP 200 且响应 ≤256 字节时才会检查里面是不是  <code>pending</code> / <code>denied</code> ；超过 256 字节就直接视为载荷。如果反过来按 JSON 能否解析来分流，遇到畸形载荷就会判错分支。</li>
+<li><strong> <code>pending</code>  的阈值和重试。</strong>  <code>14600 + rand() % 10801</code>  毫秒意味着 15~25 秒轮询一次，连续失败三次会丢弃缓存的 C2 地址并重新解析域名。沙箱若只观察 60 秒就认定没有外联，会漏掉后面的轮询。</li>
+<li><strong>重加密不影响同机运行。</strong> 上面的输出专门打印了  <code>内层配置相同? True</code> ：同主机两份载荷都能运行，说明重加密只改变文件哈希。单凭「每次哈希不同」判断副本失效容易误读。</li>
+<li><strong>反射加载后的头部擦除。</strong> stager 映射 DLL 后会抹掉 PE 头，内存扫描按 MZ/PE 特征找模块容易漏报，报告更建议关注进程行为。</li>
+</ol>
+<h2 id="基于行为的检测规则"><a class="anchor" href="#基于行为的检测规则">#</a> 基于行为的检测规则</h2>
+<p>报告里提到攻击者可以更换每个副本的哈希，却很难省掉创建宿主进程和发起外联这两个动作。按这个思路写了个小脚本  <code>hunt_pendlock.py</code> ，用六条行为规则扫描 JSONL 事件流，测试集包含 10 条合成事件（4 条正常、6 条恶意）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[S1] 2026-10-13T11:57:02Z host=srv-bak01 服务安装指向 Users\Public 下的 cmd 启动</span><br><span class="line">[S6] 2026-10-13T11:57:02Z host=srv-bak01 服务安装 10 秒内即被删除且指向 Public 目录批处理</span><br><span class="line">[S2] 2026-10-13T11:57:04Z host=srv-bak01 msiexec 以挂起且无 /i /x 参数启动（sacrificial process）</span><br><span class="line">[S4] 2026-10-13T11:57:05Z host=srv-bak01 服务器直接向 1.1.1.1 / 8.8.8.8 发 53 端口 DNS</span><br><span class="line">[S5] 2026-10-13T11:57:06Z host=srv-bak01 SDK 伪装 UA 打 /api/v2/sdk/init</span><br><span class="line">[S3] 2026-10-13T12:20:44Z host=srv-ita02 wsmprovhost 不带 -Embedding 启动</span><br><span class="line">[S6] 2026-10-13T12:21:10Z host=srv-bak01 服务安装 10 秒内即被删除且指向 Public 目录批处理</span><br><span class="line"></span><br><span class="line">scanned=10 hits=7</span><br></pre></td></tr></table></figure>
+<p>4 条正常事件（ <code>svchost.exe -k netsvcs</code>  服务、 <code>explorer.exe</code>  启动、内网 DNS、普通浏览器 UA）零命中，6 条恶意事件命中 7 次（S1 和 S6 同时触发了同一条服务安装）。这些规则不依赖文件哈希、域名或完整 UA 值，更换 build 或 CloudFront 域名后依然生效。</p>
+<div class="note info">
+<p>六条规则对应的事件源：Sysmon EID 1（进程创建，关注  <code>suspended</code>  与命令行中是否缺少  <code>/i</code> 、 <code>-Embedding</code> ）、EID 13 注册表（服务项）、Windows System 日志 7045（服务安装，结合 10 秒内删除的时间窗）、Sysmon EID 22（DNS 查询，留意服务器直连  <code>1.1.1.1</code> / <code>8.8.8.8</code> ）、TLS 代理日志（ <code>WorkspaceCloud-SDK/4.2.1</code> 、 <code>/api/v2/sdk/init</code> ）。</p>
+</div>
+<h2 id="防守排查建议"><a class="anchor" href="#防守排查建议">#</a> 防守排查建议</h2>
+<p>按投入产出比整理报告里的防御建议：</p>
+<ol>
+<li><strong>关注异常宿主进程行为。</strong> 新建的系统进程处于挂起状态且缺少常规参数（ <code>msiexec</code>  无  <code>/i</code>  或  <code>/x</code> 、 <code>wsmprovhost</code>  无  <code>-Embedding</code> ），紧接着发起外联。英国版用的是  <code>msiexec.exe</code> ，意大利版用的是  <code>wsmprovhost.exe</code> 。排查时需先梳理软件分发工具的基线，避免把正常安装混进来。</li>
+<li><strong>短命服务与 Public 目录批处理。</strong>  <code>gethostsystem</code>  这类提权通常在几秒内创建服务、执行  <code>C:\Users\Public</code>  下的  <code>.bat</code> ，随后删掉服务。7045 事件里出现  <code>ImagePath</code>  指向  <code>cmd.exe</code>  加 Public 目录批处理时可以直接告警。</li>
+<li><strong>收口服务器出站 DNS。</strong> stager 的域名解析顺序为缓存、直连  <code>1.1.1.1</code> / <code>8.8.8.8</code>  的 UDP 53、DoH、系统解析器。把服务器出站 DNS 强制收敛到内网解析器，可以更容易留下查询记录。</li>
+<li><strong>留存内存和全流量。</strong> 已知样本共用一个静态 PSK（Bitdefender 未公开具体值），内层 AES-GCM key 由 HKDF-SHA256 从 PSK 派生，salt 为  <code>c2-framework-psk-salt-v1</code> ，info 为  <code>c2-encryption-key</code> 。如果外层 TLS 可解，内层理论上具备离线解密的条件，更适合作为事后取证手段。</li>
+<li><strong>收紧备份服务器的补丁与监控。</strong> 英国事件中的命令就源于备份服务器。此类机器通常存有较高权限的凭据，管理口应当放进管理员网段。</li>
+<li><strong>IOC 用来回溯历史日志。</strong> 公开 IOC 位于 Bitdefender 的  <code>malware-ioc</code>  仓库  <code>2026_12-pendlock-iocs.csv</code> ，含哈希与 build ID。考虑到每个副本哈希都可能变化，它更适合用于历史日志排查，直接拿来做实时拦截效果有限。</li>
+</ol>
+<div class="note success">
+<p>关键参数汇总：loader 18,944 字节、unknown.ico 154 KB、stager 约 200 KB、implant 515 KB / 40 条命令、3 个 loader 版本 / 9 天、pending 间隔 14.6~25.4 秒、载荷阈值 256 字节、配置块 1,024 字节、keying 模式 4 种、HKDF 输出 32 字节 AES-256-GCM key。行为规则 6 条，10 条合成事件命中 7 次、4 条正常事件零误报。</p>
+</div>
+]]></content>
+      <categories>
+        <category>安全研究</category>
+      </categories>
+      <tags>
+        <tag>恶意代码分析</tag>
+        <tag>Pendlock</tag>
+        <tag>免杀对抗</tag>
+        <tag>环境密钥</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>Proxmox 控制台五个漏洞分析与 3.4.3 补丁副作用</title>
+    <url>/2026/12/22/proxmox-console-spiceterm-int-wrap-cve-2026-157312-asan/</url>
+    <content><![CDATA[<h2 id="漏洞背景与补丁概览"><a class="anchor" href="#漏洞背景与补丁概览">#</a> 漏洞背景与补丁概览</h2>
+<p>12 月 22 日 Proxmox 发布 PSA-2026-00144-1，在 spiceterm 3.4.3 与 vncterm 1.9.3 中一并修复了 5 个 CVE：CVE-2026-157310（vncterm CSI 越界写）、CVE-2026-157311（spiceterm CSI 越界写）、CVE-2026-157312（spiceterm 整型溢出，9.9）、CVE-2026-157313（spiceterm 剪贴板堆越界读）、CVE-2026-157866（vncterm 内嵌 LibVNCServer 的 Tight 编码器堆溢出）。漏洞由 John JEAN（Wargan）报告，Fabian Grünbichler 修复。</p>
+<a id="more"></a>
+<p>这两个程序是 PVE 打开「Console」时拉起的终端模拟器，以 <strong>root 身份</strong>运行在宿主机上，每个控制台会话对应一个进程。它们面对 guest 的边界就是一条 pty：容器里  <code>cat</code>  输出的字节、虚拟机串口吐出的内容，都会直接进入宿主机 root 进程的转义序列解析器。SPICE 路径同样如此，客户端发来的 agent 消息（剪贴板、显示器尺寸）也在同一进程里处理。</p>
+<p>:::note info 概述<br />
+五个 CVE 里最容易复现的两处都和有符号  <code>int</code>  有关： <code>spiceterm_resize()</code>  中的  <code>width * total_height</code>  截成 32 位后只剩 1/16384， <code>ESC[nP/@/S</code>  的参数则能把偏移推到  <code>cells</code>  前后 ±2 GiB。3.4.3 合并了 9 个提交，但新增的  <code>msg_pending</code>  状态机留有一个 4 GiB 阻塞问题，同时单次剪贴板粘贴长度也被压到了 2028 字节。<br />
+:::</p>
+<p>这批补丁一共 9 个提交，代码量不算大，覆盖了 32 位乘法溢出、无上限 CSI 参数、off-by-one 和先乘后检等问题。拉取 3.4.2 与 3.4.3 两版源码后，基于  <code>spiceterm.c</code>  编写了一个不连接 SPICE server 的独立测试程序，使用 ASan + UBSan 逐项验证。下面整理各补丁的复现结果，以及两个在公开分析中较少提及的副作用。</p>
+<table>
+<thead>
+<tr>
+<th>提交 (spiceterm)</th>
+<th>一句话</th>
+<th>对应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>4b24206</code></td>
+<td>CSI 参数计数 ≤16、数值饱和到 0xffff</td>
+<td>CVE-2026-157311</td>
+</tr>
+<tr>
+<td><code>aaf958b</code></td>
+<td>ICH ( <code>ESC[n@</code> ) off-by-one 写 8 字节</td>
+<td>同系列</td>
+</tr>
+<tr>
+<td><code>cd1c5ca</code></td>
+<td>滚动范围检查  <code>top + lines</code>  溢出</td>
+<td>同系列</td>
+</tr>
+<tr>
+<td><code>1a4035c</code></td>
+<td>resize 尺寸 clamp 到 2560×1440</td>
+<td>CVE-2026-157312</td>
+</tr>
+<tr>
+<td><code>cc5bd41</code></td>
+<td>pty 读取失败后不再拿  <code>len=-1</code>  去解析</td>
+<td>pty 健壮性</td>
+</tr>
+<tr>
+<td><code>049834f</code></td>
+<td>vdagent 分块 / 消息长度校验</td>
+<td>CVE-2026-157313</td>
+</tr>
+<tr>
+<td><code>1f060f5</code>  /  <code>86efbea</code>  /  <code>c255b47</code></td>
+<td>剪贴板、光标、环形缓冲区的内存错误</td>
+<td>同系列</td>
+</tr>
+</tbody>
+</table>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797979979891-16cge-fig1_attack_surface.png?v=2" alt="spiceterm 两条不可信输入路径与 7 个补丁的落点" /></p>
+<h2 id="编译独立的-asanubsan-测试程序"><a class="anchor" href="#编译独立的-asanubsan-测试程序">#</a> 编译独立的 ASan/UBSan 测试程序</h2>
+<p>仓库依赖不多，只需安装三个开发包。为了省去连接真实 SPICE server 的麻烦，可以直接编译  <code>spiceterm.c</code>  里的  <code>spiceterm_putchar()</code>  与  <code>init_spiceterm()</code> ，把  <code>screen.c</code>  中的绘制回调写成空函数，只保留字节输入和终端状态逻辑。</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">apt-get install -y --no-install-recommends libspice-server-dev \</span><br><span class="line">    libspice-protocol-dev libglib2.0-dev pkg-config</span><br><span class="line">git <span class="built_in">clone</span> https://git.proxmox.com/git/spiceterm.git</span><br><span class="line"><span class="built_in">cd</span> spiceterm &amp;&amp; git worktree add ../spiceterm-vuln 4b24206^   <span class="comment"># 3.4.2 基线 ed0cf40</span></span><br><span class="line"><span class="built_in">cd</span> ../spiceterm-vuln/src</span><br><span class="line">gcc -fsanitize=address,undefined -fno-omit-frame-pointer -g -O1 \</span><br><span class="line">    $(pkg-config --cflags glib-2.0 spice-protocol spice-server) \</span><br><span class="line">    ../../harness.c input.c event_loop.c auth-pve.c -o h_vuln \</span><br><span class="line">    -lutil $(pkg-config --libs glib-2.0 spice-protocol spice-server)</span><br></pre></td></tr></table></figure>
+<p>测试程序入口很简单，调用  <code>init_spiceterm(vt, 744, 400)</code>  后逐字节传给  <code>spiceterm_putchar()</code> ：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="meta">#<span class="meta-keyword">define</span> main spiceterm_main</span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&quot;spiceterm.c&quot;</span></span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">undef</span> main</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">static</span> spiceTerm *<span class="title">mkterm</span><span class="params">(<span class="keyword">uint32_t</span> w, <span class="keyword">uint32_t</span> h)</span> </span>&#123;</span><br><span class="line">    spiceTerm *vt = g_malloc0(<span class="keyword">sizeof</span>(spiceTerm));</span><br><span class="line">    SpiceScreen *scr = g_malloc0(<span class="keyword">sizeof</span>(SpiceScreen));   <span class="comment">// 假 screen，只喂尺寸</span></span><br><span class="line">    vt-&gt;screen = scr; vt-&gt;utf8 = <span class="number">1</span>;</span><br><span class="line">    init_spiceterm(vt, w, h);                            <span class="comment">// 744x400 -&gt; 93 列 x 25 行</span></span><br><span class="line">    <span class="keyword">return</span> vt;</span><br><span class="line">&#125;</span><br><span class="line"><span class="function"><span class="keyword">static</span> <span class="keyword">void</span> <span class="title">feed</span><span class="params">(spiceTerm *vt, <span class="keyword">const</span> <span class="keyword">char</span> *s, <span class="keyword">int</span> n)</span> </span>&#123;</span><br><span class="line">    <span class="keyword">for</span> (<span class="keyword">int</span> i = <span class="number">0</span>; i &lt; n; i++) spiceterm_putchar(vt, (<span class="keyword">unsigned</span> <span class="keyword">char</span>)s[i]);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>编译运行时遇到一个小问题：测试机上有个预加载库在  <code>ldd</code>  里排在  <code>libasan.so</code>  前面，触发 ASan 报错（ <code>ASan runtime does not come first in initial library list</code> ），执行时加上  <code>LD_PRELOAD=$(gcc -print-file-name=libasan.so)</code>  即可。默认尺寸 744×400 换算后为 93 列 × 25 行， <code>total_height = height * 20 = 500</code> ， <code>cells</code>  一次  <code>calloc</code>  分配  <code>93 * 500 * 8 = 372,000</code>  字节。下文提到的越界偏移均以这块区域作为参照。</p>
+<h2 id="cve-2026-157312-的-32-位乘法回绕"><a class="anchor" href="#cve-2026-157312-的-32-位乘法回绕">#</a> CVE-2026-157312 的 32 位乘法回绕</h2>
+<p>补丁  <code>1a4035c</code>  的提交说明解释得很清楚： <code>spiceterm_resize()</code>  的  <code>width</code>  和  <code>height</code>  来自 SPICE 客户端发送的  <code>VD_AGENT_MONITORS_CONFIG</code> 。虽然  <code>spice_screen_resize()</code>  会把主画面限制在  <code>MAX_WIDTH x MAX_HEIGHT</code> ，但传给  <code>init_spiceterm()</code>  的仍是未经钳位的原始值，随后直接用  <code>int</code>  相乘计算 cell 数量：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 3.4.2, src/spiceterm.c:1507</span></span><br><span class="line">vt-&gt;cells = (TextCell *)<span class="built_in">calloc</span>(<span class="keyword">sizeof</span>(TextCell), vt-&gt;width * vt-&gt;total_height);</span><br></pre></td></tr></table></figure>
+<p>传入  <code>524288×52432</code>  像素时， <code>width/8 = 65536</code>  列， <code>height/16 = 3277</code>  行， <code>total_height = 3277*20 = 65540</code> 。两者相乘得到  <code>0x100040000</code> ，截断为  <code>int32</code>  后只剩 262,144 个 cell， <code>calloc(8, 262144)</code>  仅分配 2,097,152 字节；但结构体内记录的逻辑大小仍是 4,295,229,440 个 cell（34.4 GiB）。UBSan 在分配行和清零循环各报了一次有符号整数溢出：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">spiceterm.c:1507:64: runtime error: signed integer overflow: 65536 * 65540 cannot be represented in type &#x27;int&#x27;</span><br><span class="line">spiceterm.c:1509:31: runtime error: signed integer overflow: 65536 * 65540 cannot be represented in type &#x27;int&#x27;</span><br><span class="line">after resize: width=65536 height=3277 total_height=65540 cellptr=... usable=2097152</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797980179763-ej3uf-fig2_resize_wrap.png?v=2" alt="CVE-2026-157312：int32 回绕后的 2 MiB 分配与 34.4 GiB 逻辑几何" /></p>
+<p><code>usable=2097152</code>  是  <code>malloc_usable_size()</code>  返回的实际分配大小。后续写入第 5 行（ <code>5 * 65536 = 327,680</code>  号 cell，偏移 +2.62 MB）就会越过分配区。ASan 构建因为 2 MB 大块分配边缘留有未投毒空隙而未报警，普通  <code>-O1</code>  构建则直接  <code>Segmentation fault (rc=139)</code> 。若把尺寸换成  <code>1048576×65552</code> ， <code>int32</code>  乘积变为负数， <code>calloc</code>  返回  <code>NULL</code> ，写入第一个字符时就会在  <code>spiceterm_putchar</code>  处段错误（ASan 报告  <code>SEGV on unknown address 0x000000100004</code> ）。</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 挑尺寸用的小脚本：int32 回绕后还能「正且小」的组合</span></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">wrap</span>(<span class="params">w, h</span>):</span></span><br><span class="line">    cols, total = w // <span class="number">8</span>, (h // <span class="number">16</span>) * <span class="number">20</span></span><br><span class="line">    i32 = ((cols * total + <span class="number">2</span>**<span class="number">31</span>) % <span class="number">2</span>**<span class="number">32</span>) - <span class="number">2</span>**<span class="number">31</span></span><br><span class="line">    <span class="keyword">return</span> cols, total, cols * total, i32</span><br><span class="line"><span class="keyword">for</span> w, h <span class="keyword">in</span> [(<span class="number">524288</span>, <span class="number">52432</span>), (<span class="number">1048576</span>, <span class="number">26224</span>), (<span class="number">1048576</span>, <span class="number">65552</span>), (<span class="number">2097152</span>, <span class="number">65536</span>)]:</span><br><span class="line">    print(w, h, wrap(w, h))</span><br><span class="line"><span class="comment"># 524288 52432 -&gt; (65536, 65540, 4295229440, 262144)     -&gt; 2.0 MiB</span></span><br><span class="line"><span class="comment"># 1048576 26224 -&gt; (131072, 32780, 4296540160, 1572864)   -&gt; 12.0 MiB</span></span><br><span class="line"><span class="comment"># 1048576 65552 -&gt; (131072, 81940, 10740039680, -2144862208) -&gt; calloc 失败</span></span><br><span class="line"><span class="comment"># 2097152 65536 -&gt; (262144, 81920, 21474836480, 0)        -&gt; calloc(8, 0)</span></span><br></pre></td></tr></table></figure>
+<p>修复方式是用  <code>CLAMP(width, MIN_WIDTH, MAX_WIDTH)</code>  限制范围后再按 8/16 对齐，零尺寸则直接返回（客户端发送 0 表示关闭显示器）。钳位后最大为 2560×1440，对应 320 列 × 1800 行共 576,000 个 cell，远低于  <code>INT_MAX</code> 。</p>
+<h2 id="cve-2026-157311-的-csi-参数越界与滚动溢出"><a class="anchor" href="#cve-2026-157311-的-csi-参数越界与滚动溢出">#</a> CVE-2026-157311 的 CSI 参数越界与滚动溢出</h2>
+<p>提交  <code>4b24206</code>  修复了 CSI 解析器里的两处缺失： <code>esc_count</code>  没有检查上限（ <code>esc_buf[16]</code>  每次遇到  <code>;</code>  就自增，后续消费者也按  <code>esc_count</code>  遍历），参数值同样没有上限（在  <code>unsigned int</code>  中乘 10 累加，再被各 handler 赋给有符号  <code>int c</code> ）。补丁把参数个数限制在 16 以内，参数值饱和到  <code>0xffff</code> 。</p>
+<p>先看参数值。 <code>ESC[nP</code> （DCH，删除字符）里  <code>c = vt-&gt;esc_buf[0]</code> ，随后的  <code>if (c &gt; vt-&gt;width - vt-&gt;cx) c = ...</code>  对负数根本不会生效，因为负数一定小于  <code>width - cx</code> 。 <code>c</code>  保持负值进入  <code>for (x = vt-&gt;cx; x &lt; vt-&gt;width - c; x++)</code> ，循环体里的  <code>src = dst + c</code>  就会指向  <code>cells</code>  之前。把 93 列终端填满后，传入几个不同的  <code>n</code>  测试结果如下：</p>
+<table>
+<thead>
+<tr>
+<th><code>ESC[nP</code>  的 n</th>
+<th>int32 c</th>
+<th>ASan 实测</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>4294967295</code>  (0xFFFFFFFF)</td>
+<td>-1</td>
+<td><code>READ of size 8 ... 8 bytes before 372000-byte region</code></td>
+</tr>
+<tr>
+<td><code>4294967294</code></td>
+<td>-2</td>
+<td>16 bytes before</td>
+</tr>
+<tr>
+<td><code>4294967200</code>  (0xFFFFFFA0)</td>
+<td>-96</td>
+<td>768 bytes before</td>
+</tr>
+<tr>
+<td><code>2147483742</code></td>
+<td>-2147483554</td>
+<td><code>width - c == INT_MAX</code> ，2^31 次迭代 → SEGV</td>
+</tr>
+<tr>
+<td><code>2147483741</code></td>
+<td>-2147483555</td>
+<td><code>width - c</code>  自身溢出成负数，循环直接不进（no-op）</td>
+</tr>
+</tbody>
+</table>
+<p>当  <code>n ∈ [0x80000000, 0xFFFFFFFF]</code>  时， <code>c</code>  会落在  <code>[-2^31, -1]</code> ，偏移按  <code>c*8</code>  计算，最高能读到 2 GB 以外； <code>ESC[n@</code> （ICH）使用同样的  <code>c</code> ，只是换成了写操作。边界值  <code>2147483742</code>  与  <code>2147483741</code>  只差 1，行为却从触发 SEGV 变成了直接跳过循环。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797980187377-6stv1-fig4_param_map.png?v=2" alt="CSI 参数 n 与 int32 c 的映射，边界在 2147483742" /></p>
+<p>再看滚动处理。 <code>spiceterm_scroll_up()</code>  的范围判断写成  <code>if ((top + lines) &gt;= bottom) lines = bottom - top - 1;</code> ， <code>top</code>  来自  <code>ESC[5;20r</code>  设置的滚动区。当  <code>lines</code>  取  <code>2147483647</code>  时， <code>5 + lines</code>  溢出为负数，绕过了上限判断，也通过了后面的  <code>lines &lt; 1</code>  检查。清行循环算出的  <code>(y_base + bottom - i) % total_height</code>  变成负行号，导致向  <code>cells</code>  之前写入：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ ./h_vuln csi $&#x27;\x1b[5;20r\x1b[2147483647S&#x27;</span><br><span class="line">WRITE of size 4 at 0x7f569d42351c thread T0</span><br><span class="line">    #0 spiceterm_scroll_up spiceterm.c:292</span><br><span class="line">    #1 spiceterm_putchar spiceterm.c:981</span><br><span class="line">0x7f569d42351c is located 740 bytes before 372000-byte region</span><br></pre></td></tr></table></figure>
+<p>参数个数方面，发送  <code>ESC[</code>  后跟 300 个  <code>;</code>  再接  <code>m</code> ， <code>esc_buf[i]</code>  会越界读取到 1280 字节  <code>spiceTerm</code>  结构体末尾之后（由  <code>g_malloc0</code>  分配，大小恰好 1280 字节）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">READ of size 4 at 0x51a000000b80 thread T0</span><br><span class="line">    #0 spiceterm_csi_m spiceterm.c:411</span><br><span class="line">0x51a000000b80 is located 0 bytes after 1280-byte region</span><br></pre></td></tr></table></figure>
+<p>在 3.4.3 中，这些异常参数都被  <code>MIN(v, 0xffff)</code>  和  <code>esc_count &lt; MAX_ESC_PARAMS</code>  拦住，重跑上述三个测试用例均为 0 条 ASan 报告。发行版 changelog 也记录了  <code>vncterm</code>  的同类修复（CVE-2026-157310）： <code>vncterm.c</code>  中同样的  <code>esc_count++</code>  和  <code>* 10 + ch - '0'</code>  按相同方式加了限制，同时修补了 CJK 宽字符与组合字符的越界（ <code>wcwidth()==0</code>  时  <code>cx-1</code>  在第 0 列会回退到  <code>cells</code>  之前）。</p>
+<h2 id="ich-序列的-off-by-one-越界写"><a class="anchor" href="#ich-序列的-off-by-one-越界写">#</a> ICH 序列的 off-by-one 越界写</h2>
+<p><code>aaf958b</code>  修复了  <code>ESC[n@</code>  的循环起点。旧代码从  <code>x = width - c</code>  开始却写到  <code>x + c</code> ，首次迭代就写到了  <code>width</code>  这一列。平时它只会覆盖下一行的第一个 cell，不容易察觉；但当光标来到 scrollback 环形缓冲区的最后一行（ <code>y_base + cy == total_height - 1</code> ，默认尺寸下每 475 次换行出现一次），这次写入就会正好越过  <code>cells</code>  末尾 8 字节：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">cx=0 cy=24 y_base=475 total_height=500 width=93  ring_row=499</span><br><span class="line">cells alloc = 372000 bytes, cells[last] index = 46499</span><br><span class="line">==...==ERROR: AddressSanitizer: heap-buffer-overflow</span><br><span class="line">WRITE of size 8 at 0x7f99eca87520 thread T0</span><br><span class="line">    #0 spiceterm_putchar spiceterm.c:1041</span><br><span class="line">0x7f99eca87520 is located 0 bytes after 372000-byte region</span><br></pre></td></tr></table></figure>
+<p>写入的内容并非固定常量，而是执行  <code>*dst = *src</code> ，其中  <code>src</code>  为同行最后一格，字符与 8 bit 属性都来自控制台输出。提交信息里写道「Shells emit ICH during normal line editing, so no hostile input is required to hit this」，也就是说不需要刻意构造输入，管理员平时在 shell 里按 Tab 或编辑命令行也有可能触发。</p>
+<h2 id="342-与-343-测试结果对比"><a class="anchor" href="#342-与-343-测试结果对比">#</a> 3.4.2 与 3.4.3 测试结果对比</h2>
+<p>用同一份测试程序分别链接 3.4.2 基线（ <code>ed0cf40</code> ）和 3.4.3（ <code>e67ba3d</code> ），逐条运行并检查 ASan 报告：</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797980183552-t1sg7-fig3_matrix.png?v=2" alt="3.4.2 与 3.4.3 的版本对比测试结果" /></p>
+<table>
+<thead>
+<tr>
+<th>payload</th>
+<th>3.4.2</th>
+<th>3.4.3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ESC[1@</code>  最后一行</td>
+<td>HEAP WRITE +8B</td>
+<td>clean</td>
+</tr>
+<tr>
+<td><code>ESC[4294967200P</code></td>
+<td>HEAP READ -768B</td>
+<td>clean</td>
+</tr>
+<tr>
+<td><code>ESC[5;20r ESC[2147483647S</code></td>
+<td>HEAP WRITE -740B</td>
+<td>clean</td>
+</tr>
+<tr>
+<td><code>ESC[</code>  + 300  <code>;</code>  +  <code>m</code></td>
+<td>HEAP READ struct 末尾</td>
+<td>clean</td>
+</tr>
+<tr>
+<td>MONITORS_CONFIG 524288×52432</td>
+<td>SIGSEGV</td>
+<td>clean</td>
+</tr>
+<tr>
+<td>MONITORS_CONFIG 1048576×65552</td>
+<td>calloc NULL → SEGV</td>
+<td>clean</td>
+</tr>
+</tbody>
+</table>
+<h2 id="343-补丁引入的两处副作用"><a class="anchor" href="#343-补丁引入的两处副作用">#</a> 3.4.3 补丁引入的两处副作用</h2>
+<p>:::warning 补丁副作用<br />
+在测试 3.4.3 源码时还遇到两处副作用：一处会导致会话内的剪贴板通道永久失效，另一处把单次粘贴上限压到了 2028 字节。前者已在真实  <code>input.c</code>  上验证，后者由协议常量计算得出。<br />
+:::</p>
+<p><code>049834f</code>  的修复策略是不再做分片重组，直接跳过跨 chunk 的消息。为此它加入了  <code>static uint32_t msg_pending[VDP_END_PORT]</code> ：当收到  <code>msg-&gt;size &gt; avail</code>  时把差值存下来，后续 chunk 从  <code>pending</code>  里扣除，归零后才重新解析消息头。问题在于客户端可控的 32 位  <code>msg-&gt;size</code>  没有做上限校验。如果发来一条  <code>msg-&gt;size = 0xFFFFFF00</code> 、实际只有 20 字节头的  <code>VD_AGENT_CLIPBOARD</code> ， <code>pending</code>  就会被设为 4,294,967,040，此后该端口的所有 agent 消息都会进入  <code>if (*pending)</code>  分支并被丢弃。在 3.4.3 的真实  <code>input.c</code>  中给  <code>vmc_write()</code>  加上打印后，可以看到如下行为：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[dbg] dispatch type=4 size=16        &lt;- 先来一条正常剪贴板，会被分发</span><br><span class="line">[dbg] pending=4294967040, chunk swallowed   &lt;- 伪造消息之后，正常消息被吞</span><br></pre></td></tr></table></figure>
+<p>影响范围仅限当前会话：剪贴板的粘贴与复制会停止响应，直到关闭控制台重开进程，不会引起崩溃或越界。不过拥有  <code>VM.Console</code>  权限的用户可以在自己的会话里稳定复现，算是一个小的功能性 DoS。</p>
+<p>第二处来自协议长度计算。单个 chunk 包含一个  <code>VDIChunkHeader</code>  和最多  <code>VD_AGENT_MAX_DATA_SIZE</code> （2048）字节数据，减去  <code>VDAgentMessage</code>  本身的 20 字节头， <code>avail</code>  最大为  <code>2048 - 20 = 2028</code> 。因此在 3.4.3 之后，<strong>单次剪贴板粘贴超过 2028 字节会被静默丢弃</strong>（旧版则会触发  <code>g_assert</code>  导致进程退出）。修复 CVE-2026-157313 的同时影响了正常的大段文本粘贴，这两处行为适合补充反馈给 Proxmox 跟踪。</p>
+<h2 id="升级检查与影响范围"><a class="anchor" href="#升级检查与影响范围">#</a> 升级检查与影响范围</h2>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 看版本：&lt; 3.4.3 / &lt; 1.9.3 就是没修</span></span><br><span class="line">dpkg-query -W -f=<span class="string">&#x27;$&#123;Package&#125; $&#123;Version&#125;\n&#x27;</span> spiceterm vncterm</span><br><span class="line">apt update &amp;&amp; apt install --only-upgrade spiceterm vncterm</span><br><span class="line"><span class="comment"># 有崩溃痕迹的先看看内核日志</span></span><br><span class="line">dmesg | grep -iE <span class="string">&#x27;spiceterm|vncterm&#x27;</span> | tail</span><br></pre></td></tr></table></figure>
+<p>PVE 9（trixie）已直接提供 3.4.3 / 1.9.3；PVE 8（bookworm）在 12 月 22 日当天仍只能查到 spiceterm 3.3.1 /vncterm 1.8.2，更新后建议用上面两条命令复核。这批漏洞的触发前提都不算高： <code>PVEVMUser</code>  默认拥有  <code>VM.Console</code>  权限，打开控制台即可发送  <code>VD_AGENT_MONITORS_CONFIG</code> ；而 CSI 相关问题只需要容器或虚拟机向自身 console 输出字节，管理员打开不可信容器的 noVNC/SPICE 控制台时，宿主机上的 root 进程就会解析到这些内容。</p>
+<p>时间线上，12 月 18 日 18:01（+0100）8 个提交合入  <code>spiceterm.git</code> ，同日  <code>vncterm</code>  跟进同类修复；12 月 22 日上午发布 3.4.3 / 1.9.3，随后 PSA-2026-00144-1 与 5 个 CVE 公开。git 提交记录里附带了较完整的成因说明与复现片段，很适合对照 diff 逐条重放验证。</p>
+<p>:::success 升级核对</p>
+<ol>
+<li>执行  <code>dpkg-query -W spiceterm vncterm</code> ，确认版本 ≥ 3.4.3 与 ≥ 1.9.3；2. 重跑前述 4 个 ASan 测试用例，输出应为 0 条报告；3. 对开放了  <code>VM.Console</code>  的普通账号，建议结合其实际会接触宿主机 root 控制台进程的风险重新评估权限。<br />
+:::</li>
+</ol>
+<hr />
+<p>参考与延伸：</p>
+<ul>
+<li>Proxmox advisory PSA-2026-00144-1（2026-12-22）</li>
+<li><code>git.proxmox.com/git/spiceterm.git</code> ： <code>4b24206</code> 、 <code>aaf958b</code> 、 <code>cd1c5ca</code> 、 <code>1a4035c</code> 、 <code>049834f</code></li>
+<li><code>git.proxmox.com/git/vncterm.git</code> ： <code>7a23095</code> 、 <code>f68a493</code> 、 <code>49aae23</code> 、 <code>9c736e2</code> 、 <code>c105e59</code></li>
+<li>CVE-2026-157312 / 157311 / 157310 / 157313 / 157866</li>
+</ul>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞分析</tag>
+        <tag>ASan</tag>
+        <tag>Proxmox</tag>
+        <tag>spiceterm</tag>
+        <tag>CVE-2026-157312</tag>
+        <tag>CVE-2026-157311</tag>
+        <tag>CVE-2026-157310</tag>
+        <tag>整数溢出</tag>
       </tags>
   </entry>
   <entry>
@@ -3414,278 +3686,6 @@
         <tag>uhttpd</tag>
         <tag>libubox</tag>
         <tag>越界写</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>Pendlock 后门是怎样把样本锁死在目标主机上的</title>
-    <url>/2026/12/22/pendlock-approval-gate-env-keying/</url>
-    <content><![CDATA[<h2 id="被端侧拦下三次的投递过程"><a class="anchor" href="#被端侧拦下三次的投递过程">#</a> 被端侧拦下三次的投递过程</h2>
-<p>Bitdefender 在 12 月公开了 Rust 后门 Pendlock 的分析。英国一家机构在 10 月 13 日 11:55 落地  <code>C:\Users\Public\kcinst32.dll</code> ，11:57 由服务拉起  <code>cmd.exe /c start C:\Users\Public\kcinst.exe</code> （SYSTEM 权限），12:21 换第二版重试；9 天后 10 月 22 日 16:23 又换第三版，16:24 再次启动。三次 loader 都被端侧拦下，植入体一直没能运行，但攻击者没有停下换版本的节奏。</p>
-<a id="more"></a>
-<p>这条投递链各段都能在报告里对上：loader  <code>KcInst32.dll</code>  只有 18,944 字节，导出函数  <code>KcPostInstall</code>  是空的，逻辑都在  <code>DllMain</code>  里。它读取同目录的  <code>unknown.ico</code> （154 KB 的 Donut shellcode，Chaskey-CTR 加密），解密出约 200 KB 的 Rust stager，映射进隐藏且挂起的  <code>msiexec.exe</code>  里执行。stager 自带静态链接的 mbedTLS 1.2，直接通过 Winsock 发送  <code>POST /api/v2/sdk/init</code> ，User-Agent 写成  <code>WorkspaceCloud-SDK/4.2.1</code> ，C2 放在 CloudFront 后面。最终植入体是 515 KB 的 Rust DLL，编译时间 2026-09-20 04:32 UTC，比 stager 晚 10 分钟，包含 40 条命令。</p>
-<p>入侵入口被怀疑是内网的 AhsayCBS 备份服务器，对应 CVE-2026-105133 与 CVE-2026-105134。厂商热修发布于 10 月 12 日，恰好在首次投递前一天，不过报告也说明这只是时间窗口吻合，没有直接证据。</p>
-<p>这套样本对抗沙箱和哈希情报的思路比较明确：严格控制载荷的解密与下发条件，离开目标环境就直接退出。</p>
-<h2 id="四层过滤机制"><a class="anchor" href="#四层过滤机制">#</a> 四层过滤机制</h2>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797969979371-z1q22-pendlock-layers.png?v=2" alt="Pendlock 四层过滤示意" /></p>
-<p><strong>第一层，loader 绑域。</strong> 第三版 loader 会读取本机的 AD DNS 域名，计算 SHA-256 后和内置哈希比对；对不上就静默返回，宿主进程照常运行，既不报错也不崩溃。匹配后，再用「域名 + 载荷头部盐」的 SHA-256 切出 AES-128-CBC 的 key 和 IV。因为域名没有明文写在 loader 里，样本副本脱离目标内网就无法解密。代价是攻击者在构建前必须已经拿到目标的内部域名。</p>
-<p><strong>第二层，C2 审批等待。</strong> stager 把主机指纹（计算机名、AD 域、PID、宿主进程名，英国版还加了 MAC）用 AES-256-GCM 加密后放进  <code>d</code>  字段， <code>fp</code>  实际是 build ID（AES key 的 SHA-256 前 16 位 hex）。C2 只有四种响应： <code>pending</code> （≤256 字节，睡眠 14.6~25.4 秒后再询问，实现为  <code>14600 + rand() % 10801</code>  毫秒）、 <code>denied</code> （直接退出）、大于 256 字节（视为加密载荷），以及其他内容（重试，连续失败三次后重新解析域名）。沙箱运行时通常只会停在反复  <code>pending</code>  或  <code>denied</code> 。</p>
-<p><strong>第三层，植入体绑单机。</strong> 配置块长 1024 字节，使用 AES-128-ECB 加密，key 拆成  <code>CONFIG_KEY_PART_0</code> ~ <code>3</code>  四个 dword 存放在  <code>.text</code>  段里，解密后开头是  <code>DE C0 AD DE BE EF CA FE</code> 。偏移  <code>0x23C</code>  是 keying 模式（0 关闭、1 计算机名、2 首块网卡 MAC 小写 12 位 hex、3 DNS 域）， <code>0x240</code>  存 32 字节 SHA-256 期望值。不匹配会在任何规避或网络代码执行前直接调用  <code>ExitProcess(0)</code> 。v2.5.3 相比 v2.5.2，在 1,243 个函数里有 1,240 个完全相同，只新增了两个函数并改动一处启动调用，可见加锁改动很小。</p>
-<p><strong>第四层，每次下载重加密。</strong> Bitdefender 间隔半小时从活 C2 取了两次载荷，两份文件除加密配置块及解开它的 key 外完全一致。C2 每次下发都会现生成随机 key 重封装配置，导致同一主机两次拿到的文件哈希也不同，基于哈希的情报共享也就失效了。</p>
-<div class="note warning">
-<p>第四层算不上真正的锁。key 会随文件一起下发，拿到文件就能解开配置，所以它主要干扰的是把同一个哈希复用给下一位受害者。真正让副本在其他机器上跑不起来的是第一层和第三层。</p>
-</div>
-<h2 id="在-linux-上模拟四层逻辑"><a class="anchor" href="#在-linux-上模拟四层逻辑">#</a> 在 Linux 上模拟四层逻辑</h2>
-<p>公开报告把协议和字段都写清楚了，下面用一段 160 行的 Python 脚本在 Linux 上模拟核心判定逻辑。脚本不联网，也不接触真实样本，只分成三段： <code>loader_build/loader_open</code>  负责域校验， <code>seal_config/implant_run</code>  负责主机名绑定， <code>C2.poll</code>  负责等待与重加密。</p>
-<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">loader_open</span>(<span class="params">blob: bytes, domain: str</span>) -&gt; bytes | <span class="keyword">None</span>:</span></span><br><span class="line">    salt, want, ct = blob[:<span class="number">16</span>], blob[<span class="number">16</span>:<span class="number">48</span>], blob[<span class="number">48</span>:]</span><br><span class="line">    <span class="keyword">if</span> sha256(domain.encode()) != want:      <span class="comment"># 不匹配就安静返回</span></span><br><span class="line">        <span class="keyword">return</span> <span class="literal">None</span></span><br><span class="line">    kh = sha256(domain.encode() + salt)</span><br><span class="line">    dec = Cipher(algorithms.AES(kh[:<span class="number">16</span>]), modes.CBC(kh[<span class="number">16</span>:<span class="number">32</span>])).decryptor()</span><br><span class="line">    pt = dec.update(ct) + dec.finalize()</span><br><span class="line">    <span class="keyword">return</span> pt[:-pt[<span class="number">-1</span>]]</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">implant_run</span>(<span class="params">pkg: dict</span>) -&gt; int:</span></span><br><span class="line">    key = bytes.fromhex(pkg[<span class="string">&quot;key&quot;</span>])</span><br><span class="line">    dec = Cipher(algorithms.AES(key), modes.ECB()).decryptor()</span><br><span class="line">    raw = dec.update(bytes.fromhex(pkg[<span class="string">&quot;cfg_ct&quot;</span>])) + dec.finalize()</span><br><span class="line">    cfg = json.loads(raw.rstrip(<span class="string">b&quot;\x00&quot;</span>))</span><br><span class="line">    mode = cfg[<span class="string">&quot;keying_mode&quot;</span>]                     <span class="comment"># 1=主机名 2=MAC 3=域</span></span><br><span class="line">    got = sha256(host_value(mode)).hex()</span><br><span class="line">    <span class="keyword">if</span> <span class="keyword">not</span> hmac.compare_digest(got, cfg[<span class="string">&quot;sealed&quot;</span>]):</span><br><span class="line">        <span class="keyword">return</span> <span class="number">3</span>                                  <span class="comment"># 对应 ExitProcess(0) 之前退出</span></span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span></span><br></pre></td></tr></table></figure>
-<p>等待分支按报告里的时序实现： <code>pending</code>  时睡眠  <code>14.6 + rand(0,10.8)</code>  秒， <code>denied</code>  直接退出，批准后每次生成新的 32 字节 AES-GCM key 重新封装。</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py lock1</span><br><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py lock2</span><br><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py gate</span><br></pre></td></tr></table></figure>
-<p>在 Linux 上的原始输出如下：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[lock1] blob=640B  sha256=9b64e5081888119c</span><br><span class="line">[lock1] open in  corp.example.internal: OK</span><br><span class="line">[lock1] open in  lab.local: None (静默退出)</span><br><span class="line">[lock2] host=WS-0421 本机跑 -&gt; exit=0</span><br><span class="line">[lock2] 复制到 OTHER-PC -&gt; exit=3</span><br><span class="line">[lock2] mode2(MAC) exit=0  mode3(domain) exit=0</span><br><span class="line">[lock2] mode3 换域 wrong.local -&gt; exit=3</span><br><span class="line">[gate] sandbox init -&gt; &#123;&quot;status&quot;: &quot;pending&quot;&#125;</span><br><span class="line">[gate] sandbox poll #1 -&gt; b&#x27;&#123;&quot;status&quot;: &quot;pending&quot;&#125;&#x27; (23.5s)</span><br><span class="line">[gate] sandbox poll #2 -&gt; b&#x27;&#123;&quot;status&quot;: &quot;pending&quot;&#125;&#x27; (38.4s)</span><br><span class="line">[gate] approved payload1=2179B sha256=ccdbc5f9efa1a64a</span><br><span class="line">[gate] approved payload2=2179B sha256=d4ea203d278e9907</span><br><span class="line">[gate] same-hash? False</span><br><span class="line">[gate] payload1/payload2 内层配置相同? True  外层 key 不同? True</span><br><span class="line">[gate] payload1 本机跑 exit=0  payload2 本机跑 exit=0</span><br><span class="line">[gate] payload1 拷到 OTHER-PC exit=3</span><br></pre></td></tr></table></figure>
-<p>沙箱两次轮询实际耗了 23.5 秒和 38.4 秒（每轮随机 14.6~25.4 秒，外加脚本开销）。同一主机两次下载的哈希分别为  <code>ccdbc5f9…</code>  和  <code>d4ea203d…</code> ，内层配置字节完全相同，只是外层 key 变了；两份在原主机运行都返回 0，拷到  <code>OTHER-PC</code>  都返回 3。从编写到跑完耗时不到 10 分钟，这套校验和重加密本身实现起来并不复杂，真正有门槛的是前期获取目标内部域名以及初始投递。</p>
-<h2 id="复现和排查时容易弄错的地方"><a class="anchor" href="#复现和排查时容易弄错的地方">#</a> 复现和排查时容易弄错的地方</h2>
-<ol>
-<li><strong>哈希大小写。</strong> Windows 的  <code>GetComputerNameW</code>  返回的计算机名通常为大写。脚本初版直接取  <code>socket.gethostname()</code>  的小写值去比对，同一台机器也返回了  <code>exit=3</code> 。分析样本复算 keying 哈希对不上时，可以先检查大小写和字符编码，再确认 keying 模式。</li>
-<li><strong>判载荷看长度，不看内容。</strong> 按报告描述，只有 HTTP 200 且响应 ≤256 字节时才会检查里面是不是  <code>pending</code> / <code>denied</code> ；超过 256 字节就直接视为载荷。如果反过来按 JSON 能否解析来分流，遇到畸形载荷就会判错分支。</li>
-<li><strong> <code>pending</code>  的阈值和重试。</strong>  <code>14600 + rand() % 10801</code>  毫秒意味着 15~25 秒轮询一次，连续失败三次会丢弃缓存的 C2 地址并重新解析域名。沙箱若只观察 60 秒就认定没有外联，会漏掉后面的轮询。</li>
-<li><strong>重加密不影响同机运行。</strong> 上面的输出专门打印了  <code>内层配置相同? True</code> ：同主机两份载荷都能运行，说明重加密只改变文件哈希。单凭「每次哈希不同」判断副本失效容易误读。</li>
-<li><strong>反射加载后的头部擦除。</strong> stager 映射 DLL 后会抹掉 PE 头，内存扫描按 MZ/PE 特征找模块容易漏报，报告更建议关注进程行为。</li>
-</ol>
-<h2 id="基于行为的检测规则"><a class="anchor" href="#基于行为的检测规则">#</a> 基于行为的检测规则</h2>
-<p>报告里提到攻击者可以更换每个副本的哈希，却很难省掉创建宿主进程和发起外联这两个动作。按这个思路写了个小脚本  <code>hunt_pendlock.py</code> ，用六条行为规则扫描 JSONL 事件流，测试集包含 10 条合成事件（4 条正常、6 条恶意）：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[S1] 2026-10-13T11:57:02Z host=srv-bak01 服务安装指向 Users\Public 下的 cmd 启动</span><br><span class="line">[S6] 2026-10-13T11:57:02Z host=srv-bak01 服务安装 10 秒内即被删除且指向 Public 目录批处理</span><br><span class="line">[S2] 2026-10-13T11:57:04Z host=srv-bak01 msiexec 以挂起且无 /i /x 参数启动（sacrificial process）</span><br><span class="line">[S4] 2026-10-13T11:57:05Z host=srv-bak01 服务器直接向 1.1.1.1 / 8.8.8.8 发 53 端口 DNS</span><br><span class="line">[S5] 2026-10-13T11:57:06Z host=srv-bak01 SDK 伪装 UA 打 /api/v2/sdk/init</span><br><span class="line">[S3] 2026-10-13T12:20:44Z host=srv-ita02 wsmprovhost 不带 -Embedding 启动</span><br><span class="line">[S6] 2026-10-13T12:21:10Z host=srv-bak01 服务安装 10 秒内即被删除且指向 Public 目录批处理</span><br><span class="line"></span><br><span class="line">scanned=10 hits=7</span><br></pre></td></tr></table></figure>
-<p>4 条正常事件（ <code>svchost.exe -k netsvcs</code>  服务、 <code>explorer.exe</code>  启动、内网 DNS、普通浏览器 UA）零命中，6 条恶意事件命中 7 次（S1 和 S6 同时触发了同一条服务安装）。这些规则不依赖文件哈希、域名或完整 UA 值，更换 build 或 CloudFront 域名后依然生效。</p>
-<div class="note info">
-<p>六条规则对应的事件源：Sysmon EID 1（进程创建，关注  <code>suspended</code>  与命令行中是否缺少  <code>/i</code> 、 <code>-Embedding</code> ）、EID 13 注册表（服务项）、Windows System 日志 7045（服务安装，结合 10 秒内删除的时间窗）、Sysmon EID 22（DNS 查询，留意服务器直连  <code>1.1.1.1</code> / <code>8.8.8.8</code> ）、TLS 代理日志（ <code>WorkspaceCloud-SDK/4.2.1</code> 、 <code>/api/v2/sdk/init</code> ）。</p>
-</div>
-<h2 id="防守排查建议"><a class="anchor" href="#防守排查建议">#</a> 防守排查建议</h2>
-<p>按投入产出比整理报告里的防御建议：</p>
-<ol>
-<li><strong>关注异常宿主进程行为。</strong> 新建的系统进程处于挂起状态且缺少常规参数（ <code>msiexec</code>  无  <code>/i</code>  或  <code>/x</code> 、 <code>wsmprovhost</code>  无  <code>-Embedding</code> ），紧接着发起外联。英国版用的是  <code>msiexec.exe</code> ，意大利版用的是  <code>wsmprovhost.exe</code> 。排查时需先梳理软件分发工具的基线，避免把正常安装混进来。</li>
-<li><strong>短命服务与 Public 目录批处理。</strong>  <code>gethostsystem</code>  这类提权通常在几秒内创建服务、执行  <code>C:\Users\Public</code>  下的  <code>.bat</code> ，随后删掉服务。7045 事件里出现  <code>ImagePath</code>  指向  <code>cmd.exe</code>  加 Public 目录批处理时可以直接告警。</li>
-<li><strong>收口服务器出站 DNS。</strong> stager 的域名解析顺序为缓存、直连  <code>1.1.1.1</code> / <code>8.8.8.8</code>  的 UDP 53、DoH、系统解析器。把服务器出站 DNS 强制收敛到内网解析器，可以更容易留下查询记录。</li>
-<li><strong>留存内存和全流量。</strong> 已知样本共用一个静态 PSK（Bitdefender 未公开具体值），内层 AES-GCM key 由 HKDF-SHA256 从 PSK 派生，salt 为  <code>c2-framework-psk-salt-v1</code> ，info 为  <code>c2-encryption-key</code> 。如果外层 TLS 可解，内层理论上具备离线解密的条件，更适合作为事后取证手段。</li>
-<li><strong>收紧备份服务器的补丁与监控。</strong> 英国事件中的命令就源于备份服务器。此类机器通常存有较高权限的凭据，管理口应当放进管理员网段。</li>
-<li><strong>IOC 用来回溯历史日志。</strong> 公开 IOC 位于 Bitdefender 的  <code>malware-ioc</code>  仓库  <code>2026_12-pendlock-iocs.csv</code> ，含哈希与 build ID。考虑到每个副本哈希都可能变化，它更适合用于历史日志排查，直接拿来做实时拦截效果有限。</li>
-</ol>
-<div class="note success">
-<p>关键参数汇总：loader 18,944 字节、unknown.ico 154 KB、stager 约 200 KB、implant 515 KB / 40 条命令、3 个 loader 版本 / 9 天、pending 间隔 14.6~25.4 秒、载荷阈值 256 字节、配置块 1,024 字节、keying 模式 4 种、HKDF 输出 32 字节 AES-256-GCM key。行为规则 6 条，10 条合成事件命中 7 次、4 条正常事件零误报。</p>
-</div>
-]]></content>
-      <categories>
-        <category>安全研究</category>
-      </categories>
-      <tags>
-        <tag>恶意代码分析</tag>
-        <tag>Pendlock</tag>
-        <tag>免杀对抗</tag>
-        <tag>环境密钥</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>Proxmox 控制台五个漏洞分析与 3.4.3 补丁副作用</title>
-    <url>/2026/12/22/proxmox-console-spiceterm-int-wrap-cve-2026-157312-asan/</url>
-    <content><![CDATA[<h2 id="漏洞背景与补丁概览"><a class="anchor" href="#漏洞背景与补丁概览">#</a> 漏洞背景与补丁概览</h2>
-<p>12 月 22 日 Proxmox 发布 PSA-2026-00144-1，在 spiceterm 3.4.3 与 vncterm 1.9.3 中一并修复了 5 个 CVE：CVE-2026-157310（vncterm CSI 越界写）、CVE-2026-157311（spiceterm CSI 越界写）、CVE-2026-157312（spiceterm 整型溢出，9.9）、CVE-2026-157313（spiceterm 剪贴板堆越界读）、CVE-2026-157866（vncterm 内嵌 LibVNCServer 的 Tight 编码器堆溢出）。漏洞由 John JEAN（Wargan）报告，Fabian Grünbichler 修复。</p>
-<a id="more"></a>
-<p>这两个程序是 PVE 打开「Console」时拉起的终端模拟器，以 <strong>root 身份</strong>运行在宿主机上，每个控制台会话对应一个进程。它们面对 guest 的边界就是一条 pty：容器里  <code>cat</code>  输出的字节、虚拟机串口吐出的内容，都会直接进入宿主机 root 进程的转义序列解析器。SPICE 路径同样如此，客户端发来的 agent 消息（剪贴板、显示器尺寸）也在同一进程里处理。</p>
-<p>:::note info 概述<br />
-五个 CVE 里最容易复现的两处都和有符号  <code>int</code>  有关： <code>spiceterm_resize()</code>  中的  <code>width * total_height</code>  截成 32 位后只剩 1/16384， <code>ESC[nP/@/S</code>  的参数则能把偏移推到  <code>cells</code>  前后 ±2 GiB。3.4.3 合并了 9 个提交，但新增的  <code>msg_pending</code>  状态机留有一个 4 GiB 阻塞问题，同时单次剪贴板粘贴长度也被压到了 2028 字节。<br />
-:::</p>
-<p>这批补丁一共 9 个提交，代码量不算大，覆盖了 32 位乘法溢出、无上限 CSI 参数、off-by-one 和先乘后检等问题。拉取 3.4.2 与 3.4.3 两版源码后，基于  <code>spiceterm.c</code>  编写了一个不连接 SPICE server 的独立测试程序，使用 ASan + UBSan 逐项验证。下面整理各补丁的复现结果，以及两个在公开分析中较少提及的副作用。</p>
-<table>
-<thead>
-<tr>
-<th>提交 (spiceterm)</th>
-<th>一句话</th>
-<th>对应</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>4b24206</code></td>
-<td>CSI 参数计数 ≤16、数值饱和到 0xffff</td>
-<td>CVE-2026-157311</td>
-</tr>
-<tr>
-<td><code>aaf958b</code></td>
-<td>ICH ( <code>ESC[n@</code> ) off-by-one 写 8 字节</td>
-<td>同系列</td>
-</tr>
-<tr>
-<td><code>cd1c5ca</code></td>
-<td>滚动范围检查  <code>top + lines</code>  溢出</td>
-<td>同系列</td>
-</tr>
-<tr>
-<td><code>1a4035c</code></td>
-<td>resize 尺寸 clamp 到 2560×1440</td>
-<td>CVE-2026-157312</td>
-</tr>
-<tr>
-<td><code>cc5bd41</code></td>
-<td>pty 读取失败后不再拿  <code>len=-1</code>  去解析</td>
-<td>pty 健壮性</td>
-</tr>
-<tr>
-<td><code>049834f</code></td>
-<td>vdagent 分块 / 消息长度校验</td>
-<td>CVE-2026-157313</td>
-</tr>
-<tr>
-<td><code>1f060f5</code>  /  <code>86efbea</code>  /  <code>c255b47</code></td>
-<td>剪贴板、光标、环形缓冲区的内存错误</td>
-<td>同系列</td>
-</tr>
-</tbody>
-</table>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797979979891-16cge-fig1_attack_surface.png?v=2" alt="spiceterm 两条不可信输入路径与 7 个补丁的落点" /></p>
-<h2 id="编译独立的-asanubsan-测试程序"><a class="anchor" href="#编译独立的-asanubsan-测试程序">#</a> 编译独立的 ASan/UBSan 测试程序</h2>
-<p>仓库依赖不多，只需安装三个开发包。为了省去连接真实 SPICE server 的麻烦，可以直接编译  <code>spiceterm.c</code>  里的  <code>spiceterm_putchar()</code>  与  <code>init_spiceterm()</code> ，把  <code>screen.c</code>  中的绘制回调写成空函数，只保留字节输入和终端状态逻辑。</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">apt-get install -y --no-install-recommends libspice-server-dev \</span><br><span class="line">    libspice-protocol-dev libglib2.0-dev pkg-config</span><br><span class="line">git <span class="built_in">clone</span> https://git.proxmox.com/git/spiceterm.git</span><br><span class="line"><span class="built_in">cd</span> spiceterm &amp;&amp; git worktree add ../spiceterm-vuln 4b24206^   <span class="comment"># 3.4.2 基线 ed0cf40</span></span><br><span class="line"><span class="built_in">cd</span> ../spiceterm-vuln/src</span><br><span class="line">gcc -fsanitize=address,undefined -fno-omit-frame-pointer -g -O1 \</span><br><span class="line">    $(pkg-config --cflags glib-2.0 spice-protocol spice-server) \</span><br><span class="line">    ../../harness.c input.c event_loop.c auth-pve.c -o h_vuln \</span><br><span class="line">    -lutil $(pkg-config --libs glib-2.0 spice-protocol spice-server)</span><br></pre></td></tr></table></figure>
-<p>测试程序入口很简单，调用  <code>init_spiceterm(vt, 744, 400)</code>  后逐字节传给  <code>spiceterm_putchar()</code> ：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="meta">#<span class="meta-keyword">define</span> main spiceterm_main</span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&quot;spiceterm.c&quot;</span></span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">undef</span> main</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">static</span> spiceTerm *<span class="title">mkterm</span><span class="params">(<span class="keyword">uint32_t</span> w, <span class="keyword">uint32_t</span> h)</span> </span>&#123;</span><br><span class="line">    spiceTerm *vt = g_malloc0(<span class="keyword">sizeof</span>(spiceTerm));</span><br><span class="line">    SpiceScreen *scr = g_malloc0(<span class="keyword">sizeof</span>(SpiceScreen));   <span class="comment">// 假 screen，只喂尺寸</span></span><br><span class="line">    vt-&gt;screen = scr; vt-&gt;utf8 = <span class="number">1</span>;</span><br><span class="line">    init_spiceterm(vt, w, h);                            <span class="comment">// 744x400 -&gt; 93 列 x 25 行</span></span><br><span class="line">    <span class="keyword">return</span> vt;</span><br><span class="line">&#125;</span><br><span class="line"><span class="function"><span class="keyword">static</span> <span class="keyword">void</span> <span class="title">feed</span><span class="params">(spiceTerm *vt, <span class="keyword">const</span> <span class="keyword">char</span> *s, <span class="keyword">int</span> n)</span> </span>&#123;</span><br><span class="line">    <span class="keyword">for</span> (<span class="keyword">int</span> i = <span class="number">0</span>; i &lt; n; i++) spiceterm_putchar(vt, (<span class="keyword">unsigned</span> <span class="keyword">char</span>)s[i]);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>编译运行时遇到一个小问题：测试机上有个预加载库在  <code>ldd</code>  里排在  <code>libasan.so</code>  前面，触发 ASan 报错（ <code>ASan runtime does not come first in initial library list</code> ），执行时加上  <code>LD_PRELOAD=$(gcc -print-file-name=libasan.so)</code>  即可。默认尺寸 744×400 换算后为 93 列 × 25 行， <code>total_height = height * 20 = 500</code> ， <code>cells</code>  一次  <code>calloc</code>  分配  <code>93 * 500 * 8 = 372,000</code>  字节。下文提到的越界偏移均以这块区域作为参照。</p>
-<h2 id="cve-2026-157312-的-32-位乘法回绕"><a class="anchor" href="#cve-2026-157312-的-32-位乘法回绕">#</a> CVE-2026-157312 的 32 位乘法回绕</h2>
-<p>补丁  <code>1a4035c</code>  的提交说明解释得很清楚： <code>spiceterm_resize()</code>  的  <code>width</code>  和  <code>height</code>  来自 SPICE 客户端发送的  <code>VD_AGENT_MONITORS_CONFIG</code> 。虽然  <code>spice_screen_resize()</code>  会把主画面限制在  <code>MAX_WIDTH x MAX_HEIGHT</code> ，但传给  <code>init_spiceterm()</code>  的仍是未经钳位的原始值，随后直接用  <code>int</code>  相乘计算 cell 数量：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 3.4.2, src/spiceterm.c:1507</span></span><br><span class="line">vt-&gt;cells = (TextCell *)<span class="built_in">calloc</span>(<span class="keyword">sizeof</span>(TextCell), vt-&gt;width * vt-&gt;total_height);</span><br></pre></td></tr></table></figure>
-<p>传入  <code>524288×52432</code>  像素时， <code>width/8 = 65536</code>  列， <code>height/16 = 3277</code>  行， <code>total_height = 3277*20 = 65540</code> 。两者相乘得到  <code>0x100040000</code> ，截断为  <code>int32</code>  后只剩 262,144 个 cell， <code>calloc(8, 262144)</code>  仅分配 2,097,152 字节；但结构体内记录的逻辑大小仍是 4,295,229,440 个 cell（34.4 GiB）。UBSan 在分配行和清零循环各报了一次有符号整数溢出：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">spiceterm.c:1507:64: runtime error: signed integer overflow: 65536 * 65540 cannot be represented in type &#x27;int&#x27;</span><br><span class="line">spiceterm.c:1509:31: runtime error: signed integer overflow: 65536 * 65540 cannot be represented in type &#x27;int&#x27;</span><br><span class="line">after resize: width=65536 height=3277 total_height=65540 cellptr=... usable=2097152</span><br></pre></td></tr></table></figure>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797980179763-ej3uf-fig2_resize_wrap.png?v=2" alt="CVE-2026-157312：int32 回绕后的 2 MiB 分配与 34.4 GiB 逻辑几何" /></p>
-<p><code>usable=2097152</code>  是  <code>malloc_usable_size()</code>  返回的实际分配大小。后续写入第 5 行（ <code>5 * 65536 = 327,680</code>  号 cell，偏移 +2.62 MB）就会越过分配区。ASan 构建因为 2 MB 大块分配边缘留有未投毒空隙而未报警，普通  <code>-O1</code>  构建则直接  <code>Segmentation fault (rc=139)</code> 。若把尺寸换成  <code>1048576×65552</code> ， <code>int32</code>  乘积变为负数， <code>calloc</code>  返回  <code>NULL</code> ，写入第一个字符时就会在  <code>spiceterm_putchar</code>  处段错误（ASan 报告  <code>SEGV on unknown address 0x000000100004</code> ）。</p>
-<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 挑尺寸用的小脚本：int32 回绕后还能「正且小」的组合</span></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">wrap</span>(<span class="params">w, h</span>):</span></span><br><span class="line">    cols, total = w // <span class="number">8</span>, (h // <span class="number">16</span>) * <span class="number">20</span></span><br><span class="line">    i32 = ((cols * total + <span class="number">2</span>**<span class="number">31</span>) % <span class="number">2</span>**<span class="number">32</span>) - <span class="number">2</span>**<span class="number">31</span></span><br><span class="line">    <span class="keyword">return</span> cols, total, cols * total, i32</span><br><span class="line"><span class="keyword">for</span> w, h <span class="keyword">in</span> [(<span class="number">524288</span>, <span class="number">52432</span>), (<span class="number">1048576</span>, <span class="number">26224</span>), (<span class="number">1048576</span>, <span class="number">65552</span>), (<span class="number">2097152</span>, <span class="number">65536</span>)]:</span><br><span class="line">    print(w, h, wrap(w, h))</span><br><span class="line"><span class="comment"># 524288 52432 -&gt; (65536, 65540, 4295229440, 262144)     -&gt; 2.0 MiB</span></span><br><span class="line"><span class="comment"># 1048576 26224 -&gt; (131072, 32780, 4296540160, 1572864)   -&gt; 12.0 MiB</span></span><br><span class="line"><span class="comment"># 1048576 65552 -&gt; (131072, 81940, 10740039680, -2144862208) -&gt; calloc 失败</span></span><br><span class="line"><span class="comment"># 2097152 65536 -&gt; (262144, 81920, 21474836480, 0)        -&gt; calloc(8, 0)</span></span><br></pre></td></tr></table></figure>
-<p>修复方式是用  <code>CLAMP(width, MIN_WIDTH, MAX_WIDTH)</code>  限制范围后再按 8/16 对齐，零尺寸则直接返回（客户端发送 0 表示关闭显示器）。钳位后最大为 2560×1440，对应 320 列 × 1800 行共 576,000 个 cell，远低于  <code>INT_MAX</code> 。</p>
-<h2 id="cve-2026-157311-的-csi-参数越界与滚动溢出"><a class="anchor" href="#cve-2026-157311-的-csi-参数越界与滚动溢出">#</a> CVE-2026-157311 的 CSI 参数越界与滚动溢出</h2>
-<p>提交  <code>4b24206</code>  修复了 CSI 解析器里的两处缺失： <code>esc_count</code>  没有检查上限（ <code>esc_buf[16]</code>  每次遇到  <code>;</code>  就自增，后续消费者也按  <code>esc_count</code>  遍历），参数值同样没有上限（在  <code>unsigned int</code>  中乘 10 累加，再被各 handler 赋给有符号  <code>int c</code> ）。补丁把参数个数限制在 16 以内，参数值饱和到  <code>0xffff</code> 。</p>
-<p>先看参数值。 <code>ESC[nP</code> （DCH，删除字符）里  <code>c = vt-&gt;esc_buf[0]</code> ，随后的  <code>if (c &gt; vt-&gt;width - vt-&gt;cx) c = ...</code>  对负数根本不会生效，因为负数一定小于  <code>width - cx</code> 。 <code>c</code>  保持负值进入  <code>for (x = vt-&gt;cx; x &lt; vt-&gt;width - c; x++)</code> ，循环体里的  <code>src = dst + c</code>  就会指向  <code>cells</code>  之前。把 93 列终端填满后，传入几个不同的  <code>n</code>  测试结果如下：</p>
-<table>
-<thead>
-<tr>
-<th><code>ESC[nP</code>  的 n</th>
-<th>int32 c</th>
-<th>ASan 实测</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>4294967295</code>  (0xFFFFFFFF)</td>
-<td>-1</td>
-<td><code>READ of size 8 ... 8 bytes before 372000-byte region</code></td>
-</tr>
-<tr>
-<td><code>4294967294</code></td>
-<td>-2</td>
-<td>16 bytes before</td>
-</tr>
-<tr>
-<td><code>4294967200</code>  (0xFFFFFFA0)</td>
-<td>-96</td>
-<td>768 bytes before</td>
-</tr>
-<tr>
-<td><code>2147483742</code></td>
-<td>-2147483554</td>
-<td><code>width - c == INT_MAX</code> ，2^31 次迭代 → SEGV</td>
-</tr>
-<tr>
-<td><code>2147483741</code></td>
-<td>-2147483555</td>
-<td><code>width - c</code>  自身溢出成负数，循环直接不进（no-op）</td>
-</tr>
-</tbody>
-</table>
-<p>当  <code>n ∈ [0x80000000, 0xFFFFFFFF]</code>  时， <code>c</code>  会落在  <code>[-2^31, -1]</code> ，偏移按  <code>c*8</code>  计算，最高能读到 2 GB 以外； <code>ESC[n@</code> （ICH）使用同样的  <code>c</code> ，只是换成了写操作。边界值  <code>2147483742</code>  与  <code>2147483741</code>  只差 1，行为却从触发 SEGV 变成了直接跳过循环。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797980187377-6stv1-fig4_param_map.png?v=2" alt="CSI 参数 n 与 int32 c 的映射，边界在 2147483742" /></p>
-<p>再看滚动处理。 <code>spiceterm_scroll_up()</code>  的范围判断写成  <code>if ((top + lines) &gt;= bottom) lines = bottom - top - 1;</code> ， <code>top</code>  来自  <code>ESC[5;20r</code>  设置的滚动区。当  <code>lines</code>  取  <code>2147483647</code>  时， <code>5 + lines</code>  溢出为负数，绕过了上限判断，也通过了后面的  <code>lines &lt; 1</code>  检查。清行循环算出的  <code>(y_base + bottom - i) % total_height</code>  变成负行号，导致向  <code>cells</code>  之前写入：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ ./h_vuln csi $&#x27;\x1b[5;20r\x1b[2147483647S&#x27;</span><br><span class="line">WRITE of size 4 at 0x7f569d42351c thread T0</span><br><span class="line">    #0 spiceterm_scroll_up spiceterm.c:292</span><br><span class="line">    #1 spiceterm_putchar spiceterm.c:981</span><br><span class="line">0x7f569d42351c is located 740 bytes before 372000-byte region</span><br></pre></td></tr></table></figure>
-<p>参数个数方面，发送  <code>ESC[</code>  后跟 300 个  <code>;</code>  再接  <code>m</code> ， <code>esc_buf[i]</code>  会越界读取到 1280 字节  <code>spiceTerm</code>  结构体末尾之后（由  <code>g_malloc0</code>  分配，大小恰好 1280 字节）：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">READ of size 4 at 0x51a000000b80 thread T0</span><br><span class="line">    #0 spiceterm_csi_m spiceterm.c:411</span><br><span class="line">0x51a000000b80 is located 0 bytes after 1280-byte region</span><br></pre></td></tr></table></figure>
-<p>在 3.4.3 中，这些异常参数都被  <code>MIN(v, 0xffff)</code>  和  <code>esc_count &lt; MAX_ESC_PARAMS</code>  拦住，重跑上述三个测试用例均为 0 条 ASan 报告。发行版 changelog 也记录了  <code>vncterm</code>  的同类修复（CVE-2026-157310）： <code>vncterm.c</code>  中同样的  <code>esc_count++</code>  和  <code>* 10 + ch - '0'</code>  按相同方式加了限制，同时修补了 CJK 宽字符与组合字符的越界（ <code>wcwidth()==0</code>  时  <code>cx-1</code>  在第 0 列会回退到  <code>cells</code>  之前）。</p>
-<h2 id="ich-序列的-off-by-one-越界写"><a class="anchor" href="#ich-序列的-off-by-one-越界写">#</a> ICH 序列的 off-by-one 越界写</h2>
-<p><code>aaf958b</code>  修复了  <code>ESC[n@</code>  的循环起点。旧代码从  <code>x = width - c</code>  开始却写到  <code>x + c</code> ，首次迭代就写到了  <code>width</code>  这一列。平时它只会覆盖下一行的第一个 cell，不容易察觉；但当光标来到 scrollback 环形缓冲区的最后一行（ <code>y_base + cy == total_height - 1</code> ，默认尺寸下每 475 次换行出现一次），这次写入就会正好越过  <code>cells</code>  末尾 8 字节：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">cx=0 cy=24 y_base=475 total_height=500 width=93  ring_row=499</span><br><span class="line">cells alloc = 372000 bytes, cells[last] index = 46499</span><br><span class="line">==...==ERROR: AddressSanitizer: heap-buffer-overflow</span><br><span class="line">WRITE of size 8 at 0x7f99eca87520 thread T0</span><br><span class="line">    #0 spiceterm_putchar spiceterm.c:1041</span><br><span class="line">0x7f99eca87520 is located 0 bytes after 372000-byte region</span><br></pre></td></tr></table></figure>
-<p>写入的内容并非固定常量，而是执行  <code>*dst = *src</code> ，其中  <code>src</code>  为同行最后一格，字符与 8 bit 属性都来自控制台输出。提交信息里写道「Shells emit ICH during normal line editing, so no hostile input is required to hit this」，也就是说不需要刻意构造输入，管理员平时在 shell 里按 Tab 或编辑命令行也有可能触发。</p>
-<h2 id="342-与-343-测试结果对比"><a class="anchor" href="#342-与-343-测试结果对比">#</a> 3.4.2 与 3.4.3 测试结果对比</h2>
-<p>用同一份测试程序分别链接 3.4.2 基线（ <code>ed0cf40</code> ）和 3.4.3（ <code>e67ba3d</code> ），逐条运行并检查 ASan 报告：</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797980183552-t1sg7-fig3_matrix.png?v=2" alt="3.4.2 与 3.4.3 的版本对比测试结果" /></p>
-<table>
-<thead>
-<tr>
-<th>payload</th>
-<th>3.4.2</th>
-<th>3.4.3</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>ESC[1@</code>  最后一行</td>
-<td>HEAP WRITE +8B</td>
-<td>clean</td>
-</tr>
-<tr>
-<td><code>ESC[4294967200P</code></td>
-<td>HEAP READ -768B</td>
-<td>clean</td>
-</tr>
-<tr>
-<td><code>ESC[5;20r ESC[2147483647S</code></td>
-<td>HEAP WRITE -740B</td>
-<td>clean</td>
-</tr>
-<tr>
-<td><code>ESC[</code>  + 300  <code>;</code>  +  <code>m</code></td>
-<td>HEAP READ struct 末尾</td>
-<td>clean</td>
-</tr>
-<tr>
-<td>MONITORS_CONFIG 524288×52432</td>
-<td>SIGSEGV</td>
-<td>clean</td>
-</tr>
-<tr>
-<td>MONITORS_CONFIG 1048576×65552</td>
-<td>calloc NULL → SEGV</td>
-<td>clean</td>
-</tr>
-</tbody>
-</table>
-<h2 id="343-补丁引入的两处副作用"><a class="anchor" href="#343-补丁引入的两处副作用">#</a> 3.4.3 补丁引入的两处副作用</h2>
-<p>:::warning 补丁副作用<br />
-在测试 3.4.3 源码时还遇到两处副作用：一处会导致会话内的剪贴板通道永久失效，另一处把单次粘贴上限压到了 2028 字节。前者已在真实  <code>input.c</code>  上验证，后者由协议常量计算得出。<br />
-:::</p>
-<p><code>049834f</code>  的修复策略是不再做分片重组，直接跳过跨 chunk 的消息。为此它加入了  <code>static uint32_t msg_pending[VDP_END_PORT]</code> ：当收到  <code>msg-&gt;size &gt; avail</code>  时把差值存下来，后续 chunk 从  <code>pending</code>  里扣除，归零后才重新解析消息头。问题在于客户端可控的 32 位  <code>msg-&gt;size</code>  没有做上限校验。如果发来一条  <code>msg-&gt;size = 0xFFFFFF00</code> 、实际只有 20 字节头的  <code>VD_AGENT_CLIPBOARD</code> ， <code>pending</code>  就会被设为 4,294,967,040，此后该端口的所有 agent 消息都会进入  <code>if (*pending)</code>  分支并被丢弃。在 3.4.3 的真实  <code>input.c</code>  中给  <code>vmc_write()</code>  加上打印后，可以看到如下行为：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[dbg] dispatch type=4 size=16        &lt;- 先来一条正常剪贴板，会被分发</span><br><span class="line">[dbg] pending=4294967040, chunk swallowed   &lt;- 伪造消息之后，正常消息被吞</span><br></pre></td></tr></table></figure>
-<p>影响范围仅限当前会话：剪贴板的粘贴与复制会停止响应，直到关闭控制台重开进程，不会引起崩溃或越界。不过拥有  <code>VM.Console</code>  权限的用户可以在自己的会话里稳定复现，算是一个小的功能性 DoS。</p>
-<p>第二处来自协议长度计算。单个 chunk 包含一个  <code>VDIChunkHeader</code>  和最多  <code>VD_AGENT_MAX_DATA_SIZE</code> （2048）字节数据，减去  <code>VDAgentMessage</code>  本身的 20 字节头， <code>avail</code>  最大为  <code>2048 - 20 = 2028</code> 。因此在 3.4.3 之后，<strong>单次剪贴板粘贴超过 2028 字节会被静默丢弃</strong>（旧版则会触发  <code>g_assert</code>  导致进程退出）。修复 CVE-2026-157313 的同时影响了正常的大段文本粘贴，这两处行为适合补充反馈给 Proxmox 跟踪。</p>
-<h2 id="升级检查与影响范围"><a class="anchor" href="#升级检查与影响范围">#</a> 升级检查与影响范围</h2>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 看版本：&lt; 3.4.3 / &lt; 1.9.3 就是没修</span></span><br><span class="line">dpkg-query -W -f=<span class="string">&#x27;$&#123;Package&#125; $&#123;Version&#125;\n&#x27;</span> spiceterm vncterm</span><br><span class="line">apt update &amp;&amp; apt install --only-upgrade spiceterm vncterm</span><br><span class="line"><span class="comment"># 有崩溃痕迹的先看看内核日志</span></span><br><span class="line">dmesg | grep -iE <span class="string">&#x27;spiceterm|vncterm&#x27;</span> | tail</span><br></pre></td></tr></table></figure>
-<p>PVE 9（trixie）已直接提供 3.4.3 / 1.9.3；PVE 8（bookworm）在 12 月 22 日当天仍只能查到 spiceterm 3.3.1 /vncterm 1.8.2，更新后建议用上面两条命令复核。这批漏洞的触发前提都不算高： <code>PVEVMUser</code>  默认拥有  <code>VM.Console</code>  权限，打开控制台即可发送  <code>VD_AGENT_MONITORS_CONFIG</code> ；而 CSI 相关问题只需要容器或虚拟机向自身 console 输出字节，管理员打开不可信容器的 noVNC/SPICE 控制台时，宿主机上的 root 进程就会解析到这些内容。</p>
-<p>时间线上，12 月 18 日 18:01（+0100）8 个提交合入  <code>spiceterm.git</code> ，同日  <code>vncterm</code>  跟进同类修复；12 月 22 日上午发布 3.4.3 / 1.9.3，随后 PSA-2026-00144-1 与 5 个 CVE 公开。git 提交记录里附带了较完整的成因说明与复现片段，很适合对照 diff 逐条重放验证。</p>
-<p>:::success 升级核对</p>
-<ol>
-<li>执行  <code>dpkg-query -W spiceterm vncterm</code> ，确认版本 ≥ 3.4.3 与 ≥ 1.9.3；2. 重跑前述 4 个 ASan 测试用例，输出应为 0 条报告；3. 对开放了  <code>VM.Console</code>  的普通账号，建议结合其实际会接触宿主机 root 控制台进程的风险重新评估权限。<br />
-:::</li>
-</ol>
-<hr />
-<p>参考与延伸：</p>
-<ul>
-<li>Proxmox advisory PSA-2026-00144-1（2026-12-22）</li>
-<li><code>git.proxmox.com/git/spiceterm.git</code> ： <code>4b24206</code> 、 <code>aaf958b</code> 、 <code>cd1c5ca</code> 、 <code>1a4035c</code> 、 <code>049834f</code></li>
-<li><code>git.proxmox.com/git/vncterm.git</code> ： <code>7a23095</code> 、 <code>f68a493</code> 、 <code>49aae23</code> 、 <code>9c736e2</code> 、 <code>c105e59</code></li>
-<li>CVE-2026-157312 / 157311 / 157310 / 157313 / 157866</li>
-</ul>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>漏洞分析</tag>
-        <tag>ASan</tag>
-        <tag>Proxmox</tag>
-        <tag>spiceterm</tag>
-        <tag>CVE-2026-157312</tag>
-        <tag>CVE-2026-157311</tag>
-        <tag>CVE-2026-157310</tag>
-        <tag>整数溢出</tag>
       </tags>
   </entry>
   <entry>
@@ -4216,8 +4216,8 @@
         <category>安全研究</category>
       </categories>
       <tags>
-        <tag>漏洞复现</tag>
         <tag>漏洞分析</tag>
+        <tag>漏洞复现</tag>
         <tag>Samba</tag>
         <tag>CVE-2026-126983</tag>
       </tags>
@@ -4347,8 +4347,8 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>Linux内核</tag>
         <tag>漏洞分析</tag>
+        <tag>Linux内核</tag>
         <tag>CVE-2026-143204</tag>
         <tag>CVE-2026-143466</tag>
         <tag>Use-After-Rebirth</tag>
@@ -4563,8 +4563,8 @@
         <category>安全研究</category>
       </categories>
       <tags>
-        <tag>OpenSSL</tag>
         <tag>漏洞分析</tag>
+        <tag>OpenSSL</tag>
         <tag>wolfSSL</tag>
         <tag>X509_verify_cert</tag>
         <tag>证书链</tag>
