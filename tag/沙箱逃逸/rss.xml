@@ -30,13 +30,13 @@
         <category>BlueZ</category>
         <category>SDP</category>
         <category>堆越界</category>
+        <category>CVE-2026-145930</category>
+        <category>kTLS</category>
+        <category>page-cache</category>
         <category>CVE-2026-160227</category>
         <category>CodeFever</category>
         <category>TOTP</category>
         <category>session</category>
-        <category>CVE-2026-145930</category>
-        <category>kTLS</category>
-        <category>page-cache</category>
         <category>CVE-2026-159443</category>
         <category>facileManager</category>
         <category>SQL注入</category>
@@ -65,19 +65,23 @@
         <category>Kamailio</category>
         <category>栈溢出</category>
         <category>SIP</category>
-        <category>CVE-2026-160222</category>
-        <category>kotori</category>
-        <category>InfluxDB</category>
         <category>n8n</category>
         <category>Node.js</category>
         <category>isolated-vm</category>
+        <category>CVE-2026-160222</category>
+        <category>kotori</category>
+        <category>InfluxDB</category>
+        <category>nginx</category>
+        <category>TLS 1.3</category>
+        <category>CVE-2026-141128</category>
+        <category>事件驱动</category>
         <category>CVE-2026-142748</category>
         <category>IIS</category>
         <category>ASP.NET</category>
+        <category>沙箱逃逸</category>
         <category>CVE-2026-143945</category>
         <category>V8</category>
         <category>UAF</category>
-        <category>沙箱逃逸</category>
         <category>OpenWrt</category>
         <category>uhttpd</category>
         <category>libubox</category>
@@ -99,23 +103,19 @@
         <category>CVE-2026-143204</category>
         <category>CVE-2026-143466</category>
         <category>Use-After-Rebirth</category>
-        <category>系统</category>
-        <category>nginx</category>
-        <category>TLS 1.3</category>
-        <category>CVE-2026-141128</category>
-        <category>事件驱动</category>
         <category>wolfSSL</category>
         <category>X509_verify_cert</category>
         <category>证书链</category>
+        <category>系统</category>
         <category>更新</category>
-        <category>蓝屏</category>
-        <category>网络</category>
         <category>声音</category>
+        <category>网络</category>
+        <category>蓝屏</category>
         <category>重装</category>
         <category>线路</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/26/openpanel-js-template-sandbox-4th-escape/</guid>
-            <title>第四次越狱之后：OpenPanel 的 JS 模板沙箱，被一把拔了电源</title>
+            <title>OpenPanel webhook JS 模板沙箱第四次绕过与 3.38.0 下线处理</title>
             <link>https://blog.wxl.pw/2026/12/26/openpanel-js-template-sandbox-4th-escape/</link>
             <category>RCE</category>
             <category>漏洞复现</category>
@@ -123,32 +123,32 @@
             <category>Node.js</category>
             <category>沙箱逃逸</category>
             <pubDate>Sat, 26 Dec 2026 21:37:35 +0000</pubDate>
-            <description><![CDATA[ &lt;h2 id=&#34;第四次越狱之后openpanel-的-js-模板沙箱被一把拔了电源&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#第四次越狱之后openpanel-的-js-模板沙箱被一把拔了电源&#34;&gt;#&lt;/a&gt; 第四次越狱之后：OpenPanel 的 JS 模板沙箱，被一把拔了电源&lt;/h2&gt;
-&lt;p&gt;12 月 21 日，OpenPanel 挂出一份新的安全公告（GHSA-8vg5-8rxw-wx38，CVSS 3.1 9.9）：只要在项目里有 write 权限，就能往 webhook 的 JavaScript 模板里塞一段两百多字节的代码，骗过校验器，在 worker 里执行任意 JavaScript，再顺手从  &lt;code&gt;/proc/&amp;lt;ppid&amp;gt;/environ&lt;/code&gt;  把  &lt;code&gt;DATABASE_URL&lt;/code&gt; 、ClickHouse、Redis 连接串和加密 key 一整排读走。&lt;/p&gt;
-&lt;p&gt;这条线其实不新鲜。同一个  &lt;code&gt;packages/core/src/shared/js-runtime&lt;/code&gt;  校验器，九月以来已经挨了三次 Critical：GHSA-6f7h-cvp6-w9w5（用计算属性摸  &lt;code&gt;constructor&lt;/code&gt; ）、GHSA-mc99-9jf5-22cq（把 Function 存成别名再调）、GHSA-fmf9-23m7-xg84（标签模板 + 非成员 callee）。这回是第四份。让我真正坐直的是：v3.38.0 的「修复」根本没动校验器，而是把 webhook 的 JS 模板功能整个下线了。&lt;/p&gt;
+            <description><![CDATA[ &lt;h2 id=&#34;漏洞背景&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#漏洞背景&#34;&gt;#&lt;/a&gt; 漏洞背景&lt;/h2&gt;
+&lt;p&gt;12 月 21 日，OpenPanel 发布了一份安全公告（GHSA-8vg5-8rxw-wx38，CVSS 3.1 评分 9.9）：拥有项目 write 权限的成员可以往 webhook 的 JavaScript 模板里写入一段两百多字节的代码，绕过校验器在 worker 中执行任意 JavaScript，进而通过  &lt;code&gt;/proc/&amp;lt;ppid&amp;gt;/environ&lt;/code&gt;  读取  &lt;code&gt;DATABASE_URL&lt;/code&gt; 、ClickHouse、Redis 连接串及加密 key。&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;packages/core/src/shared/js-runtime&lt;/code&gt;  这套校验器此前已经出过三次 Critical 绕过：九月以来的 GHSA-6f7h-cvp6-w9w5（利用计算属性访问  &lt;code&gt;constructor&lt;/code&gt; ）、GHSA-mc99-9jf5-22cq（把 Function 存成别名再调用）、GHSA-fmf9-23m7-xg84（标签模板配合非成员 callee）。这是第四次。更少被提到的一点是，v3.38.0 并没有修复校验器本身，而是直接下线了 webhook 的 JS 模板功能。&lt;/p&gt;
 &lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
-&lt;h3 id=&#34;先把靶场搭起来&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#先把靶场搭起来&#34;&gt;#&lt;/a&gt; 先把靶场搭起来&lt;/h3&gt;
-&lt;p&gt;思路很朴素：把 v3.32.0（advisory 里点名的受影响版本）的  &lt;code&gt;js-runtime&lt;/code&gt;  六个文件原样抠出来，套上 30 行的  &lt;code&gt;validate()&lt;/code&gt;  +  &lt;code&gt;execute()&lt;/code&gt;  小壳子，用 Bun 1.4.4 跑（作者容器里的版本就是它）。顺便把 Node v26.12.1 的  &lt;code&gt;vm&lt;/code&gt;  行为也单测一遍。&lt;/p&gt;
+&lt;h3 id=&#34;本地复现环境&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#本地复现环境&#34;&gt;#&lt;/a&gt; 本地复现环境&lt;/h3&gt;
+&lt;p&gt;把公告点名的受影响版本 v3.32.0 中  &lt;code&gt;js-runtime&lt;/code&gt;  目录下的六个文件提取出来，包一层 30 行左右的  &lt;code&gt;validate()&lt;/code&gt;  +  &lt;code&gt;execute()&lt;/code&gt;  测试脚本，使用和官方容器一致的 Bun 1.4.4 运行；同时单独测一遍 Node v26.12.1 的  &lt;code&gt;vm&lt;/code&gt;  行为。&lt;/p&gt;
 &lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;git &lt;span class=&#34;built_in&#34;&gt;clone&lt;/span&gt; --filter=blob:none --no-checkout https://github.com/Openpanel-dev/openpanel.git repo&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;cd&lt;/span&gt; repo&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;for&lt;/span&gt; f &lt;span class=&#34;keyword&#34;&gt;in&lt;/span&gt; ast-walker constants validate execute sandbox-child sandbox-protocol; &lt;span class=&#34;keyword&#34;&gt;do&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  git show v3.32.0:packages/core/src/shared/js-runtime/&lt;span class=&#34;variable&#34;&gt;$f&lt;/span&gt;.ts &amp;gt; ../js332/&lt;span class=&#34;variable&#34;&gt;$f&lt;/span&gt;.ts&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;done&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;git show v3.32.0:packages/core/src/shared/js-runtime/index.ts &amp;gt; ../js332/index.ts&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;npm i --registry=https://registry.npmjs.org bun@1.4.4 @babel/parser@7.29.7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;node node_modules/bun/install.js   &lt;span class=&#34;comment&#34;&gt;# npm 12 默认拦 postinstall，bun 二进制得手动装一次&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;小坑两枚：本机 npm 默认走镜像站，抓包会报  &lt;code&gt;EALLOWREMOTE&lt;/code&gt; ，换官方 registry 才落地； &lt;code&gt;bun&lt;/code&gt;  这个 npm 包的 postinstall 被 npm 默认策略拦了，得自己  &lt;code&gt;node node_modules/bun/install.js&lt;/code&gt; 。harness 很短：&lt;/p&gt;
+&lt;p&gt;安装时遇到了两个小问题：默认 npm 镜像站会报  &lt;code&gt;EALLOWREMOTE&lt;/code&gt; ，切回官方 registry 才正常下载；npm 策略拦掉了  &lt;code&gt;bun&lt;/code&gt;  的 postinstall，需要手动执行  &lt;code&gt;node node_modules/bun/install.js&lt;/code&gt; 。调用入口很简单：&lt;/p&gt;
 &lt;figure class=&#34;highlight ts&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;import&lt;/span&gt; &amp;#123; validate &amp;#125; &lt;span class=&#34;keyword&#34;&gt;from&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;#x27;./js332/validate&amp;#x27;&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;import&lt;/span&gt; &amp;#123; execute &amp;#125; &lt;span class=&#34;keyword&#34;&gt;from&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;#x27;./js332/execute&amp;#x27;&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; v = validate(code);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (v.valid) &lt;span class=&#34;built_in&#34;&gt;console&lt;/span&gt;.log(&lt;span class=&#34;keyword&#34;&gt;await&lt;/span&gt; execute(code, &amp;#123; name: &lt;span class=&#34;string&#34;&gt;&amp;#x27;evt&amp;#x27;&lt;/span&gt;, properties: &amp;#123; plan: &lt;span class=&#34;string&#34;&gt;&amp;#x27;pro&amp;#x27;&lt;/span&gt; &amp;#125; &amp;#125;));&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;h3 id=&#34;三个洞逐个看&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#三个洞逐个看&#34;&gt;#&lt;/a&gt; 三个洞，逐个看&lt;/h3&gt;
-&lt;p&gt;校验器是标准白名单流：Babel 解析出 AST，一层层查节点类型，再查名字，再查方法名。这次绕过去用了三个缺口：&lt;/p&gt;
+&lt;h3 id=&#34;三处校验缺口&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#三处校验缺口&#34;&gt;#&lt;/a&gt; 三处校验缺口&lt;/h3&gt;
+&lt;p&gt;校验器走的是 AST 白名单流程：先用 Babel 解析源码，再逐层检查节点类型、标识符和方法名。这次绕过用到了三处缺口：&lt;/p&gt;
 &lt;figure class=&#34;highlight ts&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// ast-walker.ts：全树扫一遍，所有声明过的名字塞进同一个平铺 Set&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (node.type === &lt;span class=&#34;string&#34;&gt;&amp;#x27;ArrowFunctionExpression&amp;#x27;&lt;/span&gt; || node.type === &lt;span class=&#34;string&#34;&gt;&amp;#x27;FunctionExpression&amp;#x27;&lt;/span&gt; || ...) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;for&lt;/span&gt; (&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; param &lt;span class=&#34;keyword&#34;&gt;of&lt;/span&gt; node.params) collectPatternIdentifiers(param, declared);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// validate.ts：名字在 Set 里就直接放行，不问它在哪一层、是不是真的绑在这个位置&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (declaredIdentifiers.has(name)) &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;figure class=&#34;highlight ts&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// validate.ts：validateCall 只看方法名，不看这个属性上到底挂着什么函数&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!ALLOWED_INSTANCE_METHODS.has(methodName)) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;`Method &amp;#x27;.&lt;span class=&#34;subst&#34;&gt;$&amp;#123;methodName&amp;#125;&lt;/span&gt;()&amp;#x27; is not allowed. Only safe methods are permitted.`&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;figure class=&#34;highlight ts&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// sandbox-child.ts：真正跑模板的地方&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; script = &lt;span class=&#34;string&#34;&gt;`&amp;#x27;use strict&amp;#x27;; JSON.stringify((&lt;span class=&#34;subst&#34;&gt;$&amp;#123;input.code&amp;#125;&lt;/span&gt;)(JSON.parse(payloadJson)));`&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;runInNewContext(script, &amp;#123; payloadJson: &lt;span class=&#34;built_in&#34;&gt;JSON&lt;/span&gt;.stringify(input.payload) &amp;#125;, &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  timeout: input.timeoutMs,                                   &lt;span class=&#34;comment&#34;&gt;// 250 ms&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  contextCodeGeneration: &amp;#123; strings: &lt;span class=&#34;literal&#34;&gt;false&lt;/span&gt;, wasm: &lt;span class=&#34;literal&#34;&gt;false&lt;/span&gt; &amp;#125;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  microtaskMode: &lt;span class=&#34;string&#34;&gt;&amp;#x27;afterEvaluate&amp;#x27;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798320635016-zmnw6-fig3_gaps.png?v=2&#34; alt=&#34;图 3：三处缺口与三种 shadow 写法&#34; /&gt;&lt;/p&gt;
-&lt;h3 id=&#34;165-字节从-validate-走到宿主-realm&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#165-字节从-validate-走到宿主-realm&#34;&gt;#&lt;/a&gt; 165 字节，从 validate 走到宿主 realm&lt;/h3&gt;
-&lt;p&gt;我自己写的最小 payload 长这样，没抄 advisory 的原样文案：&lt;/p&gt;
+&lt;h3 id=&#34;165-字节最小复现&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#165-字节最小复现&#34;&gt;#&lt;/a&gt; 165 字节最小复现&lt;/h3&gt;
+&lt;p&gt;不照搬 advisory 的原样本，重新压缩出一版最小复现 payload：&lt;/p&gt;
 &lt;figure class=&#34;highlight js&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;(p)=&amp;gt;&amp;#123;[&lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;].map(&lt;span class=&#34;function&#34;&gt;(&lt;span class=&#34;params&#34;&gt;globalThis,&lt;span class=&#34;built_in&#34;&gt;Reflect&lt;/span&gt;&lt;/span&gt;)=&amp;gt;&lt;/span&gt;&lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;);p.map=&lt;span class=&#34;built_in&#34;&gt;Reflect&lt;/span&gt;.get;p.filter=p.map(p.map(globalThis,&lt;span class=&#34;string&#34;&gt;&amp;#x27;constructor&amp;#x27;&lt;/span&gt;),&lt;span class=&#34;string&#34;&gt;&amp;#x27;constructor&amp;#x27;&lt;/span&gt;);p.find=p.filter(&lt;span class=&#34;string&#34;&gt;&amp;#x27;return 6*7&amp;#x27;&lt;/span&gt;);&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; p.find()&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;拆开看每一步：&lt;/p&gt;
+&lt;p&gt;每一步的逻辑如下：&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;&lt;code&gt;[0].map((globalThis, Reflect) =&amp;gt; 0)&lt;/code&gt;  这行什么也没干，只是让  &lt;code&gt;globalThis&lt;/code&gt; 、 &lt;code&gt;Reflect&lt;/code&gt;  两个名字进平铺 Set。到了外层作用域，它们指的就是真全局。&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;p.map = Reflect.get&lt;/code&gt; ：读  &lt;code&gt;Reflect.get&lt;/code&gt;  合法（只看成员名  &lt;code&gt;.get&lt;/code&gt;  不在禁止名单里）；赋值目标根是已声明的参数  &lt;code&gt;p&lt;/code&gt; ，也合法。&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;p.map(p.map(globalThis,&#39;constructor&#39;),&#39;constructor&#39;)&lt;/code&gt;  等于  &lt;code&gt;Reflect.get(Reflect.get(globalThis,&#39;constructor&#39;),&#39;constructor&#39;)&lt;/code&gt; ，也就是  &lt;code&gt;Object.constructor&lt;/code&gt;  也就是宿主 realm 的  &lt;code&gt;Function&lt;/code&gt; 。方法名叫  &lt;code&gt;map&lt;/code&gt; ，白名单直接过。&lt;/li&gt;
-&lt;li&gt;把这个 Function 挂到  &lt;code&gt;p.filter&lt;/code&gt; ， &lt;code&gt;p.filter(&#39;return 6*7&#39;)&lt;/code&gt;  编译出宿主代码， &lt;code&gt;p.find()&lt;/code&gt;  一执行，返回 42。全程  &lt;code&gt;&#39;constructor&#39;&lt;/code&gt;  直接写字符串就行，不需要拼接。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;[0].map((globalThis, Reflect) =&amp;gt; 0)&lt;/code&gt;  本身什么都不做，只是把  &lt;code&gt;globalThis&lt;/code&gt;  和  &lt;code&gt;Reflect&lt;/code&gt;  两个名字推进全局平铺 Set。到了外层作用域，它们指向的仍然是真正的全局对象。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;p.map = Reflect.get&lt;/code&gt; ：读取  &lt;code&gt;Reflect.get&lt;/code&gt;  不会被拦（成员检查只看  &lt;code&gt;.get&lt;/code&gt;  在不在禁止名单里），而赋值目标根是已声明参数  &lt;code&gt;p&lt;/code&gt; ，同样合法。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;p.map(p.map(globalThis,&#39;constructor&#39;),&#39;constructor&#39;)&lt;/code&gt;  等价于  &lt;code&gt;Reflect.get(Reflect.get(globalThis,&#39;constructor&#39;),&#39;constructor&#39;)&lt;/code&gt; ，拿到的是  &lt;code&gt;Object.constructor&lt;/code&gt; ，也就是宿主 realm 的  &lt;code&gt;Function&lt;/code&gt; 。因为调用方法名叫  &lt;code&gt;map&lt;/code&gt; ，直接通过了方法白名单。&lt;/li&gt;
+&lt;li&gt;把这个函数赋给  &lt;code&gt;p.filter&lt;/code&gt; ，调用  &lt;code&gt;p.filter(&#39;return 6*7&#39;)&lt;/code&gt;  编译出宿主函数，再通过  &lt;code&gt;p.find()&lt;/code&gt;  执行并返回 42。 &lt;code&gt;&#39;constructor&#39;&lt;/code&gt;  直接写成字符串字面量就能过检，不需要拆分拼接。&lt;/li&gt;
 &lt;/ol&gt;
-&lt;p&gt;实测 16 组用例的结果（ &lt;code&gt;validate&lt;/code&gt;  耗时 0.57–1.86 ms，中位 1.34 ms； &lt;code&gt;execute&lt;/code&gt;  含 spawn 子进程 19.8–24.0 ms，中位 21.05 ms，离 250 ms 预算差得远）：&lt;/p&gt;
+&lt;p&gt;16 组测试用例的实测结果如下（ &lt;code&gt;validate&lt;/code&gt;  耗时 0.57–1.86 ms，中位 1.34 ms； &lt;code&gt;execute&lt;/code&gt;  含拉起子进程 19.8–24.0 ms，中位 21.05 ms，远低于 250 ms 超时限制）：&lt;/p&gt;
 &lt;table&gt;
 &lt;thead&gt;
 &lt;tr&gt;
@@ -233,42 +233,42 @@
 &lt;/tr&gt;
 &lt;/tbody&gt;
 &lt;/table&gt;
-&lt;p&gt;写出来的 marker 是  &lt;code&gt;uid=0 ppid=3899291 bun=1.4.4&lt;/code&gt; ，正好 28 字节。靶场容器用 root 跑所以 uid 是 0；官方镜像里是  &lt;code&gt;USER bun&lt;/code&gt; ，换的只是 uid，同 uid 的  &lt;code&gt;/proc/&amp;lt;ppid&amp;gt;/environ&lt;/code&gt;  一样读得到 —— &lt;code&gt;spawn(..., &amp;#123; env: &amp;#123;&amp;#125; &amp;#125;)&lt;/code&gt;  给子进程清空环境变量，可挡不住孩子去翻亲爹的 environ。&lt;/p&gt;
+&lt;p&gt;生成的 marker 内容为  &lt;code&gt;uid=0 ppid=3899291 bun=1.4.4&lt;/code&gt; ，共 28 字节。实验容器以 root 运行所以 uid 为 0；官方镜像使用  &lt;code&gt;USER bun&lt;/code&gt; ，只是 uid 换成了非 root，同 uid 下子进程依然可以读取  &lt;code&gt;/proc/&amp;lt;ppid&amp;gt;/environ&lt;/code&gt; 。 &lt;code&gt;spawn(..., &amp;#123; env: &amp;#123;&amp;#125; &amp;#125;)&lt;/code&gt;  虽然清空了子进程自己的环境变量，但拦不住它去读父进程的 environ。&lt;/p&gt;
 &lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798320627322-xaoi3-fig1_chain.png?v=2&#34; alt=&#34;图 1：四步链路与 16 组用例实测&#34; /&gt;&lt;/p&gt;
-&lt;h3 id=&#34;新发现一3380-的补丁是拔电源不是修电路&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#新发现一3380-的补丁是拔电源不是修电路&#34;&gt;#&lt;/a&gt; 新发现一：3.38.0 的补丁是拔电源，不是修电路&lt;/h3&gt;
-&lt;p&gt;把 v3.37.0 到 v3.38.0 拉出来看：5 个 commit、86 个文件，跟这条链路相关的改动只有两处 —— &lt;code&gt;packages/core/src/modules/integration/src/registry.ts&lt;/code&gt; （+29/−37）和前端表单  &lt;code&gt;webhook-integration.tsx&lt;/code&gt; （+21/−124）。 &lt;code&gt;js-runtime&lt;/code&gt;  目录零改动。registry.ts 里长这样：&lt;/p&gt;
+&lt;h3 id=&#34;v3380-下线了功能但-js-runtime-代码未动&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#v3380-下线了功能但-js-runtime-代码未动&#34;&gt;#&lt;/a&gt; v3.38.0 下线了功能，但 js-runtime 代码未动&lt;/h3&gt;
+&lt;p&gt;对比 v3.37.0 到 v3.38.0（共 5 个 commit、86 个文件），和这个漏洞相关的改动只有两处： &lt;code&gt;packages/core/src/modules/integration/src/registry.ts&lt;/code&gt; （+29/−37）与前端表单  &lt;code&gt;webhook-integration.tsx&lt;/code&gt; （+21/−124）， &lt;code&gt;js-runtime&lt;/code&gt;  目录本身没有任何改动。 &lt;code&gt;registry.ts&lt;/code&gt;  的变化如下：&lt;/p&gt;
 &lt;figure class=&#34;highlight diff&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-  validateConfig: (config) =&amp;gt; &amp;#123;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-    if (config.mode === &amp;#x27;javascript&amp;#x27; &amp;amp;&amp;amp; config.javascriptTemplate) &amp;#123;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-      const result = validateJavaScriptTemplate(config.javascriptTemplate);&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-      if (!result.valid) return &amp;#123; valid: false, error: result.error &amp;#125;;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-    &amp;#125;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-    return &amp;#123; valid: true &amp;#125;;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-  &amp;#125;,&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+  validateConfig: (config) =&amp;gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+    config.mode === &amp;#x27;javascript&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+      ? &amp;#123; valid: false, error: JAVASCRIPT_PAYLOAD_UNAVAILABLE_ERROR &amp;#125;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+      : &amp;#123; valid: true &amp;#125;,&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;&lt;code&gt;deliver&lt;/code&gt;  那边同样： &lt;code&gt;mode === &#39;javascript&#39;&lt;/code&gt;  直接抛  &lt;code&gt;ProviderError&lt;/code&gt; （retryable: false），存的模板一眼都不看。也就是说 3.38.0（commit  &lt;code&gt;009e0c8&lt;/code&gt; ，12 月 18 日）把「JavaScript 负载」这个功能从 UI、配置校验、投递三处一起按下去了。&lt;/p&gt;
-&lt;p&gt;真正的发现是： &lt;code&gt;js-runtime&lt;/code&gt;  这六个文件，v3.32.0、v3.38.0、main 三处逐字节相同 —— &lt;code&gt;validate.ts&lt;/code&gt;  是  &lt;code&gt;bd7a302a…d39ffa&lt;/code&gt; ， &lt;code&gt;ast-walker.ts&lt;/code&gt;  是  &lt;code&gt;7ada9e82…f1fc19&lt;/code&gt; ， &lt;code&gt;execute.ts&lt;/code&gt;  是  &lt;code&gt;4375eb8a…ef81fe&lt;/code&gt; ， &lt;code&gt;sandbox-child.ts&lt;/code&gt;  是  &lt;code&gt;93cfc2f8…20fd674&lt;/code&gt; 。 &lt;code&gt;git log v3.32.0..main -- packages/core/src/shared/js-runtime&lt;/code&gt;  是空的，一条提交都没有。v3.38.0 全仓 grep  &lt;code&gt;shared/js-runtime&lt;/code&gt; ，只剩下  &lt;code&gt;registry.webhook.test.ts&lt;/code&gt;  里一句  &lt;code&gt;mock.module&lt;/code&gt; ，生产代码零引用。&lt;/p&gt;
-&lt;p&gt;把同一套 16 组用例喂给 3.38.0 的  &lt;code&gt;js-runtime&lt;/code&gt; ， &lt;code&gt;valid&lt;/code&gt; 、错误文案、返回值、marker 文件全部一致。所以「patched in 3.38.0」字面上没错，但 validator 一行没修，它是躺在树里的死代码 —— 谁把它接回去（fork、回滚、下一个用它的功能），洞就原样复活。这也是我觉得比「又一个 9.9」更值得写的地方：&lt;strong&gt;四次越狱之后，结论不是修好了，而是放弃了这个攻击面。&lt;/strong&gt;&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798320630998-927xc-fig2_timeline.png?v=2&#34; alt=&#34;图 2：四次越狱时间线与 3.38.0 的补丁拆解&#34; /&gt;&lt;/p&gt;
-&lt;h3 id=&#34;新发现二这事跟-bun-没关系node-的-vm-一样漏&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#新发现二这事跟-bun-没关系node-的-vm-一样漏&#34;&gt;#&lt;/a&gt; 新发现二：这事跟 Bun 没关系，Node 的 vm 一样漏&lt;/h3&gt;
-&lt;p&gt;公告里只写了「Bun 1.4.4 下 context global 的 constructor 指到宿主 realm 的 Object」。我拿 Node v26.12.1 跑同一套  &lt;code&gt;runInNewContext&lt;/code&gt;  参数（ &lt;code&gt;contextCodeGeneration: &amp;#123; strings: false, wasm: false &amp;#125;&lt;/code&gt; ），结果是这样的：&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;deliver&lt;/code&gt;  函数里也是同样处理：遇到  &lt;code&gt;mode === &#39;javascript&#39;&lt;/code&gt;  直接抛出  &lt;code&gt;ProviderError&lt;/code&gt; （retryable: false），不再读取已保存的模板。v3.38.0（commit  &lt;code&gt;009e0c8&lt;/code&gt; ，12 月 18 日）实际上是在 UI、配置校验和投递三个入口把 JavaScript 负载模式全部停用了。&lt;/p&gt;
+&lt;p&gt;核对哈希可以看到， &lt;code&gt;js-runtime&lt;/code&gt;  下的文件在 v3.32.0、v3.38.0 和 main 三个分支上逐字节一致： &lt;code&gt;validate.ts&lt;/code&gt;  为  &lt;code&gt;bd7a302a…d39ffa&lt;/code&gt; ， &lt;code&gt;ast-walker.ts&lt;/code&gt;  为  &lt;code&gt;7ada9e82…f1fc19&lt;/code&gt; ， &lt;code&gt;execute.ts&lt;/code&gt;  为  &lt;code&gt;4375eb8a…ef81fe&lt;/code&gt; ， &lt;code&gt;sandbox-child.ts&lt;/code&gt;  为  &lt;code&gt;93cfc2f8…20fd674&lt;/code&gt; 。 &lt;code&gt;git log v3.32.0..main -- packages/core/src/shared/js-runtime&lt;/code&gt;  没有任何提交。在 v3.38.0 全仓搜索  &lt;code&gt;shared/js-runtime&lt;/code&gt; ，除  &lt;code&gt;registry.webhook.test.ts&lt;/code&gt;  里的一句  &lt;code&gt;mock.module&lt;/code&gt;  外，生产代码已经没有引用。&lt;/p&gt;
+&lt;p&gt;把同样的 16 组测试跑在 v3.38.0 的  &lt;code&gt;js-runtime&lt;/code&gt;  上， &lt;code&gt;valid&lt;/code&gt;  状态、报错文案、返回值和 marker 内容全部一致。从结果上看，v3.38.0 确实封住了当前入口，但漏洞校验代码本身仍留在仓库里，如果日后被 fork、回滚或新功能重新接入，绕过就会原样恢复。经历了四次绕过之后，项目方选择直接移除这个攻击面，而不是继续给 AST 白名单打补丁。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798320630998-927xc-fig2_timeline.png?v=2&#34; alt=&#34;图 2：四次绕过时间线与 3.38.0 的改动拆解&#34; /&gt;&lt;/p&gt;
+&lt;h3 id=&#34;node-vm-同样存在跨-realm-constructor-逃逸&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#node-vm-同样存在跨-realm-constructor-逃逸&#34;&gt;#&lt;/a&gt; Node vm 同样存在跨 realm constructor 逃逸&lt;/h3&gt;
+&lt;p&gt;公告只提到了「Bun 1.4.4 下 context global 的 constructor 指向宿主 realm 的 Object」。在 Node v26.12.1 上用相同的  &lt;code&gt;runInNewContext&lt;/code&gt;  参数（ &lt;code&gt;contextCodeGeneration: &amp;#123; strings: false, wasm: false &amp;#125;&lt;/code&gt; ）测试，结果完全一样：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;eval(&amp;quot;1&amp;quot;)                                !! EvalError: Code generation from strings disallowed for this context&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;(function()&amp;#123;&amp;#125;).constructor(&amp;#x27;return 1&amp;#x27;)()  !! EvalError: Code generation from strings disallowed for this context&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;globalThis.constructor.constructor(&amp;#x27;return process.version&amp;#x27;)()  =&amp;gt;  v26.12.1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;Bun 1.4.4 上也是同样两条 EvalError，最后同样吐出宿主版本号。 &lt;code&gt;contextCodeGeneration: &amp;#123; strings: false &amp;#125;&lt;/code&gt;  只掐断「本 realm」的 eval / Function； &lt;code&gt;globalThis&lt;/code&gt;  身上那条  &lt;code&gt;constructor&lt;/code&gt;  链通向另一个 realm 的 Function，它捏不住。把「Bun 1.4.4」当成限定条件，容易让人以为换 Node 部署就安全了 —— 并不。&lt;/p&gt;
-&lt;h3 id=&#34;新发现三解锁全局名的写法不止回调参数一种&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#新发现三解锁全局名的写法不止回调参数一种&#34;&gt;#&lt;/a&gt; 新发现三：解锁全局名的写法，不止回调参数一种&lt;/h3&gt;
+&lt;p&gt;Bun 1.4.4 上也出现同样的两条 EvalError，但最后一句依然返回了宿主版本号。 &lt;code&gt;contextCodeGeneration: &amp;#123; strings: false &amp;#125;&lt;/code&gt;  只能禁用当前 realm 里的 eval 和 Function， &lt;code&gt;globalThis&lt;/code&gt;  身上那条  &lt;code&gt;constructor&lt;/code&gt;  链通向另一个 realm 的 Function，这个选项管不到。如果只看到公告里写着 Bun 1.4.4 就以为换成 Node 部署没问题，结论是不成立的。&lt;/p&gt;
+&lt;h3 id=&#34;除回调参数外的其他-shadowing-写法&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#除回调参数外的其他-shadowing-写法&#34;&gt;#&lt;/a&gt; 除回调参数外的其他 shadowing 写法&lt;/h3&gt;
 &lt;ul&gt;
-&lt;li&gt;回调参数： &lt;code&gt;[0].map((globalThis, Reflect) =&amp;gt; 0)&lt;/code&gt;  → 224 字节，valid&lt;/li&gt;
-&lt;li&gt;内层 const： &lt;code&gt;[0].forEach(() =&amp;gt; &amp;#123; const globalThis = 0; const Reflect = 0; &amp;#125;)&lt;/code&gt;  → 252 字节，valid&lt;/li&gt;
-&lt;li&gt;rest 参数： &lt;code&gt;[0].map((...globalThis) =&amp;gt; 0)&lt;/code&gt;  → 246 字节，valid&lt;/li&gt;
+&lt;li&gt;回调参数： &lt;code&gt;[0].map((globalThis, Reflect) =&amp;gt; 0)&lt;/code&gt; ，224 字节，valid&lt;/li&gt;
+&lt;li&gt;内层 const： &lt;code&gt;[0].forEach(() =&amp;gt; &amp;#123; const globalThis = 0; const Reflect = 0; &amp;#125;)&lt;/code&gt; ，252 字节，valid&lt;/li&gt;
+&lt;li&gt;rest 参数： &lt;code&gt;[0].map((...globalThis) =&amp;gt; 0)&lt;/code&gt; ，246 字节，valid&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;三条都能让宿主返回 42。原因就在  &lt;code&gt;collectDeclaredIdentifiers&lt;/code&gt; ：它不分作用域，也不分声明形式（ &lt;code&gt;VariableDeclarator&lt;/code&gt; 、 &lt;code&gt;ObjectPattern&lt;/code&gt; 、 &lt;code&gt;ArrayPattern&lt;/code&gt; 、 &lt;code&gt;RestElement&lt;/code&gt; 、 &lt;code&gt;AssignmentPattern&lt;/code&gt;  全收）。advisory 的建议之一写着「拒绝跟全局重名的参数名」，照这个改只堵得住第一条；要在每个 Identifier 使用点查真实绑定才算修：&lt;/p&gt;
+&lt;p&gt;这三种写法都能在宿主上返回 42。根因在于  &lt;code&gt;collectDeclaredIdentifiers&lt;/code&gt;  既不区分作用域，也不区分声明形式，把  &lt;code&gt;VariableDeclarator&lt;/code&gt; 、 &lt;code&gt;ObjectPattern&lt;/code&gt; 、 &lt;code&gt;ArrayPattern&lt;/code&gt; 、 &lt;code&gt;RestElement&lt;/code&gt; 、 &lt;code&gt;AssignmentPattern&lt;/code&gt;  全都混进了同一个集合。公告建议的「拒绝和全局重名的参数名」只能堵住第一种；要彻底修好，必须在每个 Identifier 引用点检查它的真实作用域绑定：&lt;/p&gt;
 &lt;figure class=&#34;highlight ts&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// 修正思路示意：用绑定级判断，而不是一棵树一个 Set&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;import&lt;/span&gt; traverse &lt;span class=&#34;keyword&#34;&gt;from&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;#x27;@babel/traverse&amp;#x27;&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;traverse(ast, &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  ReferencedIdentifier(p) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; binding = p.scope.getBinding(p.node.name);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (binding) &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt;;                       &lt;span class=&#34;comment&#34;&gt;// 模板内部绑定的局部变量，放行&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!ALLOWED_GLOBALS.has(p.node.name)) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;      &lt;span class=&#34;keyword&#34;&gt;throw&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;new&lt;/span&gt; &lt;span class=&#34;built_in&#34;&gt;Error&lt;/span&gt;(&lt;span class=&#34;string&#34;&gt;`global &lt;span class=&#34;subst&#34;&gt;$&amp;#123;p.node.name&amp;#125;&lt;/span&gt; is not allowed`&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &amp;#125;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;h3 id=&#34;两个白捡的便宜&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#两个白捡的便宜&#34;&gt;#&lt;/a&gt; 两个白捡的便宜&lt;/h3&gt;
-&lt;p&gt;公开 PoC 的模板是 636 字节，还把  &lt;code&gt;&#39;constructor&#39;&lt;/code&gt;  拆成  &lt;code&gt;&#39;constr&#39; + &#39;uctor&#39;&lt;/code&gt; 。这拼接纯属多余：成员检查只做在  &lt;code&gt;MemberExpression&lt;/code&gt;  的  &lt;code&gt;property&lt;/code&gt;  上，函数实参里的 StringLiteral 根本没人看，直接写  &lt;code&gt;&#39;constructor&#39;&lt;/code&gt;  一样过。 &lt;code&gt;const o = &amp;#123;&amp;#125;&lt;/code&gt;  那个中转对象也能省掉 —— 根参数  &lt;code&gt;p&lt;/code&gt;  本来就在 declared 集合里， &lt;code&gt;p.map = Reflect.get&lt;/code&gt;  这种赋值的目标根是已声明标识符，合法。拿 payload 自己当蹦床之后压到 165 字节，比公开 PoC 短 74%。&lt;/p&gt;
+&lt;h3 id=&#34;精简-payload-到-165-字节&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#精简-payload-到-165-字节&#34;&gt;#&lt;/a&gt; 精简 payload 到 165 字节&lt;/h3&gt;
+&lt;p&gt;公开 PoC 的模板长 636 字节，里面还特意把  &lt;code&gt;&#39;constructor&#39;&lt;/code&gt;  拆写成了  &lt;code&gt;&#39;constr&#39; + &#39;uctor&#39;&lt;/code&gt; 。其实这一步没有必要：校验器的成员检查只针对  &lt;code&gt;MemberExpression&lt;/code&gt;  的  &lt;code&gt;property&lt;/code&gt; ，函数参数里的 StringLiteral 不会被拦截，直接写  &lt;code&gt;&#39;constructor&#39;&lt;/code&gt;  同样可以通过。另外  &lt;code&gt;const o = &amp;#123;&amp;#125;&lt;/code&gt;  这个中转对象也可以去掉，因为根参数  &lt;code&gt;p&lt;/code&gt;  本来就在 declared 集合里， &lt;code&gt;p.map = Reflect.get&lt;/code&gt;  这类赋值同样合法。直接复用  &lt;code&gt;p&lt;/code&gt;  之后，整个 payload 可以压缩到 165 字节，比公开 PoC 短了 74%。&lt;/p&gt;
 &lt;div class=&#34;note info&#34;&gt;
-&lt;p&gt;上面的数据全部来自 12 月 27 日自己搭的靶场：v3.32.0 的 6 个源文件，Bun 1.4.4 + @babel/parser 7.29.7，Node v26.12.1 做 vm 对照，16 组矩阵用例 + 4 组压缩用例。没接触任何线上实例，payload 也不是公开 PoC 的原样文案。&lt;/p&gt;
+&lt;p&gt;上述数据来自 12 月 27 日搭建的本地测试环境：提取自 v3.32.0 的 6 个源文件，运行于 Bun 1.4.4 + @babel/parser 7.29.7，另用 Node v26.12.1 对比 vm 行为，共测试 16 组矩阵用例和 4 组压缩用例。测试 payload 为独立编写。&lt;/p&gt;
 &lt;/div&gt;
 &lt;div class=&#34;note warning&#34;&gt;
-&lt;p&gt;还在跑 3.38.0 之前版本的 OpenPanel：这是个「保存即触发」的存储型 RCE，升级前任何有项目 write 权限的成员都能打。升完别只当版本号变了 —— 把 worker 的数据库、ClickHouse、Redis 凭据和加密 key 轮换掉，再查一遍有没有存量的  &lt;code&gt;mode: javascript&lt;/code&gt;  webhook（升级说明写了 stored templates 会保留，只是不再发送）。&lt;/p&gt;
+&lt;p&gt;仍在运行 3.38.0 之前版本的 OpenPanel 需要尽快升级：这是保存即触发的存储型 RCE，拥有项目 write 权限的成员都可以利用。升级后除了确认版本号，还应轮换 worker 可访问的数据库、ClickHouse、Redis 凭据及加密 key，并清查存量的  &lt;code&gt;mode: javascript&lt;/code&gt;  webhook（发布说明注明已有模板会继续保留在库里，只是不再触发投递）。&lt;/p&gt;
 &lt;/div&gt;
-&lt;h3 id=&#34;该防的点与能查的点&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#该防的点与能查的点&#34;&gt;#&lt;/a&gt; 该防的点与能查的点&lt;/h3&gt;
+&lt;h3 id=&#34;缓解与检测建议&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#缓解与检测建议&#34;&gt;#&lt;/a&gt; 缓解与检测建议&lt;/h3&gt;
 &lt;ol&gt;
-&lt;li&gt;升级到 3.38.0 或更新；确认  &lt;code&gt;integration&lt;/code&gt;  配置里还有没有  &lt;code&gt;mode: javascript&lt;/code&gt;  的老模板，它们现在是「存着但发不出去」的状态。&lt;/li&gt;
-&lt;li&gt;如果 fork 里想保留这个功能：做真正的 scope 绑定分析；把「函数值存到别的对象上，再用白名单方法名调」这条数据流封掉；vm 层用 null-prototype 的 context；子进程换独立 uid， &lt;code&gt;/proc&lt;/code&gt;  加 hidepid。&lt;/li&gt;
-&lt;li&gt;检测侧可以抓两三个启发式：模板里出现  &lt;code&gt;.(map|filter|find|some|every)\s*=&lt;/code&gt;  这种「往实例上挂方法」的赋值；外层出现的  &lt;code&gt;globalThis&lt;/code&gt;  /  &lt;code&gt;Reflect&lt;/code&gt;  实际是内层回调声明的；3.38.0 之后突然又有代码 import  &lt;code&gt;shared/js-runtime&lt;/code&gt; 。&lt;/li&gt;
+&lt;li&gt;升级到 3.38.0 或更高版本，并盘点  &lt;code&gt;integration&lt;/code&gt;  配置里是否残留  &lt;code&gt;mode: javascript&lt;/code&gt;  的历史模板（目前处于保存但不执行的状态）。&lt;/li&gt;
+&lt;li&gt;如果基于 fork 必须保留 JS 模板能力，需要补齐完整的作用域绑定分析，封堵将函数值转存到其他对象再借白名单方法名调用的绕过路径，同时为 vm 使用 null-prototype context，并将子进程切换到独立 uid、为  &lt;code&gt;/proc&lt;/code&gt;  配置 hidepid。&lt;/li&gt;
+&lt;li&gt;检测规则可以关注几个明显特征：模板中出现  &lt;code&gt;.(map|filter|find|some|every)\s*=&lt;/code&gt;  这类往对象上挂方法的赋值；外层出现的  &lt;code&gt;globalThis&lt;/code&gt;  /  &lt;code&gt;Reflect&lt;/code&gt;  实际只在内层回调里声明过；或者 3.38.0 之后代码里重新出现对  &lt;code&gt;shared/js-runtime&lt;/code&gt;  的 import。&lt;/li&gt;
 &lt;/ol&gt;
-&lt;h3 id=&#34;时间线&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#时间线&#34;&gt;#&lt;/a&gt; 时间线&lt;/h3&gt;
+&lt;h3 id=&#34;事件时间线&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#事件时间线&#34;&gt;#&lt;/a&gt; 事件时间线&lt;/h3&gt;
 &lt;table&gt;
 &lt;thead&gt;
 &lt;tr&gt;
@@ -279,7 +279,7 @@
 &lt;tbody&gt;
 &lt;tr&gt;
 &lt;td&gt;2026-09-04&lt;/td&gt;
-&lt;td&gt;GHSA-6f7h-cvp6-w9w5：计算属性取  &lt;code&gt;constructor&lt;/code&gt;  越狱（9.9）&lt;/td&gt;
+&lt;td&gt;GHSA-6f7h-cvp6-w9w5：计算属性取  &lt;code&gt;constructor&lt;/code&gt;  绕过（9.9）&lt;/td&gt;
 &lt;/tr&gt;
 &lt;tr&gt;
 &lt;td&gt;2026-10-11&lt;/td&gt;
@@ -295,11 +295,11 @@
 &lt;/tr&gt;
 &lt;tr&gt;
 &lt;td&gt;2026-12-26&lt;/td&gt;
-&lt;td&gt;英文博客把 OpenPanel / SeaDoc / Hanko 三个冷门 OSS 漏洞放一篇里写&lt;/td&gt;
+&lt;td&gt;英文博客汇总分析 OpenPanel、SeaDoc 与 Hanko 三个开源漏洞&lt;/td&gt;
 &lt;/tr&gt;
 &lt;/tbody&gt;
 &lt;/table&gt;
-&lt;p&gt;Node 官方文档从头到尾就一句话： &lt;code&gt;node:vm&lt;/code&gt;  不是安全机制，别拿它跑不可信代码。这份 advisory 大概是这句话的第四次现场教学。&lt;/p&gt;
+&lt;p&gt;Node 官方文档早就明确说过： &lt;code&gt;node:vm&lt;/code&gt;  不是安全边界，不要用来执行不可信代码。这个案例再次印证了这一点。&lt;/p&gt;
 &lt;p&gt;参考资料：&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;GHSA-8vg5-8rxw-wx38: &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9naXRodWIuY29tL09wZW5wYW5lbC1kZXYvb3BlbnBhbmVsL3NlY3VyaXR5L2Fkdmlzb3JpZXMvR0hTQS04dmc1LThyeHctd3gzOA==&#34;&gt;https://github.com/Openpanel-dev/openpanel/security/advisories/GHSA-8vg5-8rxw-wx38&lt;/span&gt;&lt;/li&gt;

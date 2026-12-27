@@ -27,13 +27,13 @@
     <category term="BlueZ" />
     <category term="SDP" />
     <category term="堆越界" />
+    <category term="CVE-2026-145930" />
+    <category term="kTLS" />
+    <category term="page-cache" />
     <category term="CVE-2026-160227" />
     <category term="CodeFever" />
     <category term="TOTP" />
     <category term="session" />
-    <category term="CVE-2026-145930" />
-    <category term="kTLS" />
-    <category term="page-cache" />
     <category term="CVE-2026-159443" />
     <category term="facileManager" />
     <category term="SQL注入" />
@@ -62,19 +62,23 @@
     <category term="Kamailio" />
     <category term="栈溢出" />
     <category term="SIP" />
-    <category term="CVE-2026-160222" />
-    <category term="kotori" />
-    <category term="InfluxDB" />
     <category term="n8n" />
     <category term="Node.js" />
     <category term="isolated-vm" />
+    <category term="CVE-2026-160222" />
+    <category term="kotori" />
+    <category term="InfluxDB" />
+    <category term="nginx" />
+    <category term="TLS 1.3" />
+    <category term="CVE-2026-141128" />
+    <category term="事件驱动" />
     <category term="CVE-2026-142748" />
     <category term="IIS" />
     <category term="ASP.NET" />
+    <category term="沙箱逃逸" />
     <category term="CVE-2026-143945" />
     <category term="V8" />
     <category term="UAF" />
-    <category term="沙箱逃逸" />
     <category term="OpenWrt" />
     <category term="uhttpd" />
     <category term="libubox" />
@@ -96,34 +100,30 @@
     <category term="CVE-2026-143204" />
     <category term="CVE-2026-143466" />
     <category term="Use-After-Rebirth" />
-    <category term="系统" />
-    <category term="nginx" />
-    <category term="TLS 1.3" />
-    <category term="CVE-2026-141128" />
-    <category term="事件驱动" />
     <category term="wolfSSL" />
     <category term="X509_verify_cert" />
     <category term="证书链" />
+    <category term="系统" />
     <category term="更新" />
-    <category term="蓝屏" />
-    <category term="网络" />
     <category term="声音" />
+    <category term="网络" />
+    <category term="蓝屏" />
     <category term="重装" />
     <category term="线路" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/26/facilemanager-cve-2026-159443-6-0-11-add-path-bypass-backtick/</id>
-        <title>补丁只挡住了 update 分支：facileManager CVE-2026-159443 的 6.0.11 绕过、四模块矩阵与反引号笔误</title>
+        <title>facileManager 6.0.11 补丁绕过分析，顺手发现两处写歪了的修复代码</title>
         <link rel="alternate" href="https://blog.wxl.pw/2026/12/26/facilemanager-cve-2026-159443-6-0-11-add-path-bypass-backtick/"/>
-        <content type="html">&lt;h2 id=&#34;6011-发了补丁只补了一半&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#6011-发了补丁只补了一半&#34;&gt;#&lt;/a&gt; 6.0.11 发了，补丁只补了一半&lt;/h2&gt;
-&lt;p&gt;12 月 24 日，VulnCheck 给 CVE-2026-159443 发了 CVE 记录：facileManager 6.0.10 及更早版本里， &lt;code&gt;admin-servers.php?addserial&lt;/code&gt;  这个客户端注册接口不需要会话，只要常量  &lt;code&gt;AUTHKEY: default&lt;/code&gt;  和  &lt;code&gt;module_type=CLIENT&lt;/code&gt;  就能进；请求带上  &lt;code&gt;update_from_client=1&lt;/code&gt;  时，它会跳到各模块的  &lt;code&gt;updateServer()&lt;/code&gt; ，而那段代码把每个 POST 键名原样拼进  &lt;code&gt;UPDATE ... SET $key=&#39;$value&#39;&lt;/code&gt; —— 值被转义了，键名没有，于是 SQL 写进参数名就能打出去，再用  &lt;code&gt;buildconf.php&lt;/code&gt;  把整行读回来。官方给出的修正是 6.0.11（fmDNS 7.4.8 /fmDHCP 0.12.4 /fmFirewall 3.4.2 /fmWifi 0.9.5，commit  &lt;code&gt;57e43f91ce&lt;/code&gt; ），CVSS 在 CVE 记录里是 10.0。&lt;/p&gt;
-&lt;p&gt;我在本机把 6.0.9、6.0.10、6.0.11 三个版本各装了一套（Debian 13、PHP 8.4.29 内置服务器、MariaDB 11.8.9），先照公开报告把 6.0.10 复现了一遍，再逐行读 6.0.11 的 diff。读完对着 6.0.11 敲了两条请求， &lt;code&gt;@@version&lt;/code&gt;  照样读了出来。这次挖出来三件公开分析里没有的东西：&lt;/p&gt;
+        <content type="html">&lt;h2 id=&#34;补丁上线后依然能打通&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#补丁上线后依然能打通&#34;&gt;#&lt;/a&gt; 补丁上线后依然能打通&lt;/h2&gt;
+&lt;p&gt;12 月 24 日，VulnCheck 发布了 CVE-2026-159443 记录：facileManager 6.0.10 及更早版本中， &lt;code&gt;admin-servers.php?addserial&lt;/code&gt;  这个客户端注册接口不需要会话，带上常量  &lt;code&gt;AUTHKEY: default&lt;/code&gt;  和  &lt;code&gt;module_type=CLIENT&lt;/code&gt;  就能访问。如果请求里包含  &lt;code&gt;update_from_client=1&lt;/code&gt; ，代码会转进各模块的  &lt;code&gt;updateServer()&lt;/code&gt; ，把每个 POST 键名直接拼进  &lt;code&gt;UPDATE ... SET $key=&#39;$value&#39;&lt;/code&gt; 。这里值做了转义，键名却原样拼接，把 SQL 写进参数名里就能执行，随后通过  &lt;code&gt;buildconf.php&lt;/code&gt;  读回结果。官方在 6.0.11（fmDNS 7.4.8 /fmDHCP 0.12.4 /fmFirewall 3.4.2 /fmWifi 0.9.5，commit  &lt;code&gt;57e43f91ce&lt;/code&gt; ）发布了修复，CVE 记录评分为 CVSS 10.0。&lt;/p&gt;
+&lt;p&gt;本地用 Debian 13、PHP 8.4.29 内置服务器和 MariaDB 11.8.9 分别搭了 6.0.9、6.0.10、6.0.11 三套环境。照着公开报告跑通 6.0.10 后，对比了 6.0.11 的补丁 diff，紧接着发两条请求给 6.0.11，居然直接读出了  &lt;code&gt;@@version&lt;/code&gt; 。顺着代码往下查，发现了三处公开报告里没提到的问题：&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;6.0.11 的白名单整段包在  &lt;code&gt;if (isset($post[&#39;update_from_client&#39;]))&lt;/code&gt;  里，而客户端自动注册的请求本来就不带这个键 —— 补丁对「新建服务器」这条路径一点没生效，四个模块 4/4 照样无认证注入，照样能读回用户密码哈希和 SSH 私钥首行；&lt;/li&gt;
-&lt;li&gt;fmWifi 0.9.5 的白名单被插进了  &lt;code&gt;if (array_key_exists(&#39;group_name&#39;, $post))&lt;/code&gt;  的 AP 组分支，服务器分支一个字段都没限制；&lt;/li&gt;
-&lt;li&gt;fmFirewall 3.4.2 的白名单里  &lt;code&gt;server_interfaces&lt;/code&gt;  用的是 PHP 反引号 —— 每次  &lt;code&gt;update_from_client&lt;/code&gt;  请求都会 fork 一次  &lt;code&gt;/bin/sh -c server_interfaces&lt;/code&gt; ，同时这个字段因为不在白名单里被静默丢掉。&lt;/li&gt;
+&lt;li&gt;6.0.11 的白名单整段包在  &lt;code&gt;if (isset($post[&#39;update_from_client&#39;]))&lt;/code&gt;  里面，而客户端自动注册请求本来就不带这个键。也就是说，新建服务器这条路径完全没受补丁保护，四个模块 4/4 都能无认证注入，照常读出用户密码哈希和 SSH 私钥首行；&lt;/li&gt;
+&lt;li&gt;fmWifi 0.9.5 的白名单被插进了  &lt;code&gt;if (array_key_exists(&#39;group_name&#39;, $post))&lt;/code&gt;  的 AP 组分支里，处理服务器注册的分支一个字段都没拦；&lt;/li&gt;
+&lt;li&gt;fmFirewall 3.4.2 的白名单里把  &lt;code&gt;server_interfaces&lt;/code&gt;  写成了 PHP 反引号，每次带上  &lt;code&gt;update_from_client&lt;/code&gt;  的请求都会触发一次  &lt;code&gt;/bin/sh -c server_interfaces&lt;/code&gt; ，这个字段本身也因为不在白名单里被静默丢弃。&lt;/li&gt;
 &lt;/ol&gt;
 &lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
-&lt;h2 id=&#34;补丁的结构一个-isset-把全局挡住了&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#补丁的结构一个-isset-把全局挡住了&#34;&gt;#&lt;/a&gt; 补丁的结构：一个 isset 把全局挡住了&lt;/h2&gt;
+&lt;h2 id=&#34;白名单被包进了错误的条件里&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#白名单被包进了错误的条件里&#34;&gt;#&lt;/a&gt; 白名单被包进了错误的条件里&lt;/h2&gt;
 &lt;p&gt;先把 6.0.10 的原来写法摆出来。 &lt;code&gt;fmDNS/classes/class_servers.php&lt;/code&gt;  的  &lt;code&gt;addServer()&lt;/code&gt; ：&lt;/p&gt;
 &lt;figure class=&#34;highlight php&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;foreach&lt;/span&gt; ($post &lt;span class=&#34;keyword&#34;&gt;as&lt;/span&gt; $key =&amp;gt; $data) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!in_array($key, $exclude)) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        $sql_fields .= $key . &lt;span class=&#34;string&#34;&gt;&amp;#x27;, &amp;#x27;&lt;/span&gt;;          &lt;span class=&#34;comment&#34;&gt;// 列名 = 原始 POST 键名&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        $sql_values .= &lt;span class=&#34;string&#34;&gt;&amp;quot;&amp;#x27;&lt;span class=&#34;subst&#34;&gt;$data&lt;/span&gt;&amp;#x27;, &amp;quot;&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$query = &lt;span class=&#34;string&#34;&gt;&amp;quot;&lt;span class=&#34;subst&#34;&gt;$sql_insert&lt;/span&gt; &lt;span class=&#34;subst&#34;&gt;$sql_fields&lt;/span&gt; VALUES (&lt;span class=&#34;subst&#34;&gt;$sql_values&lt;/span&gt;)&amp;quot;&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$fmdb-&amp;gt;query($query);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;&lt;code&gt;updateServer()&lt;/code&gt;  是同一个套路的 UPDATE 版。 &lt;code&gt;cleanAndTrimInputs()&lt;/code&gt;  只走  &lt;code&gt;sanitize(trim($v))&lt;/code&gt;  处理值，键名一个字节都不动。修复提交给每个  &lt;code&gt;addServer()&lt;/code&gt;  /  &lt;code&gt;updateServer()&lt;/code&gt;  /  &lt;code&gt;add()&lt;/code&gt;  /  &lt;code&gt;update()&lt;/code&gt;  都加了一段：&lt;/p&gt;
@@ -133,7 +133,7 @@
 &lt;p&gt;一条自动注册的 POST 里不会带  &lt;code&gt;update_from_client&lt;/code&gt;  这个键（它只是老客户端更新时才加的开关）。于是 6.0.11 上：请求里的  &lt;code&gt;server_name&lt;/code&gt;  在库里查不到 →  &lt;code&gt;moduleAddServer(&#39;add&#39;)&lt;/code&gt;  → 进  &lt;code&gt;addServer()&lt;/code&gt;  →  &lt;code&gt;isset($post[&#39;update_from_client&#39;])&lt;/code&gt;  为假 → 白名单整段跳过 →  &lt;code&gt;$sql_fields .= $key&lt;/code&gt;  还是 6.0.10 的原始键名。补丁只补住了它以为会被打的那一半。&lt;/p&gt;
 &lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798325771279-q1k9a-fig1_flow.png?v=3&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;对照实验也说明白这件事：同样的键、带  &lt;code&gt;update_from_client=1&lt;/code&gt; ，6.0.11 上白名单生效，注入键被  &lt;code&gt;array_diff&lt;/code&gt;  排除，服务器行落库为  &lt;code&gt;disabled&lt;/code&gt; 、 &lt;code&gt;server_version&lt;/code&gt;  为 NULL；显式写  &lt;code&gt;update_from_client=0&lt;/code&gt;  也一样被挡，因为  &lt;code&gt;isset()&lt;/code&gt;  不看值。只有把整个键从 POST 里拿掉，白名单才会凭空消失。&lt;/p&gt;
-&lt;h2 id=&#34;把-add-分支的-insert-变成读原语&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#把-add-分支的-insert-变成读原语&#34;&gt;#&lt;/a&gt; 把 add 分支的 INSERT 变成读原语&lt;/h2&gt;
+&lt;h2 id=&#34;利用-addserver-的-insert-读回数据&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#利用-addserver-的-insert-读回数据&#34;&gt;#&lt;/a&gt; 利用 addServer 的 INSERT 读回数据&lt;/h2&gt;
 &lt;p&gt;&lt;code&gt;addServer()&lt;/code&gt;  拼的是  &lt;code&gt;REPLACE INTO \&lt;/code&gt; fm_dns_servers` (&lt;span class=&#34;katex&#34;&gt;&lt;span class=&#34;katex-mathml&#34;&gt;&lt;math xmlns=&#34;http://www.w3.org/1998/Math/MathML&#34;&gt;&lt;semantics&gt;&lt;mrow&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;q&lt;/mi&gt;&lt;msub&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;f&lt;/mi&gt;&lt;/msub&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;d&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mo stretchy=&#34;false&#34;&gt;)&lt;/mo&gt;&lt;mi&gt;V&lt;/mi&gt;&lt;mi&gt;A&lt;/mi&gt;&lt;mi&gt;L&lt;/mi&gt;&lt;mi&gt;U&lt;/mi&gt;&lt;mi&gt;E&lt;/mi&gt;&lt;mi&gt;S&lt;/mi&gt;&lt;mo stretchy=&#34;false&#34;&gt;(&lt;/mo&gt;&lt;/mrow&gt;&lt;annotation encoding=&#34;application/x-tex&#34;&gt;sql_fields) VALUES (&lt;/annotation&gt;&lt;/semantics&gt;&lt;/math&gt;&lt;/span&gt;&lt;span class=&#34;katex-html&#34; aria-hidden=&#34;true&#34;&gt;&lt;span class=&#34;base&#34;&gt;&lt;span class=&#34;strut&#34; style=&#34;height:1.036108em;vertical-align:-0.286108em;&#34;&gt;&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;s&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.03588em;&#34;&gt;q&lt;/span&gt;&lt;span class=&#34;mord&#34;&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.01968em;&#34;&gt;l&lt;/span&gt;&lt;span class=&#34;msupsub&#34;&gt;&lt;span class=&#34;vlist-t vlist-t2&#34;&gt;&lt;span class=&#34;vlist-r&#34;&gt;&lt;span class=&#34;vlist&#34; style=&#34;height:0.3361079999999999em;&#34;&gt;&lt;span style=&#34;top:-2.5500000000000003em;margin-left:-0.01968em;margin-right:0.05em;&#34;&gt;&lt;span class=&#34;pstrut&#34; style=&#34;height:2.7em;&#34;&gt;&lt;/span&gt;&lt;span class=&#34;sizing reset-size6 size3 mtight&#34;&gt;&lt;span class=&#34;mord mathdefault mtight&#34; style=&#34;margin-right:0.10764em;&#34;&gt;f&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;vlist-s&#34;&gt;​&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;vlist-r&#34;&gt;&lt;span class=&#34;vlist&#34; style=&#34;height:0.286108em;&#34;&gt;&lt;span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;i&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;e&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.01968em;&#34;&gt;l&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;d&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;s&lt;/span&gt;&lt;span class=&#34;mclose&#34;&gt;)&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.22222em;&#34;&gt;V&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;A&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;L&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.10903em;&#34;&gt;U&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.05764em;&#34;&gt;E&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.05764em;&#34;&gt;S&lt;/span&gt;&lt;span class=&#34;mopen&#34;&gt;(&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;sql_values) &lt;code&gt;，列清单和值清单在同一个 &lt;/code&gt; foreach &lt;code&gt;里按相同顺序长出来。键名可控、顺序可控，就能把列清单提前闭合，自己接一整段&lt;/code&gt;  VALUES`。&lt;/p&gt;
 &lt;p&gt;跑通用的键名是 147 字节（不算服务器名和 serial）：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;server_status,server_installed,server_version)/**/VALUES/**/(&amp;#x27;atk-bp1&amp;#x27;,&amp;#x27;52468013&amp;#x27;,&amp;#x27;/etc/bind&amp;#x27;,&amp;#x27;/etc/bind/zones&amp;#x27;,&amp;#x27;active&amp;#x27;,&amp;#x27;yes&amp;#x27;,(SELECT/**/CONCAT(@@version,0x7c,user(),0x7c,database())))#&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -147,7 +147,7 @@
 &lt;li&gt;&lt;strong&gt;PHP 会把参数名里的空格换成下划线&lt;/strong&gt;。第一版里写了  &lt;code&gt;) VALUES (&#39;active&#39;...)&lt;/code&gt; ，general_log 里变成  &lt;code&gt;)_VALUES_(&lt;/code&gt; ，语法错误。空格全部换成  &lt;code&gt;/**/&lt;/code&gt; 。&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt; &lt;code&gt;--&lt;/code&gt;  注释后面要跟空白&lt;/strong&gt;，而那个空白同样会被 PHP 换成  &lt;code&gt;_&lt;/code&gt; ，所以结尾用  &lt;code&gt;#&lt;/code&gt; （MySQL/MariaDB 里  &lt;code&gt;#&lt;/code&gt;  到行尾，不需要空白）。&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;STRICT_TRANS_TABLES 下  &lt;code&gt;fm_dns_servers.server_root_dir&lt;/code&gt;  /  &lt;code&gt;server_zones_dir&lt;/code&gt;  没有默认值&lt;/strong&gt;，只给 3 列会报  &lt;code&gt;ERROR 1364 Field &#39;server_root_dir&#39; doesn&#39;t have a default value&lt;/code&gt; 。列清单里把这两个字段一起带上，7 列对 7 值。&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;回读只能读第一次&lt;/strong&gt;。 &lt;code&gt;buildconf.php&lt;/code&gt;  先用  &lt;code&gt;getNameFromID()&lt;/code&gt;  取  &lt;code&gt;server_version&lt;/code&gt;  拼响应，响应发出前又调  &lt;code&gt;updateServerVersion()&lt;/code&gt;  用 POST 里的空值把它写回  &lt;code&gt;&#39;&#39;&lt;/code&gt; —— 第二次再读就是空串。所以每读一条值用一个新的服务器名。&lt;br /&gt;
+&lt;li&gt;&lt;strong&gt;回读只能读第一次&lt;/strong&gt;。 &lt;code&gt;buildconf.php&lt;/code&gt;  先用  &lt;code&gt;getNameFromID()&lt;/code&gt;  取  &lt;code&gt;server_version&lt;/code&gt;  拼响应，发出响应前又会调  &lt;code&gt;updateServerVersion()&lt;/code&gt;  用 POST 里的空值把它覆盖成  &lt;code&gt;&#39;&#39;&lt;/code&gt; ，第二次再读就是空串了。所以每读一条值都要换一个新的服务器名。&lt;br /&gt;
 :::&lt;/li&gt;
 &lt;/ol&gt;
 &lt;p&gt;自写的 PoC 主体就这么点（Python，requests）：&lt;/p&gt;
@@ -155,9 +155,9 @@
 &lt;p&gt;6.0.11 上的真实返回：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;11.8.9-MariaDB-0+deb13u1 from Debian|fmlab@localhost|fm611&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;admin:$2y$12$o78uIeeOjvwm2HR2qd2/t.Bo4YyhnylVCj4fn7T.iwqNQsaT6g3wS&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;-----BEGIN OPENSSH PRIVATE KEY-----&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;键名里塞  &lt;code&gt;SELECT SLEEP(3)&lt;/code&gt; ，整条请求耗时 3.03 秒，时间盲注这条路也在。读一条值 = 一次  &lt;code&gt;addserial&lt;/code&gt;  + 一次  &lt;code&gt;buildconf.php&lt;/code&gt; ，两次 POST，没有会话、没有 cookie、不需要知道任何已有服务器名（ &lt;code&gt;client_auto_register&lt;/code&gt;  默认就是 1）。&lt;/p&gt;
-&lt;p&gt;顺手记一个检测点： &lt;code&gt;addServer()&lt;/code&gt;  会把没见过的键交给  &lt;code&gt;formatLogKeyData(&#39;server_&#39;, $key, $data)&lt;/code&gt;  写进  &lt;code&gt;fm_logs&lt;/code&gt; ，所以审计表里能看到完整载荷 —— 比如  &lt;code&gt;Added server with the following:&lt;/code&gt;  下面挂着  &lt;code&gt;Status,installed,version)/**/VALUES/**/(&#39;fw-3885&#39;,...)&lt;/code&gt;  这样一行。nginx 的访问日志只看得到  &lt;code&gt;POST /admin-servers.php?addserial&lt;/code&gt; ，字段全在 body 里；要抓只能用 fM 自己的审计表，按  &lt;code&gt;)/**/VALUES&lt;/code&gt;  或键名里带  &lt;code&gt;#&lt;/code&gt;  去筛。&lt;/p&gt;
-&lt;h2 id=&#34;四个模块6011-上-44-都还能打&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#四个模块6011-上-44-都还能打&#34;&gt;#&lt;/a&gt; 四个模块：6.0.11 上 4/4 都还能打&lt;/h2&gt;
-&lt;p&gt;拿同一套 2 请求的 PoC 在 6.0.11 上把四个模块都试了一遍（每个模块先在 admin 后台装好并激活，然后发不带  &lt;code&gt;update_from_client&lt;/code&gt;  的  &lt;code&gt;addserial&lt;/code&gt; ，再用对应模块的  &lt;code&gt;buildconf.php&lt;/code&gt;  读回）：&lt;/p&gt;
+&lt;p&gt;顺便记一个检测特征： &lt;code&gt;addServer()&lt;/code&gt;  会把未识别的键名交给  &lt;code&gt;formatLogKeyData(&#39;server_&#39;, $key, $data)&lt;/code&gt;  记进  &lt;code&gt;fm_logs&lt;/code&gt; ，审计表里会留下完整载荷，例如  &lt;code&gt;Added server with the following:&lt;/code&gt;  下面挂着  &lt;code&gt;Status,installed,version)/**/VALUES/**/(&#39;fw-3885&#39;,...)&lt;/code&gt; 。nginx 访问日志里只能看到  &lt;code&gt;POST /admin-servers.php?addserial&lt;/code&gt; ，参数全在请求体里；事后排查得去翻 fM 自己的审计表，筛查  &lt;code&gt;)/**/VALUES&lt;/code&gt;  或包含  &lt;code&gt;#&lt;/code&gt;  的键名。&lt;/p&gt;
+&lt;h2 id=&#34;四个模块的实测结果&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#四个模块的实测结果&#34;&gt;#&lt;/a&gt; 四个模块的实测结果&lt;/h2&gt;
+&lt;p&gt;用同一套两请求 PoC 测试了 6.0.11 的四个模块（先在后台安装激活各模块，发不带  &lt;code&gt;update_from_client&lt;/code&gt;  的  &lt;code&gt;addserial&lt;/code&gt; ，再用对应模块的  &lt;code&gt;buildconf.php&lt;/code&gt;  读回结果）：&lt;/p&gt;
 &lt;table&gt;
 &lt;thead&gt;
 &lt;tr&gt;
@@ -194,16 +194,16 @@
 &lt;/tr&gt;
 &lt;/tbody&gt;
 &lt;/table&gt;
-&lt;p&gt;fmWifi 那一行最离谱。0.9.5 的  &lt;code&gt;add()&lt;/code&gt;  里，白名单（第 140–146 行）被塞在  &lt;code&gt;if (array_key_exists(&#39;group_name&#39;, $post))&lt;/code&gt; （第 129 行）的 AP 组分支里面；带  &lt;code&gt;group_name&lt;/code&gt;  时它管的是  &lt;code&gt;fm_wifi_server_groups&lt;/code&gt;  的插入，真正往  &lt;code&gt;fm_wifi_servers&lt;/code&gt;  写的那段（第 185–190 行）用的仍是老的  &lt;code&gt;$exclude = array_merge($global_form_field_excludes, array(&#39;server_id&#39;))&lt;/code&gt; ，没有任何白名单。这个「白名单存在」和「白名单跑在要保护的分支上」是两回事，6.0.11 的 fmWifi 里只做到了前一半。&lt;/p&gt;
+&lt;p&gt;fmWifi 的问题尤其尴尬。0.9.5 的  &lt;code&gt;add()&lt;/code&gt;  里，白名单（第 140–146 行）被放进了  &lt;code&gt;if (array_key_exists(&#39;group_name&#39;, $post))&lt;/code&gt; （第 129 行）的 AP 组分支；带上  &lt;code&gt;group_name&lt;/code&gt;  时它只过滤写入  &lt;code&gt;fm_wifi_server_groups&lt;/code&gt;  的字段，而真正写入  &lt;code&gt;fm_wifi_servers&lt;/code&gt;  的逻辑（第 185–190 行）仍旧沿用  &lt;code&gt;$exclude = array_merge($global_form_field_excludes, array(&#39;server_id&#39;))&lt;/code&gt; ，没有套白名单。&lt;/p&gt;
 &lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798325780812-oygy4-fig3_matrix.png?v=3&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
-&lt;h2 id=&#34;fmfirewall-342-的白名单里混进了反引号&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#fmfirewall-342-的白名单里混进了反引号&#34;&gt;#&lt;/a&gt; fmFirewall 3.4.2 的白名单里混进了反引号&lt;/h2&gt;
+&lt;h2 id=&#34;fmfirewall-342-数组里的反引号笔误&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#fmfirewall-342-数组里的反引号笔误&#34;&gt;#&lt;/a&gt; fmFirewall 3.4.2 数组里的反引号笔误&lt;/h2&gt;
 &lt;p&gt;fmFirewall 3.4.2 的  &lt;code&gt;add()&lt;/code&gt; （第 116–122 行）和  &lt;code&gt;update()&lt;/code&gt; （第 210–215 行）各有一份一模一样的数组：&lt;/p&gt;
 &lt;figure class=&#34;highlight php&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (&lt;span class=&#34;keyword&#34;&gt;isset&lt;/span&gt;($post[&lt;span class=&#34;string&#34;&gt;&amp;#x27;update_from_client&amp;#x27;&lt;/span&gt;])) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    $allowed_fields = [&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_name&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_serial_no&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_update_method&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_type&amp;#x27;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_version&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_config_file&amp;#x27;&lt;/span&gt;, `server_interfaces`, &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_os&amp;#x27;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_os_distro&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_client_version&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_serial_no&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    ];&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    $exclude = array_merge($exclude, array_diff(array_keys($post), $allowed_fields));&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;&lt;code&gt;server_interfaces&lt;/code&gt;  两边不是单引号，是反引号。PHP 里反引号是 shell 执行算子，等价于  &lt;code&gt;shell_exec(&#39;server_interfaces&#39;)&lt;/code&gt; —— 这个数组字面量在判断  &lt;code&gt;isset($post[&#39;update_from_client&#39;])&lt;/code&gt;  为真时就要被求值。也就是说 6.0.11（fmFirewall 3.4.2）上，每一次带  &lt;code&gt;update_from_client&lt;/code&gt;  的客户端上报都会在服务器上跑一次  &lt;code&gt;/bin/sh -c server_interfaces&lt;/code&gt; 。php -S 的 stderr 抓到的日志和请求在同一秒：&lt;/p&gt;
+&lt;p&gt;注意  &lt;code&gt;server_interfaces&lt;/code&gt;  两边包的是反引号，不是单引号。在 PHP 里反引号是 shell 执行运算符，等价于  &lt;code&gt;shell_exec(&#39;server_interfaces&#39;)&lt;/code&gt; 。每当  &lt;code&gt;isset($post[&#39;update_from_client&#39;])&lt;/code&gt;  成立，这个数组字面量就会被求值，导致 6.0.11（fmFirewall 3.4.2）每收到一次带  &lt;code&gt;update_from_client&lt;/code&gt;  的上报就在服务器上执行  &lt;code&gt;/bin/sh -c server_interfaces&lt;/code&gt; 。从  &lt;code&gt;php -S&lt;/code&gt;  的 stderr 能看到它和请求发生在同一秒：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;[Sun Dec 27 06:24:57 2026] 127.0.0.1:27636 Accepted&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;sh: 1: server_interfaces: not found&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;[Sun Dec 27 06:24:57 2026] 127.0.0.1:27636 [200]: POST /admin-servers.php?addserial&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;后果分两层说清楚，别夸大：命令是写死的常量，不是命令注入，能不能利用取决于  &lt;code&gt;PATH&lt;/code&gt;  里有没有人放了个叫  &lt;code&gt;server_interfaces&lt;/code&gt;  的可执行文件（算预埋条件，不算漏洞本身）。但它实打实带来一个功能回退 —— 反引号表达式求值结果是 NULL，白名单里就没有  &lt;code&gt;server_interfaces&lt;/code&gt;  这个字段了，客户端上报的  &lt;code&gt;server_interfaces&lt;/code&gt;  被  &lt;code&gt;array_diff&lt;/code&gt;  排除掉。实测把  &lt;code&gt;server_interfaces=eth0,eth1&lt;/code&gt;  发给 6.0.11 的 fmFirewall，数据库里这列是 NULL；同一个请求在 6.0.10 上能正常写进去。再顺带一提，这个数组里  &lt;code&gt;server_serial_no&lt;/code&gt;  出现了两次。这几处凑在一起，只能说明 3.4.2 的白名单分支没被真跑过。&lt;/p&gt;
+&lt;p&gt;这里的影响要分两层客观说明：命令名是写死的常量，不算直接的命令注入，除非  &lt;code&gt;PATH&lt;/code&gt;  里本来就有叫  &lt;code&gt;server_interfaces&lt;/code&gt;  的可执行文件（那属于预置条件）。但它确实造成了功能缺陷：反引号执行结果为 NULL，白名单里等于少了  &lt;code&gt;server_interfaces&lt;/code&gt; ，客户端上报的值会被  &lt;code&gt;array_diff&lt;/code&gt;  过滤掉。实测发送  &lt;code&gt;server_interfaces=eth0,eth1&lt;/code&gt;  给 6.0.11 的 fmFirewall，入库结果是 NULL，同样的请求在 6.0.10 里则能正常写入。另外数组里  &lt;code&gt;server_serial_no&lt;/code&gt;  还重复写了两遍，看起来 3.4.2 的白名单分支合入前没有实际运行过。&lt;/p&gt;
 &lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798325784647-9udma-fig4_backtick.png?v=3&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
-&lt;h2 id=&#34;版本矩阵-时间线与修法&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#版本矩阵-时间线与修法&#34;&gt;#&lt;/a&gt; 版本矩阵、时间线与修法&lt;/h2&gt;
+&lt;h2 id=&#34;版本对比与修复建议&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#版本对比与修复建议&#34;&gt;#&lt;/a&gt; 版本对比与修复建议&lt;/h2&gt;
 &lt;p&gt;三个版本各起一套实例、同一套 PoC 的结果：&lt;/p&gt;
 &lt;table&gt;
 &lt;thead&gt;
@@ -235,7 +235,7 @@
 &lt;/tr&gt;
 &lt;/tbody&gt;
 &lt;/table&gt;
-&lt;p&gt;公开 advisory 里写「earlier versions are very likely affected (not tested)」，6.0.9 这次补上了实测。再往前， &lt;code&gt;$sql_fields .= $key&lt;/code&gt;  这个写法在 git 里至少能追到 v4.0.0（v4.0.0、v5.0.0、v5.4.4、v6.0.0 的 fmDNS  &lt;code&gt;class_servers.php&lt;/code&gt;  都是同样的拼接），但老版本的安装流程我这边没跑通模块激活，所以 6.0.0/5.4.4 只给代码层结论，不算实测。&lt;/p&gt;
+&lt;p&gt;公开公告里写的是「earlier versions are very likely affected (not tested)」，这次补上了 6.0.9 的实测结果。再往前追溯， &lt;code&gt;$sql_fields .= $key&lt;/code&gt;  这种拼法在 git 历史里至少可以追到 v4.0.0（v4.0.0、v5.0.0、v5.4.4、v6.0.0 的 fmDNS  &lt;code&gt;class_servers.php&lt;/code&gt;  都是同样的写法），不过老版本的安装流程没能跑通模块激活，所以 6.0.0 和 5.4.4 这里只给代码层面的判断，不算实测。&lt;/p&gt;
 &lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798325788403-mak3c-fig5_timeline.png?v=3&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;要真把这条链堵上，光把白名单挪个位置不够：&lt;/p&gt;
 &lt;p&gt;:::note success 给维护者和运维的建议&lt;/p&gt;
@@ -246,7 +246,7 @@
 &lt;li&gt;&lt;code&gt;client_auto_register&lt;/code&gt;  关掉能消掉 add 这条路，但入口那条  &lt;code&gt;AUTHKEY: default&lt;/code&gt;  还是常量；控制台别对公网开。&lt;br /&gt;
 :::&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;复现环境都在 127.0.0.1 的本地实例上，没有碰任何线上目标。代码位置： &lt;code&gt;server/fm-modules/&amp;lt;module&amp;gt;/classes/class_servers.php&lt;/code&gt; ，6.0.11 的 fmDNS 冲突点在 134 / 150 行，fmFirewall 在 119 / 212 行，fmWifi 在 129 / 140 / 190 行。&lt;/p&gt;
+&lt;p&gt;上述几处问题都位于各模块目录下的  &lt;code&gt;server/fm-modules/&amp;lt;module&amp;gt;/classes/class_servers.php&lt;/code&gt; 。在 6.0.11 里，fmDNS 的改动位置在第 134 行和第 150 行，fmFirewall 在第 119 行和第 212 行，fmWifi 则在第 129、140 和 190 行。&lt;/p&gt;
 </content>
         <category term="漏洞复现" />
         <category term="CVE-2026-159443" />
