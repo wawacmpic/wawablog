@@ -20,7 +20,12 @@
         <category>anacron</category>
         <category>供应链后门</category>
         <category>恶意代码分析</category>
+        <category>CVE-2026-143665</category>
+        <category>Linux内核</category>
         <category>漏洞分析</category>
+        <category>BLKSECDISCARD</category>
+        <category>页缓存</category>
+        <category>块设备</category>
         <category>CVE-2026-159595</category>
         <category>BlueZ</category>
         <category>SDP</category>
@@ -29,23 +34,18 @@
         <category>CodeFever</category>
         <category>TOTP</category>
         <category>session</category>
-        <category>CVE-2026-145930</category>
-        <category>Linux内核</category>
-        <category>kTLS</category>
-        <category>page-cache</category>
         <category>CVE-2026-159443</category>
         <category>facileManager</category>
         <category>SQL注入</category>
         <category>补丁绕过</category>
+        <category>CVE-2026-145930</category>
+        <category>kTLS</category>
+        <category>page-cache</category>
         <category>CVE-2026-159194</category>
         <category>Forgejo</category>
-        <category>Git</category>
-        <category>pull_request_target</category>
         <category>Actions</category>
-        <category>CVE-2026-143665</category>
-        <category>BLKSECDISCARD</category>
-        <category>页缓存</category>
-        <category>块设备</category>
+        <category>pull_request_target</category>
+        <category>Git</category>
         <category>Gitea</category>
         <category>CVE-2026-142621</category>
         <category>Grafana</category>
