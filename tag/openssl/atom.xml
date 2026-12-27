@@ -4,8 +4,6 @@
     <title>娃娃团队 • Posts by &#34;openssl&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-26T21:12:11.000Z</updated>
-    <category term="漏洞分析" />
-    <category term="漏洞复现" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -14,15 +12,21 @@
     <category term="OpenSSL" />
     <category term="NUL byte" />
     <category term="RCE" />
+    <category term="漏洞复现" />
     <category term="CVE-2026-159651" />
     <category term="anacron" />
     <category term="供应链后门" />
     <category term="恶意代码分析" />
     <category term="CVE-2026-143665" />
     <category term="Linux内核" />
+    <category term="漏洞分析" />
     <category term="BLKSECDISCARD" />
     <category term="页缓存" />
     <category term="块设备" />
+    <category term="CVE-2026-133554" />
+    <category term="Ash" />
+    <category term="Elixir" />
+    <category term="授权绕过" />
     <category term="CVE-2026-159595" />
     <category term="BlueZ" />
     <category term="SDP" />
@@ -68,9 +72,16 @@
     <category term="n8n" />
     <category term="Node.js" />
     <category term="isolated-vm" />
+    <category term="CVE-2026-75585" />
+    <category term="NASA CryptoLib" />
+    <category term="base64" />
+    <category term="KMC" />
+    <category term="整数截断" />
     <category term="CVE-2026-142748" />
     <category term="IIS" />
     <category term="ASP.NET" />
+    <category term="NetBird" />
+    <category term="Linux" />
     <category term="nginx" />
     <category term="TLS 1.3" />
     <category term="CVE-2026-141128" />
@@ -79,6 +90,10 @@
     <category term="V8" />
     <category term="UAF" />
     <category term="沙箱逃逸" />
+    <category term="OpenWrt" />
+    <category term="uhttpd" />
+    <category term="libubox" />
+    <category term="越界写" />
     <category term="Pendlock" />
     <category term="免杀对抗" />
     <category term="环境密钥" />
@@ -88,10 +103,6 @@
     <category term="CVE-2026-157311" />
     <category term="CVE-2026-157310" />
     <category term="整数溢出" />
-    <category term="OpenWrt" />
-    <category term="uhttpd" />
-    <category term="libubox" />
-    <category term="越界写" />
     <category term="Samba" />
     <category term="CVE-2026-125632" />
     <category term="堆越界读" />
@@ -297,8 +308,8 @@
 &lt;/ul&gt;
 &lt;p&gt;另外还有一点需要说明：公告里  &lt;code&gt;#23152&lt;/code&gt;  标注 “wolfSSL 称 master 已修、报告人 12-24 表示未找到对应补丁”，此次分析也没有定位到对应的修复 hunk。文中的 P1 和 P5 是基于 PR #12041 梳理出来的，并不能直接与  &lt;code&gt;#23153&lt;/code&gt; 、 &lt;code&gt;#23152&lt;/code&gt;  一一对应。&lt;/p&gt;
 </content>
-        <category term="漏洞分析" />
         <category term="OpenSSL" />
+        <category term="漏洞分析" />
         <category term="wolfSSL" />
         <category term="X509_verify_cert" />
         <category term="证书链" />
@@ -488,7 +499,6 @@
 &lt;li&gt;Adminer 6.3.4 diff（ &lt;code&gt;adminer/include/pdo.inc.php&lt;/code&gt; ）：&lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9naXRodWIuY29tL3ZyYW5hL2FkbWluZXIvY29tcGFyZS92Ni4zLjMuLi52Ni4zLjQ=&#34;&gt;https://github.com/vrana/adminer/compare/v6.3.3...v6.3.4&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
-        <category term="漏洞复现" />
         <category term="Adminer" />
         <category term="PostgreSQL" />
         <category term="PDO" />
@@ -496,6 +506,7 @@
         <category term="OpenSSL" />
         <category term="NUL byte" />
         <category term="RCE" />
+        <category term="漏洞复现" />
         <updated>2026-12-25T22:00:20.000Z</updated>
     </entry>
     <entry>
@@ -675,8 +686,8 @@
 &lt;/ul&gt;
 &lt;p&gt;这两个问题分别出在沙箱边界拷贝和 HTTP 选项校验上：前者将复制范围限制到视图的  &lt;code&gt;byteLength&lt;/code&gt; ，后者将允许透传的  &lt;code&gt;agentOptions&lt;/code&gt;  键收敛成显式白名单。&lt;/p&gt;
 </content>
-        <category term="漏洞分析" />
         <category term="OpenSSL" />
+        <category term="漏洞分析" />
         <category term="n8n" />
         <category term="Node.js" />
         <category term="isolated-vm" />

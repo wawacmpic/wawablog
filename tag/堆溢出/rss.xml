@@ -5,10 +5,8 @@
         <link>https://blog.wxl.pw</link>
         <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
         <language>zh-CN</language>
-        <pubDate>Fri, 25 Dec 2026 20:27:24 +0000</pubDate>
-        <lastBuildDate>Fri, 25 Dec 2026 20:27:24 +0000</lastBuildDate>
-        <category>漏洞分析</category>
-        <category>漏洞复现</category>
+        <pubDate>Sun, 27 Dec 2026 20:57:21 +0000</pubDate>
+        <lastBuildDate>Sun, 27 Dec 2026 20:57:21 +0000</lastBuildDate>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -17,15 +15,21 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
+        <category>漏洞复现</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
         <category>恶意代码分析</category>
         <category>CVE-2026-143665</category>
         <category>Linux内核</category>
+        <category>漏洞分析</category>
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
         <category>块设备</category>
+        <category>CVE-2026-133554</category>
+        <category>Ash</category>
+        <category>Elixir</category>
+        <category>授权绕过</category>
         <category>CVE-2026-159595</category>
         <category>BlueZ</category>
         <category>SDP</category>
@@ -71,9 +75,16 @@
         <category>n8n</category>
         <category>Node.js</category>
         <category>isolated-vm</category>
+        <category>CVE-2026-75585</category>
+        <category>NASA CryptoLib</category>
+        <category>base64</category>
+        <category>KMC</category>
+        <category>整数截断</category>
         <category>CVE-2026-142748</category>
         <category>IIS</category>
         <category>ASP.NET</category>
+        <category>NetBird</category>
+        <category>Linux</category>
         <category>nginx</category>
         <category>TLS 1.3</category>
         <category>CVE-2026-141128</category>
@@ -82,6 +93,10 @@
         <category>V8</category>
         <category>UAF</category>
         <category>沙箱逃逸</category>
+        <category>OpenWrt</category>
+        <category>uhttpd</category>
+        <category>libubox</category>
+        <category>越界写</category>
         <category>Pendlock</category>
         <category>免杀对抗</category>
         <category>环境密钥</category>
@@ -91,10 +106,6 @@
         <category>CVE-2026-157311</category>
         <category>CVE-2026-157310</category>
         <category>整数溢出</category>
-        <category>OpenWrt</category>
-        <category>uhttpd</category>
-        <category>libubox</category>
-        <category>越界写</category>
         <category>Samba</category>
         <category>CVE-2026-125632</category>
         <category>堆越界读</category>
@@ -113,6 +124,194 @@
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
+        <item>
+            <guid isPermalink="true">https://blog.wxl.pw/2026/12/27/nasa-cryptolib-base64-uint16-wrap-memcpy-residual/</guid>
+            <title>NASA CryptoLib 修了 base64Decode 的 uint16 回绕，cryptography_encrypt 的 memcpy 还越界</title>
+            <link>https://blog.wxl.pw/2026/12/27/nasa-cryptolib-base64-uint16-wrap-memcpy-residual/</link>
+            <category>漏洞复现</category>
+            <category>堆溢出</category>
+            <category>CVE-2026-75585</category>
+            <category>NASA CryptoLib</category>
+            <category>base64</category>
+            <category>KMC</category>
+            <category>整数截断</category>
+            <pubDate>Sun, 27 Dec 2026 20:57:21 +0000</pubDate>
+            <description><![CDATA[ &lt;h2 id=&#34;两个越界点只修了一个&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#两个越界点只修了一个&#34;&gt;#&lt;/a&gt; 两个越界点，只修了一个&lt;/h2&gt;
+&lt;p&gt;2026 年 1 月 6 日的提交 b993d49 给  &lt;code&gt;base64Decode()&lt;/code&gt;  加了一段长度检查，从 v1.4.3 开始带上，对应的是 CVE-2026-22697。十个月后的 CVE-2026-75585 指出，这段检查里的两个长度都是  &lt;code&gt;uint16_t&lt;/code&gt; ，期望长度超过 65535 就会回绕，比较算在截断后的值上，等于没查。11 月 18 日的 d65a49a 把类型换成  &lt;code&gt;size_t&lt;/code&gt; ，还在解码循环里补了逐块的长度判断；当前 dev 分支的 32a1f53 就带着这个修复。&lt;/p&gt;
+&lt;p&gt;把 v1.5.2（c216ede）和 32a1f53 分别用 ASan 编出来，配一个本地假 KMC HTTP 服务，沿  &lt;code&gt;cryptography_encrypt&lt;/code&gt; 、 &lt;code&gt;cryptography_decrypt&lt;/code&gt; 、 &lt;code&gt;cryptography_aead_encrypt&lt;/code&gt; 、 &lt;code&gt;cryptography_aead_decrypt&lt;/code&gt;  四条路径各跑了一遍。advisory 里说的回绕能稳定复现，边界也测清楚了。还有一处 advisory 没提：修复只动了 base64Decode 这一侧， &lt;code&gt;cryptography_encrypt()&lt;/code&gt;  末尾那句  &lt;code&gt;memcpy(data_out, ciphertext_decoded, ciphertext_decoded_len)&lt;/code&gt;  原样没改。32a1f53 上 2352 个 base64 字符（解码 1764 字节）照样让 ASan 在  &lt;code&gt;template.c:545&lt;/code&gt;  报 heap-buffer-overflow，函数返回 0。&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;长度检查是怎么被绕过去的&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#长度检查是怎么被绕过去的&#34;&gt;#&lt;/a&gt; 长度检查是怎么被绕过去的&lt;/h2&gt;
+&lt;p&gt;问题在  &lt;code&gt;src/crypto/kmc/base64.c&lt;/code&gt;  的  &lt;code&gt;base64Decode()&lt;/code&gt; 。v1.5.2 里，期望长度和缓冲区大小都放在 16 位里：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;int32_t&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;base64Decode&lt;/span&gt;&lt;span class=&#34;params&#34;&gt;(&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;char_t&lt;/span&gt; *input, &lt;span class=&#34;keyword&#34;&gt;size_t&lt;/span&gt; inputLen, &lt;span class=&#34;keyword&#34;&gt;void&lt;/span&gt; *output,&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;params&#34;&gt;                     &lt;span class=&#34;keyword&#34;&gt;uint16_t&lt;/span&gt; decoded_buffer_size, &lt;span class=&#34;keyword&#34;&gt;size_t&lt;/span&gt; *outputLen)&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;/span&gt;&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;comment&#34;&gt;/* ... */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;uint16_t&lt;/span&gt; outputLen_expected = &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;uint8_t&lt;/span&gt;  padding            = &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (inputLen &amp;gt;= &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt; &amp;amp;&amp;amp; input[inputLen - &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;] == &lt;span class=&#34;string&#34;&gt;&amp;#x27;=&amp;#x27;&lt;/span&gt;) padding++;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (inputLen &amp;gt;= &lt;span class=&#34;number&#34;&gt;2&lt;/span&gt; &amp;amp;&amp;amp; input[inputLen - &lt;span class=&#34;number&#34;&gt;2&lt;/span&gt;] == &lt;span class=&#34;string&#34;&gt;&amp;#x27;=&amp;#x27;&lt;/span&gt;) padding++;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    outputLen_expected = ((inputLen * &lt;span class=&#34;number&#34;&gt;3&lt;/span&gt;) / &lt;span class=&#34;number&#34;&gt;4&lt;/span&gt;) - padding;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (decoded_buffer_size &amp;lt; outputLen_expected)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; ERROR_INVALID_LENGTH;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;inputLen&lt;/code&gt;  是  &lt;code&gt;size_t&lt;/code&gt; ，乘 3 除 4 的结果赋给  &lt;code&gt;uint16_t outputLen_expected&lt;/code&gt;  时被截断； &lt;code&gt;decoded_buffer_size&lt;/code&gt;  也是  &lt;code&gt;uint16_t&lt;/code&gt; ，四个调用点按  &lt;code&gt;len_data_out*2+1&lt;/code&gt;  或  &lt;code&gt;(len_data_out+mac_size+aad_len)*2+1&lt;/code&gt;  算好再传进来。两边一比较，只要期望长度超过 65535，回绕成小数就能通过。&lt;/p&gt;
+&lt;p&gt;检查后面的循环没有上限。每凑满 4 个字符写 3 个字节， &lt;code&gt;p[n]&lt;/code&gt; 、 &lt;code&gt;p[n+1]&lt;/code&gt; 、 &lt;code&gt;p[n+2]&lt;/code&gt;  在 246 到 248 行， &lt;code&gt;n&lt;/code&gt;  只增不减。检查一放行，写多少完全由输入长度决定。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798405008922-6ywd8-fig1_wrap.png?v=4&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;怎么把这条路径跑起来&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#怎么把这条路径跑起来&#34;&gt;#&lt;/a&gt; 怎么把这条路径跑起来&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;CRYPTO_KMC&lt;/code&gt;  在 CMakeLists.txt 第 41 行，默认 OFF，打开才会把  &lt;code&gt;src/crypto/kmc/*&lt;/code&gt;  编进去； &lt;code&gt;KEY_KMC&lt;/code&gt;  也要一起开，否则  &lt;code&gt;get_key_interface_kmc&lt;/code&gt;  是空桩， &lt;code&gt;Crypto_Init()&lt;/code&gt;  直接段错误。运行时把 cryptography 类型设成  &lt;code&gt;CRYPTOGRAPHY_TYPE_KMCCRYPTO&lt;/code&gt; ，再调  &lt;code&gt;Crypto_Config_Kmc_Crypto_Service()&lt;/code&gt;  指向服务地址：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;Crypto_Config_CryptoLib(KEY_TYPE_KMC, MC_TYPE_INTERNAL, SA_TYPE_INMEMORY,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;                        CRYPTOGRAPHY_TYPE_KMCCRYPTO, IV_INTERNAL);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Crypto_Config_TM(CRYPTO_TM_CREATE_FECF_TRUE, TM_IGNORE_ANTI_REPLAY_FALSE,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;                 TM_CHECK_FECF_TRUE, &lt;span class=&#34;number&#34;&gt;0x3F&lt;/span&gt;, SA_INCREMENT_NONTRANSMITTED_IV_TRUE);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;TMGvcidManagedParameters_t mp = &amp;#123;&lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;, &lt;span class=&#34;number&#34;&gt;0x0003&lt;/span&gt;, &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;, TM_HAS_FECF, &lt;span class=&#34;number&#34;&gt;1786&lt;/span&gt;, TM_NO_OCF, &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;&amp;#125;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Crypto_Config_Add_TM_Gvcid_Managed_Parameters(mp);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Crypto_Config_Kmc_Crypto_Service(&lt;span class=&#34;string&#34;&gt;&amp;quot;http&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;127.0.0.1&amp;quot;&lt;/span&gt;, &lt;span class=&#34;number&#34;&gt;18099&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;crypto-service&amp;quot;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;                                 &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;, CRYPTO_FALSE, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Crypto_Init();&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;SA 必须带非空的  &lt;code&gt;ek_ref&lt;/code&gt; ，否则  &lt;code&gt;cryptography_encrypt()&lt;/code&gt;  在发请求之前就返回  &lt;code&gt;CRYPTOGRAHPY_KMC_NULL_ENCRYPTION_KEY_REFERENCE_IN_SA&lt;/code&gt; ，走不到解码那一步。协议字段可以直接填  &lt;code&gt;http&lt;/code&gt; ；如果填  &lt;code&gt;https&lt;/code&gt; ， &lt;code&gt;ignore_ssl_hostname_validation&lt;/code&gt;  传  &lt;code&gt;CRYPTO_TRUE&lt;/code&gt;  时，template.c 第 2210、2211 行会把  &lt;code&gt;CURLOPT_SSL_VERIFYHOST&lt;/code&gt;  和  &lt;code&gt;CURLOPT_SSL_VERIFYPEER&lt;/code&gt;  都设成 0，不校验证书和主机名。&lt;/p&gt;
+&lt;p&gt;库里的 libcurl 发出去的请求长这样，1760 字节的 TF 数据字段作为 body：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;POST /crypto-service/encrypt?keyRef=kmc/test/key6&amp;amp;transformation=AES/CBC/PKCS5Padding&amp;amp;iv=AAAAAAAAAAAAAAAAAAAAAA&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Content-Length: 1760&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;假 KMC 只要回一个  &lt;code&gt;httpCode&lt;/code&gt;  为 200 的 JSON，把  &lt;code&gt;base64ciphertext&lt;/code&gt;  换成想要的长度：&lt;/p&gt;
+&lt;figure class=&#34;highlight json&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&amp;#123;&lt;span class=&#34;attr&#34;&gt;&amp;quot;metadata&amp;quot;&lt;/span&gt;:&lt;span class=&#34;string&#34;&gt;&amp;quot;initialVector:AAAAAAAAAAAAAAAA&amp;quot;&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;base64ciphertext&amp;quot;&lt;/span&gt;:&lt;span class=&#34;string&#34;&gt;&amp;quot;AAAA...(87384 个 A)...&amp;quot;&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;httpCode&amp;quot;&lt;/span&gt;:&lt;span class=&#34;number&#34;&gt;200&lt;/span&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;响应体上限是  &lt;code&gt;KMC_MAX_RESPONSE_BYTES&lt;/code&gt; （1 MB），jsmn 用 64 个 token 解析，87 KB 的字段收得下。&lt;/p&gt;
+&lt;h2 id=&#34;四条路径的缓冲区&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#四条路径的缓冲区&#34;&gt;#&lt;/a&gt; 四条路径的缓冲区&lt;/h2&gt;
+&lt;p&gt;四个调用点用同一个模式，缓冲区都按  &lt;code&gt;len_data_out&lt;/code&gt;  算出来，aead 那两条多加了  &lt;code&gt;mac_size&lt;/code&gt;  和  &lt;code&gt;aad_len&lt;/code&gt; 。1786 字节的 TM 帧里  &lt;code&gt;data_out&lt;/code&gt;  从第 24 字节开始， &lt;code&gt;len_data_out&lt;/code&gt;  是 1760，于是 encrypt 和 decrypt 的缓冲区是 3521，aead 两条是 3569。&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;路径&lt;/th&gt;
+&lt;th&gt;调用行（v1.5.2）&lt;/th&gt;
+&lt;th&gt;缓冲区&lt;/th&gt;
+&lt;th&gt;87384 个 A 的 ASan 结果&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;cryptography_encrypt&lt;/td&gt;
+&lt;td&gt;template.c:515&lt;/td&gt;
+&lt;td&gt;1760*2+1 = 3521&lt;/td&gt;
+&lt;td&gt;heap-buffer-overflow，base64.c:248&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;cryptography_decrypt&lt;/td&gt;
+&lt;td&gt;template.c:768&lt;/td&gt;
+&lt;td&gt;3521&lt;/td&gt;
+&lt;td&gt;同上&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;cryptography_aead_encrypt&lt;/td&gt;
+&lt;td&gt;template.c:1679&lt;/td&gt;
+&lt;td&gt;(1760+16+8)*2+1 = 3569&lt;/td&gt;
+&lt;td&gt;同上&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;cryptography_aead_decrypt&lt;/td&gt;
+&lt;td&gt;template.c:2031&lt;/td&gt;
+&lt;td&gt;3569&lt;/td&gt;
+&lt;td&gt;同上&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;把  &lt;code&gt;len_data_out&lt;/code&gt;  直接设成 1786 的独立 harness 也跑过，缓冲区变成 3573 和 3621，ASan 落在 base64.c:246。246 到 248 是同一段三字节写入：3573 能被 3 整除，末尾一块的第一个字节  &lt;code&gt;p[n]&lt;/code&gt;  先越界，报 246；3521 等于 3×1173+2，越界的是第三个字节  &lt;code&gt;p[n+2]&lt;/code&gt; ，报 248。引用时把帧长和行号一起带上就不会对不上。&lt;/p&gt;
+&lt;h2 id=&#34;87382-和-87384&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#87382-和-87384&#34;&gt;#&lt;/a&gt; 87382 和 87384&lt;/h2&gt;
+&lt;p&gt;长度按总字符数算，填充也算在内。六种输入的实测结果：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;输入&lt;/th&gt;
+&lt;th&gt;outputLen_expected（截成 uint16 后）&lt;/th&gt;
+&lt;th&gt;检查&lt;/th&gt;
+&lt;th&gt;返回值&lt;/th&gt;
+&lt;th&gt;ASan&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;87380 个 A&lt;/td&gt;
+&lt;td&gt;65535&lt;/td&gt;
+&lt;td&gt;不过&lt;/td&gt;
+&lt;td&gt;516&lt;/td&gt;
+&lt;td&gt;无&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;87380 个 A +  &lt;code&gt;==&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;65534&lt;/td&gt;
+&lt;td&gt;不过&lt;/td&gt;
+&lt;td&gt;516&lt;/td&gt;
+&lt;td&gt;无&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;87382 个 A（无填充）&lt;/td&gt;
+&lt;td&gt;65536 → 0&lt;/td&gt;
+&lt;td&gt;通过&lt;/td&gt;
+&lt;td&gt;516&lt;/td&gt;
+&lt;td&gt;heap-buffer-overflow&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;87382 个 A +  &lt;code&gt;=&lt;/code&gt; （87383）&lt;/td&gt;
+&lt;td&gt;65537−1 → 0&lt;/td&gt;
+&lt;td&gt;通过&lt;/td&gt;
+&lt;td&gt;516&lt;/td&gt;
+&lt;td&gt;heap-buffer-overflow&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;87382 个 A +  &lt;code&gt;==&lt;/code&gt; （87384）&lt;/td&gt;
+&lt;td&gt;65538−2 → 0&lt;/td&gt;
+&lt;td&gt;通过&lt;/td&gt;
+&lt;td&gt;0（n=65536）&lt;/td&gt;
+&lt;td&gt;heap-buffer-overflow&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;87384 个 A（无填充）&lt;/td&gt;
+&lt;td&gt;65538 → 2&lt;/td&gt;
+&lt;td&gt;通过&lt;/td&gt;
+&lt;td&gt;0（n=65538）&lt;/td&gt;
+&lt;td&gt;heap-buffer-overflow&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;最小触发是 87382 个字符（无填充）：检查通过，循环写满 21845 块共 65535 字节，尾部剩 2 个字符时  &lt;code&gt;j=2&lt;/code&gt; 、 &lt;code&gt;padLen=0&lt;/code&gt;  不匹配，函数返回 516，但越界已经发生。能返回 0 并继续走到 memcpy 的最小长度是 87384 个字符（无填充），解码 65538 字节。带填充时最小是 87383 个字符（一个  &lt;code&gt;=&lt;/code&gt; ）和 87384 个字符（两个  &lt;code&gt;==&lt;/code&gt; ）；87382 个字符带  &lt;code&gt;==&lt;/code&gt;  只有 65534，检查不过，返回 516 且不崩。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798405013031-jgabu-fig2_boundary.png?v=4&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;修复版上还留着的那处-memcpy&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#修复版上还留着的那处-memcpy&#34;&gt;#&lt;/a&gt; 修复版上还留着的那处 memcpy&lt;/h2&gt;
+&lt;p&gt;d65a49a 的改动集中在两处：四处  &lt;code&gt;decoded_buffer_size&lt;/code&gt;  从  &lt;code&gt;uint16_t&lt;/code&gt;  改成  &lt;code&gt;size_t&lt;/code&gt; ； &lt;code&gt;base64Decode()&lt;/code&gt;  的  &lt;code&gt;outputLen_expected&lt;/code&gt;  也改成  &lt;code&gt;size_t&lt;/code&gt; ，算式换成  &lt;code&gt;(inputLen / 4) * 3 + ((inputLen % 4) * 3) / 4&lt;/code&gt; ，先除后乘，避开  &lt;code&gt;inputLen * 3&lt;/code&gt;  自己溢出。循环里还加了块级检查：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (n &amp;gt; decoded_buffer_size || decoded_buffer_size - n &amp;lt; &lt;span class=&#34;number&#34;&gt;3&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    error = ERROR_INVALID_LENGTH;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;break&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;改完之后，87384 个 A 在 32a1f53 上返回 516，不再越界。但  &lt;code&gt;cryptography_encrypt()&lt;/code&gt;  的 memcpy 没出现在 diff 里，它还是按  &lt;code&gt;ciphertext_decoded_len&lt;/code&gt;  整段拷贝：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;memcpy&lt;/span&gt;(data_out, ciphertext_decoded, ciphertext_decoded_len);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;/* v1.5.2 在 template.c:535，32a1f53 在 template.c:545 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;修复版的  &lt;code&gt;decoded_buffer_size&lt;/code&gt;  是  &lt;code&gt;len_data_out*2+1&lt;/code&gt; ，也就是 3521，base64Decode 会放行解码后 1763 到 3521 字节的输入； &lt;code&gt;data_out&lt;/code&gt;  后面到 1786 字节帧尾只剩 1762 字节。这段差额就是新的越界窗口：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;base64 字符数&lt;/th&gt;
+&lt;th&gt;解码字节&lt;/th&gt;
+&lt;th&gt;v1.5.2&lt;/th&gt;
+&lt;th&gt;dev 32a1f53&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;2348&lt;/td&gt;
+&lt;td&gt;1761&lt;/td&gt;
+&lt;td&gt;rc=0，无 ASan&lt;/td&gt;
+&lt;td&gt;rc=0，无 ASan&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2352&lt;/td&gt;
+&lt;td&gt;1764&lt;/td&gt;
+&lt;td&gt;rc=0，ASan memcpy WRITE 1764 @535&lt;/td&gt;
+&lt;td&gt;rc=0，ASan memcpy WRITE 1764 @545&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;2400&lt;/td&gt;
+&lt;td&gt;1800&lt;/td&gt;
+&lt;td&gt;rc=0，ASan WRITE 1800 @535&lt;/td&gt;
+&lt;td&gt;rc=0，ASan WRITE 1800 @545&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;4692&lt;/td&gt;
+&lt;td&gt;3519&lt;/td&gt;
+&lt;td&gt;rc=0，ASan WRITE 3519 @535&lt;/td&gt;
+&lt;td&gt;rc=0，ASan WRITE 3519 @545&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;87384&lt;/td&gt;
+&lt;td&gt;65538&lt;/td&gt;
+&lt;td&gt;ASan base64.c:248&lt;/td&gt;
+&lt;td&gt;rc=516，无 ASan&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;2348 个字符解码 1761 字节，24+1761=1785，刚好卡在 1786 字节帧内，没有越堆块；2352 个字符解码 1764 字节，24+1764=1788，越过堆块 2 字节，这是 4 的倍数里最小的一个。4692 个字符解码 3519 字节，是修复版还放行的最大值（不超过 3521），越界 1757 字节；4696 个字符解码 3522 字节，被新的长度检查拒绝，返回 516。87384 个字符在 32a1f53 上返回 516，是回绕那条被堵住了，不是 memcpy 被修好。之前用 4760 个字符在 v1.5.2 上打出过 3570 字节的 memcpy 越界，到 32a1f53 上返回 516，同样是 3570 大于 3521 被新检查拒掉。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798405017011-rwo5j-fig3_residual.png?v=4&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798405020976-wn19x-fig4_two_bugs.png?v=4&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;authenticate-那条不算&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#authenticate-那条不算&#34;&gt;#&lt;/a&gt; authenticate 那条不算&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;cryptography_authenticate()&lt;/code&gt;  里也有一个  &lt;code&gt;uint16_t decoded_buffer_size = strlen(icv_base64) + 1&lt;/code&gt; ，看着像同一个问题，实际不越界。 &lt;code&gt;icv_decoded&lt;/code&gt;  是按  &lt;code&gt;B64DECODE_OUT_SAFESIZE(strlen(icv_base64)) + 1&lt;/code&gt;  分配的，宏是  &lt;code&gt;((x)*3)/4&lt;/code&gt; ，解码输出最多  &lt;code&gt;floor(3*len/4)&lt;/code&gt;  字节，永远装得下；长度截断只会让检查更严；末尾的  &lt;code&gt;memcpy(mac, icv_decoded, mac_size)&lt;/code&gt;  只拷  &lt;code&gt;stmacf_len&lt;/code&gt; （16 字节）。实测把  &lt;code&gt;integrityCheckValue&lt;/code&gt;  给到 87384 和 120000 个 A，v1.5.2 和 32a1f53 都返回 0，没有 ASan 报告。&lt;/p&gt;
+&lt;h2 id=&#34;修法&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#修法&#34;&gt;#&lt;/a&gt; 修法&lt;/h2&gt;
+&lt;p&gt;在  &lt;code&gt;cryptography_encrypt()&lt;/code&gt;  的 memcpy 前加长度判断，或者把  &lt;code&gt;decoded_buffer_size&lt;/code&gt;  传成  &lt;code&gt;len_data_out&lt;/code&gt;  而不是  &lt;code&gt;len_data_out*2+1&lt;/code&gt; ：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (ciphertext_decoded_len &amp;gt; len_data_out)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;built_in&#34;&gt;free&lt;/span&gt;(chunk_write-&amp;gt;response);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;built_in&#34;&gt;free&lt;/span&gt;(chunk_write);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;built_in&#34;&gt;free&lt;/span&gt;(ciphertext_base64);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;built_in&#34;&gt;free&lt;/span&gt;(ciphertext_decoded);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; CRYPTOGRAHPY_KMC_CRYPTO_SERVICE_GENERIC_FAILURE;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;decrypt 和 aead 两条路径的 memcpy 用的是  &lt;code&gt;len_data_out&lt;/code&gt;  定长拷贝，不受这条影响。d65a49a 里顺手修的  &lt;code&gt;base64urlDecode&lt;/code&gt;  initialVector 溢出是另一个问题（CVE-2026-76064），这里不展开。&lt;/p&gt;
+ ]]></description>
+        </item>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/25/haproxy-ocsp-client-cert-heap-overflow-cve-2026-159626/</guid>
             <title>HAProxy 3.5 编码超长 serial 触发堆溢出，CVE-2026-159626 源码与阈值分析</title>
