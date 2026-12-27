@@ -37,20 +37,25 @@
         <category>facileManager</category>
         <category>SQL注入</category>
         <category>补丁绕过</category>
-        <category>CVE-2026-143665</category>
-        <category>BLKSECDISCARD</category>
-        <category>页缓存</category>
-        <category>块设备</category>
         <category>CVE-2026-159194</category>
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
         <category>Actions</category>
+        <category>CVE-2026-143665</category>
+        <category>BLKSECDISCARD</category>
+        <category>页缓存</category>
+        <category>块设备</category>
         <category>Gitea</category>
         <category>CVE-2026-142621</category>
         <category>Grafana</category>
         <category>Go</category>
         <category>数据竞争</category>
+        <category>CVE-2026-159626</category>
+        <category>HAProxy</category>
+        <category>OCSP</category>
+        <category>堆溢出</category>
+        <category>ASan</category>
         <category>TLS指纹</category>
         <category>JA4</category>
         <category>JA3</category>
@@ -90,7 +95,6 @@
         <category>CVE-2026-157311</category>
         <category>CVE-2026-157310</category>
         <category>整数溢出</category>
-        <category>ASan</category>
         <category>Samba</category>
         <category>CVE-2026-125632</category>
         <category>堆越界读</category>
@@ -104,10 +108,6 @@
         <category>证书链</category>
         <category>系统</category>
         <category>更新</category>
-        <category>CVE-2026-159626</category>
-        <category>HAProxy</category>
-        <category>OCSP</category>
-        <category>堆溢出</category>
         <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
@@ -1570,11 +1570,11 @@
             <title>HAProxy 3.5 编码超长 serial 触发堆溢出，CVE-2026-159626 源码与阈值分析</title>
             <link>https://blog.wxl.pw/2026/12/25/haproxy-ocsp-client-cert-heap-overflow-cve-2026-159626/</link>
             <category>漏洞复现</category>
-            <category>ASan</category>
             <category>CVE-2026-159626</category>
             <category>HAProxy</category>
             <category>OCSP</category>
             <category>堆溢出</category>
+            <category>ASan</category>
             <pubDate>Fri, 25 Dec 2026 20:27:24 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;问题概述&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#问题概述&#34;&gt;#&lt;/a&gt; 问题概述&lt;/h2&gt;
 &lt;p&gt;在 HAProxy 3.5.0 和 3.5.1 中，只要前端启用  &lt;code&gt;ssl ... verify required&lt;/code&gt;  做客户端证书校验，并配置了 3.5 新引入的  &lt;code&gt;http-request do-ocsp-request&lt;/code&gt; ，一张带有超长 serialNumber 的客户端证书就会让 worker 在构造 OCSP 请求时发生堆越界写。根因在  &lt;code&gt;ssl_ocsp_create_request_details()&lt;/code&gt; ：它把  &lt;code&gt;get_trash_chunk()&lt;/code&gt;  返回的 16,384 字节线程缓冲直接交给  &lt;code&gt;i2d_OCSP_REQUEST()&lt;/code&gt; ，编码前没有检查长度。DER 编码超过缓冲容量的部分会原样写入堆内存，从 1 字节起随 serial 长度线性增长，且越界字节正是 serialNumber 尾部，完全由证书持有者控制。&lt;/p&gt;
@@ -3574,13 +3574,13 @@
             <title>Proxmox 控制台五个漏洞分析与 3.4.3 补丁副作用</title>
             <link>https://blog.wxl.pw/2026/12/22/proxmox-console-spiceterm-int-wrap-cve-2026-157312-asan/</link>
             <category>漏洞分析</category>
+            <category>ASan</category>
             <category>Proxmox</category>
             <category>spiceterm</category>
             <category>CVE-2026-157312</category>
             <category>CVE-2026-157311</category>
             <category>CVE-2026-157310</category>
             <category>整数溢出</category>
-            <category>ASan</category>
             <pubDate>Tue, 22 Dec 2026 22:47:23 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;漏洞背景与补丁概览&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#漏洞背景与补丁概览&#34;&gt;#&lt;/a&gt; 漏洞背景与补丁概览&lt;/h2&gt;
 &lt;p&gt;12 月 22 日 Proxmox 发布 PSA-2026-00144-1，在 spiceterm 3.4.3 与 vncterm 1.9.3 中一并修复了 5 个 CVE：CVE-2026-157310（vncterm CSI 越界写）、CVE-2026-157311（spiceterm CSI 越界写）、CVE-2026-157312（spiceterm 整型溢出，9.9）、CVE-2026-157313（spiceterm 剪贴板堆越界读）、CVE-2026-157866（vncterm 内嵌 LibVNCServer 的 Tight 编码器堆溢出）。漏洞由 John JEAN（Wargan）报告，Fabian Grünbichler 修复。&lt;/p&gt;
