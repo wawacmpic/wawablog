@@ -17,12 +17,7 @@
     <category term="anacron" />
     <category term="供应链后门" />
     <category term="恶意代码分析" />
-    <category term="CVE-2026-143665" />
-    <category term="Linux内核" />
     <category term="漏洞分析" />
-    <category term="BLKSECDISCARD" />
-    <category term="页缓存" />
-    <category term="块设备" />
     <category term="CVE-2026-159595" />
     <category term="BlueZ" />
     <category term="SDP" />
@@ -32,12 +27,17 @@
     <category term="TOTP" />
     <category term="session" />
     <category term="CVE-2026-145930" />
+    <category term="Linux内核" />
     <category term="kTLS" />
     <category term="page-cache" />
     <category term="CVE-2026-159443" />
     <category term="facileManager" />
     <category term="SQL注入" />
     <category term="补丁绕过" />
+    <category term="CVE-2026-143665" />
+    <category term="BLKSECDISCARD" />
+    <category term="页缓存" />
+    <category term="块设备" />
     <category term="CVE-2026-159194" />
     <category term="Forgejo" />
     <category term="Git" />
@@ -48,11 +48,6 @@
     <category term="Grafana" />
     <category term="Go" />
     <category term="数据竞争" />
-    <category term="CVE-2026-159626" />
-    <category term="HAProxy" />
-    <category term="OCSP" />
-    <category term="堆溢出" />
-    <category term="ASan" />
     <category term="TLS指纹" />
     <category term="JA4" />
     <category term="JA3" />
@@ -92,6 +87,7 @@
     <category term="CVE-2026-157311" />
     <category term="CVE-2026-157310" />
     <category term="整数溢出" />
+    <category term="ASan" />
     <category term="Samba" />
     <category term="CVE-2026-125632" />
     <category term="堆越界读" />
@@ -100,14 +96,18 @@
     <category term="CVE-2026-143204" />
     <category term="CVE-2026-143466" />
     <category term="Use-After-Rebirth" />
-    <category term="系统" />
     <category term="wolfSSL" />
     <category term="X509_verify_cert" />
     <category term="证书链" />
+    <category term="系统" />
     <category term="更新" />
+    <category term="CVE-2026-159626" />
+    <category term="HAProxy" />
+    <category term="OCSP" />
+    <category term="堆溢出" />
+    <category term="蓝屏" />
     <category term="声音" />
     <category term="网络" />
-    <category term="蓝屏" />
     <category term="重装" />
     <category term="线路" />
     <entry>
@@ -1704,11 +1704,11 @@
 &lt;p&gt;正在运行 3.5.0 或 3.5.1 且配置中带有  &lt;code&gt;do-ocsp-request&lt;/code&gt;  的部署，应尽快升级到 3.5.2。暂时无法升级的话，可以先移除  &lt;code&gt;do-ocsp-request&lt;/code&gt; ，或者确认签发客户端证书的 CA 不会发出超过 20 字节的 serial（RFC 5280 的合规上限正好挡住了这个触发条件）。从代码实现看， &lt;code&gt;i2d_*()&lt;/code&gt;  这类 OpenSSL 序列化函数并不知道目标缓冲区的容量，凡是往固定大小的  &lt;code&gt;trash chunk&lt;/code&gt;  里写数据，写入前都应该先调用一次  &lt;code&gt;i2d(obj, NULL)&lt;/code&gt;  确认长度，3.5.2 的补丁就是这样修复的。&lt;/p&gt;
 </content>
         <category term="漏洞复现" />
+        <category term="ASan" />
         <category term="CVE-2026-159626" />
         <category term="HAProxy" />
         <category term="OCSP" />
         <category term="堆溢出" />
-        <category term="ASan" />
         <updated>2026-12-25T20:27:24.000Z</updated>
     </entry>
     <entry>
@@ -2226,9 +2226,9 @@
 &lt;p&gt;同一串数字在 512 扇区设备上全是合法路径， &lt;code&gt;&amp;#123;512,8192&amp;#125;&lt;/code&gt;  是常规擦除， &lt;code&gt;&amp;#123;0,0&amp;#125;&lt;/code&gt;  则是那个 0 字节漏洞。换成 4K 扇区之后，只要校验还在 truncate 后面，就算返回了错误码，缓存也照样已经被动过了。&lt;/p&gt;
 </content>
         <category term="漏洞复现" />
-        <category term="CVE-2026-143665" />
-        <category term="Linux内核" />
         <category term="漏洞分析" />
+        <category term="Linux内核" />
+        <category term="CVE-2026-143665" />
         <category term="BLKSECDISCARD" />
         <category term="页缓存" />
         <category term="块设备" />
@@ -3007,8 +3007,8 @@
 &lt;li&gt;Ubuntu CVE page: CVE-2026-143466，CVSS 4.0 / 7.3 High（&lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly91YnVudHUuY29tL3NlY3VyaXR5L0NWRS0yMDI2LTE0MzQ2NiVFRiVCQyU4OQ==&#34;&gt;https://ubuntu.com/security/CVE-2026-143466）&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
-        <category term="Linux内核" />
         <category term="漏洞分析" />
+        <category term="Linux内核" />
         <category term="CVE-2026-143204" />
         <category term="CVE-2026-143466" />
         <category term="Use-After-Rebirth" />
@@ -3139,9 +3139,9 @@
 &lt;li&gt;Ars Technica — &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9hcnN0ZWNobmljYS5jb20vZ2FkZ2V0cy8yMDI2LzEyL2RpcnR5LXdyYXAtaXMtdGhlLWxhdGVzdC1pbi1hLXN0cmluZy1vZi1saW51eC1rZXJuZWwtdnVsbmVyYWJpbGl0aWVz&#34;&gt;https://arstechnica.com/gadgets/2026/12/dirty-wrap-is-the-latest-in-a-string-of-linux-kernel-vulnerabilities&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
-        <category term="Linux内核" />
         <category term="漏洞分析" />
         <category term="CVE-2026-145930" />
+        <category term="Linux内核" />
         <category term="kTLS" />
         <category term="page-cache" />
         <updated>2026-12-23T21:00:42.000Z</updated>
@@ -3761,13 +3761,13 @@
 &lt;/ul&gt;
 </content>
         <category term="漏洞分析" />
-        <category term="ASan" />
         <category term="Proxmox" />
         <category term="spiceterm" />
         <category term="CVE-2026-157312" />
         <category term="CVE-2026-157311" />
         <category term="CVE-2026-157310" />
         <category term="整数溢出" />
+        <category term="ASan" />
         <updated>2026-12-22T22:47:23.000Z</updated>
     </entry>
     <entry>
