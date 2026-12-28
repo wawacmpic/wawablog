@@ -4,8 +4,6 @@
     <title>娃娃团队 • Posts by &#34;x509_verify_cert&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-26T21:12:11.000Z</updated>
-    <category term="漏洞复现" />
-    <category term="漏洞分析" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -14,10 +12,12 @@
     <category term="OpenSSL" />
     <category term="NUL byte" />
     <category term="RCE" />
+    <category term="漏洞复现" />
     <category term="CVE-2026-159651" />
     <category term="anacron" />
     <category term="供应链后门" />
     <category term="恶意代码分析" />
+    <category term="漏洞分析" />
     <category term="CVE-2026-133554" />
     <category term="Ash" />
     <category term="Elixir" />
@@ -119,6 +119,10 @@
     <category term="CVE-2026-143204" />
     <category term="CVE-2026-143466" />
     <category term="Use-After-Rebirth" />
+    <category term="CVE-2026-160591" />
+    <category term="Vim" />
+    <category term="modeline" />
+    <category term="sandbox" />
     <category term="wolfSSL" />
     <category term="X509_verify_cert" />
     <category term="证书链" />
@@ -316,8 +320,8 @@
 &lt;/ul&gt;
 &lt;p&gt;另外还有一点需要说明：公告里  &lt;code&gt;#23152&lt;/code&gt;  标注 “wolfSSL 称 master 已修、报告人 12-24 表示未找到对应补丁”，此次分析也没有定位到对应的修复 hunk。文中的 P1 和 P5 是基于 PR #12041 梳理出来的，并不能直接与  &lt;code&gt;#23153&lt;/code&gt; 、 &lt;code&gt;#23152&lt;/code&gt;  一一对应。&lt;/p&gt;
 </content>
-        <category term="漏洞分析" />
         <category term="OpenSSL" />
+        <category term="漏洞分析" />
         <category term="wolfSSL" />
         <category term="X509_verify_cert" />
         <category term="证书链" />

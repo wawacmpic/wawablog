@@ -7,8 +7,6 @@
         <language>zh-CN</language>
         <pubDate>Thu, 27 Jan 2022 10:20:56 +0000</pubDate>
         <lastBuildDate>Thu, 27 Jan 2022 10:20:56 +0000</lastBuildDate>
-        <category>漏洞复现</category>
-        <category>漏洞分析</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -17,10 +15,12 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
+        <category>漏洞复现</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
         <category>恶意代码分析</category>
+        <category>漏洞分析</category>
         <category>CVE-2026-133554</category>
         <category>Ash</category>
         <category>Elixir</category>
@@ -122,6 +122,10 @@
         <category>CVE-2026-143204</category>
         <category>CVE-2026-143466</category>
         <category>Use-After-Rebirth</category>
+        <category>CVE-2026-160591</category>
+        <category>Vim</category>
+        <category>modeline</category>
+        <category>sandbox</category>
         <category>wolfSSL</category>
         <category>X509_verify_cert</category>
         <category>证书链</category>
