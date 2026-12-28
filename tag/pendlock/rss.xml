@@ -16,24 +16,24 @@
         <category>NUL byte</category>
         <category>RCE</category>
         <category>漏洞复现</category>
-        <category>CVE-2026-159651</category>
-        <category>anacron</category>
-        <category>供应链后门</category>
-        <category>恶意代码分析</category>
         <category>漏洞分析</category>
         <category>CVE-2026-133554</category>
         <category>Ash</category>
         <category>Elixir</category>
         <category>授权绕过</category>
+        <category>CVE-2026-159651</category>
+        <category>anacron</category>
+        <category>供应链后门</category>
+        <category>恶意代码分析</category>
+        <category>CVE-2026-159595</category>
+        <category>BlueZ</category>
+        <category>SDP</category>
+        <category>堆越界</category>
         <category>CVE-2026-143665</category>
         <category>Linux内核</category>
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
         <category>块设备</category>
-        <category>CVE-2026-159595</category>
-        <category>BlueZ</category>
-        <category>SDP</category>
-        <category>堆越界</category>
         <category>CVE-2026-160227</category>
         <category>CodeFever</category>
         <category>TOTP</category>
@@ -65,13 +65,13 @@
         <category>JA3</category>
         <category>HTTP/2</category>
         <category>指纹识别</category>
-        <category>CVE-2026-160222</category>
-        <category>kotori</category>
-        <category>InfluxDB</category>
         <category>CVE-2026-159625</category>
         <category>Kamailio</category>
         <category>栈溢出</category>
         <category>SIP</category>
+        <category>CVE-2026-160222</category>
+        <category>kotori</category>
+        <category>InfluxDB</category>
         <category>n8n</category>
         <category>Node.js</category>
         <category>isolated-vm</category>
@@ -94,9 +94,6 @@
         <category>uhttpd</category>
         <category>libubox</category>
         <category>越界写</category>
-        <category>CVE-2026-143945</category>
-        <category>V8</category>
-        <category>UAF</category>
         <category>Pendlock</category>
         <category>免杀对抗</category>
         <category>环境密钥</category>
@@ -124,6 +121,9 @@
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/22/pendlock-approval-gate-env-keying/</guid>
             <title>Pendlock 后门是怎样把样本锁死在目标主机上的</title>

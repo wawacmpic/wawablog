@@ -13,24 +13,24 @@
     <category term="NUL byte" />
     <category term="RCE" />
     <category term="漏洞复现" />
-    <category term="CVE-2026-159651" />
-    <category term="anacron" />
-    <category term="供应链后门" />
-    <category term="恶意代码分析" />
     <category term="漏洞分析" />
     <category term="CVE-2026-133554" />
     <category term="Ash" />
     <category term="Elixir" />
     <category term="授权绕过" />
+    <category term="CVE-2026-159651" />
+    <category term="anacron" />
+    <category term="供应链后门" />
+    <category term="恶意代码分析" />
+    <category term="CVE-2026-159595" />
+    <category term="BlueZ" />
+    <category term="SDP" />
+    <category term="堆越界" />
     <category term="CVE-2026-143665" />
     <category term="Linux内核" />
     <category term="BLKSECDISCARD" />
     <category term="页缓存" />
     <category term="块设备" />
-    <category term="CVE-2026-159595" />
-    <category term="BlueZ" />
-    <category term="SDP" />
-    <category term="堆越界" />
     <category term="CVE-2026-160227" />
     <category term="CodeFever" />
     <category term="TOTP" />
@@ -62,13 +62,13 @@
     <category term="JA3" />
     <category term="HTTP/2" />
     <category term="指纹识别" />
-    <category term="CVE-2026-160222" />
-    <category term="kotori" />
-    <category term="InfluxDB" />
     <category term="CVE-2026-159625" />
     <category term="Kamailio" />
     <category term="栈溢出" />
     <category term="SIP" />
+    <category term="CVE-2026-160222" />
+    <category term="kotori" />
+    <category term="InfluxDB" />
     <category term="n8n" />
     <category term="Node.js" />
     <category term="isolated-vm" />
@@ -91,9 +91,6 @@
     <category term="uhttpd" />
     <category term="libubox" />
     <category term="越界写" />
-    <category term="CVE-2026-143945" />
-    <category term="V8" />
-    <category term="UAF" />
     <category term="Pendlock" />
     <category term="免杀对抗" />
     <category term="环境密钥" />
@@ -121,6 +118,9 @@
     <category term="网络" />
     <category term="重装" />
     <category term="线路" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/23/n8n-buffer-slab-65600-agentoptions-openssl-dso-25019/</id>
         <title>n8n 2.50.19 修复的 Buffer 池泄漏与 agentOptions 动态库加载</title>
