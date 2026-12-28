@@ -7,9 +7,8 @@
         <language>zh-CN</language>
         <pubDate>Sat, 26 Dec 2026 20:07:06 +0000</pubDate>
         <lastBuildDate>Sat, 26 Dec 2026 20:07:06 +0000</lastBuildDate>
+        <category>漏洞复现</category>
         <category>漏洞分析</category>
-        <category>nginx</category>
-        <category>授权绕过</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -18,7 +17,6 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
-        <category>漏洞复现</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
@@ -26,6 +24,7 @@
         <category>CVE-2026-133554</category>
         <category>Ash</category>
         <category>Elixir</category>
+        <category>授权绕过</category>
         <category>CVE-2026-143665</category>
         <category>Linux内核</category>
         <category>BLKSECDISCARD</category>
@@ -35,6 +34,9 @@
         <category>BlueZ</category>
         <category>SDP</category>
         <category>堆越界</category>
+        <category>Cacti</category>
+        <category>nginx</category>
+        <category>PHP-FPM</category>
         <category>CVE-2026-160227</category>
         <category>CodeFever</category>
         <category>TOTP</category>
@@ -66,13 +68,13 @@
         <category>JA3</category>
         <category>HTTP/2</category>
         <category>指纹识别</category>
-        <category>CVE-2026-160222</category>
-        <category>kotori</category>
-        <category>InfluxDB</category>
         <category>CVE-2026-159625</category>
         <category>Kamailio</category>
         <category>栈溢出</category>
         <category>SIP</category>
+        <category>CVE-2026-160222</category>
+        <category>kotori</category>
+        <category>InfluxDB</category>
         <category>n8n</category>
         <category>Node.js</category>
         <category>isolated-vm</category>

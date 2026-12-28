@@ -7,9 +7,8 @@
         <language>zh-CN</language>
         <pubDate>Mon, 28 Dec 2026 20:24:00 +0000</pubDate>
         <lastBuildDate>Mon, 28 Dec 2026 20:24:00 +0000</lastBuildDate>
+        <category>漏洞复现</category>
         <category>漏洞分析</category>
-        <category>nginx</category>
-        <category>授权绕过</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -18,7 +17,6 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
-        <category>漏洞复现</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
@@ -26,6 +24,7 @@
         <category>CVE-2026-133554</category>
         <category>Ash</category>
         <category>Elixir</category>
+        <category>授权绕过</category>
         <category>CVE-2026-143665</category>
         <category>Linux内核</category>
         <category>BLKSECDISCARD</category>
@@ -35,6 +34,9 @@
         <category>BlueZ</category>
         <category>SDP</category>
         <category>堆越界</category>
+        <category>Cacti</category>
+        <category>nginx</category>
+        <category>PHP-FPM</category>
         <category>CVE-2026-160227</category>
         <category>CodeFever</category>
         <category>TOTP</category>
@@ -66,13 +68,13 @@
         <category>JA3</category>
         <category>HTTP/2</category>
         <category>指纹识别</category>
-        <category>CVE-2026-160222</category>
-        <category>kotori</category>
-        <category>InfluxDB</category>
         <category>CVE-2026-159625</category>
         <category>Kamailio</category>
         <category>栈溢出</category>
         <category>SIP</category>
+        <category>CVE-2026-160222</category>
+        <category>kotori</category>
+        <category>InfluxDB</category>
         <category>n8n</category>
         <category>Node.js</category>
         <category>isolated-vm</category>
@@ -395,8 +397,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/27/netbird-0760-debug-bundle-etc-shadow/</guid>
             <title>NetBird 0.76.0 调试包里为什么会出现 /etc/shadow</title>
             <link>https://blog.wxl.pw/2026/12/27/netbird-0760-debug-bundle-etc-shadow/</link>
-            <category>漏洞分析</category>
             <category>漏洞复现</category>
+            <category>漏洞分析</category>
             <category>NetBird</category>
             <category>Linux</category>
             <pubDate>Sun, 27 Dec 2026 20:55:08 +0000</pubDate>
@@ -612,9 +614,9 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/26/openpanel-js-template-sandbox-4th-escape/</guid>
             <title>OpenPanel webhook JS 模板沙箱第四次绕过与 3.38.0 下线处理</title>
             <link>https://blog.wxl.pw/2026/12/26/openpanel-js-template-sandbox-4th-escape/</link>
+            <category>漏洞复现</category>
             <category>漏洞分析</category>
             <category>RCE</category>
-            <category>漏洞复现</category>
             <category>Node.js</category>
             <category>沙箱逃逸</category>
             <pubDate>Sat, 26 Dec 2026 21:37:35 +0000</pubDate>
@@ -955,8 +957,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/26/kotori-cve-2026-160222-from-eval-400-echo-influxdb-mqtt/</guid>
             <title>从 from 到 theme，Kotori CVE-2026-160222 的回显与横向利用</title>
             <link>https://blog.wxl.pw/2026/12/26/kotori-cve-2026-160222-from-eval-400-echo-influxdb-mqtt/</link>
-            <category>RCE</category>
             <category>漏洞复现</category>
+            <category>RCE</category>
             <category>CVE-2026-160222</category>
             <category>kotori</category>
             <category>InfluxDB</category>
@@ -1107,6 +1109,7 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/25/adminer-ppcf-545x-q33p-pdo-pgsql-nul-libpq-engine-rce/</guid>
             <title>Adminer GHSA-ppcf-545x-q33p：PDO PostgreSQL 的 NUL 截断绕过与预认证 RCE</title>
             <link>https://blog.wxl.pw/2026/12/25/adminer-ppcf-545x-q33p-pdo-pgsql-nul-libpq-engine-rce/</link>
+            <category>漏洞复现</category>
             <category>Adminer</category>
             <category>PostgreSQL</category>
             <category>PDO</category>
@@ -1114,7 +1117,6 @@
             <category>OpenSSL</category>
             <category>NUL byte</category>
             <category>RCE</category>
-            <category>漏洞复现</category>
             <pubDate>Fri, 25 Dec 2026 22:00:20 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;漏洞概况&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#漏洞概况&#34;&gt;#&lt;/a&gt; 漏洞概况&lt;/h2&gt;
 &lt;p&gt;2026-12-25 10:24 UTC，GitHub 公开了 Adminer 的安全公告 &lt;strong&gt;GHSA-ppcf-545x-q33p&lt;/strong&gt;（Critical，CVSS 9.8，暂无 CVE，报告者 thecasual）：只要访客能打开 Adminer 登录页，无需任何账号就能在 Web 服务器上执行代码。受影响版本  &lt;code&gt;≤ 6.3.3&lt;/code&gt; ，修复版  &lt;code&gt;6.3.4&lt;/code&gt;  在公告前 9 分钟（10:15 UTC）发布，只改了  &lt;code&gt;adminer/include/pdo.inc.php&lt;/code&gt;  里  &lt;code&gt;PdoDb::dsn()&lt;/code&gt;  开头的三行。&lt;/p&gt;
@@ -1579,8 +1581,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/24/blksecdiscard-zero-length-pagecache-cve-2026-143665-4kn/</guid>
             <title>BLKSECDISCARD(0,0) 为什么会清空整盘页缓存（CVE-2026-143665）</title>
             <link>https://blog.wxl.pw/2026/12/24/blksecdiscard-zero-length-pagecache-cve-2026-143665-4kn/</link>
-            <category>漏洞分析</category>
             <category>漏洞复现</category>
+            <category>漏洞分析</category>
             <category>CVE-2026-143665</category>
             <category>Linux内核</category>
             <category>BLKSECDISCARD</category>

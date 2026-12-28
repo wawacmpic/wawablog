@@ -4,9 +4,8 @@
     <title>娃娃团队 • Posts by &#34;恶意代码分析&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-25T20:26:37.000Z</updated>
+    <category term="漏洞复现" />
     <category term="漏洞分析" />
-    <category term="nginx" />
-    <category term="授权绕过" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -15,7 +14,6 @@
     <category term="OpenSSL" />
     <category term="NUL byte" />
     <category term="RCE" />
-    <category term="漏洞复现" />
     <category term="CVE-2026-159651" />
     <category term="anacron" />
     <category term="供应链后门" />
@@ -23,6 +21,7 @@
     <category term="CVE-2026-133554" />
     <category term="Ash" />
     <category term="Elixir" />
+    <category term="授权绕过" />
     <category term="CVE-2026-143665" />
     <category term="Linux内核" />
     <category term="BLKSECDISCARD" />
@@ -32,6 +31,9 @@
     <category term="BlueZ" />
     <category term="SDP" />
     <category term="堆越界" />
+    <category term="Cacti" />
+    <category term="nginx" />
+    <category term="PHP-FPM" />
     <category term="CVE-2026-160227" />
     <category term="CodeFever" />
     <category term="TOTP" />
@@ -63,13 +65,13 @@
     <category term="JA3" />
     <category term="HTTP/2" />
     <category term="指纹识别" />
-    <category term="CVE-2026-160222" />
-    <category term="kotori" />
-    <category term="InfluxDB" />
     <category term="CVE-2026-159625" />
     <category term="Kamailio" />
     <category term="栈溢出" />
     <category term="SIP" />
+    <category term="CVE-2026-160222" />
+    <category term="kotori" />
+    <category term="InfluxDB" />
     <category term="n8n" />
     <category term="Node.js" />
     <category term="isolated-vm" />

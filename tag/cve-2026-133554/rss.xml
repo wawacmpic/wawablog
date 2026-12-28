@@ -7,9 +7,8 @@
         <language>zh-CN</language>
         <pubDate>Sun, 27 Dec 2026 20:59:10 +0000</pubDate>
         <lastBuildDate>Sun, 27 Dec 2026 20:59:10 +0000</lastBuildDate>
+        <category>漏洞复现</category>
         <category>漏洞分析</category>
-        <category>nginx</category>
-        <category>授权绕过</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -18,7 +17,6 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
-        <category>漏洞复现</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
@@ -26,6 +24,7 @@
         <category>CVE-2026-133554</category>
         <category>Ash</category>
         <category>Elixir</category>
+        <category>授权绕过</category>
         <category>CVE-2026-143665</category>
         <category>Linux内核</category>
         <category>BLKSECDISCARD</category>
@@ -35,6 +34,9 @@
         <category>BlueZ</category>
         <category>SDP</category>
         <category>堆越界</category>
+        <category>Cacti</category>
+        <category>nginx</category>
+        <category>PHP-FPM</category>
         <category>CVE-2026-160227</category>
         <category>CodeFever</category>
         <category>TOTP</category>
@@ -66,13 +68,13 @@
         <category>JA3</category>
         <category>HTTP/2</category>
         <category>指纹识别</category>
-        <category>CVE-2026-160222</category>
-        <category>kotori</category>
-        <category>InfluxDB</category>
         <category>CVE-2026-159625</category>
         <category>Kamailio</category>
         <category>栈溢出</category>
         <category>SIP</category>
+        <category>CVE-2026-160222</category>
+        <category>kotori</category>
+        <category>InfluxDB</category>
         <category>n8n</category>
         <category>Node.js</category>
         <category>isolated-vm</category>
@@ -135,10 +137,10 @@
             <title>匿名请求能改别人的记录：Ash 的 nil actor 短路</title>
             <link>https://blog.wxl.pw/2026/12/27/ash-133554-nil-actor-filtercheck-anonymous-bypass/</link>
             <category>漏洞分析</category>
-            <category>授权绕过</category>
             <category>CVE-2026-133554</category>
             <category>Ash</category>
             <category>Elixir</category>
+            <category>授权绕过</category>
             <pubDate>Sun, 27 Dec 2026 20:59:10 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;一个没带-actor-的请求&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#一个没带-actor-的请求&#34;&gt;#&lt;/a&gt; 一个没带 actor 的请求&lt;/h2&gt;
 &lt;p&gt;一个 Ash 资源，读、改、删都挂了 policy：private 记录只给 owner 看，改和删也只有 owner 能做。带 actor 的请求按预期 403；把 x-actor-id 请求头去掉之后，actor 变成 nil，读接口把两条 private 记录连同 secret 一起吐了出来，PATCH 和 DELETE 都返回 200。policy 本身没有写错，问题出在 Ash 为 nil actor 单独生成的那个 strict_check 分支。&lt;/p&gt;

@@ -4,9 +4,8 @@
     <title>娃娃团队 • Posts by &#34;漏洞复现&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-28T20:24:00.000Z</updated>
+    <category term="漏洞复现" />
     <category term="漏洞分析" />
-    <category term="nginx" />
-    <category term="授权绕过" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -15,7 +14,6 @@
     <category term="OpenSSL" />
     <category term="NUL byte" />
     <category term="RCE" />
-    <category term="漏洞复现" />
     <category term="CVE-2026-159651" />
     <category term="anacron" />
     <category term="供应链后门" />
@@ -23,6 +21,7 @@
     <category term="CVE-2026-133554" />
     <category term="Ash" />
     <category term="Elixir" />
+    <category term="授权绕过" />
     <category term="CVE-2026-143665" />
     <category term="Linux内核" />
     <category term="BLKSECDISCARD" />
@@ -32,6 +31,9 @@
     <category term="BlueZ" />
     <category term="SDP" />
     <category term="堆越界" />
+    <category term="Cacti" />
+    <category term="nginx" />
+    <category term="PHP-FPM" />
     <category term="CVE-2026-160227" />
     <category term="CodeFever" />
     <category term="TOTP" />
@@ -63,13 +65,13 @@
     <category term="JA3" />
     <category term="HTTP/2" />
     <category term="指纹识别" />
-    <category term="CVE-2026-160222" />
-    <category term="kotori" />
-    <category term="InfluxDB" />
     <category term="CVE-2026-159625" />
     <category term="Kamailio" />
     <category term="栈溢出" />
     <category term="SIP" />
+    <category term="CVE-2026-160222" />
+    <category term="kotori" />
+    <category term="InfluxDB" />
     <category term="n8n" />
     <category term="Node.js" />
     <category term="isolated-vm" />
@@ -454,8 +456,8 @@
 &lt;p&gt;0.76.1 已经包含三处修改，升级即可。暂时升不了的环境，得明白这条链依赖的是 socket 对本地用户可写，把权限收紧会影响桌面 UI；更实际的做法是盯住 0.76.1 的发布，或者把跑 NetBird 的账号单独隔开。&lt;/p&gt;
 &lt;p&gt;（披露：GHSA-28q5-j9qm-gx35，报告者 Frederick Stempfle / Whitelisthackers。）&lt;/p&gt;
 </content>
-        <category term="漏洞分析" />
         <category term="漏洞复现" />
+        <category term="漏洞分析" />
         <category term="NetBird" />
         <category term="Linux" />
         <updated>2026-12-27T20:55:08.000Z</updated>
@@ -796,9 +798,9 @@
 &lt;li&gt;三方汇总: &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9nYXJyZXR0c3RpbXBzb24uY2EvcG9zdHMvMjAyNi8xMi8yNi9vcGVucGFuZWwtc2VhZG9jLWhhbmtvLXRocmVlLW9ic2N1cmUtb3Blbi1zb3VyY2UtY3JpdGljYWwtZmxhd3M=&#34;&gt;https://garrettstimpson.ca/posts/2026/12/26/openpanel-seadoc-hanko-three-obscure-open-source-critical-flaws&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
+        <category term="漏洞复现" />
         <category term="漏洞分析" />
         <category term="RCE" />
-        <category term="漏洞复现" />
         <category term="Node.js" />
         <category term="沙箱逃逸" />
         <updated>2026-12-26T21:37:35.000Z</updated>
@@ -1093,8 +1095,8 @@
 &lt;/ul&gt;
 &lt;p&gt;整体来看，这个漏洞本身并不隐晦， &lt;code&gt;eval&lt;/code&gt;  就直接暴露在参数解析路径上，修复 commit 也写得很直白。难点主要在于利用报错构造稳定的输出回显，以及梳理出从  &lt;code&gt;kotori.ini&lt;/code&gt;  凭据到 InfluxDB、MQTT 和 Grafana 的完整后续路径。由于 PyPI 上的  &lt;code&gt;pip install kotori&lt;/code&gt;  目前仍安装 0.29.1，仍在使用旧版的实例需要尽快按 main 分支修复或做好访问控制。&lt;/p&gt;
 </content>
-        <category term="RCE" />
         <category term="漏洞复现" />
+        <category term="RCE" />
         <category term="CVE-2026-160222" />
         <category term="kotori" />
         <category term="InfluxDB" />
@@ -1284,6 +1286,7 @@
 &lt;li&gt;Adminer 6.3.4 diff（ &lt;code&gt;adminer/include/pdo.inc.php&lt;/code&gt; ）：&lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9naXRodWIuY29tL3ZyYW5hL2FkbWluZXIvY29tcGFyZS92Ni4zLjMuLi52Ni4zLjQ=&#34;&gt;https://github.com/vrana/adminer/compare/v6.3.3...v6.3.4&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
+        <category term="漏洞复现" />
         <category term="Adminer" />
         <category term="PostgreSQL" />
         <category term="PDO" />
@@ -1291,7 +1294,6 @@
         <category term="OpenSSL" />
         <category term="NUL byte" />
         <category term="RCE" />
-        <category term="漏洞复现" />
         <updated>2026-12-25T22:00:20.000Z</updated>
     </entry>
     <entry>
@@ -1380,8 +1382,8 @@
 &lt;p&gt;&lt;strong&gt;选项 1：强制启用 SMB 加密。&lt;/strong&gt; 加密后的 PDU 不再依赖签名验证，伪造签名无法驱动文件操作。但它并未消除 nonce 重用本身，bind 阶段的 SESSION_SETUP 仍以明文签名方式交换，理论上仍可恢复 H，只是缺少可伪造的业务面。而且该措施要求所有相关共享均强制开启  &lt;code&gt;RequireEncryption&lt;/code&gt; ，未加密共享仍走签名路径。在 RDMA 环境下，这是目前唯一可用的临时方案。&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;日志与检测盲区&lt;/strong&gt;：以上三项都只是缩小攻击面，本身不会产生攻击告警。伪造成功后服务器验签完全正常；bind 属于正常的 multichannel 流程；路径 B 的请求在 Samba 上只会记一条 DEBUG (0) 级别的  &lt;code&gt;Bad SMB2 (sign_algo_id=2) signature for message&lt;/code&gt; ，与普通损坏报文难以区分。即使 H 已被恢复，日志里也很难直接识别伪造行为。&lt;/p&gt;
 </content>
-        <category term="漏洞分析" />
         <category term="漏洞复现" />
+        <category term="漏洞分析" />
         <category term="Samba" />
         <category term="CVE-2026-126983" />
         <updated>2026-12-25T20:54:17.000Z</updated>
@@ -1887,8 +1889,8 @@
 &lt;/table&gt;
 &lt;p&gt;同一串数字在 512 扇区设备上全是合法路径， &lt;code&gt;&amp;#123;512,8192&amp;#125;&lt;/code&gt;  是常规擦除， &lt;code&gt;&amp;#123;0,0&amp;#125;&lt;/code&gt;  则是那个 0 字节漏洞。换成 4K 扇区之后，只要校验还在 truncate 后面，就算返回了错误码，缓存也照样已经被动过了。&lt;/p&gt;
 </content>
-        <category term="漏洞分析" />
         <category term="漏洞复现" />
+        <category term="漏洞分析" />
         <category term="CVE-2026-143665" />
         <category term="Linux内核" />
         <category term="BLKSECDISCARD" />
