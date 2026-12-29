@@ -76,13 +76,13 @@
         <category>CVE-2026-160222</category>
         <category>kotori</category>
         <category>InfluxDB</category>
+        <category>n8n</category>
+        <category>Node.js</category>
+        <category>isolated-vm</category>
         <category>CVE-2026-160951</category>
         <category>Memos</category>
         <category>CEL</category>
         <category>SQLite</category>
-        <category>n8n</category>
-        <category>Node.js</category>
-        <category>isolated-vm</category>
         <category>CVE-2026-75585</category>
         <category>NASA CryptoLib</category>
         <category>base64</category>
@@ -91,11 +91,11 @@
         <category>CVE-2026-142748</category>
         <category>IIS</category>
         <category>ASP.NET</category>
-        <category>NetBird</category>
-        <category>Linux</category>
         <category>TLS 1.3</category>
         <category>CVE-2026-141128</category>
         <category>事件驱动</category>
+        <category>NetBird</category>
+        <category>Linux</category>
         <category>CVE-2026-143945</category>
         <category>V8</category>
         <category>UAF</category>
