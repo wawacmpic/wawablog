@@ -7,6 +7,8 @@
         <language>zh-CN</language>
         <pubDate>Mon, 28 Dec 2026 20:40:12 +0000</pubDate>
         <lastBuildDate>Mon, 28 Dec 2026 20:40:12 +0000</lastBuildDate>
+        <category>漏洞复现</category>
+        <category>沙箱逃逸</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -15,7 +17,6 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
-        <category>漏洞复现</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
@@ -90,15 +91,14 @@
         <category>CVE-2026-142748</category>
         <category>IIS</category>
         <category>ASP.NET</category>
-        <category>NetBird</category>
-        <category>Linux</category>
         <category>TLS 1.3</category>
         <category>CVE-2026-141128</category>
         <category>事件驱动</category>
+        <category>NetBird</category>
+        <category>Linux</category>
         <category>CVE-2026-143945</category>
         <category>V8</category>
         <category>UAF</category>
-        <category>沙箱逃逸</category>
         <category>OpenWrt</category>
         <category>uhttpd</category>
         <category>libubox</category>
@@ -121,9 +121,6 @@
         <category>堆越界读</category>
         <category>DCE/RPC</category>
         <category>CVE-2026-126983</category>
-        <category>CVE-2026-143204</category>
-        <category>CVE-2026-143466</category>
-        <category>Use-After-Rebirth</category>
         <category>CVE-2026-160967</category>
         <category>TestLink</category>
         <category>PHP</category>
@@ -134,6 +131,9 @@
         <category>Vim</category>
         <category>modeline</category>
         <category>sandbox</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
         <category>wolfSSL</category>
         <category>X509_verify_cert</category>
         <category>证书链</category>
@@ -522,11 +522,11 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/26/openpanel-js-template-sandbox-4th-escape/</guid>
             <title>OpenPanel webhook JS 模板沙箱第四次绕过与 3.38.0 下线处理</title>
             <link>https://blog.wxl.pw/2026/12/26/openpanel-js-template-sandbox-4th-escape/</link>
-            <category>RCE</category>
             <category>漏洞复现</category>
+            <category>沙箱逃逸</category>
+            <category>RCE</category>
             <category>漏洞分析</category>
             <category>Node.js</category>
-            <category>沙箱逃逸</category>
             <pubDate>Sat, 26 Dec 2026 21:37:35 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;漏洞背景&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#漏洞背景&#34;&gt;#&lt;/a&gt; 漏洞背景&lt;/h2&gt;
 &lt;p&gt;12 月 21 日，OpenPanel 发布了一份安全公告（GHSA-8vg5-8rxw-wx38，CVSS 3.1 评分 9.9）：拥有项目 write 权限的成员可以往 webhook 的 JavaScript 模板里写入一段两百多字节的代码，绕过校验器在 worker 中执行任意 JavaScript，进而通过  &lt;code&gt;/proc/&amp;lt;ppid&amp;gt;/environ&lt;/code&gt;  读取  &lt;code&gt;DATABASE_URL&lt;/code&gt; 、ClickHouse、Redis 连接串及加密 key。&lt;/p&gt;

