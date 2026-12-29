@@ -7,6 +7,12 @@
         <language>zh-CN</language>
         <pubDate>Sat, 26 Dec 2026 21:37:35 +0000</pubDate>
         <lastBuildDate>Sat, 26 Dec 2026 21:37:35 +0000</lastBuildDate>
+        <category>Cacti</category>
+        <category>nginx</category>
+        <category>PHP-FPM</category>
+        <category>授权绕过</category>
+        <category>漏洞分析</category>
+        <category>RCE</category>
         <category>漏洞复现</category>
         <category>沙箱逃逸</category>
         <category>重置</category>
@@ -16,16 +22,13 @@
         <category>libpq</category>
         <category>OpenSSL</category>
         <category>NUL byte</category>
-        <category>RCE</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
         <category>恶意代码分析</category>
-        <category>漏洞分析</category>
         <category>CVE-2026-133554</category>
         <category>Ash</category>
         <category>Elixir</category>
-        <category>授权绕过</category>
         <category>CVE-2026-143665</category>
         <category>Linux内核</category>
         <category>BLKSECDISCARD</category>
@@ -35,9 +38,6 @@
         <category>BlueZ</category>
         <category>SDP</category>
         <category>堆越界</category>
-        <category>Cacti</category>
-        <category>nginx</category>
-        <category>PHP-FPM</category>
         <category>CVE-2026-160227</category>
         <category>CodeFever</category>
         <category>TOTP</category>
@@ -91,11 +91,11 @@
         <category>CVE-2026-142748</category>
         <category>IIS</category>
         <category>ASP.NET</category>
+        <category>NetBird</category>
+        <category>Linux</category>
         <category>TLS 1.3</category>
         <category>CVE-2026-141128</category>
         <category>事件驱动</category>
-        <category>NetBird</category>
-        <category>Linux</category>
         <category>CVE-2026-143945</category>
         <category>V8</category>
         <category>UAF</category>
@@ -127,13 +127,13 @@
         <category>代码注入</category>
         <category>安装器</category>
         <category>CVE-2018-7466</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
         <category>CVE-2026-160591</category>
         <category>Vim</category>
         <category>modeline</category>
         <category>sandbox</category>
-        <category>CVE-2026-143204</category>
-        <category>CVE-2026-143466</category>
-        <category>Use-After-Rebirth</category>
         <category>wolfSSL</category>
         <category>X509_verify_cert</category>
         <category>证书链</category>
@@ -148,10 +148,10 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/26/openpanel-js-template-sandbox-4th-escape/</guid>
             <title>OpenPanel webhook JS 模板沙箱第四次绕过与 3.38.0 下线处理</title>
             <link>https://blog.wxl.pw/2026/12/26/openpanel-js-template-sandbox-4th-escape/</link>
+            <category>漏洞分析</category>
+            <category>RCE</category>
             <category>漏洞复现</category>
             <category>沙箱逃逸</category>
-            <category>RCE</category>
-            <category>漏洞分析</category>
             <category>Node.js</category>
             <pubDate>Sat, 26 Dec 2026 21:37:35 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;漏洞背景&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#漏洞背景&#34;&gt;#&lt;/a&gt; 漏洞背景&lt;/h2&gt;
@@ -346,8 +346,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/26/kotori-cve-2026-160222-from-eval-400-echo-influxdb-mqtt/</guid>
             <title>从 from 到 theme，Kotori CVE-2026-160222 的回显与横向利用</title>
             <link>https://blog.wxl.pw/2026/12/26/kotori-cve-2026-160222-from-eval-400-echo-influxdb-mqtt/</link>
-            <category>漏洞复现</category>
             <category>RCE</category>
+            <category>漏洞复现</category>
             <category>CVE-2026-160222</category>
             <category>kotori</category>
             <category>InfluxDB</category>
@@ -498,6 +498,7 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/25/adminer-ppcf-545x-q33p-pdo-pgsql-nul-libpq-engine-rce/</guid>
             <title>Adminer GHSA-ppcf-545x-q33p：PDO PostgreSQL 的 NUL 截断绕过与预认证 RCE</title>
             <link>https://blog.wxl.pw/2026/12/25/adminer-ppcf-545x-q33p-pdo-pgsql-nul-libpq-engine-rce/</link>
+            <category>RCE</category>
             <category>漏洞复现</category>
             <category>Adminer</category>
             <category>PostgreSQL</category>
@@ -505,7 +506,6 @@
             <category>libpq</category>
             <category>OpenSSL</category>
             <category>NUL byte</category>
-            <category>RCE</category>
             <pubDate>Fri, 25 Dec 2026 22:00:20 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;漏洞概况&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#漏洞概况&#34;&gt;#&lt;/a&gt; 漏洞概况&lt;/h2&gt;
 &lt;p&gt;2026-12-25 10:24 UTC，GitHub 公开了 Adminer 的安全公告 &lt;strong&gt;GHSA-ppcf-545x-q33p&lt;/strong&gt;（Critical，CVSS 9.8，暂无 CVE，报告者 thecasual）：只要访客能打开 Adminer 登录页，无需任何账号就能在 Web 服务器上执行代码。受影响版本  &lt;code&gt;≤ 6.3.3&lt;/code&gt; ，修复版  &lt;code&gt;6.3.4&lt;/code&gt;  在公告前 9 分钟（10:15 UTC）发布，只改了  &lt;code&gt;adminer/include/pdo.inc.php&lt;/code&gt;  里  &lt;code&gt;PdoDb::dsn()&lt;/code&gt;  开头的三行。&lt;/p&gt;
@@ -692,8 +692,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/22/nemesiis-cve-2026-142748-iis-aspnet-rce/</guid>
             <title>CVE-2026-142748 里的三个 ASP.NET 逻辑缺陷与两层补丁核查</title>
             <link>https://blog.wxl.pw/2026/12/22/nemesiis-cve-2026-142748-iis-aspnet-rce/</link>
-            <category>RCE</category>
             <category>漏洞分析</category>
+            <category>RCE</category>
             <category>CVE-2026-142748</category>
             <category>IIS</category>
             <category>ASP.NET</category>
