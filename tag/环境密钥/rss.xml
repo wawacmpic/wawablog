@@ -121,15 +121,15 @@
         <category>堆越界读</category>
         <category>DCE/RPC</category>
         <category>CVE-2026-126983</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
         <category>CVE-2026-160967</category>
         <category>TestLink</category>
         <category>PHP</category>
         <category>代码注入</category>
         <category>安装器</category>
         <category>CVE-2018-7466</category>
-        <category>CVE-2026-143204</category>
-        <category>CVE-2026-143466</category>
-        <category>Use-After-Rebirth</category>
         <category>CVE-2026-160591</category>
         <category>Vim</category>
         <category>modeline</category>
