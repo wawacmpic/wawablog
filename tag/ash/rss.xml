@@ -68,13 +68,13 @@
         <category>JA3</category>
         <category>HTTP/2</category>
         <category>指纹识别</category>
-        <category>CVE-2026-160222</category>
-        <category>kotori</category>
-        <category>InfluxDB</category>
         <category>CVE-2026-159625</category>
         <category>Kamailio</category>
         <category>栈溢出</category>
         <category>SIP</category>
+        <category>CVE-2026-160222</category>
+        <category>kotori</category>
+        <category>InfluxDB</category>
         <category>CVE-2026-160951</category>
         <category>Memos</category>
         <category>CEL</category>
