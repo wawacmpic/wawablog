@@ -4,7 +4,6 @@
     <title>娃娃团队 • Posts by &#34;go&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-23T23:07:19.000Z</updated>
-    <category term="漏洞分析" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -18,6 +17,7 @@
     <category term="anacron" />
     <category term="供应链后门" />
     <category term="恶意代码分析" />
+    <category term="漏洞分析" />
     <category term="CVE-2026-133554" />
     <category term="Ash" />
     <category term="Elixir" />
@@ -65,13 +65,13 @@
     <category term="JA3" />
     <category term="HTTP/2" />
     <category term="指纹识别" />
+    <category term="CVE-2026-160222" />
+    <category term="kotori" />
+    <category term="InfluxDB" />
     <category term="CVE-2026-159625" />
     <category term="Kamailio" />
     <category term="栈溢出" />
     <category term="SIP" />
-    <category term="CVE-2026-160222" />
-    <category term="kotori" />
-    <category term="InfluxDB" />
     <category term="CVE-2026-160951" />
     <category term="Memos" />
     <category term="CEL" />
@@ -127,6 +127,10 @@
     <category term="CVE-2026-143204" />
     <category term="CVE-2026-143466" />
     <category term="Use-After-Rebirth" />
+    <category term="CVE-2026-160591" />
+    <category term="Vim" />
+    <category term="modeline" />
+    <category term="sandbox" />
     <category term="wolfSSL" />
     <category term="X509_verify_cert" />
     <category term="证书链" />

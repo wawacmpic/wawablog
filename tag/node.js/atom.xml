@@ -4,7 +4,6 @@
     <title>娃娃团队 • Posts by &#34;node.js&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-26T21:37:35.000Z</updated>
-    <category term="漏洞分析" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -18,6 +17,7 @@
     <category term="anacron" />
     <category term="供应链后门" />
     <category term="恶意代码分析" />
+    <category term="漏洞分析" />
     <category term="CVE-2026-133554" />
     <category term="Ash" />
     <category term="Elixir" />
@@ -65,13 +65,13 @@
     <category term="JA3" />
     <category term="HTTP/2" />
     <category term="指纹识别" />
+    <category term="CVE-2026-160222" />
+    <category term="kotori" />
+    <category term="InfluxDB" />
     <category term="CVE-2026-159625" />
     <category term="Kamailio" />
     <category term="栈溢出" />
     <category term="SIP" />
-    <category term="CVE-2026-160222" />
-    <category term="kotori" />
-    <category term="InfluxDB" />
     <category term="CVE-2026-160951" />
     <category term="Memos" />
     <category term="CEL" />
@@ -127,6 +127,10 @@
     <category term="CVE-2026-143204" />
     <category term="CVE-2026-143466" />
     <category term="Use-After-Rebirth" />
+    <category term="CVE-2026-160591" />
+    <category term="Vim" />
+    <category term="modeline" />
+    <category term="sandbox" />
     <category term="wolfSSL" />
     <category term="X509_verify_cert" />
     <category term="证书链" />
@@ -328,9 +332,9 @@
 &lt;li&gt;三方汇总: &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9nYXJyZXR0c3RpbXBzb24uY2EvcG9zdHMvMjAyNi8xMi8yNi9vcGVucGFuZWwtc2VhZG9jLWhhbmtvLXRocmVlLW9ic2N1cmUtb3Blbi1zb3VyY2UtY3JpdGljYWwtZmxhd3M=&#34;&gt;https://garrettstimpson.ca/posts/2026/12/26/openpanel-seadoc-hanko-three-obscure-open-source-critical-flaws&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
-        <category term="漏洞分析" />
         <category term="RCE" />
         <category term="漏洞复现" />
+        <category term="漏洞分析" />
         <category term="Node.js" />
         <category term="沙箱逃逸" />
         <updated>2026-12-26T21:37:35.000Z</updated>
@@ -512,8 +516,8 @@
 &lt;/ul&gt;
 &lt;p&gt;这两个问题分别出在沙箱边界拷贝和 HTTP 选项校验上：前者将复制范围限制到视图的  &lt;code&gt;byteLength&lt;/code&gt; ，后者将允许透传的  &lt;code&gt;agentOptions&lt;/code&gt;  键收敛成显式白名单。&lt;/p&gt;
 </content>
-        <category term="漏洞分析" />
         <category term="OpenSSL" />
+        <category term="漏洞分析" />
         <category term="n8n" />
         <category term="Node.js" />
         <category term="isolated-vm" />

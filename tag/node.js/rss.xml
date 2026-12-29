@@ -7,7 +7,6 @@
         <language>zh-CN</language>
         <pubDate>Sat, 26 Dec 2026 21:37:35 +0000</pubDate>
         <lastBuildDate>Sat, 26 Dec 2026 21:37:35 +0000</lastBuildDate>
-        <category>漏洞分析</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -21,6 +20,7 @@
         <category>anacron</category>
         <category>供应链后门</category>
         <category>恶意代码分析</category>
+        <category>漏洞分析</category>
         <category>CVE-2026-133554</category>
         <category>Ash</category>
         <category>Elixir</category>
@@ -68,13 +68,13 @@
         <category>JA3</category>
         <category>HTTP/2</category>
         <category>指纹识别</category>
+        <category>CVE-2026-160222</category>
+        <category>kotori</category>
+        <category>InfluxDB</category>
         <category>CVE-2026-159625</category>
         <category>Kamailio</category>
         <category>栈溢出</category>
         <category>SIP</category>
-        <category>CVE-2026-160222</category>
-        <category>kotori</category>
-        <category>InfluxDB</category>
         <category>CVE-2026-160951</category>
         <category>Memos</category>
         <category>CEL</category>
@@ -130,6 +130,10 @@
         <category>CVE-2026-143204</category>
         <category>CVE-2026-143466</category>
         <category>Use-After-Rebirth</category>
+        <category>CVE-2026-160591</category>
+        <category>Vim</category>
+        <category>modeline</category>
+        <category>sandbox</category>
         <category>wolfSSL</category>
         <category>X509_verify_cert</category>
         <category>证书链</category>
@@ -144,9 +148,9 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/26/openpanel-js-template-sandbox-4th-escape/</guid>
             <title>OpenPanel webhook JS 模板沙箱第四次绕过与 3.38.0 下线处理</title>
             <link>https://blog.wxl.pw/2026/12/26/openpanel-js-template-sandbox-4th-escape/</link>
-            <category>漏洞分析</category>
             <category>RCE</category>
             <category>漏洞复现</category>
+            <category>漏洞分析</category>
             <category>Node.js</category>
             <category>沙箱逃逸</category>
             <pubDate>Sat, 26 Dec 2026 21:37:35 +0000</pubDate>
@@ -342,8 +346,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/23/n8n-buffer-slab-65600-agentoptions-openssl-dso-25019/</guid>
             <title>n8n 2.50.19 修复的 Buffer 池泄漏与 agentOptions 动态库加载</title>
             <link>https://blog.wxl.pw/2026/12/23/n8n-buffer-slab-65600-agentoptions-openssl-dso-25019/</link>
-            <category>漏洞分析</category>
             <category>OpenSSL</category>
+            <category>漏洞分析</category>
             <category>n8n</category>
             <category>Node.js</category>
             <category>isolated-vm</category>
