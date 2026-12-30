@@ -7,6 +7,7 @@
         <language>zh-CN</language>
         <pubDate>Sun, 27 Dec 2026 20:59:10 +0000</pubDate>
         <lastBuildDate>Sun, 27 Dec 2026 20:59:10 +0000</lastBuildDate>
+        <category>CVE-2026-157642</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -104,12 +105,12 @@
         <category>ASP.NET</category>
         <category>NetBird</category>
         <category>Linux</category>
-        <category>CVE-2026-161188</category>
-        <category>Nginx UI</category>
-        <category>cosy</category>
         <category>TLS 1.3</category>
         <category>CVE-2026-141128</category>
         <category>事件驱动</category>
+        <category>CVE-2026-161188</category>
+        <category>Nginx UI</category>
+        <category>cosy</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
@@ -118,6 +119,8 @@
         <category>CVE-2026-143945</category>
         <category>V8</category>
         <category>UAF</category>
+        <category>CVE-2026-107495</category>
+        <category>CVE-2026-72896</category>
         <category>OpenWrt</category>
         <category>uhttpd</category>
         <category>libubox</category>
@@ -153,21 +156,21 @@
         <category>代码注入</category>
         <category>安装器</category>
         <category>CVE-2018-7466</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
         <category>CVE-2026-160591</category>
         <category>Vim</category>
         <category>modeline</category>
         <category>sandbox</category>
-        <category>CVE-2026-143204</category>
-        <category>CVE-2026-143466</category>
-        <category>Use-After-Rebirth</category>
-        <category>系统</category>
         <category>wolfSSL</category>
         <category>X509_verify_cert</category>
         <category>证书链</category>
+        <category>系统</category>
         <category>更新</category>
+        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
-        <category>蓝屏</category>
         <category>重装</category>
         <category>线路</category>
         <item>

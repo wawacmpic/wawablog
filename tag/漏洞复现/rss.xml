@@ -5,8 +5,9 @@
         <link>https://blog.wxl.pw</link>
         <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
         <language>zh-CN</language>
-        <pubDate>Wed, 30 Dec 2026 20:44:17 +0000</pubDate>
-        <lastBuildDate>Wed, 30 Dec 2026 20:44:17 +0000</lastBuildDate>
+        <pubDate>Wed, 30 Dec 2026 22:02:29 +0000</pubDate>
+        <lastBuildDate>Wed, 30 Dec 2026 22:02:29 +0000</lastBuildDate>
+        <category>CVE-2026-157642</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -104,12 +105,12 @@
         <category>ASP.NET</category>
         <category>NetBird</category>
         <category>Linux</category>
-        <category>CVE-2026-161188</category>
-        <category>Nginx UI</category>
-        <category>cosy</category>
         <category>TLS 1.3</category>
         <category>CVE-2026-141128</category>
         <category>事件驱动</category>
+        <category>CVE-2026-161188</category>
+        <category>Nginx UI</category>
+        <category>cosy</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
@@ -118,6 +119,8 @@
         <category>CVE-2026-143945</category>
         <category>V8</category>
         <category>UAF</category>
+        <category>CVE-2026-107495</category>
+        <category>CVE-2026-72896</category>
         <category>OpenWrt</category>
         <category>uhttpd</category>
         <category>libubox</category>
@@ -153,23 +156,184 @@
         <category>代码注入</category>
         <category>安装器</category>
         <category>CVE-2018-7466</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
         <category>CVE-2026-160591</category>
         <category>Vim</category>
         <category>modeline</category>
         <category>sandbox</category>
-        <category>CVE-2026-143204</category>
-        <category>CVE-2026-143466</category>
-        <category>Use-After-Rebirth</category>
-        <category>系统</category>
         <category>wolfSSL</category>
         <category>X509_verify_cert</category>
         <category>证书链</category>
+        <category>系统</category>
         <category>更新</category>
+        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
-        <category>蓝屏</category>
         <category>重装</category>
         <category>线路</category>
+        <item>
+            <guid isPermalink="true">https://blog.wxl.pw/2026/12/30/openssl-ccm-aad-split-nonce-truncation-3510/</guid>
+            <title>AAD 分两次传，OpenSSL 3.5.10 的 CCM 只认证了后一段</title>
+            <link>https://blog.wxl.pw/2026/12/30/openssl-ccm-aad-split-nonce-truncation-3510/</link>
+            <category>OpenSSL</category>
+            <category>漏洞复现</category>
+            <category>漏洞分析</category>
+            <category>CVE-2026-107495</category>
+            <category>CVE-2026-72896</category>
+            <pubDate>Wed, 30 Dec 2026 22:02:29 +0000</pubDate>
+            <description><![CDATA[ &lt;h2 id=&#34;两段-aadtag-只认后一段&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#两段-aadtag-只认后一段&#34;&gt;#&lt;/a&gt; 两段 AAD，tag 只认后一段&lt;/h2&gt;
+&lt;p&gt;12 月 29 日 OpenSSL 发的那份安全公告里，CVE-2026-107495 的摘要只有一句：CCM 的 AAD 如果分多次传给  &lt;code&gt;EVP_EncryptUpdate()&lt;/code&gt; ，只有最后一段参与认证。公告把适用范围写得很窄，说 OpenSSL 自己的 TLS、QUIC、CMS 都是一次传完，默认配置碰不到。&lt;/p&gt;
+&lt;p&gt;Debian 13 当前的安全更新版本 3.5.10 就在受影响范围内。把 3.5.10 和已经合入修复的 openssl-3.5 分支各编了一份静态库，用同一段 C 程序跑了两遍。跑出来的东西比公告那一句多：两段 AAD，算出来的 tag 和「只传第二段」逐字节相同；把第一段改掉、或者整段删掉，解密照样返回 1。修好的分支没有改成累计，而是把第二次 AAD 调用直接判错。&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;复现用的调用顺序&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#复现用的调用顺序&#34;&gt;#&lt;/a&gt; 复现用的调用顺序&lt;/h2&gt;
+&lt;p&gt;按文档的写法建上下文，只是把 AAD 拆成两次：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;EVP_EncryptInit_ex(ctx, EVP_aes_128_ccm(), &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_CCM_SET_IVLEN, &lt;span class=&#34;number&#34;&gt;12&lt;/span&gt;, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_CCM_SET_TAG, &lt;span class=&#34;number&#34;&gt;16&lt;/span&gt;, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;EVP_EncryptInit_ex(ctx, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;, key, nonce);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;EVP_EncryptUpdate(ctx, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;, &amp;amp;len, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;, ptlen);      &lt;span class=&#34;comment&#34;&gt;/* 消息总长 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;EVP_EncryptUpdate(ctx, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;, &amp;amp;len, aad1, aad1len);    &lt;span class=&#34;comment&#34;&gt;/* 第一段 AAD */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;EVP_EncryptUpdate(ctx, &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;, &amp;amp;len, aad2, aad2len);    &lt;span class=&#34;comment&#34;&gt;/* 第二段 AAD */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;EVP_EncryptUpdate(ctx, ct, &amp;amp;len, pt, ptlen);          &lt;span class=&#34;comment&#34;&gt;/* 明文 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;EVP_EncryptFinal_ex(ctx, ct + len, &amp;amp;len);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_CCM_GET_TAG, &lt;span class=&#34;number&#34;&gt;16&lt;/span&gt;, tag);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;测试数据固定：AES-128，key 是  &lt;code&gt;101112131415161718191a1b1c1d1e1f&lt;/code&gt; ，nonce 是  &lt;code&gt;aabbccddeeff010203040506&lt;/code&gt; ，AAD 第一段是  &lt;code&gt;GET /admin HTTP/1.1\r\nHost: a.example\r\n&lt;/code&gt; （38 字节），第二段是  &lt;code&gt;X-User: guest; role=user\r\n&lt;/code&gt; （26 字节），明文 32 字节。手册里对 CCM 的约束写得很短：总长度必须先传， &lt;code&gt;SET_IVLEN&lt;/code&gt;  只能在给 nonce 之前调，解密时 tag 要在数据之前设。AEAD INTERFACE 一节对 AAD 的说法是「要传 AAD，就用 out=NULL 的 update」，没说只能调一次。所以把 AAD 拆成两段这件事，从文档层面看不出会被拒绝。&lt;/p&gt;
+&lt;p&gt;两份库各自编译三分钟：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;./Configure linux-x86_64 no-shared no-tests no-docs no-apps -O2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;make -j2 build_libs&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;gcc -O2 -o ccm_probe ccm_probe.c -I include -L . -lcrypto -lpthread -ldl&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;3.5.10 上四组 tag：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;tag_single_A1A2       505a56b152083d8cf6456798b4e8095c   /* 一次传 A1||A2 */&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;tag_split_A1_then_A2  dd1e792bdc94f0aa253604b9be918238   /* 先 A1 再 A2 */&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;tag_only_A2           dd1e792bdc94f0aa253604b9be918238   /* 只传 A2 */&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;tag_only_A1           8350d03e17266bdb2cabf444314c021f   /* 只传 A1 */&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;split == A2only: YES&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;split == A1A2:   no&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;换成三段（再加 15 字节的  &lt;code&gt;X-Trace: 7f3a\r\n&lt;/code&gt; ）结果一样： &lt;code&gt;tag_split_A1_A2_A3&lt;/code&gt;  和  &lt;code&gt;tag_only_A3&lt;/code&gt;  都是  &lt;code&gt;67266a41c00565becfe3b6b1dce32546&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;拿 split 产生的密文和 tag 去解密，三组对照：AAD 正确 → 1；把 A1 里的  &lt;code&gt;Host: a.example&lt;/code&gt;  改成  &lt;code&gt;Host: z.example&lt;/code&gt; （长度不变）→ 1；干脆不传 A1、只传 A2 → 1。三个都过。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798667817560-u9xyb-fig1_ccm_chain.png?v=2&#34; alt=&#34;CCM 的 CBC-MAC 链路：一次传入与分两次传入的差别&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;第二次-setaad-把前面的状态冲掉了&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#第二次-setaad-把前面的状态冲掉了&#34;&gt;#&lt;/a&gt; 第二次 setaad 把前面的状态冲掉了&lt;/h2&gt;
+&lt;p&gt;问题在  &lt;code&gt;crypto/modes/ccm128.c&lt;/code&gt;  的  &lt;code&gt;CRYPTO_ccm128_aad()&lt;/code&gt; 。这个文件在几个函数上方写着  &lt;code&gt;/* !!! Following interfaces are to be called *once* per packet !!! */&lt;/code&gt; ， &lt;code&gt;CRYPTO_ccm128_aad()&lt;/code&gt;  就是其中之一。函数体开头是这样：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (alen == &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ctx-&amp;gt;nonce.c[&lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;] |= &lt;span class=&#34;number&#34;&gt;0x40&lt;/span&gt;; &lt;span class=&#34;comment&#34;&gt;/* set Adata flag */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;(*block)(ctx-&amp;gt;nonce.c, ctx-&amp;gt;cmac.c, ctx-&amp;gt;key), ctx-&amp;gt;blocks++;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;ctx-&amp;gt;nonce.c&lt;/code&gt;  是 B0（flags、nonce、长度）， &lt;code&gt;ctx-&amp;gt;cmac&lt;/code&gt;  是累积的 MAC 状态。每次进这个函数，第一件事就是把 B0 重新加密一遍写进  &lt;code&gt;cmac&lt;/code&gt; ，前一段 AAD 留下的状态就没了。后面的长度异或和 AAD 数据都从这个新起点接着算，所以只有最后一段进 tag。&lt;/p&gt;
+&lt;p&gt;provider 层的  &lt;code&gt;ossl_ccm_generic_setaad()&lt;/code&gt;  只是原样调用它。3.5.10 的  &lt;code&gt;ccm_cipher_internal()&lt;/code&gt;  里，凡是  &lt;code&gt;out == NULL&lt;/code&gt;  且  &lt;code&gt;in != NULL&lt;/code&gt;  的 update 都会走到  &lt;code&gt;hw-&amp;gt;setaad()&lt;/code&gt; ，中间没有任何「已经给过 AAD 了」的标记：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (out == &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (in == &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!ccm_set_iv(ctx, len))&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;            &lt;span class=&#34;keyword&#34;&gt;goto&lt;/span&gt; err;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &amp;#125; &lt;span class=&#34;keyword&#34;&gt;else&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!ctx-&amp;gt;len_set &amp;amp;&amp;amp; len)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;            &lt;span class=&#34;keyword&#34;&gt;goto&lt;/span&gt; err;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!hw-&amp;gt;setaad(ctx, in, len))&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;            &lt;span class=&#34;keyword&#34;&gt;goto&lt;/span&gt; err;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;同一个测试换成 GCM、OCB、GCM-SIV，分两次传 AAD 算出来的 tag 与一次传完全一样。三个模式的 AAD 都是流式累计，只有 CCM 的底层函数是「从头再来」的语义。&lt;/p&gt;
+&lt;h2 id=&#34;提交信息里还有另外三种顺序&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#提交信息里还有另外三种顺序&#34;&gt;#&lt;/a&gt; 提交信息里还有另外三种顺序&lt;/h2&gt;
+&lt;p&gt;修 CVE-2026-107495 的提交（3.5 分支上是  &lt;code&gt;f89bf3e&lt;/code&gt; ，主线是  &lt;code&gt;e1f2d49&lt;/code&gt; ，PR 33903）在说明里写了四种情况：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;A second AAD call, a second message length, AAD after the payload, or a&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;second payload call succeeded and produced a wrong tag. Reject them instead.&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;公告正文只提了 AAD 分多次。另外三种在 3.5.10 上逐个试了，返回值都是 1，tag 都不对：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;/* 载荷之后再传 AAD2 */&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;setlen=1 aad1=1 payload=1 late_aad2=1 final=1 gettag=1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;tag_after_late_aad = 8d855279b4af121c611430da3cbdb648&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/* 设长度两次，中间夹 AAD1 */&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;setlen1=1 aad1=1 setlen2=1 payload=1 final=1 gettag=1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;tag_double_setlen = 43ce3281b099fc221b0ba03cfdb73c9e&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;tag_no_aad        = 43ce3281b099fc221b0ba03cfdb73c9e&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;double_setlen == no_aad: YES&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/* 载荷之后再来一次 0 字节载荷 */&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;zero_len_second_payload_rc=1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;tag_aad_payload_zero_second = cf5cb83333076425f968e84db0e70c50&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;tag_aad_payload_single      = 8350d03e17266bdb2cabf444314c021f&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;第二种最值得看：第二次设长度会再调一次  &lt;code&gt;CRYPTO_ccm128_setiv()&lt;/code&gt; ，把 B0 里的 Adata 标志清掉、长度字段改成新值。等到加密明文时， &lt;code&gt;CRYPTO_ccm128_encrypt()&lt;/code&gt;  看到标志位是 0，又把 B0 加密一次写进  &lt;code&gt;cmac&lt;/code&gt; ，第一段 AAD 就这么整个丢了，tag 与一条完全没传 AAD 的消息一模一样（上面两个  &lt;code&gt;43ce3281…&lt;/code&gt;  相同）。第三种只在第二次载荷长度为 0 时成立：第一次加密结束后长度字段已被清零， &lt;code&gt;n != len&lt;/code&gt;  的检查看到 0 == 0 就放过去了，函数又跑了一遍末尾那轮异或。16+16 的第二次载荷在 3.5.10 上会报  &lt;code&gt;cipher operation failed&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;这条的公开节奏也有点意思：提交 10 月 2 日就写好了，作者是 Trust-Worthy，报告人 Jonathan Bateman（RIT 学生）和 Anthropic 的 OSS Scanner 分别在 10 月 8 日和 10 月 16 日上报，12 月 23 日才合进主线，12 月 29 日随公告放出来。nonce 那条是 9 月 24 日由 Enguerran Gillier 上报、Daniel Kubec 修，12 月 28 日合并。&lt;/p&gt;
+&lt;h2 id=&#34;修好之后是报错不是累计&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#修好之后是报错不是累计&#34;&gt;#&lt;/a&gt; 修好之后是报错，不是累计&lt;/h2&gt;
+&lt;p&gt;同一段程序在 openssl-3.5 分支头（ &lt;code&gt;202b9ba&lt;/code&gt; ，版本串  &lt;code&gt;OpenSSL 3.5.11-dev&lt;/code&gt; ）上跑，这几种顺序都在中途返回 0：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;== split-AAD ==&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  [enc fail] error:1C8000F0:Provider routines::update call out of order&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;== AAD after payload ==&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;setlen=1 aad1=1 payload=1 late_aad2=0 final=1 gettag=1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;tag_after_late_aad=8350d03e17266bdb2cabf444314c021f   /* 与只传 A1 的正确 tag 相同 */&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;== message length set twice ==&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;setlen1=1 aad1=1 setlen2=0 payload=1 final=1 gettag=1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;== zero-length second payload ==&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  zero_len_second_payload_rc=0&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;修法是加了一个  &lt;code&gt;aad_set&lt;/code&gt;  标志，外加「长度只能设一次」「加密端出过 tag 之后不许再进载荷」几条检查，命中就抛  &lt;code&gt;PROV_R_UPDATE_CALL_OUT_OF_ORDER&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;新增的检查长这样：&lt;/p&gt;
+&lt;figure class=&#34;highlight diff&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;15&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;16&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-        &amp;#125; else &amp;#123;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-            /* If we have AAD, we need a message length */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-            if (!ctx-&amp;gt;len_set &amp;amp;&amp;amp; len)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+        &amp;#125; else if (len &amp;gt; 0) &amp;#123;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+            /* If we have AAD, we need the message length */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+            if (!ctx-&amp;gt;len_set)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;                 goto err;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+            /* the AAD is taken in one call, before the payload */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+            if (ctx-&amp;gt;aad_set || (ctx-&amp;gt;enc &amp;amp;&amp;amp; ctx-&amp;gt;tag_set)) &amp;#123;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+                ERR_raise(ERR_LIB_PROV, PROV_R_UPDATE_CALL_OUT_OF_ORDER);&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+                goto err;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+            &amp;#125;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;             if (!hw-&amp;gt;setaad(ctx, in, len))&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;                 goto err;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+            ctx-&amp;gt;aad_set = 1;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;         &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;div class=&#34;note warning&#34;&gt;
+&lt;p&gt;这次修复没有把分片 AAD 改成累计，而是直接判错。原来把 AAD 拆成两三次  &lt;code&gt;EVP_EncryptUpdate()&lt;/code&gt;  的代码，升到 3.5.11 之后会在第二次调用返回 0。要么在调用前把 AAD 拼成一个缓冲，要么老老实实只传一次。&lt;/p&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798667986860-hmn32-fig2_calls.png?v=2&#34; alt=&#34;五种调用顺序在 3.5.10 与 3.5.11-dev 上的实测对照&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;装完-key-再改-iv-长度nonce-只剩-7-字节&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#装完-key-再改-iv-长度nonce-只剩-7-字节&#34;&gt;#&lt;/a&gt; 装完 key 再改 IV 长度，nonce 只剩 7 字节&lt;/h2&gt;
+&lt;p&gt;同一份公告里的 CVE-2026-72896 说的是另一处：先装 key、后设 IV 长度。CCM 的 L 和 M 两个参数只在  &lt;code&gt;CRYPTO_ccm128_init()&lt;/code&gt; （装 key 时）写进 flags 字节一次。之后用  &lt;code&gt;EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_CCM_SET_IVLEN, 12, NULL)&lt;/code&gt;  把长度改成 12 字节，provider 的  &lt;code&gt;ctx-&amp;gt;l&lt;/code&gt;  变成 3，可底层  &lt;code&gt;ccm_ctx.nonce.c[0]&lt;/code&gt;  里还是旧的 L。 &lt;code&gt;CRYPTO_ccm128_setiv()&lt;/code&gt;  按旧 L 算要拷贝的字节数，多出来的 nonce 字节没进运算，函数照样返回 0。&lt;/p&gt;
+&lt;p&gt;手册对  &lt;code&gt;SET_IVLEN&lt;/code&gt;  的原话是「This call can only be made before specifying a nonce value」：只限制在 nonce 之前，没限制在 key 之前。先  &lt;code&gt;EVP_EncryptInit_ex(ctx, NULL, NULL, key, NULL)&lt;/code&gt;  装 key、再调  &lt;code&gt;SET_IVLEN&lt;/code&gt; 、最后给 nonce 的写法，字面上完全符合文档，却正好踩中截断。&lt;/p&gt;
+&lt;p&gt;把 12 个 nonce 字节逐个翻转 0x01 再比密文：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;参数在装 key 之前设置（文档写法）：12 / 12 个字节会影响密文&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;先装 key 再 SET_IVLEN 12：          7 / 12 个字节会影响密文&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  byte[ 0..6] flip -&amp;gt; ct changed&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  byte[ 7..11] flip -&amp;gt; ct SAME (ignored)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;也就是说 nonce 从 12 字节塌成 7 字节（56 位）。两个只差最后一个字节的 nonce：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;ct_nonceA             f395b9c8f96f1d78115a97cd04cc4041bb77e1bd06b9e1c378041e80308327f6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ct_nonceB_byte11flip  f395b9c8f96f1d78115a97cd04cc4041bb77e1bd06b9e1c378041e80308327f6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;tag_nonceA            ba3580c35518ad17534b3fe2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;tag_nonceB_byte11flip ba3580c35518ad17534b3fe2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;密文 32 字节、tag 12 字节逐字节相同，两次加密用同一把 key，退化成 two-time pad。修好的分支上逐字节扫描是 12/12，两个 nonce 的密文也对得上按文档顺序算出的那组值。&lt;/p&gt;
+&lt;p&gt;顺带一个同源的边角：装完 key 再把 tag 长度设成 16， &lt;code&gt;CRYPTO_ccm128_tag()&lt;/code&gt;  会从 flags 里读出旧的 M=12， &lt;code&gt;len != M&lt;/code&gt;  直接返回 0， &lt;code&gt;EVP_CIPHER_CTX_ctrl(GET_TAG)&lt;/code&gt;  拿不到 tag。修好的分支上这一步返回 1。修法是在  &lt;code&gt;ossl_ccm_generic_setiv()&lt;/code&gt;  里每条消息都重写一遍 flags 字节：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;ctx-&amp;gt;ccm_ctx.nonce.c[&lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;] = (&lt;span class=&#34;keyword&#34;&gt;unsigned&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;char&lt;/span&gt;)(((ctx-&amp;gt;l - &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;) &amp;amp; &lt;span class=&#34;number&#34;&gt;0x7&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    | (((ctx-&amp;gt;m - &lt;span class=&#34;number&#34;&gt;2&lt;/span&gt;) &amp;gt;&amp;gt; &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;) &amp;amp; &lt;span class=&#34;number&#34;&gt;0x7&lt;/span&gt;) &amp;lt;&amp;lt; &lt;span class=&#34;number&#34;&gt;3&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798667826665-ihoun-fig3_nonce.png?v=2&#34; alt=&#34;12 字节 nonce 里哪些字节真的参与了运算&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;自查和升级&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#自查和升级&#34;&gt;#&lt;/a&gt; 自查和升级&lt;/h2&gt;
+&lt;p&gt;两处问题都要求应用自己把调用顺序写歪了才会碰到，TLS、QUIC、CMS 走不到。但「AAD 分多次 update」在把报文头和正文分开拼接的代码里并不罕见，值得 grep 一遍：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;grep -n &lt;span class=&#34;string&#34;&gt;&amp;quot;EVP_EncryptUpdate(ctx, NULL&amp;quot;&lt;/span&gt; src/*.c   &lt;span class=&#34;comment&#34;&gt;# 看有没有两个以上带数据的调用&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;grep -n &lt;span class=&#34;string&#34;&gt;&amp;quot;SET_IVLEN\|SET_TAG&amp;quot;&lt;/span&gt; src/*.c            &lt;span class=&#34;comment&#34;&gt;# 看是不是在装 key 之后&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;受影响版本按公告：3.5.0 到 3.5.10、4.0.0 到 4.0.4、4.1.0 到 4.1.1，以及 3.0.0 到 3.0.24、1.1.1 到 1.1.1zk、1.0.2 到 1.0.2zu。3.5.11 这一批计划 2027 年 1 月 26 日发布。Debian 的 security tracker 上，trixie-security 标着 3.5.10-1~deb13u1 受影响，bookworm 的 3.0.20 和 sid 的 4.0.4 同样还在受影响列表里；3.0 分支的修复只给付费支持用户。两条都落在 FIPS 模块边界内（AES-CCM 是 FIPS 认可算法），跑 FIPS provider 的环境也得跟着升。&lt;/p&gt;
+&lt;div class=&#34;note info&#34;&gt;
+&lt;p&gt;改调用顺序比等升级快：IV 长度和 tag 长度都在  &lt;code&gt;EVP_EncryptInit_ex(..., key, nonce)&lt;/code&gt;  之前设好，AAD 拼成一段再传。两处都按文档顺序写，3.5.10 上也测不出上面这些现象。&lt;/p&gt;
+&lt;/div&gt;
+ ]]></description>
+        </item>
+        <item>
+            <guid isPermalink="true">https://blog.wxl.pw/2026/12/30/cve-2026-157642-ipv6-reasm-transport-header-8byte/</guid>
+            <title>IPv6 分片重组后的 8 字节错位，是怎么让 nftables 的 dport 规则失灵的？</title>
+            <link>https://blog.wxl.pw/2026/12/30/cve-2026-157642-ipv6-reasm-transport-header-8byte/</link>
+            <category>CVE-2026-157642</category>
+            <category>漏洞复现</category>
+            <category>漏洞分析</category>
+            <category>Linux内核</category>
+            <pubDate>Wed, 30 Dec 2026 21:40:06 +0000</pubDate>
+            <description><![CDATA[ &lt;h2 id=&#34;被-drop-的-2222-端口11-毫秒回了-syn-ack&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#被-drop-的-2222-端口11-毫秒回了-syn-ack&#34;&gt;#&lt;/a&gt; 被 drop 的 2222 端口，11 毫秒回了 SYN-ACK&lt;/h2&gt;
+&lt;p&gt;12 月 28 日 Ikotas Labs 放出了 BunkerBuster（CVE-2026-157642）：IPv6 分片重组时把 transport header 的位置记错了，主机防火墙读一个头，协议栈用另一个头。演示视频里 Ubuntu 24.04 的 ip6tables 明确 drop 了 2222 端口，外网照样拿到 OpenSSH 的版本 banner，还能用密码登录。&lt;/p&gt;
+&lt;p&gt;我把 6.12.115 的内核拉出来，用两个 netns 加一对 veth 搭了个最小靶场，nftables 的 input 链上就三条规则：icmpv6 accept、ct state established,related accept、tcp dport 2222 counter drop。普通 SYN 一个 SYN-ACK 都没有，全进了 drop 计数；把 Destination Options 挪到 Fragment 头前面、后面再垫 8 个字节，SYN-ACK 11 毫秒就回来了，接着补一个 ACK，服务端 accept，42 字节的 banner 原样吐出来。&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;补丁只有-13-行加-11-行减&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#补丁只有-13-行加-11-行减&#34;&gt;#&lt;/a&gt; 补丁只有 13 行加、11 行减&lt;/h2&gt;
+&lt;p&gt;修这个洞的提交是 e048a66805d89abb1694a6cdb3353a0ec2322792，Pablo Neira Ayuso 在 12 月 7 日合入，基于 Ryosuke Iwahashi 的补丁，只动 net/ipv6/netfilter/nf_conntrack_reasm.c 一个文件。三处改动都在碎片重组那一侧，下面这段是 reasm 里的两处：&lt;/p&gt;
+&lt;figure class=&#34;highlight diff&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-	skb_network_header(skb)[fq-&amp;gt;nhoffset] = skb_transport_header(skb)[0];&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+	fhdr = (struct frag_hdr *)skb-&amp;gt;data - 1;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+	skb_network_header(skb)[fq-&amp;gt;nhoffset] = fhdr-&amp;gt;nexthdr;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt; 	memmove(skb-&amp;gt;head + sizeof(struct frag_hdr), skb-&amp;gt;head,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt; 		(skb-&amp;gt;data - skb-&amp;gt;head) - sizeof(struct frag_hdr));&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt; 	...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-	skb_reset_transport_header(skb);&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+	/* Adjust transport_header if it points to the memmove&amp;#x27;d area. */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+	if (skb_transport_header_was_set(skb) &amp;amp;&amp;amp;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+	    skb_transport_header(skb) &amp;lt; skb-&amp;gt;data)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+		skb-&amp;gt;transport_header += sizeof(struct frag_hdr);&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;第三处在 nf_ct_frag6_gather ()：旧代码把 transport_header 直接指到 Fragment 头（skb_set_transport_header (skb, fhoff)），补丁把这句删了，取 frag 头改成 skb-&amp;gt;data + fhoff。&lt;/p&gt;
+&lt;p&gt;删掉的那句才是要害。收包路径 ip6_rcv_core () 一开始把 transport_header 放在 IPv6 头后面 40 字节的位置，只有 IPv6 的 nexthdr 是 Hop-by-Hop 时才会顺手往前挪一下。Destination Options 不在这步解析，所以收包时这个位置就是 40，指在 DestOpts 头上。旧代码在 gather 里把它改成 Fragment 头的位置，重组时又 reset 一次，等于把收包路径记下来的「下一站在哪」丢了。&lt;/p&gt;
+&lt;h2 id=&#34;8-个字节的错位长什么样&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#8-个字节的错位长什么样&#34;&gt;#&lt;/a&gt; 8 个字节的错位长什么样&lt;/h2&gt;
+&lt;p&gt;靶场里的包分两个分片发。第一个分片是 IPv6 (40, nh=60) + DestOpts (8, nh=44) + Fragment (8, off=0, M=1) + 32 字节负载，第二个分片是 IPv6 (40, nh=44) + Fragment (8, off=32, M=0) + 8 字节。第一个分片的 32 字节 = 8 字节假头（ &lt;code&gt;06 00 00 00 00 00 00 00&lt;/code&gt; ）加 TCP 头前 24 字节，第二个分片是 TCP 头后 8 字节，TCP 头一共 32 字节，带了 12 字节选项。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798666311051-b8kan-fig1_layout.png&#34; alt=&#34;重组前后 transport_header 的 8 字节错位示意&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;重组时 frag 头被 memmove 掉，偏移 40 处的 DestOpts.nexthdr 被改写成 frag 头里的 nexthdr，也就是 6。接下来是同一份内存上的两种读法：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;规则集用 ipv6_find_hdr () 从头走：IPv6 的 nexthdr 是 60，走到 40 的 DestOpts，nexthdr 已经被改成 6、hdrlen 是 0，于是 thoff = 48，dport 从 50..51 读，读出来是 0。&lt;/li&gt;
+&lt;li&gt;协议栈不从头走。ip6_protocol_deliver_rcu () 拿 IP6CB (skb)-&amp;gt;nhoff（还是 6）去读 IPv6 头里的 nexthdr，读到 60，于是调 ipv6_destopt_rcv ()，而此刻 transport_header 正指着 48。它把 48 当 DestOpts 头：extlen = (byte [49] + 1) &amp;lt;&amp;lt; 3，byte [49] 是 0，extlen 就是 8；ip6_parse_tlv 从 50 开始数 6 个 PAD1，padlen 刚好 6，过。然后 transport_header += 8 到 56，nhoff 设成 48，重新投递时读 48 处的字节，这里放的是 0x06，TCP 头就在 56。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;48 到 55 这 8 个字节要同时演两个角色：给 destopt 解析器看，它是「06 00 加 6 个 0」；给规则集看，它被当成 TCP 头，dport 字段是 0。真正的 TCP 头（sport 42000、dport 2222）放在 56，规则集从来没看过它。&lt;/p&gt;
+&lt;p&gt;补丁之后，transport_header 保持在收包路径的 40，destopt 解析器读的是真正的 DestOpts（40..47），跳到 48，和规则集算出来的 thoff 对上了，两边看的是同一个头。&lt;/p&gt;
+&lt;h2 id=&#34;靶场和五种包型&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#靶场和五种包型&#34;&gt;#&lt;/a&gt; 靶场和五种包型&lt;/h2&gt;
+&lt;p&gt;环境是 6.12.115+deb13.1-amd64、Debian 13 的 nftables（ip6tables 默认也是 nft 后端，这里直接写 nft 规则），两个 netns 用 veth 连着。服务端起一个监听 2222 的 TCP 端口，accept 之后发 42 字节的 OpenSSH banner；客户端用 scapy 造包，AF_INET6 + IPPROTO_RAW 的套接字开 IPV6_HDRINCL（sockopt 36）直接发。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798666316435-bbvtq-fig2_matrix.png&#34; alt=&#34;五种包型在 6.12.115 靶场上的实测结果&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;前四种包都被 drop 计数抓住，一个不落：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;包型&lt;/th&gt;
+&lt;th&gt;重组后&lt;/th&gt;
+&lt;th&gt;drop 计数&lt;/th&gt;
+&lt;th&gt;SYN-ACK&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;普通 SYN，不分片&lt;/td&gt;
+&lt;td&gt;72 B&lt;/td&gt;
+&lt;td&gt;+1&lt;/td&gt;
+&lt;td&gt;无&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;常规分片，Frag 头在前&lt;/td&gt;
+&lt;td&gt;72 B&lt;/td&gt;
+&lt;td&gt;+1&lt;/td&gt;
+&lt;td&gt;无&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Hop-by-Hop 在 Frag 前面&lt;/td&gt;
+&lt;td&gt;80 B&lt;/td&gt;
+&lt;td&gt;+1&lt;/td&gt;
+&lt;td&gt;无&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;DestOpts 在 Frag 前面（老实包）&lt;/td&gt;
+&lt;td&gt;80 B&lt;/td&gt;
+&lt;td&gt;+1&lt;/td&gt;
+&lt;td&gt;无&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;DestOpts + Frag + 8 B 假头&lt;/td&gt;
+&lt;td&gt;88 B&lt;/td&gt;
+&lt;td&gt;0&lt;/td&gt;
+&lt;td&gt;有，10~12 ms&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;「老实包」那一行值得单独说：同样是 DestOpts 在前、Fragment 在后，但 TCP 头紧跟在 DestOpts 后面（48 处就是真 TCP 头），规则集读到的 dport 是 2222，直接 drop。这也解释了为什么这个洞放了十几年没人当安全问题：DestOpts 在前面的合法分片会被协议栈当成选项头误读然后丢掉，看起来只是「不支持」，不像「能绕过」。&lt;/p&gt;
+&lt;p&gt;利用包连跑 16 次全部拿到 SYN-ACK，没有失手。分片到达顺序不影响结果，1 先到、2 先到各 2 次，都是 11 ms。Fragment 头前面串 13 个、20 个 DestOpts 也照样过，各 1 次，同样 11 ms。&lt;/p&gt;
+&lt;h2 id=&#34;计数器还在涨但涨的不是那个-syn&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#计数器还在涨但涨的不是那个-syn&#34;&gt;#&lt;/a&gt; 计数器还在涨，但涨的不是那个 SYN&lt;/h2&gt;
+&lt;p&gt;Ikotas 的公告里提到，端口被明确挡住的时候 banner 照样回来了。我在靶场里也看到 drop 计数器在涨，涨的其实是另一个东西。&lt;/p&gt;
+&lt;p&gt;利用包在规则集眼里是 tcp dport 0， &lt;code&gt;tcp dport 2222&lt;/code&gt;  那条规则一次都不会命中。可 SYN-ACK 回到客户端之后，客户端内核发现本机没有监听 42000 的套接字，立刻回一个 60 字节的 RST；这个 RST 是正常 TCP 包，dport 2222，每来一个，drop 计数器就 +1 包、+60 字节。扫一眼计数器，很容易以为规则在干活。&lt;/p&gt;
+&lt;p&gt;给客户端加一条  &lt;code&gt;tcp sport 2222 drop&lt;/code&gt;  把回包压掉，再跑三次利用包：SYN-ACK 照样 11 ms 回来，服务端的 drop 计数一动不动。反过来，在 drop 规则前面插一条  &lt;code&gt;tcp dport 0 counter&lt;/code&gt; ，利用包一过，这条规则正好记下 1 包、88 字节。规则集眼里的端口是 0，协议栈手里的端口是 2222，同一份 88 字节的包。&lt;/p&gt;
+&lt;h2 id=&#34;兜底规则和它的代价&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#兜底规则和它的代价&#34;&gt;#&lt;/a&gt; 兜底规则和它的代价&lt;/h2&gt;
+&lt;p&gt;没打补丁的机器，KernelScan 和那份只读审计脚本给的办法一样：在 prerouting 优先级 -450 挂一条  &lt;code&gt;exthdr frag exists counter drop&lt;/code&gt; ，赶在 -400 的 IPv6 defrag 之前把分片扔掉。&lt;/p&gt;
+&lt;figure class=&#34;highlight plain&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;table ip6 bunkerbuster_guard &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	chain pre &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		type filter hook prerouting priority -450; policy accept;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		exthdr frag exists counter drop&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;挂上之后利用包确实不回了，每次 2 个分片、144 字节全进计数。代价也直接： &lt;code&gt;ping -6 -s 2000&lt;/code&gt;  从 2 发 2 收变成 2 发 0 收，100% 丢包，计数器记了 4 包 4208 字节；不分片的小 ping 还是 2/2。KernelScan 提到某些 6.12、6.18、7.1~7.3 上这条规则认不出 12 个以上扩展头后面的 frag 头，我在 6.12.115 上串了 13 个、20 个 DestOpts 去试， &lt;code&gt;exthdr frag exists&lt;/code&gt;  照样命中，每次 +2 包，没复现出来。&lt;/p&gt;
+&lt;h2 id=&#34;谁受影响&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#谁受影响&#34;&gt;#&lt;/a&gt; 谁受影响&lt;/h2&gt;
+&lt;p&gt;按 KernelScan 的梳理，这个洞要同时满足几个条件：内核编译了 CONFIG_NF_DEFRAG_IPV6（CONFIG_NF_CONNTRACK 打开 IPv6 时会选上），运行时 IPv6 defrag 钩子被挂上（一般是有状态防火墙规则，nftables 的 inet 表里写 ct 规则也算），防火墙确实挡了点什么，同时又放行了 ICMPv6 之类的流量。引入问题的提交 6aafeef03b9d 最早出现在 3.13，也就是 2014 年 1 月。&lt;/p&gt;
+&lt;p&gt;修复版本是 6.6.166、6.12.123、6.18.69、7.3.10 和 7.4；6.1 的 6.1.196 还没带上，补丁在队列里；5.15、5.10、5.4 已经 EOL。NVD 没给分，Red Hat 先标了 7.6，Ubuntu 的 CVSS4 是 6.9 Medium，Amazon 是 5.3。同一个文件四周前还有一个 CVE-2026-139281，两个补丁互不覆盖，修了那个不代表修了这个。&lt;/p&gt;
+&lt;div class=&#34;note info&#34;&gt;
+&lt;p&gt;不想马上换内核，最省事的做法是把只给本机用的服务绑到  &lt;code&gt;::1&lt;/code&gt;  或  &lt;code&gt;127.0.0.1&lt;/code&gt; ，别绑  &lt;code&gt;[::]&lt;/code&gt; ，或者先接受 -450 那条分片全丢的兜底规则。规则挂在自己的 input 链里没用，包到那里早就重组完了。&lt;/p&gt;
+&lt;/div&gt;
+ ]]></description>
+        </item>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/30/pacemaker-redis-ra-cve-2026-162399-info-newline-bash-arithmetic-root/</guid>
             <title>Pacemaker 的 Redis 资源代理把 INFO 里的值当成了 bash 算术式</title>
