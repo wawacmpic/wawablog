@@ -219,13 +219,13 @@
       </categories>
       <tags>
         <tag>漏洞复现</tag>
+        <tag>RCE</tag>
         <tag>Adminer</tag>
         <tag>PostgreSQL</tag>
         <tag>PDO</tag>
         <tag>libpq</tag>
         <tag>OpenSSL</tag>
         <tag>NUL byte</tag>
-        <tag>RCE</tag>
       </tags>
   </entry>
   <entry>
@@ -2878,6 +2878,125 @@
         <tag>Memos</tag>
         <tag>CEL</tag>
         <tag>SQLite</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>Mojo::UserAgent 的 %00 主机名与连接复用：9.56 修掉的两处状态不一致</title>
+    <url>/2026/12/30/mojo-useragent-null-host-cookie-reuse-160437-160436/</url>
+    <content><![CDATA[<h2 id="两条公告同一个-commit"><a class="anchor" href="#两条公告同一个-commit">#</a> 两条公告，同一个 commit</h2>
+<p>12 月 30 日 CPAN Security Group 在 oss-security 发了 Mojolicious 9.56 的 69 个 CVE，9.56 本身在 12 月 26 日发布。其中两条落在 Mojo::UserAgent 上：CVE-2026-160437 是主机名里的空字节，CVE-2026-160436 是连接复用。公告各只有一段描述，都指向同一个补丁 commit 139a8bdb2，目前能查到的只有公告和补丁，没有公开的复现步骤。</p>
+<p>这里把 v9.55 和 v9.56 两个 tag 分别 checkout，用  <code>perl -I v955/lib</code>  的方式并排跑同一段脚本。假服务器用 IO::Socket::INET 起在 127.0.0.1 和 127.0.0.2 上，记录客户端真正发出去的原始字节。下面的输出和数字都来自这两份代码的实际运行。</p>
+<a id="more"></a>
+<h2 id="00-主机名三处各看各的字符串"><a class="anchor" href="#00-主机名三处各看各的字符串">#</a> %00 主机名：三处各看各的字符串</h2>
+<p>先看 URL  <code>http://127.0.0.1%00.example.com:PORT/</code> 。v9.55 里它经过三处，每处拿到的值都不一样。</p>
+<p>第一处是 Mojo::URL::host_port，lib/Mojo/URL.pm 第 25 行的  <code>url_unescape</code>  会把  <code>%00</code>  解成一个真正的 0x00 字节。于是  <code>host</code>  和  <code>ihost</code>  都是 22 字节的串  <code>127.0.0.1\0.example.com</code> ，NUL 原样留在中间。</p>
+<p>第二处是 Mojo::UserAgent::CookieJar::find，lib/Mojo/UserAgent/CookieJar.pm 第 74 到 98 行。它先  <code>my $domain = my $host = lc $url-&gt;ihost;</code> ，然后每轮循环  <code>$domain =~ s/^[^.]*\.*//</code>  剥掉最前面一段。 <code>127.0.0.1\0.example.com</code>  剥两次就变成  <code>example.com</code> ，jar 里挂在 <span class="exturl" data-url="aHR0cDovL2V4YW1wbGUuY29t">example.com</span> 名下的 domain cookie 命中了。</p>
+<p>第三处是建连接。 <code>_connection</code>  把 host 交给 Mojo::UserAgent::Transactor::endpoint，再到 Mojo::IOLoop::Client，再进 getaddrinfo 的 PeerAddr。PeerAddr 是 C 字符串，在 NUL 处结束，解析出来是 127.0.0.1，TCP 连接也真的连到 127.0.0.1。HTTP 请求的 Host 头还是原样，带着 0x00。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798663240469-6929y-mojo_null_host_path.png?v=3" alt="%00 主机名在三处的不同结果" /></p>
+<p>往 jar 里放两条 cookie（一条 <span class="exturl" data-url="aHR0cDovL0RvbWFpbj1leGFtcGxlLmNvbQ==">Domain=example.com</span>，一条 host-only）再发请求，v9.55 的输出：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">url=http://127.0.0.1%00.example.com:38729/</span><br><span class="line">error=(none)</span><br><span class="line">code=200</span><br><span class="line">--- raw request received by 127.0.0.1:38729 ---</span><br><span class="line">GET / HTTP/1.1</span><br><span class="line">Accept-Encoding: gzip</span><br><span class="line">Cookie: sid=EXAMPLE_COOKIE_SECRET</span><br><span class="line">Host: 127.0.0.1&lt;NUL&gt;.example.com:38729</span><br><span class="line">User-Agent: Mojolicious (Perl)</span><br><span class="line">--- end ---</span><br><span class="line">COOKIE LEAKED: YES</span><br><span class="line">HOSTONLY LEAKED: no</span><br></pre></td></tr></table></figure>
+<p>同一个脚本换成 v9.56： <code>error=Invalid host</code> ，假服务器一个连接都没收到，v9.57 也一样。严格一点的服务器收到带 NUL 的 Host 会回 400，不过 cookie 在请求里已经先到了对方的 socket，回 400 不影响泄露。</p>
+<h3 id="复现脚本的骨架"><a class="anchor" href="#复现脚本的骨架">#</a> 复现脚本的骨架</h3>
+<p>两个版本用  <code>git worktree add ../v955 v9.55</code>  和  <code>../v956 v9.56</code>  拉出来，脚本里只改  <code>-I</code>  的路径。假服务器不需要第三方库，accept 之后把收到的字节原样写进文件，再回一个 200 就够了。客户端侧的核心就这几行：</p>
+<figure class="highlight perl"><table><tr><td class="code"><pre><span class="line"><span class="keyword">use</span> Mojo::UserAgent;</span><br><span class="line"><span class="keyword">use</span> Mojo::Cookie::Response;</span><br><span class="line"></span><br><span class="line"><span class="keyword">my</span> $ua = Mojo::UserAgent-&gt;new;</span><br><span class="line">$ua-&gt;cookie_jar-&gt;add(</span><br><span class="line">  Mojo::Cookie::Response-&gt;new(<span class="string">domain =&gt;</span> <span class="string">&#x27;example.com&#x27;</span>, <span class="string">path =&gt;</span> <span class="string">&#x27;/&#x27;</span>, <span class="string">name =&gt;</span> <span class="string">&#x27;sid&#x27;</span>, <span class="string">value =&gt;</span> <span class="string">&#x27;secret&#x27;</span>)</span><br><span class="line">);</span><br><span class="line"><span class="keyword">my</span> $tx = $ua-&gt;get(<span class="string">&#x27;http://127.0.0.1%00.example.com:7890/&#x27;</span>);</span><br><span class="line"><span class="keyword">printf</span> <span class="string">&quot;%s %s\n&quot;</span>, ($tx-&gt;res-&gt;code // <span class="string">&#x27;-&#x27;</span>), ($tx-&gt;error ? $tx-&gt;error-&gt;&#123;message&#125; : <span class="string">&#x27;-&#x27;</span>);</span><br></pre></td></tr></table></figure>
+<p>端口换成自己监听的端口就行。v9.55 打出  <code>200 -</code> ，v9.56 打出  <code>- Invalid host</code> 。</p>
+<h3 id="一个点和一条-host-only-的差别"><a class="anchor" href="#一个点和一条-host-only-的差别">#</a> 一个点和一条 host-only 的差别</h3>
+<p>NUL 后面必须跟一个点，后缀剥离才能走到  <code>example.com</code> 。写成  <code>http://127.0.0.1%00example.com:PORT/</code> （NUL 后没有点）时，find () 返回 0 条，一个 cookie 都不发； <code>127.0.0.1\0.example.com</code>  剥两次才会落到  <code>example.com</code> 。</p>
+<h3 id="host-only-的那条没有漏"><a class="anchor" href="#host-only-的那条没有漏">#</a> host-only 的那条没有漏</h3>
+<p>find 的循环里第 82 行是  <code>next if $cookie-&gt;host_only &amp;&amp; $host ne $cookie-&gt;domain;</code> 。 <code>$host</code>  是带 NUL 的整串，和  <code>example.com</code>  不相等，host-only cookie 直接跳过。会跟着出去的是带 Domain 属性的 cookie，比如多个子域共用的 SSO 会话。这一点公告没写，测之前容易想反。</p>
+<h3 id="复用的连接上两次都带-cookie"><a class="anchor" href="#复用的连接上两次都带-cookie">#</a> 复用的连接上两次都带 cookie</h3>
+<p>同一个 UA 对同一个地址连发两次请求，第二次会复用同一条连接（假服务器看到的 conn id 相同，序号 n=1 和 n=2），两次请求都带着那个 cookie。连接复用不是 160437 的原因，但说明这个串一旦被当成合法 host 记进了连接池，后面同一 host 的请求不会再重新过一遍判断。</p>
+<h3 id="302-跳转也会跟过去"><a class="anchor" href="#302-跳转也会跟过去">#</a> 302 跳转也会跟过去</h3>
+<p>让 127.0.0.1:portA 回一个 302，Location 写  <code>http://127.0.0.2%00.example.com:portB/</code> 。v9.55 会跟过去，127.0.0.2:portB 收到同样的 Cookie 和  <code>Host: 127.0.0.2&lt;NUL&gt;.example.com:portB</code> ；v9.56 报  <code>Invalid host</code> ，redirects=1，portB 没有收到连接。</p>
+<h3 id="https-默认配置下走不到"><a class="anchor" href="#https-默认配置下走不到">#</a> https 默认配置下走不到</h3>
+<p>换成 https，服务器用自签证书，UA 里  <code>$ua-&gt;ca(...)</code>  信任它：v9.55 报  <code>hostname verification failed</code> ，证书主机名校验用的是带 NUL 的整串；v9.56 报  <code>Invalid host</code> 。默认配置下漏 cookie 的是 http。</p>
+<h3 id="补丁没覆盖的-httpunix"><a class="anchor" href="#补丁没覆盖的-httpunix">#</a> 补丁没覆盖的 http+unix</h3>
+<p>v9.56 的 host 校验整段被  <code>$proto ne 'http+unix'</code>  豁免了。URL 写成  <code>http+unix://%2Ftmp%2Fmojo_lab_ux.sock%00.example.com/x</code> ，9.56 仍然返回 200，unix socket 收到的 Host 是  <code>/tmp/mojo_lab_ux.sock\x00.example.com</code> ，domain cookie 照发，socket 路径也被 NUL 截断成  <code>/tmp/mojo_lab_ux.sock</code> 。</p>
+<p>这条只当边界说明：需要应用自己把可控的 http+unix URL 交给 UA，而且攻击方能读那个 unix socket，302 也跳不过去，影响面比 http 那条小得多。</p>
+<h2 id="同一个-00-还能反着写进-jar"><a class="anchor" href="#同一个-00-还能反着写进-jar">#</a> 同一个 %00 还能反着写进 jar</h2>
+<p>collect()（<span class="exturl" data-url="aHR0cDovL0Nvb2tpZUphci5wbQ==">CookieJar.pm</span> 第 43 到 67 行）校验 Set-Cookie 的 Domain 时也拿整串比：</p>
+<figure class="highlight perl"><table><tr><td class="code"><pre><span class="line"><span class="keyword">my</span> $host = <span class="keyword">lc</span> $url-&gt;ihost;</span><br><span class="line">$cookie-&gt;domain($host)-&gt;host_only(<span class="number">1</span>) <span class="keyword">unless</span> $cookie-&gt;domain;</span><br><span class="line"><span class="keyword">my</span> $domain = <span class="keyword">lc</span> $cookie-&gt;domain;</span><br><span class="line"><span class="comment"># ...</span></span><br><span class="line"><span class="keyword">next</span> <span class="keyword">if</span> $host <span class="keyword">ne</span> $domain &amp;&amp; ($host !~ <span class="regexp">/\Q.$domain\E$/</span> || $host =~ <span class="regexp">/\.\d+$/</span>);</span><br></pre></td></tr></table></figure>
+<p><code>127.0.0.1\0.example.com</code>  以  <code>.example.com</code>  结尾，所以 127.0.0.1 回的  <code>Set-Cookie: injected=1; Domain=example.com; Path=/</code>  会被接受，存到 <span class="exturl" data-url="aHR0cDovL2V4YW1wbGUuY29t">example.com</span> 名下（host_only=0）。v9.55 实测  <code>$ua-&gt;cookie_jar-&gt;find(Mojo::URL-&gt;new('http://example.com/'))</code>  返回  <code>injected=1</code> ；v9.56 在建立连接前就报  <code>Invalid host</code> ，jar 里没有这条。</p>
+<p>公告写的是 send cookies to the wrong host，讲的是读方向；写入方向是同一个根因，补丁一起堵掉了。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798663245254-6d2ux-mojo_cookie_two_ways.png?v=3" alt="%00 主机名的读写两个方向" /></p>
+<h2 id="修复只加在连接层"><a class="anchor" href="#修复只加在连接层">#</a> 修复只加在连接层</h2>
+<p>v9.56 在  <code>_connection</code>  开头（lib/Mojo/UserAgent.pm 第 179 到 184 行）加了一条正则：host 不匹配就直接  <code>_reject($loop, $tx, $cb, 'Invalid host')</code> ，位置在复用判断和代理之前。</p>
+<figure class="highlight perl"><table><tr><td class="code"><pre><span class="line"><span class="keyword">return</span> $self-&gt;_reject($loop, $tx, $cb, <span class="string">&#x27;Invalid host&#x27;</span>)</span><br><span class="line">  <span class="keyword">if</span> $proto <span class="keyword">ne</span> <span class="string">&#x27;http+unix&#x27;</span></span><br><span class="line">  &amp;&amp; ($tx-&gt;req-&gt;url-&gt;ihost // <span class="string">&#x27;&#x27;</span>) !~ <span class="keyword">m</span>!^(?:\[[\w.:%\-]+\]|[^\x0<span class="number">0</span>-\x2<span class="number">0</span>\x7f-\<span class="keyword">x</span><span class="string">&#123;10ffff&#125;</span><span class="comment">#%/:&lt;&gt;?\@\[\\\]^|]*)\z!;</span></span><br></pre></td></tr></table></figure>
+<p>Mojo::URL 本身没改。v9.56 里  <code>Mojo::URL-&gt;new(&quot;http://127.0.0.1%00.example.com/&quot;)-&gt;ihost</code>  还是那 22 字节带 NUL 的串；单独调  <code>Mojo::UserAgent::CookieJar-&gt;find($url)</code>  也照样匹配 <span class="exturl" data-url="aHR0cDovL2V4YW1wbGUuY29t">example.com</span>。补丁挡的是「拿这个 host 去建连接」这一步，如果应用自己用 Mojo::URL 的 host 做判断，它不会替你拒掉。</p>
+<h2 id="160436响应提前回来连接照样留着"><a class="anchor" href="#160436响应提前回来连接照样留着">#</a> 160436：响应提前回来，连接照样留着</h2>
+<p>160436 有两半：响应在请求还没发完时就回来，以及响应本身带歧义的 framing。v9.55 的  <code>_reuse</code> （<span class="exturl" data-url="aHR0cDovL1VzZXJBZ2VudC5wbQ==">UserAgent.pm</span> 第 301 行）只在  <code>$close || !$tx || !$max || !$tx-&gt;keep_alive || $tx-&gt;error</code>  时移除连接，不看请求有没有发完；v9.56 加了  <code>!$tx-&gt;req-&gt;is_finished</code> （第 354 行）。另一处是 Mojo::Transaction::HTTP::keep_alive，v9.56 看到  <code>$content-&gt;&#123;ambiguous&#125;</code>  或 headers invalid 就返回 undef（第 42 到 47 行）。</p>
+<h3 id="1mb-body-还没发完"><a class="anchor" href="#1mb-body-还没发完">#</a> 1MB body 还没发完</h3>
+<p>POST 1MB 到 /first，假服务器读完请求头就回  <code>200 OK</code> （Content-Length: 3，body &quot;Hi!&quot;），不读 body。v9.55 的第二个请求 GET /second 带着  <code>kept_alive=1</code> ，服务器在发完响应之后又读到 196,735 个 A，接着才是  <code>GET /second HTTP/1.1</code> ，响应之后的字节一共 196,837 个。v9.56 的第二个请求另开连接，服务器只收到 196,735 个 A，没有看到 /second。</p>
+<h3 id="重复的-content-length"><a class="anchor" href="#重复的-content-length">#</a> 重复的 Content-Length</h3>
+<p>响应里写两个  <code>Content-Length: 3</code> ，Mojo::Headers 把两个值拼成字符串 &quot;3, 3&quot;。 <code>looks_like_number</code>  不成立，Mojo::Content 第 118 行把  <code>$len</code>  当 0，第 125 行立刻判 finished，响应 body 是空的。v9.55 的连接照样复用，服务器随后收到 102 字节的  <code>GET /second</code> ；v9.56 的 keep_alive 返回 undef，不复用。</p>
+<h3 id="把第一条响应的-body-压到第二条请求之后"><a class="anchor" href="#把第一条响应的-body-压到第二条请求之后">#</a> 把第一条响应的 body 压到第二条请求之后</h3>
+<p>这组最能说明后果。服务器对 /one 只发头：两个  <code>Content-Length: 45</code> ，body 压着不发；等客户端在同一条连接上发出 /two，再把 45 字节 body 发出去。这段 body 本身是一条完整的 HTTP 响应：</p>
+<figure class="highlight http"><table><tr><td class="code"><pre><span class="line">HTTP/1.1 <span class="number">200</span> OK</span><br><span class="line"><span class="attribute">Content-Length</span>: 7</span><br><span class="line"></span><br><span class="line"><span class="attribute">HIJACK!</span></span><br></pre></td></tr></table></figure>
+<p>v9.55：/one 的 body 是空，/two 的 body 是  <code>HIJACK!</code> ；v9.56：/one 的 body 是空，/two 的 body 是  <code>REAL</code> （新连接上服务器回的 REAL）。服务器日志：v9.55  <code>conn=1 req#1</code> 、 <code>conn=1 req#2</code>  之后发 delayed body；v9.56  <code>conn=1 CLOSED</code> ，然后  <code>conn=2 req#1</code> 。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798663249817-y7vil-mojo_160436_timeline.png?v=3" alt="延迟 body 的时序" /></p>
+<p>同一次修复还顺手把 HTTP/1.0 带 chunked 的连接复用关掉了，Mojo::Content 的 chunk 解析换成更严的  <code>$CHUNK_RE</code> ，响应里不合法的 chunk 现在标成 ambiguous。</p>
+<h2 id="顺带两条160433-和-160434"><a class="anchor" href="#顺带两条160433-和-160434">#</a> 顺带两条：160433 和 160434</h2>
+<p>同批还有两条轻一点的，也并排跑了一遍。</p>
+<h3 id="160433script_name-剥两次"><a class="anchor" href="#160433script_name-剥两次">#</a> 160433：SCRIPT_NAME 剥两次</h3>
+<p>修复在 f755553d1，lib/Mojo/Message/Request.pm 的  <code>_parse_env</code> 。旧守卫是  <code>$buffer =~ s!^/?\Q$value\E(?:/|$)!! unless index($uri, &quot;/$value&quot; . ($env-&gt;&#123;PATH_INFO&#125; // '')) == 0;</code> ，新的是  <code>... if !defined $env-&gt;&#123;REQUEST_URI&#125; || $uri eq ($env-&gt;&#123;PATH_INFO&#125; // '');</code> 。</p>
+<p>固定 SCRIPT_NAME=/app、PATH_INFO=/app/admin，换 REQUEST_URI 看  <code>$req-&gt;url-&gt;path</code> ：</p>
+<table>
+<thead>
+<tr>
+<th>REQUEST_URI</th>
+<th>9.55</th>
+<th>9.56</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>未定义</td>
+<td>admin</td>
+<td>admin</td>
+</tr>
+<tr>
+<td>/app/admin</td>
+<td>admin</td>
+<td>admin</td>
+</tr>
+<tr>
+<td>/app//app/admin</td>
+<td>admin</td>
+<td>app/admin</td>
+</tr>
+<tr>
+<td>//app/app/admin</td>
+<td>admin</td>
+<td>app/admin</td>
+</tr>
+<tr>
+<td>/x/../app/app/admin</td>
+<td>admin</td>
+<td>app/admin</td>
+</tr>
+<tr>
+<td>/app/app/admin</td>
+<td>app/admin</td>
+<td>app/admin</td>
+</tr>
+</tbody>
+</table>
+<p>三个非规范形态在 9.55 里 index () 不等于 0，守卫失效，SCRIPT_NAME 又被剥一次，path 只剩 admin，路由就落到 /admin。9.56 只在 REQUEST_URI 未定义或恰好等于 PATH_INFO 时才剥。表里 /app/app/admin 这一行在 9.55 反而没剥，说明旧守卫不是全错，只是认不全。</p>
+<h3 id="160434wildcard-占位符仍然不转义"><a class="anchor" href="#160434wildcard-占位符仍然不转义">#</a> 160434：wildcard 占位符仍然不转义</h3>
+<p>修复在 28711bc6f，lib/Mojolicious/Routes/Pattern.pm 的 render：占位值先  <code>s/%/%25/g</code> ，再  <code>s!/!%2F!g unless ($type // '') eq 'wildcard'</code> 。</p>
+<p><code>:id</code>  传  <code>../admin</code>  时 9.56 输出  <code>/files/..%2Fadmin</code> ； <code>*path</code>  是 wildcard，被 unless 豁免，9.56 仍输出  <code>/files/../admin</code> 。走真实的 url_for 一样： <code>$c-&gt;url_for('f', file =&gt; '../admin')-&gt;to_string</code>  在 9.56 还是  <code>/files/../admin</code> ，浏览器会把它归一成  <code>/admin</code> 。9.57 的 <span class="exturl" data-url="aHR0cDovL1BhdHRlcm4ucG0=">Pattern.pm</span> 与 9.56 逐字节相同，main 也没动这几行，这个残留面还在。触发条件是应用把用户可控值传给 wildcard 占位，例如  <code>redirect_to url_for('files', file =&gt; $c-&gt;param('p'))</code> 。</p>
+<h2 id="对照表和收尾"><a class="anchor" href="#对照表和收尾">#</a> 对照表和收尾</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798663254132-bfcd2-mojo_result_table.png?v=3" alt="实测对照" /></p>
+<p>两条的修法都指向同一件事：字符串比对和真实状态要一致。%00 那条是比对用整串、连接用截断；复用那条是客户端认为一次交换结束了，服务端和中间人不这么认为。升级到 9.56 以上即可， <code>keep_alive</code>  和  <code>_reuse</code>  的改动都在里面。如果应用代码里自己拿 Mojo::URL 的 host 做判断，或者单独用 CookieJar 查 cookie，注意 9.56 只在 UserAgent 的连接入口做了拒绝。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>Mojolicious</tag>
+        <tag>Perl</tag>
+        <tag>HTTP</tag>
+        <tag>CVE</tag>
       </tags>
   </entry>
   <entry>

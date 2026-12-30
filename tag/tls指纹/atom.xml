@@ -5,6 +5,7 @@
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-22T20:15:21.000Z</updated>
     <category term="漏洞复现" />
+    <category term="RCE" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -12,7 +13,6 @@
     <category term="libpq" />
     <category term="OpenSSL" />
     <category term="NUL byte" />
-    <category term="RCE" />
     <category term="CVE-2026-159651" />
     <category term="anacron" />
     <category term="供应链后门" />
@@ -84,6 +84,10 @@
     <category term="Memos" />
     <category term="CEL" />
     <category term="SQLite" />
+    <category term="Mojolicious" />
+    <category term="Perl" />
+    <category term="HTTP" />
+    <category term="CVE" />
     <category term="n8n" />
     <category term="Node.js" />
     <category term="isolated-vm" />

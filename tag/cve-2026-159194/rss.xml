@@ -8,6 +8,7 @@
         <pubDate>Thu, 24 Dec 2026 22:59:08 +0000</pubDate>
         <lastBuildDate>Thu, 24 Dec 2026 22:59:08 +0000</lastBuildDate>
         <category>漏洞复现</category>
+        <category>RCE</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -15,7 +16,6 @@
         <category>libpq</category>
         <category>OpenSSL</category>
         <category>NUL byte</category>
-        <category>RCE</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
@@ -87,6 +87,10 @@
         <category>Memos</category>
         <category>CEL</category>
         <category>SQLite</category>
+        <category>Mojolicious</category>
+        <category>Perl</category>
+        <category>HTTP</category>
+        <category>CVE</category>
         <category>n8n</category>
         <category>Node.js</category>
         <category>isolated-vm</category>
