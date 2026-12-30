@@ -7,6 +7,7 @@
         <language>zh-CN</language>
         <pubDate>Tue, 29 Dec 2026 21:17:38 +0000</pubDate>
         <lastBuildDate>Tue, 29 Dec 2026 21:17:38 +0000</lastBuildDate>
+        <category>漏洞复现</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -15,7 +16,6 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
-        <category>漏洞复现</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>

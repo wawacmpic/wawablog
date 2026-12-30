@@ -58,6 +58,7 @@
   <url><loc>https://blog.wxl.pw/tags/</loc><lastmod>2026-12-30</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://blog.wxl.pw/categories/computer-science/</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.5</priority></url>
   <url><loc>https://blog.wxl.pw/categories/%E5%AE%89%E5%85%A8%E7%A0%94%E7%A9%B6/</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://blog.wxl.pw/tags/%E6%BC%8F%E6%B4%9E%E5%A4%8D%E7%8E%B0/</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/%E9%87%8D%E7%BD%AE/</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/Adminer/</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/PostgreSQL/</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
@@ -66,7 +67,6 @@
   <url><loc>https://blog.wxl.pw/tags/OpenSSL/</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/NUL-byte/</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/RCE/</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
-  <url><loc>https://blog.wxl.pw/tags/%E6%BC%8F%E6%B4%9E%E5%A4%8D%E7%8E%B0/</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/CVE-2026-159651/</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/anacron/</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/%E4%BE%9B%E5%BA%94%E9%93%BE%E5%90%8E%E9%97%A8/</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
