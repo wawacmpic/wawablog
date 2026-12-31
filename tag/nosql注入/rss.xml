@@ -26,15 +26,15 @@
         <category>Ash</category>
         <category>Elixir</category>
         <category>授权绕过</category>
-        <category>CVE-2026-159595</category>
-        <category>BlueZ</category>
-        <category>SDP</category>
-        <category>堆越界</category>
         <category>CVE-2026-143665</category>
         <category>Linux内核</category>
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
         <category>块设备</category>
+        <category>CVE-2026-159595</category>
+        <category>BlueZ</category>
+        <category>SDP</category>
+        <category>堆越界</category>
         <category>Cacti</category>
         <category>nginx</category>
         <category>PHP-FPM</category>
@@ -82,6 +82,10 @@
         <category>反向代理</category>
         <category>路径规范化</category>
         <category>CVE-2026-162295</category>
+        <category>CVE-2026-73246</category>
+        <category>Kestra</category>
+        <category>Micronaut</category>
+        <category>管理端口</category>
         <category>CVE-2026-160222</category>
         <category>kotori</category>
         <category>InfluxDB</category>
@@ -108,10 +112,6 @@
         <category>CVE-2026-142748</category>
         <category>IIS</category>
         <category>ASP.NET</category>
-        <category>CVE-2026-73246</category>
-        <category>Kestra</category>
-        <category>Micronaut</category>
-        <category>管理端口</category>
         <category>NetBird</category>
         <category>Linux</category>
         <category>TLS 1.3</category>
@@ -159,15 +159,15 @@
         <category>堆越界读</category>
         <category>DCE/RPC</category>
         <category>CVE-2026-126983</category>
-        <category>CVE-2026-143204</category>
-        <category>CVE-2026-143466</category>
-        <category>Use-After-Rebirth</category>
         <category>CVE-2026-160967</category>
         <category>TestLink</category>
         <category>PHP</category>
         <category>代码注入</category>
         <category>安装器</category>
         <category>CVE-2018-7466</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
         <category>CVE-2026-160591</category>
         <category>Vim</category>
         <category>modeline</category>
@@ -242,7 +242,7 @@
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;fixedCheck(expr selector) -&amp;gt; 400 Match failed&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;fixedCheck(email selector) -&amp;gt; ok passed&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;vulnerable method, same selector -&amp;gt; ok (matched)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;没升上去之前， &lt;code&gt;DDPRateLimiter.addRule(&amp;#123; name: &#39;requestLoginTokenForUser&#39;, type: &#39;method&#39;, userId: null &amp;#125;, 5, 10000)&lt;/code&gt;  只能把速度压到每秒半次，盲注还是能跑完，只是从 0.5 秒变成几分钟。&lt;/p&gt;
 &lt;figure class=&#34;highlight js&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;DDPRateLimiter.addRule(&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  name: &lt;span class=&#34;string&#34;&gt;&amp;#x27;requestLoginTokenForUser&amp;#x27;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  type: &lt;span class=&#34;string&#34;&gt;&amp;#x27;method&amp;#x27;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  userId: &lt;span class=&#34;literal&#34;&gt;null&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;, &lt;span class=&#34;number&#34;&gt;5&lt;/span&gt;, &lt;span class=&#34;number&#34;&gt;10000&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;自查先看  &lt;code&gt;.meteor/release&lt;/code&gt;  和  &lt;code&gt;.meteor/versions&lt;/code&gt;  里  &lt;code&gt;accounts-passwordless&lt;/code&gt;  的版本：3.1.2 才带这段校验，3.1.1 及以前就是上面这份代码。没装这个包的应用不适用 CVE-2026-162164，但 EJSON 那条（CVE-2026-162163）照样要看 ejson 与 minimongo 的版本。DDP 帧默认不写日志，反代或 WAF 如果记录了 WebSocket 帧，搜  &lt;code&gt;requestLoginTokenForUser&lt;/code&gt; 、 &lt;code&gt;$expr&lt;/code&gt; 、 &lt;code&gt;__proto__&lt;/code&gt;  能找到尝试的痕迹，不过那只是线索，不是证据。&lt;/p&gt;
+&lt;p&gt;自查先看  &lt;code&gt;.meteor/release&lt;/code&gt;  和  &lt;code&gt;.meteor/versions&lt;/code&gt;  里  &lt;code&gt;accounts-passwordless&lt;/code&gt;  的版本：3.5.5 的 3.1.1_2 和 3.4.4 的 3.1.0_2 已经带这段校验，3.5.4 的 3.1.1_1 及更早没有；3.1.2 是 Meteor 3.6 起的主线版本。没装这个包的应用不适用 CVE-2026-162164，但 EJSON 那条（CVE-2026-162163）照样要看 ejson 与 minimongo 的版本。DDP 帧默认不写日志，反代或 WAF 如果记录了 WebSocket 帧，搜  &lt;code&gt;requestLoginTokenForUser&lt;/code&gt; 、 &lt;code&gt;$expr&lt;/code&gt; 、 &lt;code&gt;__proto__&lt;/code&gt;  能找到尝试的痕迹，不过那只是线索，不是证据。&lt;/p&gt;
 &lt;p&gt;排查时最省事的判断法：同一个方法、同样的参数形状，只换一个谓词，看响应有没有差别。有差别，就说明对象型参数已经走到查询层了。&lt;/p&gt;
  ]]></description>
         </item>

