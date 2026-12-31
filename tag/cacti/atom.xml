@@ -125,6 +125,10 @@
     <category term="CVE-2026-143945" />
     <category term="V8" />
     <category term="UAF" />
+    <category term="openDCIM" />
+    <category term="CVE-2026-162566" />
+    <category term="认证绕过" />
+    <category term="LDAP" />
     <category term="CVE-2026-107495" />
     <category term="CVE-2026-72896" />
     <category term="OpenWrt" />
@@ -174,8 +178,8 @@
     <category term="证书链" />
     <category term="系统" />
     <category term="更新" />
-    <category term="蓝屏" />
     <category term="声音" />
+    <category term="蓝屏" />
     <category term="网络" />
     <category term="重装" />
     <category term="线路" />

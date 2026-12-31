@@ -128,6 +128,10 @@
         <category>CVE-2026-143945</category>
         <category>V8</category>
         <category>UAF</category>
+        <category>openDCIM</category>
+        <category>CVE-2026-162566</category>
+        <category>认证绕过</category>
+        <category>LDAP</category>
         <category>CVE-2026-107495</category>
         <category>CVE-2026-72896</category>
         <category>OpenWrt</category>
@@ -177,8 +181,8 @@
         <category>证书链</category>
         <category>系统</category>
         <category>更新</category>
-        <category>蓝屏</category>
         <category>声音</category>
+        <category>蓝屏</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
