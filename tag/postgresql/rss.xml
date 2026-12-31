@@ -9,6 +9,9 @@
         <lastBuildDate>Fri, 25 Dec 2026 22:00:20 +0000</lastBuildDate>
         <category>Linux内核</category>
         <category>漏洞复现</category>
+        <category>SQL注入</category>
+        <category>认证绕过</category>
+        <category>RCE</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -16,7 +19,6 @@
         <category>libpq</category>
         <category>OpenSSL</category>
         <category>NUL byte</category>
-        <category>RCE</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
@@ -51,7 +53,6 @@
         <category>page-cache</category>
         <category>CVE-2026-159443</category>
         <category>facileManager</category>
-        <category>SQL注入</category>
         <category>补丁绕过</category>
         <category>CVE-2026-159194</category>
         <category>Forgejo</category>
@@ -59,20 +60,24 @@
         <category>pull_request_target</category>
         <category>Actions</category>
         <category>Gitea</category>
+        <category>CVE-2026-142621</category>
+        <category>Grafana</category>
+        <category>Go</category>
+        <category>数据竞争</category>
         <category>CVE-2026-159626</category>
         <category>HAProxy</category>
         <category>OCSP</category>
         <category>堆溢出</category>
         <category>ASan</category>
-        <category>CVE-2026-142621</category>
-        <category>Grafana</category>
-        <category>Go</category>
-        <category>数据竞争</category>
         <category>TLS指纹</category>
         <category>JA4</category>
         <category>JA3</category>
         <category>HTTP/2</category>
         <category>指纹识别</category>
+        <category>CVE-2026-159625</category>
+        <category>Kamailio</category>
+        <category>栈溢出</category>
+        <category>SIP</category>
         <category>CVE-2026-162296</category>
         <category>kamal-proxy</category>
         <category>反向代理</category>
@@ -82,10 +87,9 @@
         <category>Kestra</category>
         <category>Micronaut</category>
         <category>管理端口</category>
-        <category>CVE-2026-159625</category>
-        <category>Kamailio</category>
-        <category>栈溢出</category>
-        <category>SIP</category>
+        <category>CVE-2026-160222</category>
+        <category>kotori</category>
+        <category>InfluxDB</category>
         <category>CVE-2026-160951</category>
         <category>Memos</category>
         <category>CEL</category>
@@ -101,9 +105,6 @@
         <category>n8n</category>
         <category>Node.js</category>
         <category>isolated-vm</category>
-        <category>CVE-2026-160222</category>
-        <category>kotori</category>
-        <category>InfluxDB</category>
         <category>CVE-2026-75585</category>
         <category>NASA CryptoLib</category>
         <category>base64</category>
@@ -130,7 +131,6 @@
         <category>UAF</category>
         <category>openDCIM</category>
         <category>CVE-2026-162566</category>
-        <category>认证绕过</category>
         <category>LDAP</category>
         <category>CVE-2026-107495</category>
         <category>CVE-2026-72896</category>
@@ -163,6 +163,12 @@
         <category>堆越界读</category>
         <category>DCE/RPC</category>
         <category>CVE-2026-126983</category>
+        <category>CVE-2026-160967</category>
+        <category>TestLink</category>
+        <category>PHP</category>
+        <category>代码注入</category>
+        <category>安装器</category>
+        <category>CVE-2018-7466</category>
         <category>CVE-2026-143204</category>
         <category>CVE-2026-143466</category>
         <category>Use-After-Rebirth</category>
@@ -174,12 +180,6 @@
         <category>X509_verify_cert</category>
         <category>证书链</category>
         <category>系统</category>
-        <category>CVE-2026-160967</category>
-        <category>TestLink</category>
-        <category>PHP</category>
-        <category>代码注入</category>
-        <category>安装器</category>
-        <category>CVE-2018-7466</category>
         <category>更新</category>
         <category>蓝屏</category>
         <category>声音</category>
@@ -191,13 +191,13 @@
             <title>Adminer GHSA-ppcf-545x-q33p：PDO PostgreSQL 的 NUL 截断绕过与预认证 RCE</title>
             <link>https://blog.wxl.pw/2026/12/25/adminer-ppcf-545x-q33p-pdo-pgsql-nul-libpq-engine-rce/</link>
             <category>漏洞复现</category>
+            <category>RCE</category>
             <category>Adminer</category>
             <category>PostgreSQL</category>
             <category>PDO</category>
             <category>libpq</category>
             <category>OpenSSL</category>
             <category>NUL byte</category>
-            <category>RCE</category>
             <pubDate>Fri, 25 Dec 2026 22:00:20 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;漏洞概况&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#漏洞概况&#34;&gt;#&lt;/a&gt; 漏洞概况&lt;/h2&gt;
 &lt;p&gt;2026-12-25 10:24 UTC，GitHub 公开了 Adminer 的安全公告 &lt;strong&gt;GHSA-ppcf-545x-q33p&lt;/strong&gt;（Critical，CVSS 9.8，暂无 CVE，报告者 thecasual）：只要访客能打开 Adminer 登录页，无需任何账号就能在 Web 服务器上执行代码。受影响版本  &lt;code&gt;≤ 6.3.3&lt;/code&gt; ，修复版  &lt;code&gt;6.3.4&lt;/code&gt;  在公告前 9 分钟（10:15 UTC）发布，只改了  &lt;code&gt;adminer/include/pdo.inc.php&lt;/code&gt;  里  &lt;code&gt;PdoDb::dsn()&lt;/code&gt;  开头的三行。&lt;/p&gt;
