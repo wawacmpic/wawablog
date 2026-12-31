@@ -65,7 +65,6 @@
   <url><loc>https://blog.wxl.pw/tags/</loc><lastmod>2026-12-31</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://blog.wxl.pw/categories/computer-science/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.5</priority></url>
   <url><loc>https://blog.wxl.pw/categories/%E5%AE%89%E5%85%A8%E7%A0%94%E7%A9%B6/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.5</priority></url>
-  <url><loc>https://blog.wxl.pw/tags/CVE-2026-157642/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/%E9%87%8D%E7%BD%AE/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/Adminer/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/PostgreSQL/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
@@ -104,6 +103,7 @@
   <url><loc>https://blog.wxl.pw/tags/Cua/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/OCI/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/%E6%B2%99%E7%AE%B1%E9%80%83%E9%80%B8/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://blog.wxl.pw/tags/CVE-2026-157642/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/CVE-2026-145930/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/kTLS/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/page-cache/</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>

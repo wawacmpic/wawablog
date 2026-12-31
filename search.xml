@@ -1396,10 +1396,10 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>CVE-2026-157642</tag>
         <tag>漏洞复现</tag>
         <tag>漏洞分析</tag>
         <tag>Linux内核</tag>
+        <tag>CVE-2026-157642</tag>
       </tags>
   </entry>
   <entry>

@@ -4,7 +4,6 @@
     <title>娃娃团队 • Posts by &#34;linux内核&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-30T21:40:06.000Z</updated>
-    <category term="CVE-2026-157642" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -43,6 +42,7 @@
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
+    <category term="CVE-2026-157642" />
     <category term="CVE-2026-145930" />
     <category term="kTLS" />
     <category term="page-cache" />
@@ -338,10 +338,10 @@
 &lt;p&gt;不想马上换内核，最省事的做法是把只给本机用的服务绑到  &lt;code&gt;::1&lt;/code&gt;  或  &lt;code&gt;127.0.0.1&lt;/code&gt; ，别绑  &lt;code&gt;[::]&lt;/code&gt; ，或者先接受 -450 那条分片全丢的兜底规则。规则挂在自己的 input 链里没用，包到那里早就重组完了。&lt;/p&gt;
 &lt;/div&gt;
 </content>
-        <category term="CVE-2026-157642" />
         <category term="漏洞复现" />
         <category term="漏洞分析" />
         <category term="Linux内核" />
+        <category term="CVE-2026-157642" />
         <updated>2026-12-30T21:40:06.000Z</updated>
     </entry>
     <entry>

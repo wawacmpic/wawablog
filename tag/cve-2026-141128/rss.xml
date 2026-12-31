@@ -7,7 +7,6 @@
         <language>zh-CN</language>
         <pubDate>Tue, 22 Dec 2026 22:02:21 +0000</pubDate>
         <lastBuildDate>Tue, 22 Dec 2026 22:02:21 +0000</lastBuildDate>
-        <category>CVE-2026-157642</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -46,6 +45,7 @@
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
         <category>CVE-2026-145930</category>
         <category>kTLS</category>
         <category>page-cache</category>

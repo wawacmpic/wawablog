@@ -7,7 +7,6 @@
         <language>zh-CN</language>
         <pubDate>Thu, 31 Dec 2026 00:14:33 +0000</pubDate>
         <lastBuildDate>Thu, 31 Dec 2026 00:14:33 +0000</lastBuildDate>
-        <category>CVE-2026-157642</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -46,6 +45,7 @@
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
         <category>CVE-2026-145930</category>
         <category>kTLS</category>
         <category>page-cache</category>
@@ -319,10 +319,10 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/30/cve-2026-157642-ipv6-reasm-transport-header-8byte/</guid>
             <title>IPv6 分片重组后的 8 字节错位，是怎么让 nftables 的 dport 规则失灵的？</title>
             <link>https://blog.wxl.pw/2026/12/30/cve-2026-157642-ipv6-reasm-transport-header-8byte/</link>
-            <category>CVE-2026-157642</category>
             <category>漏洞复现</category>
             <category>漏洞分析</category>
             <category>Linux内核</category>
+            <category>CVE-2026-157642</category>
             <pubDate>Wed, 30 Dec 2026 21:40:06 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;被-drop-的-2222-端口11-毫秒回了-syn-ack&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#被-drop-的-2222-端口11-毫秒回了-syn-ack&#34;&gt;#&lt;/a&gt; 被 drop 的 2222 端口，11 毫秒回了 SYN-ACK&lt;/h2&gt;
 &lt;p&gt;12 月 28 日 Ikotas Labs 放出了 BunkerBuster（CVE-2026-157642）：IPv6 分片重组时把 transport header 的位置记错了，主机防火墙读一个头，协议栈用另一个头。演示视频里 Ubuntu 24.04 的 ip6tables 明确 drop 了 2222 端口，外网照样拿到 OpenSSH 的版本 banner，还能用密码登录。&lt;/p&gt;
