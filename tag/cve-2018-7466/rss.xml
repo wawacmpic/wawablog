@@ -12,6 +12,8 @@
         <category>SQL注入</category>
         <category>认证绕过</category>
         <category>RCE</category>
+        <category>openDCIM</category>
+        <category>PHP</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -129,7 +131,6 @@
         <category>CVE-2026-143945</category>
         <category>V8</category>
         <category>UAF</category>
-        <category>openDCIM</category>
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
         <category>CVE-2026-107495</category>
@@ -165,7 +166,6 @@
         <category>CVE-2026-126983</category>
         <category>CVE-2026-160967</category>
         <category>TestLink</category>
-        <category>PHP</category>
         <category>代码注入</category>
         <category>安装器</category>
         <category>CVE-2018-7466</category>
@@ -191,9 +191,9 @@
             <title>TestLink 1.9.20 的安装器装完还能重跑，密码里的引号会写进 config_db.inc.php</title>
             <link>https://blog.wxl.pw/2026/12/28/testlink-160967-installnewdb-password-php-injection/</link>
             <category>漏洞复现</category>
+            <category>PHP</category>
             <category>CVE-2026-160967</category>
             <category>TestLink</category>
-            <category>PHP</category>
             <category>代码注入</category>
             <category>安装器</category>
             <category>CVE-2018-7466</category>

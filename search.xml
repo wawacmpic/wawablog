@@ -6209,9 +6209,9 @@
       </categories>
       <tags>
         <tag>漏洞复现</tag>
+        <tag>PHP</tag>
         <tag>CVE-2026-160967</tag>
         <tag>TestLink</tag>
-        <tag>PHP</tag>
         <tag>代码注入</tag>
         <tag>安装器</tag>
         <tag>CVE-2018-7466</tag>

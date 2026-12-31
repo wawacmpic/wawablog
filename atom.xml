@@ -9,6 +9,8 @@
     <category term="SQL注入" />
     <category term="认证绕过" />
     <category term="RCE" />
+    <category term="openDCIM" />
+    <category term="PHP" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -126,7 +128,6 @@
     <category term="CVE-2026-143945" />
     <category term="V8" />
     <category term="UAF" />
-    <category term="openDCIM" />
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
     <category term="CVE-2026-107495" />
@@ -162,7 +163,6 @@
     <category term="CVE-2026-126983" />
     <category term="CVE-2026-160967" />
     <category term="TestLink" />
-    <category term="PHP" />
     <category term="代码注入" />
     <category term="安装器" />
     <category term="CVE-2018-7466" />
@@ -1865,9 +1865,9 @@
 &lt;p&gt;复现用的 docker 文件、脚本和笔记打包后的 md5 是 835a189dcb87b579cc86dce24cc407ab。&lt;/p&gt;
 </content>
         <category term="漏洞复现" />
+        <category term="PHP" />
         <category term="CVE-2026-160967" />
         <category term="TestLink" />
-        <category term="PHP" />
         <category term="代码注入" />
         <category term="安装器" />
         <category term="CVE-2018-7466" />
