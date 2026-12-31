@@ -17,24 +17,24 @@
         <category>NUL byte</category>
         <category>RCE</category>
         <category>漏洞复现</category>
+        <category>CVE-2026-159651</category>
+        <category>anacron</category>
+        <category>供应链后门</category>
+        <category>恶意代码分析</category>
         <category>漏洞分析</category>
         <category>CVE-2026-133554</category>
         <category>Ash</category>
         <category>Elixir</category>
         <category>授权绕过</category>
-        <category>CVE-2026-159651</category>
-        <category>anacron</category>
-        <category>供应链后门</category>
-        <category>恶意代码分析</category>
+        <category>CVE-2026-159595</category>
+        <category>BlueZ</category>
+        <category>SDP</category>
+        <category>堆越界</category>
         <category>CVE-2026-143665</category>
         <category>Linux内核</category>
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
         <category>块设备</category>
-        <category>CVE-2026-159595</category>
-        <category>BlueZ</category>
-        <category>SDP</category>
-        <category>堆越界</category>
         <category>Cacti</category>
         <category>nginx</category>
         <category>PHP-FPM</category>
@@ -82,10 +82,6 @@
         <category>反向代理</category>
         <category>路径规范化</category>
         <category>CVE-2026-162295</category>
-        <category>CVE-2026-73246</category>
-        <category>Kestra</category>
-        <category>Micronaut</category>
-        <category>管理端口</category>
         <category>CVE-2026-160222</category>
         <category>kotori</category>
         <category>InfluxDB</category>
@@ -112,19 +108,23 @@
         <category>CVE-2026-142748</category>
         <category>IIS</category>
         <category>ASP.NET</category>
+        <category>CVE-2026-73246</category>
+        <category>Kestra</category>
+        <category>Micronaut</category>
+        <category>管理端口</category>
         <category>NetBird</category>
         <category>Linux</category>
         <category>TLS 1.3</category>
         <category>CVE-2026-141128</category>
         <category>事件驱动</category>
+        <category>CVE-2026-161188</category>
+        <category>Nginx UI</category>
+        <category>cosy</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
         <category>CVE-2026-161164</category>
         <category>JavaScript</category>
-        <category>CVE-2026-161188</category>
-        <category>Nginx UI</category>
-        <category>cosy</category>
         <category>CVE-2026-143945</category>
         <category>V8</category>
         <category>UAF</category>
@@ -134,6 +134,10 @@
         <category>uhttpd</category>
         <category>libubox</category>
         <category>越界写</category>
+        <category>CVE-2026-162399</category>
+        <category>Pacemaker</category>
+        <category>resource-agents</category>
+        <category>Redis</category>
         <category>Pendlock</category>
         <category>免杀对抗</category>
         <category>环境密钥</category>
@@ -155,15 +159,15 @@
         <category>堆越界读</category>
         <category>DCE/RPC</category>
         <category>CVE-2026-126983</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
         <category>CVE-2026-160967</category>
         <category>TestLink</category>
         <category>PHP</category>
         <category>代码注入</category>
         <category>安装器</category>
         <category>CVE-2018-7466</category>
-        <category>CVE-2026-143204</category>
-        <category>CVE-2026-143466</category>
-        <category>Use-After-Rebirth</category>
         <category>CVE-2026-160591</category>
         <category>Vim</category>
         <category>modeline</category>
@@ -172,10 +176,6 @@
         <category>X509_verify_cert</category>
         <category>证书链</category>
         <category>系统</category>
-        <category>CVE-2026-162399</category>
-        <category>Pacemaker</category>
-        <category>resource-agents</category>
-        <category>Redis</category>
         <category>更新</category>
         <category>蓝屏</category>
         <category>声音</category>
@@ -478,6 +478,41 @@
 &lt;p&gt;没打补丁的机器，KernelScan 和那份只读审计脚本给的办法一样：在 prerouting 优先级 -450 挂一条  &lt;code&gt;exthdr frag exists counter drop&lt;/code&gt; ，赶在 -400 的 IPv6 defrag 之前把分片扔掉。&lt;/p&gt;
 &lt;figure class=&#34;highlight plain&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;table ip6 bunkerbuster_guard &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	chain pre &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		type filter hook prerouting priority -450; policy accept;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		exthdr frag exists counter drop&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;挂上之后利用包确实不回了，每次 2 个分片、144 字节全进计数。代价也直接： &lt;code&gt;ping -6 -s 2000&lt;/code&gt;  从 2 发 2 收变成 2 发 0 收，100% 丢包，计数器记了 4 包 4208 字节；不分片的小 ping 还是 2/2。KernelScan 提到某些 6.12、6.18、7.1~7.3 上这条规则认不出 12 个以上扩展头后面的 frag 头，我在 6.12.115 上串了 13 个、20 个 DestOpts 去试， &lt;code&gt;exthdr frag exists&lt;/code&gt;  照样命中，每次 +2 包，没复现出来。&lt;/p&gt;
+&lt;h2 id=&#34;没有-conntrack-规则同一个包换不来-syn-ack&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#没有-conntrack-规则同一个包换不来-syn-ack&#34;&gt;#&lt;/a&gt; 没有 conntrack 规则，同一个包换不来 SYN-ACK&lt;/h2&gt;
+&lt;p&gt;「谁受影响」里那条「运行时 IPv6 defrag 钩子被挂上」不是理论条件，直接测就有差别。把 input 链里的  &lt;code&gt;ct state established,related accept&lt;/code&gt;  删掉，只留 icmpv6 accept 和  &lt;code&gt;tcp dport 2222 drop&lt;/code&gt; ，同一个利用包发出去没有 SYN-ACK。&lt;/p&gt;
+&lt;p&gt;用 24 字节诱饵那一版包（dport 字段写 0x0100）时，抓到的是 RST+ACK：256→1538，ack=0x1e120019。0x1e120000 是诱饵头里那四个字节的 seq，加 1 再加 24 字节余料正好是它；换成本文那版 8 字节假头（dport 字段是 0），重组后 nexthdr 落到未知协议，内核不回包（Ip6InUnknownProtos +1）。两种表现都指向 net/ipv6/reassembly.c 的 core 重组：没有 ct 匹配时，nf_ct_netns_get 不会跑，nf_defrag_ipv6 的 prerouting 钩子也不在这个 netns 里开，分片留到协议栈里才重组，DestOpts 在重组前已经解析过，重组后的 transport_header 停在分片起点，后面就按错的位置去读。&lt;/p&gt;
+&lt;p&gt;反过来，规则里只要有任意一条 ct 匹配，nf_ct_netns_get 就会把这个 netns 的 defrag 钩子打开（-400 的 nf_ct_frag6_gather，也就是 nf_conntrack_reasm.c 里的代码），重组落到漏洞代码上，包就能过：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;input 链里的 ct 相关规则&lt;/th&gt;
+&lt;th&gt;结果&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;无（只有 icmpv6 accept + tcp dport 2222 drop）&lt;/td&gt;
+&lt;td&gt;无 SYN-ACK&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;ctstate established,related accept&lt;/td&gt;
+&lt;td&gt;SYN-ACK，补 ACK 后 accept，拿到 banner&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;ctstate new accept&lt;/td&gt;
+&lt;td&gt;同上&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;ctstate new accept 放在 drop 规则后面&lt;/td&gt;
+&lt;td&gt;同上（drop 那条只记到客户端回的 RST）&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;ctstate invalid drop&lt;/td&gt;
+&lt;td&gt;SYN-ACK 到了，但 ACK 被判 INVALID 丢掉，没有 banner&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;nft 的  &lt;code&gt;ct state established,related accept&lt;/code&gt;  加  &lt;code&gt;tcp dport 2222 drop&lt;/code&gt;  和 ip6tables 表现一致，两套前端最后落到同一个 conntrack 钩子。另外 Fragment 头前面串 Hop-by-Hop 加 DestOpts 两个扩展头也能过；只有单个 Hop-by-Hop 时 Ip6InHdrErrors 加 2，没有响应。&lt;/p&gt;
 &lt;h2 id=&#34;谁受影响&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#谁受影响&#34;&gt;#&lt;/a&gt; 谁受影响&lt;/h2&gt;
 &lt;p&gt;按 KernelScan 的梳理，这个洞要同时满足几个条件：内核编译了 CONFIG_NF_DEFRAG_IPV6（CONFIG_NF_CONNTRACK 打开 IPv6 时会选上），运行时 IPv6 defrag 钩子被挂上（一般是有状态防火墙规则，nftables 的 inet 表里写 ct 规则也算），防火墙确实挡了点什么，同时又放行了 ICMPv6 之类的流量。引入问题的提交 6aafeef03b9d 最早出现在 3.13，也就是 2014 年 1 月。&lt;/p&gt;
 &lt;p&gt;修复版本是 6.6.166、6.12.123、6.18.69、7.3.10 和 7.4；6.1 的 6.1.196 还没带上，补丁在队列里；5.15、5.10、5.4 已经 EOL。NVD 没给分，Red Hat 先标了 7.6，Ubuntu 的 CVSS4 是 6.9 Medium，Amazon 是 5.3。同一个文件四周前还有一个 CVE-2026-139281，两个补丁互不覆盖，修了那个不代表修了这个。&lt;/p&gt;
