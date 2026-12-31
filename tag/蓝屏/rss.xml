@@ -14,10 +14,10 @@
         <category>RCE</category>
         <category>openDCIM</category>
         <category>PHP</category>
-        <category>重置</category>
         <category>漏洞分析</category>
         <category>PostgreSQL</category>
         <category>授权绕过</category>
+        <category>重置</category>
         <category>Adminer</category>
         <category>PDO</category>
         <category>libpq</category>
@@ -169,6 +169,9 @@
         <category>代码注入</category>
         <category>安装器</category>
         <category>CVE-2018-7466</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
         <category>CVE-2026-160591</category>
         <category>Vim</category>
         <category>modeline</category>
@@ -176,16 +179,13 @@
         <category>wolfSSL</category>
         <category>X509_verify_cert</category>
         <category>证书链</category>
-        <category>CVE-2026-143204</category>
-        <category>CVE-2026-143466</category>
-        <category>Use-After-Rebirth</category>
         <category>系统</category>
         <category>更新</category>
+        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
-        <category>蓝屏</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2023/03/19/%E5%B8%B8%E8%A7%81%E7%94%B5%E8%84%91%E8%93%9D%E5%B1%8F%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</guid>
             <title>常见电脑蓝屏解决方案</title>

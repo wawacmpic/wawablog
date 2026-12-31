@@ -11,10 +11,10 @@
     <category term="RCE" />
     <category term="openDCIM" />
     <category term="PHP" />
-    <category term="重置" />
     <category term="漏洞分析" />
     <category term="PostgreSQL" />
     <category term="授权绕过" />
+    <category term="重置" />
     <category term="Adminer" />
     <category term="PDO" />
     <category term="libpq" />
@@ -166,6 +166,9 @@
     <category term="代码注入" />
     <category term="安装器" />
     <category term="CVE-2018-7466" />
+    <category term="CVE-2026-143204" />
+    <category term="CVE-2026-143466" />
+    <category term="Use-After-Rebirth" />
     <category term="CVE-2026-160591" />
     <category term="Vim" />
     <category term="modeline" />
@@ -173,16 +176,13 @@
     <category term="wolfSSL" />
     <category term="X509_verify_cert" />
     <category term="证书链" />
-    <category term="CVE-2026-143204" />
-    <category term="CVE-2026-143466" />
-    <category term="Use-After-Rebirth" />
     <category term="系统" />
     <category term="更新" />
+    <category term="蓝屏" />
     <category term="声音" />
     <category term="网络" />
     <category term="重装" />
     <category term="线路" />
-    <category term="蓝屏" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/25/anacron-cve-2026-159651-4096-lock-handshake-revert-residue/</id>
         <title>anacron CVE-2026-159651 复现：文件锁握手条件与 2.3-53.1 回退核查</title>
