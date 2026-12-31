@@ -1,0 +1,257 @@
+<?xml version="1.0"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+    <id>https://blog.wxl.pw</id>
+    <title>娃娃团队 • Posts by &#34;路径规范化&#34; tag</title>
+    <link href="https://blog.wxl.pw" />
+    <updated>2026-12-30T23:52:52.000Z</updated>
+    <category term="CVE-2026-157642" />
+    <category term="重置" />
+    <category term="Adminer" />
+    <category term="PostgreSQL" />
+    <category term="PDO" />
+    <category term="libpq" />
+    <category term="OpenSSL" />
+    <category term="NUL byte" />
+    <category term="RCE" />
+    <category term="漏洞复现" />
+    <category term="CVE-2026-159651" />
+    <category term="anacron" />
+    <category term="供应链后门" />
+    <category term="恶意代码分析" />
+    <category term="漏洞分析" />
+    <category term="CVE-2026-133554" />
+    <category term="Ash" />
+    <category term="Elixir" />
+    <category term="授权绕过" />
+    <category term="CVE-2026-143665" />
+    <category term="Linux内核" />
+    <category term="BLKSECDISCARD" />
+    <category term="页缓存" />
+    <category term="块设备" />
+    <category term="CVE-2026-159595" />
+    <category term="BlueZ" />
+    <category term="SDP" />
+    <category term="堆越界" />
+    <category term="Cacti" />
+    <category term="nginx" />
+    <category term="PHP-FPM" />
+    <category term="CVE-2026-160227" />
+    <category term="CodeFever" />
+    <category term="TOTP" />
+    <category term="session" />
+    <category term="CVE-2026-161349" />
+    <category term="Cua" />
+    <category term="OCI" />
+    <category term="沙箱逃逸" />
+    <category term="CVE-2026-145930" />
+    <category term="kTLS" />
+    <category term="page-cache" />
+    <category term="CVE-2026-159443" />
+    <category term="facileManager" />
+    <category term="SQL注入" />
+    <category term="补丁绕过" />
+    <category term="CVE-2026-159194" />
+    <category term="Forgejo" />
+    <category term="Git" />
+    <category term="pull_request_target" />
+    <category term="Actions" />
+    <category term="Gitea" />
+    <category term="CVE-2026-142621" />
+    <category term="Grafana" />
+    <category term="Go" />
+    <category term="数据竞争" />
+    <category term="CVE-2026-159626" />
+    <category term="HAProxy" />
+    <category term="OCSP" />
+    <category term="堆溢出" />
+    <category term="ASan" />
+    <category term="TLS指纹" />
+    <category term="JA4" />
+    <category term="JA3" />
+    <category term="HTTP/2" />
+    <category term="指纹识别" />
+    <category term="CVE-2026-159625" />
+    <category term="Kamailio" />
+    <category term="栈溢出" />
+    <category term="SIP" />
+    <category term="CVE-2026-162296" />
+    <category term="kamal-proxy" />
+    <category term="反向代理" />
+    <category term="路径规范化" />
+    <category term="CVE-2026-162295" />
+    <category term="CVE-2026-73246" />
+    <category term="Kestra" />
+    <category term="Micronaut" />
+    <category term="管理端口" />
+    <category term="CVE-2026-160222" />
+    <category term="kotori" />
+    <category term="InfluxDB" />
+    <category term="CVE-2026-160951" />
+    <category term="Memos" />
+    <category term="CEL" />
+    <category term="SQLite" />
+    <category term="Mojolicious" />
+    <category term="Perl" />
+    <category term="HTTP" />
+    <category term="CVE" />
+    <category term="n8n" />
+    <category term="Node.js" />
+    <category term="isolated-vm" />
+    <category term="CVE-2026-75585" />
+    <category term="NASA CryptoLib" />
+    <category term="base64" />
+    <category term="KMC" />
+    <category term="整数截断" />
+    <category term="CVE-2026-142748" />
+    <category term="IIS" />
+    <category term="ASP.NET" />
+    <category term="NetBird" />
+    <category term="Linux" />
+    <category term="TLS 1.3" />
+    <category term="CVE-2026-141128" />
+    <category term="事件驱动" />
+    <category term="CVE-2026-161188" />
+    <category term="Nginx UI" />
+    <category term="cosy" />
+    <category term="node-forge" />
+    <category term="X.509" />
+    <category term="证书校验" />
+    <category term="CVE-2026-161164" />
+    <category term="JavaScript" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
+    <category term="CVE-2026-107495" />
+    <category term="CVE-2026-72896" />
+    <category term="OpenWrt" />
+    <category term="uhttpd" />
+    <category term="libubox" />
+    <category term="越界写" />
+    <category term="CVE-2026-162399" />
+    <category term="Pacemaker" />
+    <category term="resource-agents" />
+    <category term="Redis" />
+    <category term="Pendlock" />
+    <category term="免杀对抗" />
+    <category term="环境密钥" />
+    <category term="Proxmox" />
+    <category term="spiceterm" />
+    <category term="CVE-2026-157312" />
+    <category term="CVE-2026-157311" />
+    <category term="CVE-2026-157310" />
+    <category term="整数溢出" />
+    <category term="CVE-2026-162564" />
+    <category term="Ravada" />
+    <category term="OIDC" />
+    <category term="CVE-2026-160913" />
+    <category term="rdiffweb" />
+    <category term="路径穿越" />
+    <category term="符号链接" />
+    <category term="Samba" />
+    <category term="CVE-2026-125632" />
+    <category term="堆越界读" />
+    <category term="DCE/RPC" />
+    <category term="CVE-2026-126983" />
+    <category term="CVE-2026-160967" />
+    <category term="TestLink" />
+    <category term="PHP" />
+    <category term="代码注入" />
+    <category term="安装器" />
+    <category term="CVE-2018-7466" />
+    <category term="CVE-2026-143204" />
+    <category term="CVE-2026-143466" />
+    <category term="Use-After-Rebirth" />
+    <category term="CVE-2026-160591" />
+    <category term="Vim" />
+    <category term="modeline" />
+    <category term="sandbox" />
+    <category term="wolfSSL" />
+    <category term="X509_verify_cert" />
+    <category term="证书链" />
+    <category term="系统" />
+    <category term="更新" />
+    <category term="蓝屏" />
+    <category term="声音" />
+    <category term="网络" />
+    <category term="重装" />
+    <category term="线路" />
+    <entry>
+        <id>https://blog.wxl.pw/2026/12/30/kamal-proxy-path-prefix-unnormalized-cve-2026-162296/</id>
+        <title>kamal-proxy 0.10.0 用没清洗的路径选后端，//admin 和 %2f 都能回到主站</title>
+        <link rel="alternate" href="https://blog.wxl.pw/2026/12/30/kamal-proxy-path-prefix-unnormalized-cve-2026-162296/"/>
+        <content type="html">&lt;h2 id=&#34;kamal-proxy-0100-用没清洗的路径选后端&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#kamal-proxy-0100-用没清洗的路径选后端&#34;&gt;#&lt;/a&gt; kamal-proxy 0.10.0 用没清洗的路径选后端&lt;/h2&gt;
+&lt;p&gt;kamal-proxy 是 Kamal 2 部署时放在最前面的反向代理， &lt;code&gt;kamal-proxy deploy admin --path-prefix=/admin&lt;/code&gt;  能把同一个域名下的  &lt;code&gt;/admin&lt;/code&gt;  切给单独的后端。路径前缀路由是 0.9.0 加进来的，0.10.1（2026 年 10 月 2 日打的标签）改了这段逻辑，对应的公告 CVE-2026-162296 到 12 月 30 日才公开。&lt;/p&gt;
+&lt;p&gt;0.10.0 的问题出在选服务这一步：拿客户端发来的  &lt;code&gt;req.URL.Path&lt;/code&gt;  直接跟前缀做字符串比较，中间没有  &lt;code&gt;path.Clean&lt;/code&gt; ，选完以后又把同一条路径原样转给后端。客户端发  &lt;code&gt;//admin/index.html&lt;/code&gt; ，代理认为它不以  &lt;code&gt;/admin/&lt;/code&gt;  开头，交给根服务；根服务的 nginx 把两个斜杠合并之后，请求落到了主站自己的  &lt;code&gt;/admin/index.html&lt;/code&gt;  上。&lt;/p&gt;
+&lt;p&gt;把 0.10.0、0.10.1、0.10.2 从源码各编一个二进制，配 nginx、Python http.server、Go ServeMux 三种后端，跑了 34 条路径。0.10.0 在 nginx 后端上有 8 条落到了主站，Python 后端 10 条，Go ServeMux 6 条；0.10.1 上这些全部回到了 admin 服务。&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;选路那几行&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#选路那几行&#34;&gt;#&lt;/a&gt; 选路那几行&lt;/h2&gt;
+&lt;p&gt;0.10.0 的  &lt;code&gt;ServiceForRequest&lt;/code&gt;  在  &lt;code&gt;internal/server/service_map.go&lt;/code&gt;  第 85 到 95 行。它只把 Host 里的端口去掉，然后把  &lt;code&gt;req.URL.Path&lt;/code&gt;  原样交给  &lt;code&gt;serviceFor&lt;/code&gt; ：&lt;/p&gt;
+&lt;figure class=&#34;highlight go&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;15&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;16&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;17&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;18&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;19&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;20&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;21&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;22&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;23&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;24&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// internal/server/service_map.go:85-108（v0.10.0）&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;func&lt;/span&gt; &lt;span class=&#34;params&#34;&gt;(m *ServiceMap)&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;ServiceForRequest&lt;/span&gt;&lt;span class=&#34;params&#34;&gt;(req *http.Request)&lt;/span&gt; &lt;span class=&#34;params&#34;&gt;(*Service, &lt;span class=&#34;keyword&#34;&gt;string&lt;/span&gt;)&lt;/span&gt;&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	host := req.Host&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; strings.Index(host, &lt;span class=&#34;string&#34;&gt;&amp;quot;:&amp;quot;&lt;/span&gt;) &amp;gt; &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		splitHost, _, err := net.SplitHostPort(host)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; err == &lt;span class=&#34;literal&#34;&gt;nil&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;			host = splitHost&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; m.serviceFor(host, req.URL.Path)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;func&lt;/span&gt; &lt;span class=&#34;params&#34;&gt;(m *ServiceMap)&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;serviceFor&lt;/span&gt;&lt;span class=&#34;params&#34;&gt;(host, path &lt;span class=&#34;keyword&#34;&gt;string&lt;/span&gt;)&lt;/span&gt; &lt;span class=&#34;params&#34;&gt;(*Service, &lt;span class=&#34;keyword&#34;&gt;string&lt;/span&gt;)&lt;/span&gt;&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	bindings := m.bindingsForHost(host)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; bindings == &lt;span class=&#34;literal&#34;&gt;nil&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;nil&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;for&lt;/span&gt; _, binding := &lt;span class=&#34;keyword&#34;&gt;range&lt;/span&gt; bindings &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; strings.HasPrefix(EnsureTrailingSlash(path), EnsureTrailingSlash(binding.pathPrefix)) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;			&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; binding.service, binding.pathPrefix&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;nil&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;EnsureTrailingSlash&lt;/code&gt;  只是补一个斜杠， &lt;code&gt;/admin&lt;/code&gt;  变成  &lt;code&gt;/admin/&lt;/code&gt; ，剩下的是  &lt;code&gt;strings.HasPrefix&lt;/code&gt; 。 &lt;code&gt;/admin/../index.html&lt;/code&gt;  以  &lt;code&gt;/admin/&lt;/code&gt;  开头，被判给 admin； &lt;code&gt;//admin/index.html&lt;/code&gt;  以  &lt;code&gt;//&lt;/code&gt;  开头，匹配不上  &lt;code&gt;/admin/&lt;/code&gt; ，掉到前缀为  &lt;code&gt;/&lt;/code&gt;  的根服务。绑定按前缀长度倒序排，所以正常情况下  &lt;code&gt;/admin/x&lt;/code&gt;  先命中 admin。&lt;/p&gt;
+&lt;p&gt;选完之后， &lt;code&gt;target.go&lt;/code&gt;  第 313 行决定转给后端什么路径：&lt;/p&gt;
+&lt;figure class=&#34;highlight go&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// internal/server/target.go:313（v0.10.0）&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;req.Out.URL.Path = RoutedTargetPath(req.In)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;RoutedTargetPath&lt;/code&gt;  在  &lt;code&gt;router.go&lt;/code&gt;  第 39 行，做的是  &lt;code&gt;strings.TrimPrefix(path, rc.MatchedPrefix)&lt;/code&gt; 。 &lt;code&gt;rc.MatchedPrefix&lt;/code&gt;  是刚才选中的前缀， &lt;code&gt;path&lt;/code&gt;  还是那条没清洗的路径。 &lt;code&gt;/admin/..%2f..%2fx&lt;/code&gt;  的  &lt;code&gt;URL.Path&lt;/code&gt;  已经被 Go 解码成  &lt;code&gt;/admin/../../x&lt;/code&gt; ，前缀比较通过，剥掉  &lt;code&gt;/admin&lt;/code&gt;  之后转给后端的就是  &lt;code&gt;/../../x&lt;/code&gt; 。这一条不需要第二个服务配合，后端不拒绝  &lt;code&gt;..&lt;/code&gt;  就出了挂载点，公告把它单列出来。&lt;/p&gt;
+&lt;p&gt;两条路子的共同点是代理的判断和后端看到的东西对不上：代理按字面量比前缀，后端拿到路径后按自己的规则归一化。nginx 会合并  &lt;code&gt;//&lt;/code&gt; 、解掉  &lt;code&gt;.&lt;/code&gt;  和  &lt;code&gt;..&lt;/code&gt; 、解码  &lt;code&gt;%2e&lt;/code&gt; ；Python 的  &lt;code&gt;SimpleHTTPRequestHandler&lt;/code&gt;  先  &lt;code&gt;unquote&lt;/code&gt;  再  &lt;code&gt;posixpath.normpath&lt;/code&gt; 。同一条请求在两边落到不同的位置，前缀切出去的空间就漏了。&lt;/p&gt;
+&lt;h2 id=&#34;三个版本各编一个二进制&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#三个版本各编一个二进制&#34;&gt;#&lt;/a&gt; 三个版本各编一个二进制&lt;/h2&gt;
+&lt;p&gt;源码在 basecamp/kamal-proxy，go.mod 写的是 go 1.27.5，本机 1.24 的 Go 会自动拉工具链：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;git &lt;span class=&#34;built_in&#34;&gt;clone&lt;/span&gt; https://github.com/basecamp/kamal-proxy&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;cd&lt;/span&gt; kamal-proxy&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;git worktree add ../kp-100 v0.10.0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;git worktree add ../kp-101 v0.10.1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;git worktree add ../kp-102 v0.10.2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;(&lt;span class=&#34;built_in&#34;&gt;cd&lt;/span&gt; ../kp-100 &amp;amp;&amp;amp; go build -o /tmp/kp100 ./cmd/kamal-proxy)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;(&lt;span class=&#34;built_in&#34;&gt;cd&lt;/span&gt; ../kp-101 &amp;amp;&amp;amp; go build -o /tmp/kp101 ./cmd/kamal-proxy)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;(&lt;span class=&#34;built_in&#34;&gt;cd&lt;/span&gt; ../kp-102 &amp;amp;&amp;amp; go build -o /tmp/kp102 ./cmd/kamal-proxy)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;起代理、部署服务都用它自己的命令行。状态目录用  &lt;code&gt;HOME&lt;/code&gt;  和  &lt;code&gt;XDG_RUNTIME_DIR&lt;/code&gt;  隔开，几个版本能同时跑在一台机器上：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;HOME=&lt;span class=&#34;variable&#34;&gt;$PWD&lt;/span&gt;/h100 XDG_RUNTIME_DIR=&lt;span class=&#34;variable&#34;&gt;$PWD&lt;/span&gt;/rt100 /tmp/kp100 run --http-port 18080 --https-port 18081 &amp;amp;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;HOME=&lt;span class=&#34;variable&#34;&gt;$PWD&lt;/span&gt;/h100 XDG_RUNTIME_DIR=&lt;span class=&#34;variable&#34;&gt;$PWD&lt;/span&gt;/rt100 /tmp/kp100 deploy main  --target 127.0.0.1:3101 --host example.com&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;HOME=&lt;span class=&#34;variable&#34;&gt;$PWD&lt;/span&gt;/h100 XDG_RUNTIME_DIR=&lt;span class=&#34;variable&#34;&gt;$PWD&lt;/span&gt;/rt100 /tmp/kp100 deploy admin --target 127.0.0.1:3100 --host example.com --path-prefix=/admin&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;后端先放一个不做任何规范化的 echo 服务，把  &lt;code&gt;r.RequestURI&lt;/code&gt;  原样打回来。用  &lt;code&gt;http.HandlerFunc&lt;/code&gt;  而不是  &lt;code&gt;ServeMux&lt;/code&gt; ，否则 Go 自己会先清洗一遍路径：&lt;/p&gt;
+&lt;figure class=&#34;highlight go&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// echo.go&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;h := http.HandlerFunc(&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;func&lt;/span&gt;&lt;span class=&#34;params&#34;&gt;(w http.ResponseWriter, r *http.Request)&lt;/span&gt;&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	fmt.Fprintf(w, &lt;span class=&#34;string&#34;&gt;&amp;quot;%s uri=%s path=%s rawpath=%s\n&amp;quot;&lt;/span&gt;, name, r.RequestURI, r.URL.Path, r.URL.RawPath)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;http.ListenAndServe(addr, h)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;同一批请求打 0.10.0（18080）和 0.10.1（18092），echo 后端回显的转发路径：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;请求                        0.10.0 转发给后端                 0.10.1 转发给后端&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/admin/index.html           admin /index.html                admin /index.html&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;//admin/index.html          main  //admin/index.html          admin /index.html&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/%2fadmin/index.html        main  /%2fadmin/index.html       admin /index.html&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/x/..%2fadmin/index.html    main  /x/..%2fadmin/index.html   admin /index.html&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/admin/../index.html        admin /../index.html             main  /admin/../index.html&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/admin/..%2f..%2fsecret     admin /../../secret              main  /admin/..%2f..%2fsecret&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/admin/a%2Fb                admin /a/b                       admin /a/b&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/admin/x/../y               admin /x/../y                    admin /y&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/admin/x//y/                admin /x//y/                     admin /x/y/&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;/admin/../index.html&lt;/code&gt;  那一行 0.10.1 由 main 处理，转给 main 的却是原始的  &lt;code&gt;/admin/../index.html&lt;/code&gt; ，不是清洗后的  &lt;code&gt;/index.html&lt;/code&gt; 。这一点后面单独说。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798671620325-no8uw-fig1_route.png?v=5&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;三种后端各跑一遍&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#三种后端各跑一遍&#34;&gt;#&lt;/a&gt; 三种后端各跑一遍&lt;/h2&gt;
+&lt;p&gt;把 echo 换成更像线上的后端：nginx 1.26.3 两个 server 块，主站 3201 指到  &lt;code&gt;/srv/main&lt;/code&gt; ，admin 3200 指到  &lt;code&gt;/srv/adminsvc&lt;/code&gt; ；Python 3.13 的  &lt;code&gt;http.server&lt;/code&gt;  两个目录；Go 的  &lt;code&gt;ServeMux&lt;/code&gt;  两个进程，主站额外注册了  &lt;code&gt;/admin/&lt;/code&gt;  的处理函数。两个目录里都放一份  &lt;code&gt;admin/index.html&lt;/code&gt; ，主站那份写着不该从  &lt;code&gt;/admin&lt;/code&gt;  路由到达。&lt;/p&gt;
+&lt;figure class=&#34;highlight nginx&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;section&#34;&gt;server&lt;/span&gt; &amp;#123; &lt;span class=&#34;attribute&#34;&gt;listen&lt;/span&gt; &lt;span class=&#34;number&#34;&gt;127.0.0.1:3201&lt;/span&gt;; &lt;span class=&#34;attribute&#34;&gt;root&lt;/span&gt; /srv/main;     &lt;span class=&#34;attribute&#34;&gt;index&lt;/span&gt; index.html; &lt;span class=&#34;attribute&#34;&gt;location&lt;/span&gt; = /up &amp;#123; &lt;span class=&#34;attribute&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;number&#34;&gt;200&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;#x27;ok&amp;#x27;&lt;/span&gt;; &amp;#125; &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;section&#34;&gt;server&lt;/span&gt; &amp;#123; &lt;span class=&#34;attribute&#34;&gt;listen&lt;/span&gt; &lt;span class=&#34;number&#34;&gt;127.0.0.1:3200&lt;/span&gt;; &lt;span class=&#34;attribute&#34;&gt;root&lt;/span&gt; /srv/adminsvc; &lt;span class=&#34;attribute&#34;&gt;index&lt;/span&gt; index.html; &lt;span class=&#34;attribute&#34;&gt;location&lt;/span&gt; = /up &amp;#123; &lt;span class=&#34;attribute&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;number&#34;&gt;200&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;#x27;ok&amp;#x27;&lt;/span&gt;; &amp;#125; &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;34 条路径，两个版本各跑一遍：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;后端                0.10.0 落主站   0.10.0 落 admin   0.10.1 落主站   0.10.1 落 admin&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;nginx 1.26.3        8               5                 0               16&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Python http.server  10              8                 0               16&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Go ServeMux         6               5                 0               19&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;剩下的那些本来就不该匹配  &lt;code&gt;/admin&lt;/code&gt; ，比如  &lt;code&gt;/ADMIN/&lt;/code&gt; 、 &lt;code&gt;/admin;foo/&lt;/code&gt; 、双编码的  &lt;code&gt;%252e%252e&lt;/code&gt; ，两边都是 404 或 400。&lt;/p&gt;
+&lt;p&gt;nginx 上绕过去的 8 条：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;//admin/index.html               → main 的 /admin/index.html&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/./admin/index.html              → main 的 /admin/index.html&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/anything/../admin/index.html    → main 的 /admin/index.html&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/%2e/admin/index.html            → main 的 /admin/index.html&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/x/%2e%2e/admin/index.html       → main 的 /admin/index.html&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/%2fadmin/index.html             → main 的 /admin/index.html&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;//admin%2findex.html             → main 的 /admin/index.html&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/x/..%2fadmin/index.html         → main 的 /admin/index.html&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;同样是 nginx， &lt;code&gt;/%2e%2e/admin/index.html&lt;/code&gt;  和  &lt;code&gt;/%2e%2e%2fadmin/index.html&lt;/code&gt;  返回 400 而不是 200，解码之后路径以  &lt;code&gt;/../&lt;/code&gt;  开头，nginx 认为越出了根目录，直接拒绝。这两条在 Python 后端上是 200， &lt;code&gt;posixpath.normpath(&#39;/../admin/index.html&#39;)&lt;/code&gt;  会停在根上。&lt;/p&gt;
+&lt;p&gt;Go 的 ServeMux 是第三种反应。它拿  &lt;code&gt;r.URL.EscapedPath()&lt;/code&gt;  做  &lt;code&gt;cleanPath&lt;/code&gt; ： &lt;code&gt;//&lt;/code&gt;  和字面的  &lt;code&gt;.&lt;/code&gt; 、 &lt;code&gt;..&lt;/code&gt;  会被 301 到清洗后的地址，客户端跟一次跳转就落到 admin 服务，绕不过去； &lt;code&gt;%2e&lt;/code&gt;  在  &lt;code&gt;EscapedPath()&lt;/code&gt;  里不是点， &lt;code&gt;cleanPath&lt;/code&gt;  不动它，所以  &lt;code&gt;/%2e/admin/index.html&lt;/code&gt;  这类写法在 0.10.0 上仍然以 200 进了主站的  &lt;code&gt;/&lt;/code&gt;  处理函数。主站注册的  &lt;code&gt;/admin/&lt;/code&gt;  处理函数没有命中，因为传进来的字面量路径不以  &lt;code&gt;/admin/&lt;/code&gt;  开头。&lt;/p&gt;
+&lt;p&gt;剥前缀那条机制在三种后端上也不一样。 &lt;code&gt;/admin/..%2f..%2fsecret/flag.txt&lt;/code&gt;  在 0.10.0 上剥完前缀转给 admin 的是  &lt;code&gt;/../../secret/flag.txt&lt;/code&gt; ：nginx 返回 400，Python 后端返回 200，读到的是 admin 目录下的  &lt;code&gt;secret/flag.txt&lt;/code&gt; ，Go ServeMux 回 301，Location 是  &lt;code&gt;/secret/flag.txt&lt;/code&gt; 。同一条路径在 0.10.1 上清洗后是  &lt;code&gt;/secret/flag.txt&lt;/code&gt; ，判给根服务，转给 main 的是原始字符串，Python 归一化之后读出来的是主站目录下的  &lt;code&gt;secret/flag.txt&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798671625048-nfz3y-fig2_wire.png?v=5&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;公告没写的-2f-写法&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#公告没写的-2f-写法&#34;&gt;#&lt;/a&gt; 公告没写的 %2f 写法&lt;/h2&gt;
+&lt;p&gt;公告举的例子是  &lt;code&gt;//&lt;/code&gt; 、 &lt;code&gt;.&lt;/code&gt; 、 &lt;code&gt;..&lt;/code&gt;  和  &lt;code&gt;%2e%2e&lt;/code&gt;  这类点号编码。实测还有一类把斜杠本身编码成  &lt;code&gt;%2f&lt;/code&gt;  的写法。&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;/%2fadmin/index.html&lt;/code&gt;  在 0.10.0 上解码后的  &lt;code&gt;URL.Path&lt;/code&gt;  是  &lt;code&gt;//admin/index.html&lt;/code&gt; ， &lt;code&gt;EnsureTrailingSlash&lt;/code&gt;  之后是  &lt;code&gt;//admin/index.html/&lt;/code&gt; ，不以  &lt;code&gt;/admin/&lt;/code&gt;  开头，判给根服务，转给后端的还是原始的  &lt;code&gt;/%2fadmin/index.html&lt;/code&gt; 。nginx 解码一次得到  &lt;code&gt;//admin/index.html&lt;/code&gt; ， &lt;code&gt;merge_slashes on&lt;/code&gt;  合并成  &lt;code&gt;/admin/index.html&lt;/code&gt; ，主站那份就被读出来了。 &lt;code&gt;//admin%2findex.html&lt;/code&gt;  同理，前缀比较在开头的  &lt;code&gt;//&lt;/code&gt;  处就断了。&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;/x/..%2fadmin/index.html&lt;/code&gt;  里  &lt;code&gt;%2f&lt;/code&gt;  把  &lt;code&gt;..&lt;/code&gt;  和  &lt;code&gt;admin&lt;/code&gt;  连成了一个段，代理看到的路径既不以  &lt;code&gt;/admin/&lt;/code&gt;  开头，也没有字面的  &lt;code&gt;..&lt;/code&gt; ，直接交给根服务；nginx 解码后是  &lt;code&gt;/x/../admin/index.html&lt;/code&gt; ，归一化成  &lt;code&gt;/admin/index.html&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;0.10.1 上这三条都进了 admin，清洗之后的路径是  &lt;code&gt;/admin/index.html&lt;/code&gt; ，前缀匹配上了。&lt;/p&gt;
+&lt;h2 id=&#34;0101-的清洗和两处对不上的说法&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#0101-的清洗和两处对不上的说法&#34;&gt;#&lt;/a&gt; 0.10.1 的清洗，和两处对不上的说法&lt;/h2&gt;
+&lt;p&gt;0.10.1 在  &lt;code&gt;service_map.go&lt;/code&gt;  里加了  &lt;code&gt;CleanRequestPath&lt;/code&gt; ，第 96 行的调用和第 99 到 110 行的函数：&lt;/p&gt;
+&lt;figure class=&#34;highlight go&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// internal/server/service_map.go:96-110（v0.10.1）&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; m.serviceFor(host, CleanRequestPath(req.URL.Path))&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;func&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;CleanRequestPath&lt;/span&gt;&lt;span class=&#34;params&#34;&gt;(requestPath &lt;span class=&#34;keyword&#34;&gt;string&lt;/span&gt;)&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;string&lt;/span&gt;&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; !strings.HasPrefix(requestPath, &lt;span class=&#34;string&#34;&gt;&amp;quot;/&amp;quot;&lt;/span&gt;) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; requestPath&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	cleaned := path.Clean(requestPath)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; strings.HasSuffix(requestPath, &lt;span class=&#34;string&#34;&gt;&amp;quot;/&amp;quot;&lt;/span&gt;) &amp;amp;&amp;amp; cleaned != rootPath &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		cleaned += &lt;span class=&#34;string&#34;&gt;&amp;quot;/&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; cleaned&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;选服务和算转发路径都改成先过  &lt;code&gt;path.Clean&lt;/code&gt; （ &lt;code&gt;router.go&lt;/code&gt;  第 42 行）， &lt;code&gt;target.go&lt;/code&gt;  第 313 行把  &lt;code&gt;Out.URL.Path&lt;/code&gt;  换成清洗后的值，顺手把  &lt;code&gt;RawPath&lt;/code&gt;  清空。新加的测试覆盖了  &lt;code&gt;//&lt;/code&gt; 、 &lt;code&gt;./&lt;/code&gt; 、 &lt;code&gt;%2e%2e&lt;/code&gt; 、 &lt;code&gt;%2E%2e&lt;/code&gt; 、 &lt;code&gt;.%2E&lt;/code&gt;  这些写法，0.10.1 上 34 条路径没有一条绕过。&lt;/p&gt;
+&lt;p&gt;对照代码和实测，公告里有两句话和实际行为对不上。&lt;/p&gt;
+&lt;p&gt;第一句是「剥离前缀后保留剩余路径的百分号编码」。0.10.1 的  &lt;code&gt;RoutedTargetPath&lt;/code&gt;  用的是  &lt;code&gt;r.URL.Path&lt;/code&gt; ，也就是 Go 已经解码过的字符串， &lt;code&gt;path.Clean&lt;/code&gt;  之后再  &lt;code&gt;TrimPrefix&lt;/code&gt; ， &lt;code&gt;RawPath&lt;/code&gt;  又被清掉， &lt;code&gt;%2F&lt;/code&gt;  在比较之前就变成了  &lt;code&gt;/&lt;/code&gt; ：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;请求                      0.10.0 转发     0.10.1 转发&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/admin/a%2Fb              /a/b            /a/b&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/admin/a%2F..%2Fb         /a/../b         /b&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;/admin%2Findex.html       /index.html     /index.html&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;仓库里新加的测试也是这么断言的： &lt;code&gt;&amp;quot;/admin/a%2Fb/c&amp;quot;: &amp;quot;/a/b/c&amp;quot;&lt;/code&gt; 。 &lt;code&gt;%2f&lt;/code&gt;  在 0.10.1 上照样会改变后端看到的段边界，只是不再影响选服务。&lt;/p&gt;
+&lt;p&gt;第二句是「清洗后的路径会转给后端」。这句话只对剥离前缀的服务成立。 &lt;code&gt;router.go&lt;/code&gt;  第 143 行挂路由上下文的条件是  &lt;code&gt;service.options.StripPrefix &amp;amp;&amp;amp; prefix != rootPath&lt;/code&gt; ，根服务和  &lt;code&gt;--strip-path-prefix=false&lt;/code&gt;  的服务都拿不到  &lt;code&gt;routingContext&lt;/code&gt; ， &lt;code&gt;target.go&lt;/code&gt;  里那段改写整个跳过，转发出去的是原始路径：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;0.10.1，根服务收到：&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  /admin/../index.html          → main  uri=/admin/../index.html&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  /admin/..%2f..%2fsecret       → main  uri=/admin/..%2f..%2fsecret path=/admin/../../secret&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;0.10.1，admin 加 --strip-path-prefix=false：&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  //admin/index.html            → admin uri=//admin/index.html&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  /x/../admin/index.html        → admin uri=/x/../admin/index.html&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;选服务用清洗后的路径，转发用原始路径，两边再次不一致，方向反过来了。对 nginx、Python 这种会自己归一化的后端，原始路径归一化之后和代理的判断一致，不构成绕过；如果后端是拿字面量拼文件路径的处理器，收到的仍然是没清洗的那一份。&lt;/p&gt;
+&lt;h2 id=&#34;同一天挂出来的-0102-修的是超时&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#同一天挂出来的-0102-修的是超时&#34;&gt;#&lt;/a&gt; 同一天挂出来的 0.10.2 修的是超时&lt;/h2&gt;
+&lt;p&gt;CVE-2026-162295 说的是  &lt;code&gt;kamal-proxy &amp;lt;= 0.10.1&lt;/code&gt;  的监听器没有任何客户端超时：只发了半截请求头的连接、握手到一半的 TLS、空闲的 keep-alive 连接都不会被回收。0.10.2 加了三个默认值： &lt;code&gt;--read-header-timeout 10s&lt;/code&gt; 、 &lt;code&gt;--idle-timeout 60s&lt;/code&gt; 、 &lt;code&gt;--request-body-timeout 60s&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;拿 200 条只发了  &lt;code&gt;GET / HTTP/1.1\r\nHost: example.com\r\n&lt;/code&gt; 、没有结尾空行的连接，分别打 0.10.1 和 0.10.2，等 12 秒之后看还活着几条、进程 fd 是多少：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;              空闲 fd   12 秒后存活   12 秒后 fd&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;0.10.1            8      200 / 200        208&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;0.10.2            8        0 / 200          8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;0.10.2 在 10 秒左右把这些连接全部关掉，fd 回到 8；0.10.1 上 200 条一直开着，fd 停在 208。fd 上限 1024 的小机器，一个客户端开几百条这样的连接就能把代理的 fd 吃满。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798671630566-uqtxx-fig3_matrix.png?v=5&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798671634947-wkw40-fig4_timeout.png?v=5&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;处置&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#处置&#34;&gt;#&lt;/a&gt; 处置&lt;/h2&gt;
+&lt;p&gt;受影响的是 kamal-proxy 0.9.0 到 0.10.0 里按  &lt;code&gt;--path-prefix&lt;/code&gt;  路由的部署，Kamal 2 起的代理默认就在这个范围（Kamal 2.0.0.beta1 到 2.12.0 自带的是受影响的版本）。升到 0.10.2 一次盖住两个洞，只升到 0.10.1 能修路径这一条，超时那条还在。线上跑的版本用  &lt;code&gt;kamal proxy details&lt;/code&gt;  看，从源码编出来的二进制  &lt;code&gt;kamal-proxy version&lt;/code&gt;  打印的是  &lt;code&gt;dev&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;Kamal 部署在  &lt;code&gt;config/deploy.yml&lt;/code&gt;  里指定代理版本：&lt;/p&gt;
+&lt;figure class=&#34;highlight yaml&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attr&#34;&gt;proxy:&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;run:&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;attr&#34;&gt;version:&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;v0.10.2&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;Kamal 2.6 到 2.9 用  &lt;code&gt;kamal proxy boot_config set --image_version v0.10.2&lt;/code&gt; ，再  &lt;code&gt;kamal proxy reboot&lt;/code&gt; 。不能马上重启的窗口里，别把路径前缀当访问控制：被切走的路径如果在主站后端还能访问，就在主站那一侧删掉或者挡住；后端前面放一层会拒绝  &lt;code&gt;..&lt;/code&gt;  的服务器，也能挡掉剥前缀那一条。&lt;/p&gt;
+&lt;p&gt;复现用的脚本、配置和原始输出打包后的 md5 是 7c25a71af2c52295c34336323fe90faa。&lt;/p&gt;
+</content>
+        <category term="授权绕过" />
+        <category term="Go" />
+        <category term="CVE-2026-162296" />
+        <category term="kamal-proxy" />
+        <category term="反向代理" />
+        <category term="路径规范化" />
+        <category term="CVE-2026-162295" />
+        <updated>2026-12-30T23:52:52.000Z</updated>
+    </entry>
+</feed>

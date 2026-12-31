@@ -77,6 +77,11 @@
         <category>Kamailio</category>
         <category>栈溢出</category>
         <category>SIP</category>
+        <category>CVE-2026-162296</category>
+        <category>kamal-proxy</category>
+        <category>反向代理</category>
+        <category>路径规范化</category>
+        <category>CVE-2026-162295</category>
         <category>CVE-2026-73246</category>
         <category>Kestra</category>
         <category>Micronaut</category>
