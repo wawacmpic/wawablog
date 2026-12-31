@@ -15,8 +15,10 @@
         <category>openDCIM</category>
         <category>PHP</category>
         <category>重置</category>
-        <category>Adminer</category>
+        <category>漏洞分析</category>
         <category>PostgreSQL</category>
+        <category>授权绕过</category>
+        <category>Adminer</category>
         <category>PDO</category>
         <category>libpq</category>
         <category>OpenSSL</category>
@@ -25,11 +27,9 @@
         <category>anacron</category>
         <category>供应链后门</category>
         <category>恶意代码分析</category>
-        <category>漏洞分析</category>
         <category>CVE-2026-133554</category>
         <category>Ash</category>
         <category>Elixir</category>
-        <category>授权绕过</category>
         <category>CVE-2026-143665</category>
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
@@ -169,9 +169,6 @@
         <category>代码注入</category>
         <category>安装器</category>
         <category>CVE-2018-7466</category>
-        <category>CVE-2026-143204</category>
-        <category>CVE-2026-143466</category>
-        <category>Use-After-Rebirth</category>
         <category>CVE-2026-160591</category>
         <category>Vim</category>
         <category>modeline</category>
@@ -179,13 +176,16 @@
         <category>wolfSSL</category>
         <category>X509_verify_cert</category>
         <category>证书链</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
         <category>系统</category>
         <category>更新</category>
-        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
+        <category>蓝屏</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/27/nasa-cryptolib-base64-uint16-wrap-memcpy-residual/</guid>
             <title>NASA CryptoLib 修了 base64Decode 的 uint16 回绕，cryptography_encrypt 的 memcpy 还越界</title>

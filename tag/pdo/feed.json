@@ -13,8 +13,8 @@
             "tags": [
                 "漏洞复现",
                 "RCE",
-                "Adminer",
                 "PostgreSQL",
+                "Adminer",
                 "PDO",
                 "libpq",
                 "OpenSSL",

@@ -12,8 +12,10 @@
     <category term="openDCIM" />
     <category term="PHP" />
     <category term="重置" />
-    <category term="Adminer" />
+    <category term="漏洞分析" />
     <category term="PostgreSQL" />
+    <category term="授权绕过" />
+    <category term="Adminer" />
     <category term="PDO" />
     <category term="libpq" />
     <category term="OpenSSL" />
@@ -22,11 +24,9 @@
     <category term="anacron" />
     <category term="供应链后门" />
     <category term="恶意代码分析" />
-    <category term="漏洞分析" />
     <category term="CVE-2026-133554" />
     <category term="Ash" />
     <category term="Elixir" />
-    <category term="授权绕过" />
     <category term="CVE-2026-143665" />
     <category term="BLKSECDISCARD" />
     <category term="页缓存" />
@@ -166,9 +166,6 @@
     <category term="代码注入" />
     <category term="安装器" />
     <category term="CVE-2018-7466" />
-    <category term="CVE-2026-143204" />
-    <category term="CVE-2026-143466" />
-    <category term="Use-After-Rebirth" />
     <category term="CVE-2026-160591" />
     <category term="Vim" />
     <category term="modeline" />
@@ -176,13 +173,16 @@
     <category term="wolfSSL" />
     <category term="X509_verify_cert" />
     <category term="证书链" />
+    <category term="CVE-2026-143204" />
+    <category term="CVE-2026-143466" />
+    <category term="Use-After-Rebirth" />
     <category term="系统" />
     <category term="更新" />
-    <category term="蓝屏" />
     <category term="声音" />
     <category term="网络" />
     <category term="重装" />
     <category term="线路" />
+    <category term="蓝屏" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/31/opendcim-ldap-debug-password-default-2602/</id>
         <title>openDCIM 留了七年的默认调试口令，26.02 只堵住一半</title>
@@ -566,8 +566,8 @@
 &lt;/div&gt;
 </content>
         <category term="漏洞复现" />
-        <category term="OpenSSL" />
         <category term="漏洞分析" />
+        <category term="OpenSSL" />
         <category term="CVE-2026-107495" />
         <category term="CVE-2026-72896" />
         <updated>2026-12-30T22:02:29.000Z</updated>
@@ -1934,10 +1934,10 @@
 &lt;p&gt;改完拿匿名请求打一遍读、改、删，再拿另一个 actor 打一遍做对照，两个方向都对上才算收工。&lt;/p&gt;
 </content>
         <category term="漏洞分析" />
+        <category term="授权绕过" />
         <category term="CVE-2026-133554" />
         <category term="Ash" />
         <category term="Elixir" />
-        <category term="授权绕过" />
         <updated>2026-12-27T20:59:10.000Z</updated>
     </entry>
     <entry>
@@ -2730,8 +2730,8 @@
 &lt;/ul&gt;
 &lt;p&gt;另外还有一点需要说明：公告里  &lt;code&gt;#23152&lt;/code&gt;  标注 “wolfSSL 称 master 已修、报告人 12-24 表示未找到对应补丁”，此次分析也没有定位到对应的修复 hunk。文中的 P1 和 P5 是基于 PR #12041 梳理出来的，并不能直接与  &lt;code&gt;#23153&lt;/code&gt; 、 &lt;code&gt;#23152&lt;/code&gt;  一一对应。&lt;/p&gt;
 </content>
-        <category term="OpenSSL" />
         <category term="漏洞分析" />
+        <category term="OpenSSL" />
         <category term="wolfSSL" />
         <category term="X509_verify_cert" />
         <category term="证书链" />
@@ -3393,8 +3393,8 @@
 </content>
         <category term="漏洞复现" />
         <category term="RCE" />
-        <category term="Adminer" />
         <category term="PostgreSQL" />
+        <category term="Adminer" />
         <category term="PDO" />
         <category term="libpq" />
         <category term="OpenSSL" />
@@ -4968,8 +4968,8 @@
 &lt;/ul&gt;
 &lt;p&gt;这两个问题分别出在沙箱边界拷贝和 HTTP 选项校验上：前者将复制范围限制到视图的  &lt;code&gt;byteLength&lt;/code&gt; ，后者将允许透传的  &lt;code&gt;agentOptions&lt;/code&gt;  键收敛成显式白名单。&lt;/p&gt;
 </content>
-        <category term="OpenSSL" />
         <category term="漏洞分析" />
+        <category term="OpenSSL" />
         <category term="n8n" />
         <category term="Node.js" />
         <category term="isolated-vm" />

@@ -15,8 +15,10 @@
         <category>openDCIM</category>
         <category>PHP</category>
         <category>重置</category>
-        <category>Adminer</category>
+        <category>漏洞分析</category>
         <category>PostgreSQL</category>
+        <category>授权绕过</category>
+        <category>Adminer</category>
         <category>PDO</category>
         <category>libpq</category>
         <category>OpenSSL</category>
@@ -25,11 +27,9 @@
         <category>anacron</category>
         <category>供应链后门</category>
         <category>恶意代码分析</category>
-        <category>漏洞分析</category>
         <category>CVE-2026-133554</category>
         <category>Ash</category>
         <category>Elixir</category>
-        <category>授权绕过</category>
         <category>CVE-2026-143665</category>
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
@@ -169,9 +169,6 @@
         <category>代码注入</category>
         <category>安装器</category>
         <category>CVE-2018-7466</category>
-        <category>CVE-2026-143204</category>
-        <category>CVE-2026-143466</category>
-        <category>Use-After-Rebirth</category>
         <category>CVE-2026-160591</category>
         <category>Vim</category>
         <category>modeline</category>
@@ -179,13 +176,16 @@
         <category>wolfSSL</category>
         <category>X509_verify_cert</category>
         <category>证书链</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
         <category>系统</category>
         <category>更新</category>
-        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
+        <category>蓝屏</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/31/meteor-requestlogintokenforuser-selector-expr-oracle/</guid>
             <title>Meteor 3.5.3 的免密登录方法少了一次 check，一个 $expr 选择器就能逐位读出密码哈希</title>
@@ -644,10 +644,10 @@
             <title>匿名请求能改别人的记录：Ash 的 nil actor 短路</title>
             <link>https://blog.wxl.pw/2026/12/27/ash-133554-nil-actor-filtercheck-anonymous-bypass/</link>
             <category>漏洞分析</category>
+            <category>授权绕过</category>
             <category>CVE-2026-133554</category>
             <category>Ash</category>
             <category>Elixir</category>
-            <category>授权绕过</category>
             <pubDate>Sun, 27 Dec 2026 20:59:10 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;一个没带-actor-的请求&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#一个没带-actor-的请求&#34;&gt;#&lt;/a&gt; 一个没带 actor 的请求&lt;/h2&gt;
 &lt;p&gt;一个 Ash 资源，读、改、删都挂了 policy：private 记录只给 owner 看，改和删也只有 owner 能做。带 actor 的请求按预期 403；把 x-actor-id 请求头去掉之后，actor 变成 nil，读接口把两条 private 记录连同 secret 一起吐了出来，PATCH 和 DELETE 都返回 200。policy 本身没有写错，问题出在 Ash 为 nil actor 单独生成的那个 strict_check 分支。&lt;/p&gt;
@@ -710,8 +710,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/26/wolfssl-x509-verify-cert-fail-open-candidate-retry-5-9-2-5-9-4-5-9-6/</guid>
             <title>wolfSSL 5.9.2 到 5.9.6 的 X509_verify_cert 候选重试行为差异</title>
             <link>https://blog.wxl.pw/2026/12/26/wolfssl-x509-verify-cert-fail-open-candidate-retry-5-9-2-5-9-4-5-9-6/</link>
-            <category>OpenSSL</category>
             <category>漏洞分析</category>
+            <category>OpenSSL</category>
             <category>wolfSSL</category>
             <category>X509_verify_cert</category>
             <category>证书链</category>
