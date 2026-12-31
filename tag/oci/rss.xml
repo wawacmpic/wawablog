@@ -31,17 +31,13 @@
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
         <category>块设备</category>
+        <category>Cacti</category>
+        <category>nginx</category>
+        <category>PHP-FPM</category>
         <category>CVE-2026-159595</category>
         <category>BlueZ</category>
         <category>SDP</category>
         <category>堆越界</category>
-        <category>Cacti</category>
-        <category>nginx</category>
-        <category>PHP-FPM</category>
-        <category>CVE-2026-160227</category>
-        <category>CodeFever</category>
-        <category>TOTP</category>
-        <category>session</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
@@ -49,6 +45,10 @@
         <category>CVE-2026-145930</category>
         <category>kTLS</category>
         <category>page-cache</category>
+        <category>CVE-2026-160227</category>
+        <category>CodeFever</category>
+        <category>TOTP</category>
+        <category>session</category>
         <category>CVE-2026-159443</category>
         <category>facileManager</category>
         <category>SQL注入</category>
@@ -174,8 +174,8 @@
         <category>系统</category>
         <category>更新</category>
         <category>蓝屏</category>
-        <category>声音</category>
         <category>网络</category>
+        <category>声音</category>
         <category>重装</category>
         <category>线路</category>
         <item>

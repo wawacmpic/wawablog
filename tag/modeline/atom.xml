@@ -28,17 +28,13 @@
     <category term="BLKSECDISCARD" />
     <category term="页缓存" />
     <category term="块设备" />
+    <category term="Cacti" />
+    <category term="nginx" />
+    <category term="PHP-FPM" />
     <category term="CVE-2026-159595" />
     <category term="BlueZ" />
     <category term="SDP" />
     <category term="堆越界" />
-    <category term="Cacti" />
-    <category term="nginx" />
-    <category term="PHP-FPM" />
-    <category term="CVE-2026-160227" />
-    <category term="CodeFever" />
-    <category term="TOTP" />
-    <category term="session" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
@@ -46,6 +42,10 @@
     <category term="CVE-2026-145930" />
     <category term="kTLS" />
     <category term="page-cache" />
+    <category term="CVE-2026-160227" />
+    <category term="CodeFever" />
+    <category term="TOTP" />
+    <category term="session" />
     <category term="CVE-2026-159443" />
     <category term="facileManager" />
     <category term="SQL注入" />
@@ -171,8 +171,8 @@
     <category term="系统" />
     <category term="更新" />
     <category term="蓝屏" />
-    <category term="声音" />
     <category term="网络" />
+    <category term="声音" />
     <category term="重装" />
     <category term="线路" />
     <entry>
