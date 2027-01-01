@@ -17,30 +17,29 @@
         <category>漏洞分析</category>
         <category>PostgreSQL</category>
         <category>授权绕过</category>
-        <category>重置</category>
         <category>Adminer</category>
         <category>PDO</category>
         <category>libpq</category>
         <category>OpenSSL</category>
         <category>NUL byte</category>
+        <category>CVE-2026-133554</category>
+        <category>Ash</category>
+        <category>Elixir</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
         <category>恶意代码分析</category>
-        <category>CVE-2026-133554</category>
-        <category>Ash</category>
-        <category>Elixir</category>
-        <category>CVE-2026-143665</category>
-        <category>BLKSECDISCARD</category>
-        <category>页缓存</category>
-        <category>块设备</category>
+        <category>Cacti</category>
+        <category>nginx</category>
+        <category>PHP-FPM</category>
         <category>CVE-2026-159595</category>
         <category>BlueZ</category>
         <category>SDP</category>
         <category>堆越界</category>
-        <category>Cacti</category>
-        <category>nginx</category>
-        <category>PHP-FPM</category>
+        <category>CVE-2026-143665</category>
+        <category>BLKSECDISCARD</category>
+        <category>页缓存</category>
+        <category>块设备</category>
         <category>CVE-2026-160227</category>
         <category>CodeFever</category>
         <category>TOTP</category>
@@ -85,6 +84,7 @@
         <category>反向代理</category>
         <category>路径规范化</category>
         <category>CVE-2026-162295</category>
+        <category>重置</category>
         <category>CVE-2026-73246</category>
         <category>Kestra</category>
         <category>Micronaut</category>
