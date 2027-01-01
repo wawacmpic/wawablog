@@ -7,8 +7,8 @@
         <language>zh-CN</language>
         <pubDate>Wed, 23 Dec 2026 21:37:39 +0000</pubDate>
         <lastBuildDate>Wed, 23 Dec 2026 21:37:39 +0000</lastBuildDate>
-        <category>Linux内核</category>
         <category>漏洞复现</category>
+        <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
         <category>PDO</category>
@@ -16,17 +16,17 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
+        <category>CVE-2026-159651</category>
+        <category>anacron</category>
+        <category>供应链后门</category>
+        <category>恶意代码分析</category>
         <category>漏洞分析</category>
         <category>CVE-2026-133554</category>
         <category>Ash</category>
         <category>Elixir</category>
         <category>授权绕过</category>
-        <category>重置</category>
-        <category>CVE-2026-159651</category>
-        <category>anacron</category>
-        <category>供应链后门</category>
-        <category>恶意代码分析</category>
         <category>CVE-2026-143665</category>
+        <category>Linux内核</category>
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
         <category>块设备</category>
@@ -37,6 +37,13 @@
         <category>Cacti</category>
         <category>nginx</category>
         <category>PHP-FPM</category>
+        <category>CVE-2026-160227</category>
+        <category>CodeFever</category>
+        <category>TOTP</category>
+        <category>session</category>
+        <category>CVE-2026-157840</category>
+        <category>TCP/IP</category>
+        <category>IPv6</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
@@ -45,14 +52,14 @@
         <category>CVE-2026-145930</category>
         <category>kTLS</category>
         <category>page-cache</category>
-        <category>CVE-2026-159194</category>
-        <category>Forgejo</category>
-        <category>Git</category>
-        <category>pull_request_target</category>
         <category>CVE-2026-159443</category>
         <category>facileManager</category>
         <category>SQL注入</category>
         <category>补丁绕过</category>
+        <category>CVE-2026-159194</category>
+        <category>Forgejo</category>
+        <category>Git</category>
+        <category>pull_request_target</category>
         <category>Actions</category>
         <category>Gitea</category>
         <category>CVE-2026-142621</category>
@@ -72,10 +79,10 @@
         <category>JA3</category>
         <category>HTTP/2</category>
         <category>指纹识别</category>
-        <category>CVE-2026-160227</category>
-        <category>CodeFever</category>
-        <category>TOTP</category>
-        <category>session</category>
+        <category>CVE-2026-159625</category>
+        <category>Kamailio</category>
+        <category>栈溢出</category>
+        <category>SIP</category>
         <category>CVE-2026-162296</category>
         <category>kamal-proxy</category>
         <category>反向代理</category>
@@ -85,13 +92,13 @@
         <category>Kestra</category>
         <category>Micronaut</category>
         <category>管理端口</category>
+        <category>CVE-2026-160222</category>
+        <category>kotori</category>
+        <category>InfluxDB</category>
         <category>CVE-2026-160951</category>
         <category>Memos</category>
         <category>CEL</category>
         <category>SQLite</category>
-        <category>CVE-2026-160222</category>
-        <category>kotori</category>
-        <category>InfluxDB</category>
         <category>CVE-2026-162164</category>
         <category>Meteor</category>
         <category>NoSQL注入</category>
@@ -100,10 +107,6 @@
         <category>Perl</category>
         <category>HTTP</category>
         <category>CVE</category>
-        <category>CVE-2026-159625</category>
-        <category>Kamailio</category>
-        <category>栈溢出</category>
-        <category>SIP</category>
         <category>n8n</category>
         <category>Node.js</category>
         <category>isolated-vm</category>
@@ -138,15 +141,18 @@
         <category>文件上传</category>
         <category>CVE-2026-107495</category>
         <category>CVE-2026-72896</category>
-        <category>CVE-2026-162399</category>
-        <category>Pacemaker</category>
-        <category>resource-agents</category>
-        <category>Redis</category>
         <category>OpenWrt</category>
         <category>uhttpd</category>
         <category>libubox</category>
         <category>越界写</category>
+        <category>CVE-2026-162399</category>
+        <category>Pacemaker</category>
+        <category>resource-agents</category>
+        <category>Redis</category>
         <category>Parse Server</category>
+        <category>Pendlock</category>
+        <category>免杀对抗</category>
+        <category>环境密钥</category>
         <category>Proxmox</category>
         <category>spiceterm</category>
         <category>CVE-2026-157312</category>
@@ -173,9 +179,6 @@
         <category>CVE-2026-143204</category>
         <category>CVE-2026-143466</category>
         <category>Use-After-Rebirth</category>
-        <category>Pendlock</category>
-        <category>免杀对抗</category>
-        <category>环境密钥</category>
         <category>CVE-2026-160591</category>
         <category>Vim</category>
         <category>modeline</category>
@@ -188,14 +191,14 @@
         <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
-        <category>线路</category>
         <category>重装</category>
+        <category>线路</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/23/use-after-rebirth-cve-2026-143204-143466-socket-uapi-probe/</guid>
             <title>Use-After-Rebirth 漏洞原理与 Debian 13 的修复状态检测</title>
             <link>https://blog.wxl.pw/2026/12/23/use-after-rebirth-cve-2026-143204-143466-socket-uapi-probe/</link>
-            <category>Linux内核</category>
             <category>漏洞分析</category>
+            <category>Linux内核</category>
             <category>CVE-2026-143204</category>
             <category>CVE-2026-143466</category>
             <category>Use-After-Rebirth</category>
