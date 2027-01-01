@@ -8,6 +8,11 @@
         <pubDate>Sat, 26 Dec 2026 19:36:26 +0000</pubDate>
         <lastBuildDate>Sat, 26 Dec 2026 19:36:26 +0000</lastBuildDate>
         <category>重置</category>
+        <category>CVE-2026-159651</category>
+        <category>anacron</category>
+        <category>供应链后门</category>
+        <category>漏洞复现</category>
+        <category>恶意代码分析</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
         <category>PDO</category>
@@ -15,11 +20,6 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
-        <category>漏洞复现</category>
-        <category>CVE-2026-159651</category>
-        <category>anacron</category>
-        <category>供应链后门</category>
-        <category>恶意代码分析</category>
         <category>漏洞分析</category>
         <category>CVE-2026-133554</category>
         <category>Ash</category>
@@ -30,13 +30,13 @@
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
         <category>块设备</category>
+        <category>Cacti</category>
+        <category>nginx</category>
+        <category>PHP-FPM</category>
         <category>CVE-2026-159595</category>
         <category>BlueZ</category>
         <category>SDP</category>
         <category>堆越界</category>
-        <category>Cacti</category>
-        <category>nginx</category>
-        <category>PHP-FPM</category>
         <category>CVE-2026-160227</category>
         <category>CodeFever</category>
         <category>TOTP</category>
@@ -129,11 +129,11 @@
         <category>base64</category>
         <category>KMC</category>
         <category>整数截断</category>
+        <category>NetBird</category>
+        <category>Linux</category>
         <category>CVE-2026-142748</category>
         <category>IIS</category>
         <category>ASP.NET</category>
-        <category>NetBird</category>
-        <category>Linux</category>
         <category>TLS 1.3</category>
         <category>CVE-2026-141128</category>
         <category>事件驱动</category>
@@ -219,8 +219,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/26/kotori-cve-2026-160222-from-eval-400-echo-influxdb-mqtt/</guid>
             <title>从 from 到 theme，Kotori CVE-2026-160222 的回显与横向利用</title>
             <link>https://blog.wxl.pw/2026/12/26/kotori-cve-2026-160222-from-eval-400-echo-influxdb-mqtt/</link>
-            <category>RCE</category>
             <category>漏洞复现</category>
+            <category>RCE</category>
             <category>CVE-2026-160222</category>
             <category>kotori</category>
             <category>InfluxDB</category>

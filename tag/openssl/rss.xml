@@ -8,6 +8,11 @@
         <pubDate>Wed, 30 Dec 2026 22:02:29 +0000</pubDate>
         <lastBuildDate>Wed, 30 Dec 2026 22:02:29 +0000</lastBuildDate>
         <category>重置</category>
+        <category>CVE-2026-159651</category>
+        <category>anacron</category>
+        <category>供应链后门</category>
+        <category>漏洞复现</category>
+        <category>恶意代码分析</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
         <category>PDO</category>
@@ -15,11 +20,6 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
-        <category>漏洞复现</category>
-        <category>CVE-2026-159651</category>
-        <category>anacron</category>
-        <category>供应链后门</category>
-        <category>恶意代码分析</category>
         <category>漏洞分析</category>
         <category>CVE-2026-133554</category>
         <category>Ash</category>
@@ -30,13 +30,13 @@
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
         <category>块设备</category>
+        <category>Cacti</category>
+        <category>nginx</category>
+        <category>PHP-FPM</category>
         <category>CVE-2026-159595</category>
         <category>BlueZ</category>
         <category>SDP</category>
         <category>堆越界</category>
-        <category>Cacti</category>
-        <category>nginx</category>
-        <category>PHP-FPM</category>
         <category>CVE-2026-160227</category>
         <category>CodeFever</category>
         <category>TOTP</category>
@@ -129,11 +129,11 @@
         <category>base64</category>
         <category>KMC</category>
         <category>整数截断</category>
+        <category>NetBird</category>
+        <category>Linux</category>
         <category>CVE-2026-142748</category>
         <category>IIS</category>
         <category>ASP.NET</category>
-        <category>NetBird</category>
-        <category>Linux</category>
         <category>TLS 1.3</category>
         <category>CVE-2026-141128</category>
         <category>事件驱动</category>
@@ -219,8 +219,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/30/openssl-ccm-aad-split-nonce-truncation-3510/</guid>
             <title>AAD 分两次传，OpenSSL 3.5.10 的 CCM 只认证了后一段</title>
             <link>https://blog.wxl.pw/2026/12/30/openssl-ccm-aad-split-nonce-truncation-3510/</link>
-            <category>OpenSSL</category>
             <category>漏洞复现</category>
+            <category>OpenSSL</category>
             <category>漏洞分析</category>
             <category>CVE-2026-107495</category>
             <category>CVE-2026-72896</category>
@@ -482,6 +482,7 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/25/adminer-ppcf-545x-q33p-pdo-pgsql-nul-libpq-engine-rce/</guid>
             <title>Adminer GHSA-ppcf-545x-q33p：PDO PostgreSQL 的 NUL 截断绕过与预认证 RCE</title>
             <link>https://blog.wxl.pw/2026/12/25/adminer-ppcf-545x-q33p-pdo-pgsql-nul-libpq-engine-rce/</link>
+            <category>漏洞复现</category>
             <category>Adminer</category>
             <category>PostgreSQL</category>
             <category>PDO</category>
@@ -489,7 +490,6 @@
             <category>OpenSSL</category>
             <category>NUL byte</category>
             <category>RCE</category>
-            <category>漏洞复现</category>
             <pubDate>Fri, 25 Dec 2026 22:00:20 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;漏洞概况&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#漏洞概况&#34;&gt;#&lt;/a&gt; 漏洞概况&lt;/h2&gt;
 &lt;p&gt;2026-12-25 10:24 UTC，GitHub 公开了 Adminer 的安全公告 &lt;strong&gt;GHSA-ppcf-545x-q33p&lt;/strong&gt;（Critical，CVSS 9.8，暂无 CVE，报告者 thecasual）：只要访客能打开 Adminer 登录页，无需任何账号就能在 Web 服务器上执行代码。受影响版本  &lt;code&gt;≤ 6.3.3&lt;/code&gt; ，修复版  &lt;code&gt;6.3.4&lt;/code&gt;  在公告前 9 分钟（10:15 UTC）发布，只改了  &lt;code&gt;adminer/include/pdo.inc.php&lt;/code&gt;  里  &lt;code&gt;PdoDb::dsn()&lt;/code&gt;  开头的三行。&lt;/p&gt;
