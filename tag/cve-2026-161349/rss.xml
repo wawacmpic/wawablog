@@ -167,6 +167,9 @@
         <category>Pendlock</category>
         <category>免杀对抗</category>
         <category>环境密钥</category>
+        <category>供应链攻击</category>
+        <category>GitHub Actions</category>
+        <category>Nuclei</category>
         <category>Proxmox</category>
         <category>spiceterm</category>
         <category>CVE-2026-157312</category>

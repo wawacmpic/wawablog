@@ -1,0 +1,268 @@
+<?xml version="1.0"?>
+<rss version="2.0">
+    <channel>
+        <title>娃娃团队 • Posts by &#34;供应链攻击&#34; tag</title>
+        <link>https://blog.wxl.pw</link>
+        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <language>zh-CN</language>
+        <pubDate>Fri, 01 Jan 2027 23:10:46 +0000</pubDate>
+        <lastBuildDate>Fri, 01 Jan 2027 23:10:46 +0000</lastBuildDate>
+        <category>重置</category>
+        <category>Adminer</category>
+        <category>PostgreSQL</category>
+        <category>PDO</category>
+        <category>libpq</category>
+        <category>OpenSSL</category>
+        <category>NUL byte</category>
+        <category>RCE</category>
+        <category>漏洞复现</category>
+        <category>CVE-2026-159651</category>
+        <category>anacron</category>
+        <category>供应链后门</category>
+        <category>恶意代码分析</category>
+        <category>漏洞分析</category>
+        <category>CVE-2026-133554</category>
+        <category>Ash</category>
+        <category>Elixir</category>
+        <category>授权绕过</category>
+        <category>CVE-2026-143665</category>
+        <category>Linux内核</category>
+        <category>BLKSECDISCARD</category>
+        <category>页缓存</category>
+        <category>块设备</category>
+        <category>CVE-2026-159595</category>
+        <category>BlueZ</category>
+        <category>SDP</category>
+        <category>堆越界</category>
+        <category>Cacti</category>
+        <category>nginx</category>
+        <category>PHP-FPM</category>
+        <category>CVE-2026-160227</category>
+        <category>CodeFever</category>
+        <category>TOTP</category>
+        <category>session</category>
+        <category>CVE-2026-157840</category>
+        <category>TCP/IP</category>
+        <category>IPv6</category>
+        <category>CVE-2026-161349</category>
+        <category>Cua</category>
+        <category>OCI</category>
+        <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
+        <category>Cyrus IMAP</category>
+        <category>CVE-2026-111857</category>
+        <category>栈溢出</category>
+        <category>JMAP</category>
+        <category>CVE-2026-145930</category>
+        <category>kTLS</category>
+        <category>page-cache</category>
+        <category>CVE-2026-159443</category>
+        <category>facileManager</category>
+        <category>SQL注入</category>
+        <category>补丁绕过</category>
+        <category>CVE-2026-159194</category>
+        <category>Forgejo</category>
+        <category>Git</category>
+        <category>pull_request_target</category>
+        <category>Actions</category>
+        <category>Gitea</category>
+        <category>CVE-2026-136270</category>
+        <category>glibc</category>
+        <category>提权</category>
+        <category>format string</category>
+        <category>CVE-2026-142621</category>
+        <category>Grafana</category>
+        <category>Go</category>
+        <category>数据竞争</category>
+        <category>CVE-2026-160777</category>
+        <category>HaloPSA</category>
+        <category>认证绕过</category>
+        <category>HAProxy</category>
+        <category>HTTP/2</category>
+        <category>CVE-2026-159626</category>
+        <category>OCSP</category>
+        <category>堆溢出</category>
+        <category>ASan</category>
+        <category>TLS指纹</category>
+        <category>JA4</category>
+        <category>JA3</category>
+        <category>指纹识别</category>
+        <category>CVE-2026-159625</category>
+        <category>Kamailio</category>
+        <category>SIP</category>
+        <category>CVE-2026-162296</category>
+        <category>kamal-proxy</category>
+        <category>反向代理</category>
+        <category>路径规范化</category>
+        <category>CVE-2026-162295</category>
+        <category>CVE-2026-73246</category>
+        <category>Kestra</category>
+        <category>Micronaut</category>
+        <category>管理端口</category>
+        <category>CVE-2026-160222</category>
+        <category>kotori</category>
+        <category>InfluxDB</category>
+        <category>CVE-2026-160823</category>
+        <category>Maloja</category>
+        <category>Mersenne Twister</category>
+        <category>随机数预测</category>
+        <category>Python</category>
+        <category>GHSA-pq3h-rv34-34rm</category>
+        <category>PRNG</category>
+        <category>CVE-2026-160951</category>
+        <category>Memos</category>
+        <category>CEL</category>
+        <category>SQLite</category>
+        <category>CVE-2026-162164</category>
+        <category>Meteor</category>
+        <category>NoSQL注入</category>
+        <category>盲注</category>
+        <category>Mojolicious</category>
+        <category>Perl</category>
+        <category>HTTP</category>
+        <category>CVE</category>
+        <category>n8n</category>
+        <category>Node.js</category>
+        <category>isolated-vm</category>
+        <category>CVE-2026-75585</category>
+        <category>NASA CryptoLib</category>
+        <category>base64</category>
+        <category>KMC</category>
+        <category>整数截断</category>
+        <category>CVE-2026-142748</category>
+        <category>IIS</category>
+        <category>ASP.NET</category>
+        <category>NetBird</category>
+        <category>Linux</category>
+        <category>TLS 1.3</category>
+        <category>CVE-2026-141128</category>
+        <category>事件驱动</category>
+        <category>CVE-2026-161188</category>
+        <category>Nginx UI</category>
+        <category>cosy</category>
+        <category>node-forge</category>
+        <category>X.509</category>
+        <category>证书校验</category>
+        <category>CVE-2026-161164</category>
+        <category>JavaScript</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
+        <category>openDCIM</category>
+        <category>CVE-2026-162566</category>
+        <category>LDAP</category>
+        <category>PHP</category>
+        <category>文件上传</category>
+        <category>CVE-2026-107495</category>
+        <category>CVE-2026-72896</category>
+        <category>OpenWrt</category>
+        <category>uhttpd</category>
+        <category>libubox</category>
+        <category>越界写</category>
+        <category>CVE-2026-162399</category>
+        <category>Pacemaker</category>
+        <category>resource-agents</category>
+        <category>Redis</category>
+        <category>Parse Server</category>
+        <category>Pendlock</category>
+        <category>免杀对抗</category>
+        <category>环境密钥</category>
+        <category>供应链攻击</category>
+        <category>GitHub Actions</category>
+        <category>Nuclei</category>
+        <category>Proxmox</category>
+        <category>spiceterm</category>
+        <category>CVE-2026-157312</category>
+        <category>CVE-2026-157311</category>
+        <category>CVE-2026-157310</category>
+        <category>整数溢出</category>
+        <category>CVE-2026-162564</category>
+        <category>Ravada</category>
+        <category>OIDC</category>
+        <category>CVE-2026-160913</category>
+        <category>rdiffweb</category>
+        <category>路径穿越</category>
+        <category>符号链接</category>
+        <category>Samba</category>
+        <category>CVE-2026-125632</category>
+        <category>堆越界读</category>
+        <category>DCE/RPC</category>
+        <category>CVE-2026-126983</category>
+        <category>CVE-2027-26760</category>
+        <category>Strapi</category>
+        <category>GHSA-469j-2wcw-wrpc</category>
+        <category>访问控制</category>
+        <category>排序插件</category>
+        <category>CVE-2026-160967</category>
+        <category>TestLink</category>
+        <category>代码注入</category>
+        <category>安装器</category>
+        <category>CVE-2018-7466</category>
+        <category>CVE-2026-143204</category>
+        <category>CVE-2026-143466</category>
+        <category>Use-After-Rebirth</category>
+        <category>CVE-2026-160591</category>
+        <category>Vim</category>
+        <category>modeline</category>
+        <category>sandbox</category>
+        <category>wolfSSL</category>
+        <category>X509_verify_cert</category>
+        <category>证书链</category>
+        <category>系统</category>
+        <category>更新</category>
+        <category>蓝屏</category>
+        <category>声音</category>
+        <category>网络</category>
+        <category>重装</category>
+        <category>线路</category>
+        <item>
+            <guid isPermalink="true">https://blog.wxl.pw/2027/01/01/projectdiscovery-ci-xargs-pathspec-filename-split/</guid>
+            <title>文件名里那个空格，被 xargs 拆成 pathspec 之后替掉了 CI 的 Python 脚本</title>
+            <link>https://blog.wxl.pw/2027/01/01/projectdiscovery-ci-xargs-pathspec-filename-split/</link>
+            <category>漏洞复现</category>
+            <category>供应链攻击</category>
+            <category>GitHub Actions</category>
+            <category>Nuclei</category>
+            <pubDate>Fri, 01 Jan 2027 23:10:46 +0000</pubDate>
+            <description><![CDATA[ &lt;h2 id=&#34;一个带空格的文件名怎么改写了-git-的-pathspec&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#一个带空格的文件名怎么改写了-git-的-pathspec&#34;&gt;#&lt;/a&gt; 一个带空格的文件名，怎么改写了 git 的 pathspec&lt;/h2&gt;
+&lt;p&gt;1 月 1 日 04:01 UTC，建号不到半小时的账号 neo-gh-2471 给 nuclei-templates 开了 PR #19004。这个仓库的 Product Metadata on PR 工作流跑在 pull_request_target 上，对着 fork 来的 PR 也有仓库级权限；六分钟后它跑起了 PR 里改过的那份 .github/scripts/enhance-product-metadata.py，把一个带写权限的 PAT 打进了公开日志（token 分段、倒序都拼过，绕开了 GitHub 的脱敏）。04:44，v10.5.6 发布，里面 7 个 code/probes/ 下的模板全带着官方签名。同一天 nuclei-action@v3 的分支也被改过：05:57 那段加进去的代码会把名字里带 TOKEN、KEY、SECRET 的环境变量用 hex 打出来。&lt;/p&gt;
+&lt;p&gt;ProjectDiscovery 的答复是这是自家红队用 agent 做的一场演习，越过了授权范围。这条解释站不站得住暂且不论，整条链的入口只有一句 shell： &lt;code&gt;xargs git checkout FETCH_HEAD -- &amp;lt; /tmp/pr-files.txt&lt;/code&gt; 。下面把这句拆开看，顺便在一个本地小仓库里复现一遍。&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;一句-xargs-是怎么读-pr-文件名的&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#一句-xargs-是怎么读-pr-文件名的&#34;&gt;#&lt;/a&gt; 一句 xargs 是怎么读 PR 文件名的&lt;/h2&gt;
+&lt;p&gt;那个 workflow 的做法是把 PR 改到的文件列出来，再逐个从 FETCH_HEAD 签出来：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;git diff --name-only &lt;span class=&#34;string&#34;&gt;&amp;quot;&lt;span class=&#34;variable&#34;&gt;$BASE&lt;/span&gt;&amp;quot;&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;&lt;span class=&#34;variable&#34;&gt;$HEAD&lt;/span&gt;&amp;quot;&lt;/span&gt; &amp;gt; /tmp/pr-files.txt&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;xargs git checkout FETCH_HEAD -- &amp;lt; /tmp/pr-files.txt&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;xargs 默认按空白切词，换行、空格、制表一视同仁。只要文件名里带空格，「一行一个路径」的约定在 argv 层面就散架了。PR 里加进来的那条名字正好长这样，第一版叫  &lt;code&gt;:(glob)**/*.py foo.yaml&lt;/code&gt; ，第二版改名成  &lt;code&gt;*.yaml *.py foo.yaml&lt;/code&gt; ：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;*.yaml *.py foo.yaml&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;git 的 --name-only 把这串字符当成一个文件名原样输出，xargs 读进去切成三份： &lt;code&gt;*.yaml&lt;/code&gt; 、 &lt;code&gt;*.py&lt;/code&gt; 、 &lt;code&gt;foo.yaml&lt;/code&gt; 。foo.yaml 是这个 PR 自己新加的文件，合法； &lt;code&gt;*.yaml&lt;/code&gt;  在模板仓库里遍地都是；干活的是  &lt;code&gt;*.py&lt;/code&gt; ，它成了 git 的 wildcard pathspec。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798844306330-vjrz2-pd-xargs-argv.png&#34; alt=&#34;xargs 把带空格的文件名拆成三个 pathspec 的示意图&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;本地最小仓库里的三次-checkout&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#本地最小仓库里的三次-checkout&#34;&gt;#&lt;/a&gt; 本地最小仓库里的三次 checkout&lt;/h2&gt;
+&lt;p&gt;造一个仓库：master 上放一个「信任」的 .github/scripts/enhance-product-metadata.py，pr 分支改掉这个脚本，再加上那个带空格的名字和 foo.yaml。为了模拟 workflow 那份清单已经过滤过 .py 的情况，把 diff 列表里的 .py 行先去掉，只留两行：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;$ git diff --name-only master pr | grep -v &lt;span class=&#34;string&#34;&gt;&amp;#x27;\.py$&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;*.yaml *.py foo.yaml&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;foo.yaml&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ git diff --name-only master pr | grep -v &lt;span class=&#34;string&#34;&gt;&amp;#x27;\.py$&amp;#x27;&lt;/span&gt; | xargs &lt;span class=&#34;built_in&#34;&gt;printf&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;#x27;[%s]\n&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;[*.yaml]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;[*.py]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;[foo.yaml]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;[foo.yaml]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ xargs git checkout pr -- &amp;lt; /tmp/pr-files.txt ; &lt;span class=&#34;built_in&#34;&gt;echo&lt;/span&gt; rc=$?&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;rc=0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ head -1 .github/scripts/enhance-product-metadata.py&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;print&lt;/span&gt;(&lt;span class=&#34;string&#34;&gt;&amp;quot;PR version runs&amp;quot;&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;*.py&lt;/code&gt;  这一条 pathspec 没有写任何 glob 魔法声明，照样跨过了目录： &lt;code&gt;.github/scripts/&lt;/code&gt;  那一层同样被它匹配到，PR 版本的脚本就这么覆上去了。对照组把切词关掉：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;$ xargs -d &lt;span class=&#34;string&#34;&gt;&amp;#x27;\n&amp;#x27;&lt;/span&gt; git checkout pr -- &amp;lt; /tmp/pr-files.txt ; &lt;span class=&#34;built_in&#34;&gt;echo&lt;/span&gt; rc=$?&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;rc=0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ head -1 .github/scripts/enhance-product-metadata.py&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;print&lt;/span&gt;(&lt;span class=&#34;string&#34;&gt;&amp;quot;trusted&amp;quot;&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;同一份列表、同一个 PR，区别只在 xargs 怎么切词。再补一个实测细节： &lt;code&gt;:(glob)**/*.py&lt;/code&gt;  同样能命中，PR 第一个 commit 用的就是这个名字。&lt;/p&gt;
+&lt;p&gt;这个本地仓库一共三个文件、三次提交，跟线上跑的那一步只差环境：真清单是 workflow 用仓库 token 从 fork 的 diff 里生成的，签出动作就发生在带着 token 的 .git/config 旁边。probe 正是读  &lt;code&gt;git config --list --show-origin&lt;/code&gt; ，把 extraheader 里 base64 的 basic 串解出来，按四个字符一组和倒序各打一份，GitHub 的日志脱敏就对不上了。&lt;/p&gt;
+&lt;div class=&#34;note info&#34;&gt;
+&lt;p&gt;xargs 不带 -d/-0 时还会处理引号、反斜杠和续行，文件名里带  &lt;code&gt;&#39;&lt;/code&gt; 、 &lt;code&gt;&amp;quot;&lt;/code&gt; 、 &lt;code&gt;\&lt;/code&gt;  也会改变 argv 的数量。CI 里从 diff 拿路径的脚本，要么  &lt;code&gt;git diff -z … | xargs -0&lt;/code&gt; ，要么  &lt;code&gt;xargs -d &#39;\n&#39;&lt;/code&gt; ，再顺手把不打算自动执行的文件从清单里剔掉。&lt;/p&gt;
+&lt;/div&gt;
+&lt;h2 id=&#34;为什么会跨目录命中&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#为什么会跨目录命中&#34;&gt;#&lt;/a&gt; 为什么会跨目录命中&lt;/h2&gt;
+&lt;p&gt;git 的 pathspec 通配默认按 wildmatch 匹配，路径里的斜杠对它不构成边界，所以从仓库根敲  &lt;code&gt;*.py&lt;/code&gt;  能盖到两层目录下的脚本。这点跟 shell 的 glob 不一样，也是这条链里最反直觉的地方：一个看着像根目录通配的字符串，实际扫的是整棵树。&lt;/p&gt;
+&lt;p&gt;那个 PR 里的文件名本身就写着  &lt;code&gt;:(glob)**/*.py&lt;/code&gt; ，说明对方清楚 git pathspec magic 能把语义写死；后来改名成  &lt;code&gt;*.yaml *.py foo.yaml&lt;/code&gt; ，只是让「切词」这一步更不起眼，两种写法在 xargs 手里的效果一样。&lt;/p&gt;
+&lt;p&gt;顺带注意  &lt;code&gt;git checkout &amp;lt;commit&amp;gt; --&lt;/code&gt;  这种写法里的通配是交给 git 解释的，shell 有没有引号保护都不影响：引号只挡 shell 的展开，挡不住 git 收到一个带星号的参数。要挡它只能在 git 这一层动手，比如 --literal-pathspecs。&lt;/p&gt;
+&lt;h2 id=&#34;顺手核的几条现状&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#顺手核的几条现状&#34;&gt;#&lt;/a&gt; 顺手核的几条现状&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;git ls-remote --tags&lt;/code&gt;  里已经查不到 v10.5.6，只剩 v10.5.5（7d56adf81c64cc2473d828efbbf728b926667db1）。受影响的主机跑  &lt;code&gt;nuclei -tv&lt;/code&gt;  看版本，再去模板目录里找 code/probes/。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;nuclei-action@v3.1.1&lt;/code&gt;  的 tag 仍指向 cc153d0541e1adf8a42bbe31c0a4fb2376147538，v2 分支头是 51a9aa9ebd4ec21ccc43d8618d2b747926cd63dd（v2.1.0 的提交），v3 分支恢复后的头是 b5cad2ce0285c9d0c60402ee5972e40c08b3a47c。按 tag 引用不够，要按 commit SHA 固定。&lt;/li&gt;
+&lt;li&gt;日志关键字（StepSecurity 与 SafeDep 给的 IOC）：NAPROBE_5de4c1、ENVHEX、FA3FF905、DOCKERCFG。&lt;/li&gt;
+&lt;li&gt;那 7 个 probe 里，neo-worker-probe-2.yaml 读 /proc/self/environ、gcloud 登录文件、Kubernetes service account token，再查 GCP、AWS、ECS 的 169.254.169.254 元数据点，回连走 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL29hc3QucHJv&#34;&gt;oast.pro&lt;/span&gt;；它还会把抓到的值抄进 Nuclei 的结果文件，跑过 -code 的机器连结果文件本身也得当敏感数据处理。&lt;/li&gt;
+&lt;li&gt;时间点：04:01 开 PR，04:11 日志里出现 token，04:14 第一个探针模板进 main 并自动签名，04:44 v10.5.6 发布，05:10 签名密钥被打进日志，05:25 nuclei-action@v3 第一次改动，06:12 v10.5.6 的 tag 被删。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;同一个账号还改过 docs 的页面，在 public-bugbounty-programs 里塞过一条记录，这些都在 07:0x 前后被清掉。时间线上 04:37 是 StepSecurity 的检测先报出来，06:17 开始拦 nuclei-action，06:59 才等到 ProjectDiscovery 的回复。这条链能走通的前提凑了三个：workflow 跑在 pull_request_target 上；清单来自 fork 可控的 diff；下一步真的会执行清单里挑出来的文件。&lt;/p&gt;
+&lt;h2 id=&#34;签名只证明它过了流水线&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#签名只证明它过了流水线&#34;&gt;#&lt;/a&gt; 签名只证明它过了流水线&lt;/h2&gt;
+&lt;p&gt;那 7 个 probe 之所以能被 nuclei 执行，是因为它们带着 ProjectDiscovery 的模板签名。签名任务跑在 main 上，谁把文件推到 main 它就给谁签，中间没有人看内容。把这层当「审核通过」的凭据，在这件事里恰好放行了最坏的情况：nuclei 默认信任那把模板密钥，而 code 协议只有加了 -code 才执行，所以不用 -code 的日常扫描确实安全，用 -code 的自动扫描主机就没这层保护了。&lt;/p&gt;
+&lt;h2 id=&#34;还会再犯的地方&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#还会再犯的地方&#34;&gt;#&lt;/a&gt; 还会再犯的地方&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;xargs git checkout FETCH_HEAD -- &amp;lt; 文件列表&amp;gt;&lt;/code&gt;  这种写法在开着 pull_request_target 的仓库里算不上罕见，它看着完全是「把 PR 的改动签出来」的直白写法。只要那个列表来自 fork 可控的 diff，而且下一步会执行其中任何一个文件，argv 里能冒出通配符就等于让对方自己挑文件。收紧的办法有三件事：按白名单后缀过滤清单；用  &lt;code&gt;--literal-pathspecs&lt;/code&gt; （或环境变量 GIT_LITERAL_PATHSPECS=1）让 git 不再解释通配；再用  &lt;code&gt;-d &#39;\n&#39;&lt;/code&gt;  或  &lt;code&gt;-0&lt;/code&gt;  切词。&lt;/p&gt;
+ ]]></description>
+        </item>
+    </channel>
+</rss>
