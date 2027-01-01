@@ -5,7 +5,6 @@
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-31T22:11:02.000Z</updated>
     <category term="栈溢出" />
-    <category term="漏洞复现" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -14,6 +13,7 @@
     <category term="OpenSSL" />
     <category term="NUL byte" />
     <category term="RCE" />
+    <category term="漏洞复现" />
     <category term="CVE-2026-159651" />
     <category term="anacron" />
     <category term="供应链后门" />
@@ -42,11 +42,11 @@
     <category term="CVE-2026-157840" />
     <category term="TCP/IP" />
     <category term="IPv6" />
+    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-145930" />
     <category term="kTLS" />
     <category term="page-cache" />
@@ -60,6 +60,10 @@
     <category term="pull_request_target" />
     <category term="Actions" />
     <category term="Gitea" />
+    <category term="CVE-2026-136270" />
+    <category term="glibc" />
+    <category term="提权" />
+    <category term="format string" />
     <category term="CVE-2026-142621" />
     <category term="Grafana" />
     <category term="Go" />
@@ -628,8 +632,8 @@
 &lt;li&gt;三方汇总: &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9nYXJyZXR0c3RpbXBzb24uY2EvcG9zdHMvMjAyNi8xMi8yNi9vcGVucGFuZWwtc2VhZG9jLWhhbmtvLXRocmVlLW9ic2N1cmUtb3Blbi1zb3VyY2UtY3JpdGljYWwtZmxhd3M=&#34;&gt;https://garrettstimpson.ca/posts/2026/12/26/openpanel-seadoc-hanko-three-obscure-open-source-critical-flaws&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
-        <category term="漏洞复现" />
         <category term="RCE" />
+        <category term="漏洞复现" />
         <category term="漏洞分析" />
         <category term="沙箱逃逸" />
         <category term="Node.js" />
@@ -780,8 +784,8 @@
 &lt;/ul&gt;
 &lt;p&gt;整体来看，这个漏洞本身并不隐晦， &lt;code&gt;eval&lt;/code&gt;  就直接暴露在参数解析路径上，修复 commit 也写得很直白。难点主要在于利用报错构造稳定的输出回显，以及梳理出从  &lt;code&gt;kotori.ini&lt;/code&gt;  凭据到 InfluxDB、MQTT 和 Grafana 的完整后续路径。由于 PyPI 上的  &lt;code&gt;pip install kotori&lt;/code&gt;  目前仍安装 0.29.1，仍在使用旧版的实例需要尽快按 main 分支修复或做好访问控制。&lt;/p&gt;
 </content>
-        <category term="漏洞复现" />
         <category term="RCE" />
+        <category term="漏洞复现" />
         <category term="CVE-2026-160222" />
         <category term="kotori" />
         <category term="InfluxDB" />
@@ -971,7 +975,6 @@
 &lt;li&gt;Adminer 6.3.4 diff（ &lt;code&gt;adminer/include/pdo.inc.php&lt;/code&gt; ）：&lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9naXRodWIuY29tL3ZyYW5hL2FkbWluZXIvY29tcGFyZS92Ni4zLjMuLi52Ni4zLjQ=&#34;&gt;https://github.com/vrana/adminer/compare/v6.3.3...v6.3.4&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
-        <category term="漏洞复现" />
         <category term="Adminer" />
         <category term="PostgreSQL" />
         <category term="PDO" />
@@ -979,6 +982,7 @@
         <category term="OpenSSL" />
         <category term="NUL byte" />
         <category term="RCE" />
+        <category term="漏洞复现" />
         <updated>2026-12-25T22:00:20.000Z</updated>
     </entry>
     <entry>

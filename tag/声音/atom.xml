@@ -5,7 +5,6 @@
     <link href="https://blog.wxl.pw" />
     <updated>2020-10-10T11:39:25.000Z</updated>
     <category term="栈溢出" />
-    <category term="漏洞复现" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -14,6 +13,7 @@
     <category term="OpenSSL" />
     <category term="NUL byte" />
     <category term="RCE" />
+    <category term="漏洞复现" />
     <category term="CVE-2026-159651" />
     <category term="anacron" />
     <category term="供应链后门" />
@@ -42,11 +42,11 @@
     <category term="CVE-2026-157840" />
     <category term="TCP/IP" />
     <category term="IPv6" />
+    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-145930" />
     <category term="kTLS" />
     <category term="page-cache" />
@@ -60,6 +60,10 @@
     <category term="pull_request_target" />
     <category term="Actions" />
     <category term="Gitea" />
+    <category term="CVE-2026-136270" />
+    <category term="glibc" />
+    <category term="提权" />
+    <category term="format string" />
     <category term="CVE-2026-142621" />
     <category term="Grafana" />
     <category term="Go" />
