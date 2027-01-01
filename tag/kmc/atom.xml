@@ -74,15 +74,15 @@
     <category term="CVE-2026-160777" />
     <category term="HaloPSA" />
     <category term="认证绕过" />
-    <category term="CVE-2026-159626" />
     <category term="HAProxy" />
+    <category term="HTTP/2" />
+    <category term="CVE-2026-159626" />
     <category term="OCSP" />
     <category term="堆溢出" />
     <category term="ASan" />
     <category term="TLS指纹" />
     <category term="JA4" />
     <category term="JA3" />
-    <category term="HTTP/2" />
     <category term="指纹识别" />
     <category term="CVE-2026-159625" />
     <category term="Kamailio" />

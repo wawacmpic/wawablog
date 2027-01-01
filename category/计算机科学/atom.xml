@@ -74,15 +74,15 @@
     <category term="CVE-2026-160777" />
     <category term="HaloPSA" />
     <category term="认证绕过" />
-    <category term="CVE-2026-159626" />
     <category term="HAProxy" />
+    <category term="HTTP/2" />
+    <category term="CVE-2026-159626" />
     <category term="OCSP" />
     <category term="堆溢出" />
     <category term="ASan" />
     <category term="TLS指纹" />
     <category term="JA4" />
     <category term="JA3" />
-    <category term="HTTP/2" />
     <category term="指纹识别" />
     <category term="CVE-2026-159625" />
     <category term="Kamailio" />
@@ -3159,8 +3159,8 @@
 &lt;p&gt;正在运行 3.5.0 或 3.5.1 且配置中带有  &lt;code&gt;do-ocsp-request&lt;/code&gt;  的部署，应尽快升级到 3.5.2。暂时无法升级的话，可以先移除  &lt;code&gt;do-ocsp-request&lt;/code&gt; ，或者确认签发客户端证书的 CA 不会发出超过 20 字节的 serial（RFC 5280 的合规上限正好挡住了这个触发条件）。从代码实现看， &lt;code&gt;i2d_*()&lt;/code&gt;  这类 OpenSSL 序列化函数并不知道目标缓冲区的容量，凡是往固定大小的  &lt;code&gt;trash chunk&lt;/code&gt;  里写数据，写入前都应该先调用一次  &lt;code&gt;i2d(obj, NULL)&lt;/code&gt;  确认长度，3.5.2 的补丁就是这样修复的。&lt;/p&gt;
 </content>
         <category term="漏洞复现" />
-        <category term="CVE-2026-159626" />
         <category term="HAProxy" />
+        <category term="CVE-2026-159626" />
         <category term="OCSP" />
         <category term="堆溢出" />
         <category term="ASan" />
@@ -5654,10 +5654,10 @@
 &lt;p&gt;可见只解析首段会直接丢掉近一半扩展，严格模式报错，宽松模式则算出错误哈希；即便做好了 TCP 流重组，Chrome 110+ 的扩展随机化也会让 JA3 在每次连接时变化。基于 ClientHello 做识别，先要正确完成 TCP 流重组，再结合 JA4、HTTP/2 以及应用层信息综合比对。&lt;/p&gt;
 &lt;p&gt;以上测试均在公开反射器和本地 veth 环境中完成，未涉及任何业务站点的风控策略。&lt;/p&gt;
 </content>
+        <category term="HTTP/2" />
         <category term="TLS指纹" />
         <category term="JA4" />
         <category term="JA3" />
-        <category term="HTTP/2" />
         <category term="指纹识别" />
         <updated>2026-12-22T20:15:21.000Z</updated>
     </entry>

@@ -5,8 +5,8 @@
         <link>https://blog.wxl.pw</link>
         <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
         <language>zh-CN</language>
-        <pubDate>Tue, 22 Dec 2026 20:15:21 +0000</pubDate>
-        <lastBuildDate>Tue, 22 Dec 2026 20:15:21 +0000</lastBuildDate>
+        <pubDate>Fri, 01 Jan 2027 21:48:59 +0000</pubDate>
+        <lastBuildDate>Fri, 01 Jan 2027 21:48:59 +0000</lastBuildDate>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -77,15 +77,15 @@
         <category>CVE-2026-160777</category>
         <category>HaloPSA</category>
         <category>认证绕过</category>
-        <category>CVE-2026-159626</category>
         <category>HAProxy</category>
+        <category>HTTP/2</category>
+        <category>CVE-2026-159626</category>
         <category>OCSP</category>
         <category>堆溢出</category>
         <category>ASan</category>
         <category>TLS指纹</category>
         <category>JA4</category>
         <category>JA3</category>
-        <category>HTTP/2</category>
         <category>指纹识别</category>
         <category>CVE-2026-159625</category>
         <category>Kamailio</category>
@@ -208,13 +208,72 @@
         <category>重装</category>
         <category>线路</category>
         <item>
+            <guid isPermalink="true">https://blog.wxl.pw/2027/01/01/haproxy-h2-nego-ff-pending-rst-stream/</guid>
+            <title>一个残留的流控阻塞标记，怎么让 HAProxy 把 RST_STREAM 写进 DATA 帧头</title>
+            <link>https://blog.wxl.pw/2027/01/01/haproxy-h2-nego-ff-pending-rst-stream/</link>
+            <category>漏洞复现</category>
+            <category>漏洞分析</category>
+            <category>HAProxy</category>
+            <category>HTTP/2</category>
+            <pubDate>Fri, 01 Jan 2027 21:48:59 +0000</pubDate>
+            <description><![CDATA[ &lt;h2 id=&#34;一个挂起的-rst_stream写在了预留的-data-帧头位置上&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#一个挂起的-rst_stream写在了预留的-data-帧头位置上&#34;&gt;#&lt;/a&gt; 一个挂起的 RST_STREAM，写在了预留的 DATA 帧头位置上&lt;/h2&gt;
+&lt;p&gt;haproxy 在 3.5.2 的公告里列了一条 HIGH，编号 CVE-2026-158615，讲的是 HTTP/2 前端的快速转发在某个时刻会把一个挂起的 RST_STREAM 帧写到不该写的位置。补丁只有 10 行，删掉的是 h2_nego_ff () 末尾一段错误检查。这段检查看起来和 h2_snd_buf () 里那段一模一样，但它落在一个已经把 9 字节 DATA 帧头写进 mbuf、正准备让上层往缓冲区里读数据的位置上。这篇文章讲它错在哪，以及怎么用一组正常的帧在本地把它触发出来。&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;补丁删掉的那段条件块&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#补丁删掉的那段条件块&#34;&gt;#&lt;/a&gt; 补丁删掉的那段条件块&lt;/h2&gt;
+&lt;p&gt;h2_nego_ff () 是 mux 侧的 fast-forward 协商入口。上层（后端 h1 一侧）要来一块地方装数据，它先在 mbuf 尾部把 HTTP/2 的 9 字节 DATA 帧头占住，再把 iobuf 交出去：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;memcpy&lt;/span&gt;(b_tail(mbuf), &lt;span class=&#34;string&#34;&gt;&amp;quot;\x00\x00\x00\x00\x00&amp;quot;&lt;/span&gt;, &lt;span class=&#34;number&#34;&gt;5&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;write_n32(b_tail(mbuf) + &lt;span class=&#34;number&#34;&gt;5&lt;/span&gt;, h2s-&amp;gt;id);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;h2s-&amp;gt;sd-&amp;gt;iobuf.buf = mbuf;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;h2s-&amp;gt;sd-&amp;gt;iobuf.offset = &lt;span class=&#34;number&#34;&gt;9&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;h2s-&amp;gt;sd-&amp;gt;iobuf.data = &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;紧跟着（打补丁前）就是这一段：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;/* RST are sent similarly to frame acks */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (h2s-&amp;gt;st == H2_SS_ERROR || h2s-&amp;gt;flags &amp;amp; H2_SF_RST_RCVD ||&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    ((h2c-&amp;gt;flags &amp;amp; H2_CF_END_REACHED) &amp;amp;&amp;amp; (h2s-&amp;gt;flags &amp;amp; (H2_SF_BLK_SFCTL|H2_SF_BLK_MFCTL)))) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	se_fl_set_error(h2s-&amp;gt;sd);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	se_report_term_evt(h2s-&amp;gt;sd, se_tevt_type_snd_err);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (h2s_send_rst_stream(h2s-&amp;gt;h2c, h2s) &amp;gt; &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		h2s_close(h2s);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;h2s_send_rst_stream () 往 mbuf 尾部直接写 13 个字节（9 字节帧头加 4 字节错误码），此刻的 b_tail 正好压在那 9 字节占位头上。占位头被 RST_STREAM 覆盖，b_data 里多出 13 字节，而 iobuf.offset 还停在 9，iobuf.buf 还是这块 mbuf。&lt;/p&gt;
+&lt;p&gt;后面就顺着走了：h1_fastfwd () 照常 b_add (9)、照常 rcv_buf () 往缓冲区里收数据，iobuf.data 加上读到的字节数；h2_done_ff () 里  &lt;code&gt;head = b_peek(mbuf, b_data - iobuf.data)&lt;/code&gt;  把帧长写到偏移 13 上，也就是刚写下的 RST 帧里面，再 b_add (9) 提交。发到线上的就是一个 RST_STREAM 加一个长度、类型都不对的帧。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798839927415-yupoa-fig1_mbuf_layout.png?v=2&#34; alt=&#34;h2_nego_ff 里预留的 9 字节 DATA 头被 13 字节 RST_STREAM 覆盖&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;同一个检查在-h2_snd_buf-里为什么没事&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#同一个检查在-h2_snd_buf-里为什么没事&#34;&gt;#&lt;/a&gt; 同一个检查在 h2_snd_buf () 里为什么没事&lt;/h2&gt;
+&lt;p&gt;h2_snd_buf () 那条普通发送路径里有一模一样的条件块，它在函数结尾，判断的是「这次发送要不要报错给上层」。那里没有 iobuf，也没有预约好的帧头：真的要走 RST，h2s_send_rst_stream () 是在 mbuf 尾部干净地追加 13 字节，然后 h2s_close ()，不会和任何东西重叠。&lt;/p&gt;
+&lt;p&gt;22e14f7b5 那个提交当年是「按代码审查预防性」地把这段判断搬到了 nego_ff 里，理由是 0-copy 转发同样需要把 RST 和错误报告给 app 层。问题是 nego_ff 在函数体里已经把占位头写好了，检查放在函数末尾，等于是踩在自己刚写的那 9 个字节上。补丁的提交说明也承认：nego_ff 里根本产生不了能触发这三个条件的错误，这些条件「本来就已经存在」，而对应的流早就被 demux 或者 process_stream 那一侧处理过了。&lt;/p&gt;
+&lt;h2 id=&#34;三个入口条件里只有第三条能走通&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#三个入口条件里只有第三条能走通&#34;&gt;#&lt;/a&gt; 三个入口条件里，只有第三条能走通&lt;/h2&gt;
+&lt;p&gt;那个 if 的三个入口条件里，前两个都要求流还没关：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;code&gt;h2s-&amp;gt;st == H2_SS_ERROR&lt;/code&gt; ：流被判错。这些路径基本都会先 h2s_close ()，等不到下一次 nego_ff。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;h2s-&amp;gt;flags &amp;amp; H2_SF_RST_RCVD&lt;/code&gt; ：对端发过 RST_STREAM。h2c_handle_rst_stream () 里同样先 h2s_close () 再置标记，状态已经是 CLOSED。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;(h2c-&amp;gt;flags &amp;amp; H2_CF_END_REACHED) &amp;amp;&amp;amp; (h2s-&amp;gt;flags &amp;amp; (H2_SF_BLK_SFCTL|H2_SF_BLK_MFCTL))&lt;/code&gt; ：对端关了发送方向，而流上还挂着流控阻塞标记。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;第三条可以凑：窗口一开，正常路径就会把标记清掉，所以要的是「窗口已经回来、标记还留着」。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798839947841-3bgj7-fig2_trigger.png?v=2&#34; alt=&#34;让 END_REACHED 与 BLK_SFCTL 同时成立的一组帧&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;让标记留下来的那组帧&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#让标记留下来的那组帧&#34;&gt;#&lt;/a&gt; 让标记留下来的那组帧&lt;/h2&gt;
+&lt;p&gt;流控相关的是 h2s-&amp;gt;sws（流窗口）、h2c-&amp;gt;mws（连接窗口）和 h2c-&amp;gt;miw（SETTINGS 里的 INITIAL_WINDOW_SIZE），h2s_mws () 就是 sws 加 miw。窗口耗尽时 h2_nego_ff () 会走到：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (h2s_mws(h2s) &amp;lt;= &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	h2s-&amp;gt;flags |= H2_SF_BLK_SFCTL;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	LIST_APPEND(&amp;amp;h2c-&amp;gt;blocked_list, &amp;amp;h2s-&amp;gt;&lt;span class=&#34;built_in&#34;&gt;list&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;清标记的地方有两处。一处是 WINDOW_UPDATE 的处理：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;h2s-&amp;gt;sws += inc;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (h2s_mws(h2s) &amp;gt; &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt; &amp;amp;&amp;amp; (h2s-&amp;gt;flags &amp;amp; H2_SF_BLK_SFCTL)) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	h2s-&amp;gt;flags &amp;amp;= ~H2_SF_BLK_SFCTL;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;另一处在 h2_process_demux () 的收尾：&lt;/p&gt;
+&lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (old_iw != h2c-&amp;gt;miw) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	h2c_unblock_sfctl(h2c);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;old_iw 是这条函数进入时取的值。如果一次 demux 调用里先把 miw 改下去、再改回来，离开时 old_iw 与 h2c-&amp;gt;miw 相等，h2c_unblock_sfctl () 就整个不执行了。&lt;/p&gt;
+&lt;p&gt;所以只要一个 TCP 段里依次放这几帧：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;SETTINGS        INITIAL_WINDOW_SIZE = 0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;WINDOW_UPDATE   stream 1, +65535     # 处理时 h2s_mws 还是负的，清不掉标记&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;SETTINGS        INITIAL_WINDOW_SIZE = 65535&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;WINDOW_UPDATE   conn, +65535&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;TCP FIN&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;WINDOW_UPDATE 落地时 miw 是 0，h2s_mws 为负，清不掉标记；随后的 SETTINGS 把窗口抬回 65535；收尾比较时 old_iw 和 miw 都是 65535，清理函数被跳过。FIN 让连接进 RCVD_SHUT，h2_process_demux () 收尾那句把 H2_CF_END_REACHED 置起来，流被唤醒。h2_nego_ff () 看到 mws 大于 0，过了流控检查，走到预留头部，函数末尾的三条件正好成立。&lt;/p&gt;
+&lt;h2 id=&#34;靶场里看到的东西&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#靶场里看到的东西&#34;&gt;#&lt;/a&gt; 靶场里看到的东西&lt;/h2&gt;
+&lt;p&gt;靶场用 3.5.1 源码加 ASAN 编译，后端给一个 4 MiB 的固定响应，客户端是自己拼帧的裸 h2c（用 hpack 编头块，其余帧手写），开局把 SETTINGS 的 INITIAL_WINDOW_SIZE 设成 65535，让响应先把流窗口用光。等客户端读够 65535 字节、流和连接的窗口都到 0（服务端调试输出里 sws=-65535，mws=0）之后，把那组帧连同 FIN 一起发出去。&lt;/p&gt;
+&lt;p&gt;客户端收到的头几个帧：&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;type=4  flags=0x01  sid=0    len=0      # SETTINGS ACK&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;type=4  flags=0x01  sid=0    len=0      # SETTINGS ACK&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;type=3  flags=0x00  sid=1    len=4      # RST_STREAM&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;type=16 flags=0xc2  sid=218140754 len=16362&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;末尾那帧的类型是 16，流号是一串垃圾，长度 16362 正是 h2_set_frame_size () 写在偏移 13 的值，后面跟着一万六千多字节的  &lt;code&gt;A&lt;/code&gt; 。服务端调试输出里能看到触发的时刻： &lt;code&gt;RSTBLOCK fired ... off=9 data=0&lt;/code&gt; ，接着  &lt;code&gt;done_ff enter data=16362 b_data=16375&lt;/code&gt; 、 &lt;code&gt;headofs=13&lt;/code&gt; ，帧长没有写在偏移 0，而是偏移 13。&lt;/p&gt;
+&lt;p&gt;把同样的输入打到一个只多「删掉那 10 行」的构建上：客户端收到 65598 字节、五个正常的 DATA 帧（16375、16375、16375、12444、3966），没有 RST_STREAM，流按恢复后的窗口把数据发完。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798839952669-kzvcz-fig3_lab.png?v=2&#34; alt=&#34;同一段输入在 3.5.1 与修复构建上客户端读到的帧&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;修复与影响面&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#修复与影响面&#34;&gt;#&lt;/a&gt; 修复与影响面&lt;/h2&gt;
+&lt;p&gt;补丁是 e011b89，删掉 10 行，等价于回退 22e14f7b5 的这部分改动。22e14f7b5 从 3.2 开始随 backport 进入各分支，所以带这个 if 的 3.2 及以上版本都受影响，条件是前端启用 h2 且开着 fast-forward（默认开）。公告给的缓解是  &lt;code&gt;tune.disable-fast-forward&lt;/code&gt; ，或者把前端的 h2 关掉。&lt;/p&gt;
+&lt;p&gt;公告写的后果是多数情况下进程崩溃，并且在 ARM64 上演示过能读到含 TLS 密钥的进程内存，CVSS 7.4。&lt;/p&gt;
+&lt;p&gt;要碰到这个状态，客户端这边要能把流窗口吃满，还要能在一个 TCP 段里发两帧改窗口的 SETTINGS；中间那一下 INITIAL_WINDOW_SIZE 的回落会记一次 glitch，前端默认的 glitch 阈值是 0（不限），不会因此断连接。后端这边则要有一份能让流一直排满的数据。两边都是普通的 h2 对端，不需要任何私有扩展。&lt;/p&gt;
+&lt;h2 id=&#34;还没走完的那一步&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#还没走完的那一步&#34;&gt;#&lt;/a&gt; 还没走完的那一步&lt;/h2&gt;
+&lt;p&gt;上面复现到的是「条件成立，在预留头上写 RST_STREAM，帧长错位，客户端读到畸形帧、连接断掉」。修这个问题的提交里还有一段话：流水线上如果还有数据，RST 会接在数据后面，帧长广告的和实际不符，「the producer is not aware of the presence of this frame, it may even crash the process by overwriting the tag at the end of the buffer」。&lt;/p&gt;
+&lt;p&gt;在我们的触发里，h2_done_ff () 之后 b_data 恰好等于 16384（b_size），满格却没有越界；ASAN 构建没有报错，进程活着。要走到那段话里的崩溃，得让这一轮的读入量、窗口余量和 mbuf 的剩余空间凑出一个越界写。这块还没做出来，先记在这里。&lt;/p&gt;
+ ]]></description>
+        </item>
+        <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/22/ja3-drift-ja4-http2-cross-layer-fingerprint/</guid>
             <title>Chrome 159 下 JA3 漂移、JA4 对照与 TCP 首段截断测试</title>
             <link>https://blog.wxl.pw/2026/12/22/ja3-drift-ja4-http2-cross-layer-fingerprint/</link>
+            <category>HTTP/2</category>
             <category>TLS指纹</category>
             <category>JA4</category>
             <category>JA3</category>
-            <category>HTTP/2</category>
             <category>指纹识别</category>
             <pubDate>Tue, 22 Dec 2026 20:15:21 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;同一台-chrome6-次握手给出-6-个-ja3&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#同一台-chrome6-次握手给出-6-个-ja3&#34;&gt;#&lt;/a&gt; 同一台 Chrome，6 次握手给出 6 个 JA3&lt;/h2&gt;
