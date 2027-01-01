@@ -3,7 +3,7 @@
     <id>https://blog.wxl.pw</id>
     <title>娃娃团队</title>
     <link href="https://blog.wxl.pw" />
-    <updated>2026-12-31T20:31:22.000Z</updated>
+    <updated>2026-12-31T22:34:28.000Z</updated>
     <category term="Linux内核" />
     <category term="漏洞复现" />
     <category term="SQL注入" />
@@ -11,32 +11,33 @@
     <category term="RCE" />
     <category term="openDCIM" />
     <category term="PHP" />
-    <category term="漏洞分析" />
-    <category term="PostgreSQL" />
-    <category term="授权绕过" />
+    <category term="重置" />
     <category term="Adminer" />
+    <category term="PostgreSQL" />
     <category term="PDO" />
     <category term="libpq" />
     <category term="OpenSSL" />
     <category term="NUL byte" />
+    <category term="漏洞分析" />
     <category term="CVE-2026-133554" />
     <category term="Ash" />
     <category term="Elixir" />
-    <category term="CVE-2026-159651" />
-    <category term="anacron" />
-    <category term="供应链后门" />
-    <category term="恶意代码分析" />
-    <category term="Cacti" />
-    <category term="nginx" />
-    <category term="PHP-FPM" />
+    <category term="授权绕过" />
     <category term="CVE-2026-159595" />
     <category term="BlueZ" />
     <category term="SDP" />
     <category term="堆越界" />
+    <category term="CVE-2026-159651" />
+    <category term="anacron" />
+    <category term="供应链后门" />
+    <category term="恶意代码分析" />
     <category term="CVE-2026-143665" />
     <category term="BLKSECDISCARD" />
     <category term="页缓存" />
     <category term="块设备" />
+    <category term="Cacti" />
+    <category term="nginx" />
+    <category term="PHP-FPM" />
     <category term="CVE-2026-160227" />
     <category term="CodeFever" />
     <category term="TOTP" />
@@ -62,16 +63,16 @@
     <category term="Grafana" />
     <category term="Go" />
     <category term="数据竞争" />
-    <category term="CVE-2026-159626" />
-    <category term="HAProxy" />
-    <category term="OCSP" />
-    <category term="堆溢出" />
-    <category term="ASan" />
     <category term="TLS指纹" />
     <category term="JA4" />
     <category term="JA3" />
     <category term="HTTP/2" />
     <category term="指纹识别" />
+    <category term="CVE-2026-159626" />
+    <category term="HAProxy" />
+    <category term="OCSP" />
+    <category term="堆溢出" />
+    <category term="ASan" />
     <category term="CVE-2026-159625" />
     <category term="Kamailio" />
     <category term="栈溢出" />
@@ -81,7 +82,6 @@
     <category term="反向代理" />
     <category term="路径规范化" />
     <category term="CVE-2026-162295" />
-    <category term="重置" />
     <category term="CVE-2026-73246" />
     <category term="Kestra" />
     <category term="Micronaut" />
@@ -140,6 +140,7 @@
     <category term="Pacemaker" />
     <category term="resource-agents" />
     <category term="Redis" />
+    <category term="Parse Server" />
     <category term="Pendlock" />
     <category term="免杀对抗" />
     <category term="环境密钥" />
@@ -180,9 +181,119 @@
     <category term="更新" />
     <category term="蓝屏" />
     <category term="声音" />
-    <category term="网络" />
     <category term="重装" />
+    <category term="网络" />
     <category term="线路" />
+    <entry>
+        <id>https://blog.wxl.pw/2026/12/31/parse-server-beforefind-postgres-ne-null-skip/</id>
+        <title>Parse Server 的 beforeFind 条件被一个 $ne: null 从 SQL 里跳过</title>
+        <link rel="alternate" href="https://blog.wxl.pw/2026/12/31/parse-server-beforefind-postgres-ne-null-skip/"/>
+        <content type="html">&lt;h2 id=&#34;beforefind-加的条件&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#beforefind-加的条件&#34;&gt;#&lt;/a&gt; beforeFind 加的条件&lt;/h2&gt;
+&lt;p&gt;在 parse-server 上做行级隔离，常见写法是在  &lt;code&gt;beforeFind&lt;/code&gt;  回调里往这次请求的查询上补一个条件，让客户端读不到不该读的对象：&lt;/p&gt;
+&lt;figure class=&#34;highlight js&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;Parse.Cloud.beforeFind(&lt;span class=&#34;string&#34;&gt;&amp;#x27;Doc&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;function&#34;&gt;(&lt;span class=&#34;params&#34;&gt;&amp;#123; query &amp;#125;&lt;/span&gt;) =&amp;gt;&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  query.containedIn(&lt;span class=&#34;string&#34;&gt;&amp;#x27;state&amp;#x27;&lt;/span&gt;, [&lt;span class=&#34;string&#34;&gt;&amp;#x27;public&amp;#x27;&lt;/span&gt;]);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;按这个写法，客户端不管在 where 里填什么，生成的 SQL 里都应该带着  &lt;code&gt;&amp;quot;state&amp;quot; IN (&#39;public&#39;)&lt;/code&gt; 。12 月 22 日到 31 日，parse-server 连发四条 High 的公告，讲的都是这个前提在某些写法下不成立：GHSA-x3vp-846m-qmf3、GHSA-7grr-rm6x-57r7、GHSA-4h4q-xr73-xwxc、GHSA-p94v-h56j-2pc2。四条都没有 CVE 编号，公告都写明 Parse Server 8 不修。&lt;/p&gt;
+&lt;a id=&#34;more&#34;&gt;&lt;/a&gt;
+&lt;p&gt;四条公告的共同前提是：应用把  &lt;code&gt;beforeFind&lt;/code&gt;  里追加的条件当成唯一的读限制。ACL、class 级权限照常生效，所以只影响「靠触发器收口」的部署；用 MongoDB 的部署不受 p94v 影响，这个洞只在 PostgreSQL 的适配器里。四条的修复 PR 依次是 #11011、#11047、#11048、#11050，后三条每条的源代码改动在 1~2 个文件。&lt;/p&gt;
+&lt;p&gt;其中第四条 GHSA-p94v-h56j-2pc2 只影响 PostgreSQL，本文在 Postgres 上把它复现出来，顺带把四条变体在 9.13.0 的四个 alpha 版本上各测了一遍。下面每一条 SQL 都摘自 PostgreSQL 的语句日志，不是从代码里推的。&lt;/p&gt;
+&lt;h2 id=&#34;靶场&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#靶场&#34;&gt;#&lt;/a&gt; 靶场&lt;/h2&gt;
+&lt;p&gt;Debian 11，PostgreSQL 13.16，Node 26.12.1，npm 装受影响版本 9.13.0-alpha.14：&lt;/p&gt;
+&lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;npm install parse-server@9.13.0-alpha.14&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;配置文件把库指到本机 5432 的 parse 库，cloud 指向回调文件：&lt;/p&gt;
+&lt;figure class=&#34;highlight json&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;&amp;quot;appId&amp;quot;&lt;/span&gt;: &lt;span class=&#34;string&#34;&gt;&amp;quot;repro&amp;quot;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;&amp;quot;masterKey&amp;quot;&lt;/span&gt;: &lt;span class=&#34;string&#34;&gt;&amp;quot;repro-master&amp;quot;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;&amp;quot;databaseURI&amp;quot;&lt;/span&gt;: &lt;span class=&#34;string&#34;&gt;&amp;quot;postgres://parse:parse@127.0.0.1:5432/parse&amp;quot;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;&amp;quot;serverURL&amp;quot;&lt;/span&gt;: &lt;span class=&#34;string&#34;&gt;&amp;quot;http://127.0.0.1:1337/parse&amp;quot;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;&amp;quot;cloud&amp;quot;&lt;/span&gt;: &lt;span class=&#34;string&#34;&gt;&amp;quot;./cloud/main.js&amp;quot;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;attr&#34;&gt;&amp;quot;port&amp;quot;&lt;/span&gt;: &lt;span class=&#34;number&#34;&gt;1337&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;&lt;code&gt;cloud/main.js&lt;/code&gt;  里挂两个类，第二个类用来测嵌套键：&lt;/p&gt;
+&lt;figure class=&#34;highlight js&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;Parse.Cloud.beforeFind(&lt;span class=&#34;string&#34;&gt;&amp;#x27;Doc&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;function&#34;&gt;(&lt;span class=&#34;params&#34;&gt;&amp;#123; query &amp;#125;&lt;/span&gt;) =&amp;gt;&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  query.containedIn(&lt;span class=&#34;string&#34;&gt;&amp;#x27;state&amp;#x27;&lt;/span&gt;, [&lt;span class=&#34;string&#34;&gt;&amp;#x27;public&amp;#x27;&lt;/span&gt;]);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Parse.Cloud.beforeFind(&lt;span class=&#34;string&#34;&gt;&amp;#x27;Nested&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;function&#34;&gt;(&lt;span class=&#34;params&#34;&gt;&amp;#123; query &amp;#125;&lt;/span&gt;) =&amp;gt;&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  query.greaterThan(&lt;span class=&#34;string&#34;&gt;&amp;#x27;meta.level&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;number&#34;&gt;3&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;Doc 塞两个对象： &lt;code&gt;visible&lt;/code&gt;  的 state 是 public， &lt;code&gt;hidden&lt;/code&gt;  的 state 是 internal。Nested 塞三个： &lt;code&gt;visible&lt;/code&gt; （meta.level=5）、 &lt;code&gt;hidden&lt;/code&gt; （meta.level=1）、 &lt;code&gt;plain&lt;/code&gt; （没有 meta 字段）。正常请求下 Doc 只回 visible，Nested 只回 visible。&lt;/p&gt;
+&lt;p&gt;要看真实生成的 SQL，把语句日志打开：&lt;/p&gt;
+&lt;figure class=&#34;highlight sql&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;ALTER&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;SYSTEM&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;SET&lt;/span&gt; log_statement = &lt;span class=&#34;string&#34;&gt;&amp;#x27;all&amp;#x27;&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt; pg_reload_conf();&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;h2 id=&#34;buildwhereclause-里的-continue&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#buildwhereclause-里的-continue&#34;&gt;#&lt;/a&gt; buildWhereClause 里的 continue&lt;/h2&gt;
+&lt;p&gt;问题出在 PostgresStorageAdapter 的 buildWhereClause。它按 fieldName 逐个处理 query 的键，9.13.0-alpha.14 源码第 435 行是  &lt;code&gt;$ne&lt;/code&gt;  的分支（430 行是  &lt;code&gt;$ne !== undefined&lt;/code&gt;  的入口）：&lt;/p&gt;
+&lt;figure class=&#34;highlight js&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (fieldValue.$ne === &lt;span class=&#34;literal&#34;&gt;null&lt;/span&gt;) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  patterns.push(&lt;span class=&#34;string&#34;&gt;`$&lt;span class=&#34;subst&#34;&gt;$&amp;#123;index&amp;#125;&lt;/span&gt;:name IS NOT NULL`&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  values.push(fieldName);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  index += &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;continue&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;这个  &lt;code&gt;continue&lt;/code&gt;  会跳出当前 fieldName 剩下的所有处理。巧的是，beforeFind 加的  &lt;code&gt;$in: [&#39;public&#39;]&lt;/code&gt;  和客户端的  &lt;code&gt;$ne: null&lt;/code&gt;  会落在同一个 fieldValue 对象上， &lt;code&gt;&amp;#123;&amp;quot;$ne&amp;quot;:null,&amp;quot;$in&amp;quot;:[&amp;quot;public&amp;quot;]&amp;#125;&lt;/code&gt; ，于是  &lt;code&gt;$in&lt;/code&gt;  的 SQL 片段也没机会生成。&lt;/p&gt;
+&lt;p&gt;函数开头还有一处早退，管的是 schema 里没有对应列的键，嵌套键正好落在这条路上（338 行判断这个列在不在，340 行判  &lt;code&gt;$exists === false&lt;/code&gt; ，341 行 continue）：&lt;/p&gt;
+&lt;figure class=&#34;highlight js&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!schema.fields[fieldName]) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;comment&#34;&gt;// as it won&amp;#x27;t exist&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (fieldValue &amp;amp;&amp;amp; fieldValue.$exists === &lt;span class=&#34;literal&#34;&gt;false&lt;/span&gt;) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;continue&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;h2 id=&#34;一个-ne-null-的实测&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#一个-ne-null-的实测&#34;&gt;#&lt;/a&gt; 一个 $ne: null 的实测&lt;/h2&gt;
+&lt;p&gt;客户端只多发一个条件：&lt;/p&gt;
+&lt;figure class=&#34;highlight http&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;GET /parse/classes/Doc?where=&amp;#123;&amp;quot;state&amp;quot;:&amp;#123;&amp;quot;$ne&amp;quot;:null&amp;#125;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attribute&#34;&gt;X-Parse-Application-Id&lt;/span&gt;: repro&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;返回的 results 里  &lt;code&gt;visible&lt;/code&gt;  和  &lt;code&gt;hidden&lt;/code&gt;  都在。同时刻 PostgreSQL 日志里这条查询是：&lt;/p&gt;
+&lt;figure class=&#34;highlight sql&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt; * &lt;span class=&#34;keyword&#34;&gt;FROM&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;Doc&amp;quot;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;WHERE&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;state&amp;quot;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;IS&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;NOT&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;AND&lt;/span&gt; (&lt;span class=&#34;string&#34;&gt;&amp;quot;_rperm&amp;quot;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;IS&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;OR&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;_rperm&amp;quot;&lt;/span&gt; &amp;amp;&amp;amp; &lt;span class=&#34;built_in&#34;&gt;ARRAY&lt;/span&gt;[&lt;span class=&#34;string&#34;&gt;&amp;#x27;*&amp;#x27;&lt;/span&gt;,&lt;span class=&#34;string&#34;&gt;&amp;#x27;*&amp;#x27;&lt;/span&gt;])&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;LIMIT&lt;/span&gt; &lt;span class=&#34;number&#34;&gt;100&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;触发器要求的  &lt;code&gt;&amp;quot;state&amp;quot; IN (&#39;public&#39;)&lt;/code&gt;  连影子都没有。作为对照，不带 where 的那次请求生成的是  &lt;code&gt;WHERE &amp;quot;state&amp;quot; IN (&#39;public&#39;) AND (...)&lt;/code&gt; ，只返回 visible。再换  &lt;code&gt;&amp;#123;&amp;quot;state&amp;quot;:&amp;#123;&amp;quot;$exists&amp;quot;:true&amp;#125;&amp;#125;&lt;/code&gt;  去试，SQL 里两个条件都在，还是只返回 visible。可见触发掉包的必须是  &lt;code&gt;$ne: null&lt;/code&gt;  这一种。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798755619447-pcdaa-ps7_fig1_flow.png?v=2&#34; alt=&#34;$ne: null 从请求走到 SQL 的路径&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;同一个键上把客户端自己的  &lt;code&gt;$in&lt;/code&gt;  也写上，即  &lt;code&gt;&amp;#123;&amp;quot;state&amp;quot;:&amp;#123;&amp;quot;$ne&amp;quot;:null,&amp;quot;$in&amp;quot;:[&amp;quot;public&amp;quot;]&amp;#125;&amp;#125;&lt;/code&gt; ，生成的 SQL 和上面那条一模一样，客户端的  &lt;code&gt;$in&lt;/code&gt;  和触发器的  &lt;code&gt;$in&lt;/code&gt;  一起被  &lt;code&gt;continue&lt;/code&gt;  丢掉。&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798755622816-0u4ur-ps7_fig2_sql.png?v=2&#34; alt=&#34;同一触发器下四种 where 生成的 SQL&#34; /&gt;&lt;/p&gt;
+&lt;h2 id=&#34;嵌套键上的-exists-false&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#嵌套键上的-exists-false&#34;&gt;#&lt;/a&gt; 嵌套键上的 $exists: false&lt;/h2&gt;
+&lt;p&gt;Nested 类的触发条件是  &lt;code&gt;meta.level &amp;gt; 3&lt;/code&gt; 。发一个「这个键不存在」的查询：&lt;/p&gt;
+&lt;figure class=&#34;highlight&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;GET /parse/classes/Nested?where=&amp;#123;&amp;quot;meta.level&amp;quot;:&amp;#123;&amp;quot;$exists&amp;quot;:false&amp;#125;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;返回 visible、hidden、plain 三条。SQL 是：&lt;/p&gt;
+&lt;figure class=&#34;highlight sql&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt; * &lt;span class=&#34;keyword&#34;&gt;FROM&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;Nested&amp;quot;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;WHERE&lt;/span&gt; (&lt;span class=&#34;string&#34;&gt;&amp;quot;_rperm&amp;quot;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;IS&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;OR&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;_rperm&amp;quot;&lt;/span&gt; &amp;amp;&amp;amp; &lt;span class=&#34;built_in&#34;&gt;ARRAY&lt;/span&gt;[&lt;span class=&#34;string&#34;&gt;&amp;#x27;*&amp;#x27;&lt;/span&gt;,&lt;span class=&#34;string&#34;&gt;&amp;#x27;*&amp;#x27;&lt;/span&gt;])&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;LIMIT&lt;/span&gt; &lt;span class=&#34;number&#34;&gt;100&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;WHERE 里只剩 ACL，meta 条件一条不剩。原因是  &lt;code&gt;schema.fields[&#39;meta.level&#39;]&lt;/code&gt;  不存在，走的是函数开头那处早退， &lt;code&gt;$gt: 3&lt;/code&gt;  和  &lt;code&gt;$exists: false&lt;/code&gt;  一起被吞了。单字段那条还需要客户端把  &lt;code&gt;$ne: null&lt;/code&gt;  塞进同一个条件对象，嵌套键这条只要一个  &lt;code&gt;$exists: false&lt;/code&gt; 。&lt;/p&gt;
+&lt;h2 id=&#34;另外两个同族变体&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#另外两个同族变体&#34;&gt;#&lt;/a&gt; 另外两个同族变体&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;where&lt;/code&gt;  传数组（GHSA-7grr-rm6x-57r7）在 alpha.12 上同样能绕过。请求  &lt;code&gt;?where=[]&lt;/code&gt; ，SQL 变成：&lt;/p&gt;
+&lt;figure class=&#34;highlight sql&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt; * &lt;span class=&#34;keyword&#34;&gt;FROM&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;Doc&amp;quot;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;WHERE&lt;/span&gt; (&lt;span class=&#34;string&#34;&gt;&amp;quot;_rperm&amp;quot;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;IS&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;OR&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;_rperm&amp;quot;&lt;/span&gt; &amp;amp;&amp;amp; &lt;span class=&#34;built_in&#34;&gt;ARRAY&lt;/span&gt;[&lt;span class=&#34;string&#34;&gt;&amp;#x27;*&amp;#x27;&lt;/span&gt;,&lt;span class=&#34;string&#34;&gt;&amp;#x27;*&amp;#x27;&lt;/span&gt;])&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;LIMIT&lt;/span&gt; &lt;span class=&#34;number&#34;&gt;100&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;beforeFind 确实给这个空数组补了条件，但补上的是数组的命名属性；后面  &lt;code&gt;addReadACL&lt;/code&gt;  用  &lt;code&gt;_.cloneDeep(query)&lt;/code&gt;  复制查询时，数组的命名属性不会被带过去，条件就丢了。alpha.13 的修法是把空数组当无条件的查询转成对象，再把  &lt;code&gt;cloneDeep&lt;/code&gt;  换成  &lt;code&gt;structuredClone&lt;/code&gt; 。&lt;/p&gt;
+&lt;p&gt;同一字段上再放一个列表或子查询条件（GHSA-4h4q-xr73-xwxc）在 alpha.13 上也能绕。先建一个 Allowed 类，里面一条 state=internal 的对象，然后：&lt;/p&gt;
+&lt;figure class=&#34;highlight json&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&amp;#123;&lt;span class=&#34;attr&#34;&gt;&amp;quot;state&amp;quot;&lt;/span&gt;:&amp;#123;&lt;span class=&#34;attr&#34;&gt;&amp;quot;$select&amp;quot;&lt;/span&gt;:&amp;#123;&lt;span class=&#34;attr&#34;&gt;&amp;quot;query&amp;quot;&lt;/span&gt;:&amp;#123;&lt;span class=&#34;attr&#34;&gt;&amp;quot;className&amp;quot;&lt;/span&gt;:&lt;span class=&#34;string&#34;&gt;&amp;quot;Allowed&amp;quot;&lt;/span&gt;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;where&amp;quot;&lt;/span&gt;:&amp;#123;&amp;#125;&amp;#125;,&lt;span class=&#34;attr&#34;&gt;&amp;quot;key&amp;quot;&lt;/span&gt;:&lt;span class=&#34;string&#34;&gt;&amp;quot;state&amp;quot;&lt;/span&gt;&amp;#125;&amp;#125;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;子查询在服务器端被换成值列表时，旧代码把  &lt;code&gt;[&#39;internal&#39;]&lt;/code&gt;  直接拼到已有的  &lt;code&gt;$in&lt;/code&gt;  上，得到  &lt;code&gt;&amp;quot;state&amp;quot; IN (&#39;public&#39;,&#39;internal&#39;)&lt;/code&gt; ，两条都回。 &lt;code&gt;$in&lt;/code&gt;  是「匹配任意一个」，触发器的限制和客户端的条件变成了或的关系。alpha.14 把同一个键上的第二个列表条件挪进  &lt;code&gt;$and&lt;/code&gt;  单独一条，同样的请求返回空数组。&lt;/p&gt;
+&lt;h2 id=&#34;四个版本上的实测对照&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#四个版本上的实测对照&#34;&gt;#&lt;/a&gt; 四个版本上的实测对照&lt;/h2&gt;
+&lt;p&gt;对照只在 9.13.0 的 alpha 系列上做，每格的返回值都是客户端实际收到的 name 列表：&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;变体&lt;/th&gt;
+&lt;th&gt;alpha.12&lt;/th&gt;
+&lt;th&gt;alpha.13&lt;/th&gt;
+&lt;th&gt;alpha.14&lt;/th&gt;
+&lt;th&gt;alpha.15&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;where=[]&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;hidden 也返回&lt;/td&gt;
+&lt;td&gt;挡住&lt;/td&gt;
+&lt;td&gt;挡住&lt;/td&gt;
+&lt;td&gt;挡住&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;同键  &lt;code&gt;$select&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;hidden 也返回&lt;/td&gt;
+&lt;td&gt;hidden 也返回&lt;/td&gt;
+&lt;td&gt;挡住（返回  &lt;code&gt;[]&lt;/code&gt; ）&lt;/td&gt;
+&lt;td&gt;挡住&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;同键  &lt;code&gt;$ne: null&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;hidden 也返回&lt;/td&gt;
+&lt;td&gt;hidden 也返回&lt;/td&gt;
+&lt;td&gt;hidden 也返回&lt;/td&gt;
+&lt;td&gt;挡住&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;嵌套键  &lt;code&gt;$exists: false&lt;/code&gt;&lt;/td&gt;
+&lt;td&gt;hidden 也返回&lt;/td&gt;
+&lt;td&gt;hidden 也返回&lt;/td&gt;
+&lt;td&gt;hidden 也返回&lt;/td&gt;
+&lt;td&gt;挡住&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798755626196-4i7z6-ps7_fig3_matrix.png?v=2&#34; alt=&#34;四个变体在四个 alpha 版本上的实测&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;四条公告里的第一条 GHSA-x3vp-846m-qmf3 是另一种形态： &lt;code&gt;beforeFind&lt;/code&gt;  直接返回对象列表时，include 和子查询不看这个列表，照样能读到被排除的对象。这一条没有在本机复测。它的修复是在配置里加了  &lt;code&gt;requestComplexity.allowInclude&lt;/code&gt;  和  &lt;code&gt;requestComplexity.allowSubqueries&lt;/code&gt;  两个开关，默认仍是 true，出问题的部署升级后要自己改成 false。&lt;/p&gt;
+&lt;h2 id=&#34;alpha15-改了什么&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#alpha15-改了什么&#34;&gt;#&lt;/a&gt; alpha.15 改了什么&lt;/h2&gt;
+&lt;p&gt;修复提交 ac4a6f3 把  &lt;code&gt;$ne === null&lt;/code&gt;  分支的  &lt;code&gt;continue&lt;/code&gt;  删了，改成查完再往下走；同时加了一个  &lt;code&gt;holdsForUnsetKey&lt;/code&gt; ，用来判断「键不存在时这个运算符是否成立」，覆盖  &lt;code&gt;$exists: false&lt;/code&gt; 、 &lt;code&gt;$ne: 非 null&lt;/code&gt; 、 &lt;code&gt;$nin&lt;/code&gt;  等几种。补丁后同一组请求的 SQL：&lt;/p&gt;
+&lt;figure class=&#34;highlight sql&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;-- &amp;#123;&amp;quot;state&amp;quot;:&amp;#123;&amp;quot;$ne&amp;quot;:null&amp;#125;&amp;#125;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt; * &lt;span class=&#34;keyword&#34;&gt;FROM&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;Doc&amp;quot;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;WHERE&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;state&amp;quot;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;IS&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;NOT&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;AND&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;state&amp;quot;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;IN&lt;/span&gt; (&lt;span class=&#34;string&#34;&gt;&amp;#x27;public&amp;#x27;&lt;/span&gt;) &lt;span class=&#34;keyword&#34;&gt;AND&lt;/span&gt; (...)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;-- &amp;#123;&amp;quot;meta.level&amp;quot;:&amp;#123;&amp;quot;$exists&amp;quot;:false&amp;#125;&amp;#125;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt; * &lt;span class=&#34;keyword&#34;&gt;FROM&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;Nested&amp;quot;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;WHERE&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;FALSE&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;AND&lt;/span&gt; (...)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
+&lt;p&gt;第二条是修完之后的行为：键不存在时  &lt;code&gt;meta.level &amp;gt; 3&lt;/code&gt;  不可能成立，直接拼了  &lt;code&gt;WHERE FALSE&lt;/code&gt; ，一条都不回。补丁还顺手把两个原先被静默忽略的写法改成报错：嵌套键上的  &lt;code&gt;$notContainedIn&lt;/code&gt; ，以及在非数组字段上用多个值的  &lt;code&gt;$containsAll&lt;/code&gt; 。这两个在 alpha.14 里不会绕过触发器，只是客户端条件悄悄不见了，现在会收到明确错误。&lt;/p&gt;
+&lt;h2 id=&#34;自查&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#自查&#34;&gt;#&lt;/a&gt; 自查&lt;/h2&gt;
+&lt;p&gt;翻自己代码里的  &lt;code&gt;beforeFind&lt;/code&gt;  回调：只要它是往  &lt;code&gt;query&lt;/code&gt;  上  &lt;code&gt;equalTo&lt;/code&gt;  /  &lt;code&gt;containedIn&lt;/code&gt;  /  &lt;code&gt;greaterThan&lt;/code&gt;  追加条件，而不是返回一个新查询，就属于受影响写法。再看客户端能不能在同一个字段上自己带  &lt;code&gt;$ne: null&lt;/code&gt; 、 &lt;code&gt;$exists: false&lt;/code&gt; 、 &lt;code&gt;$select&lt;/code&gt;  /  &lt;code&gt;$inQuery&lt;/code&gt;  这类条件。两者同时成立时，这个字段上的限制就是假的。&lt;/p&gt;
+&lt;h2 id=&#34;处置&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#处置&#34;&gt;#&lt;/a&gt; 处置&lt;/h2&gt;
+&lt;p&gt;升级到 9.13.0-alpha.15 或更高。8.x 的公告写明了不修。&lt;/p&gt;
+&lt;p&gt;如果短期内升不了， &lt;code&gt;beforeFind&lt;/code&gt;  的写法可以绕开这一类问题：不要往请求的 query 上补条件，而是返回一个用  &lt;code&gt;Parse.Query.and&lt;/code&gt;  把原查询和限制条件并起来的新查询。原查询的顶层条件会被当成独立的一项， &lt;code&gt;$ne: null&lt;/code&gt;  继续跳也只跳它自己那一项。另外，对限制条件本来就该用 ACL 或 class 级权限兜底， &lt;code&gt;beforeFind&lt;/code&gt;  只当第二道。用了 include 和子查询的部署，记得把上面那两个  &lt;code&gt;requestComplexity&lt;/code&gt;  开关设成 false。&lt;/p&gt;
+</content>
+        <category term="PostgreSQL" />
+        <category term="漏洞分析" />
+        <category term="授权绕过" />
+        <category term="Parse Server" />
+        <updated>2026-12-31T22:34:28.000Z</updated>
+    </entry>
     <entry>
         <id>https://blog.wxl.pw/2026/12/31/opendcim-ldap-debug-password-default-2602/</id>
         <title>openDCIM 留了七年的默认调试口令，26.02 只堵住一半</title>
@@ -566,8 +677,8 @@
 &lt;/div&gt;
 </content>
         <category term="漏洞复现" />
-        <category term="漏洞分析" />
         <category term="OpenSSL" />
+        <category term="漏洞分析" />
         <category term="CVE-2026-107495" />
         <category term="CVE-2026-72896" />
         <updated>2026-12-30T22:02:29.000Z</updated>
@@ -1934,10 +2045,10 @@
 &lt;p&gt;改完拿匿名请求打一遍读、改、删，再拿另一个 actor 打一遍做对照，两个方向都对上才算收工。&lt;/p&gt;
 </content>
         <category term="漏洞分析" />
-        <category term="授权绕过" />
         <category term="CVE-2026-133554" />
         <category term="Ash" />
         <category term="Elixir" />
+        <category term="授权绕过" />
         <updated>2026-12-27T20:59:10.000Z</updated>
     </entry>
     <entry>
@@ -2730,8 +2841,8 @@
 &lt;/ul&gt;
 &lt;p&gt;另外还有一点需要说明：公告里  &lt;code&gt;#23152&lt;/code&gt;  标注 “wolfSSL 称 master 已修、报告人 12-24 表示未找到对应补丁”，此次分析也没有定位到对应的修复 hunk。文中的 P1 和 P5 是基于 PR #12041 梳理出来的，并不能直接与  &lt;code&gt;#23153&lt;/code&gt; 、 &lt;code&gt;#23152&lt;/code&gt;  一一对应。&lt;/p&gt;
 </content>
-        <category term="漏洞分析" />
         <category term="OpenSSL" />
+        <category term="漏洞分析" />
         <category term="wolfSSL" />
         <category term="X509_verify_cert" />
         <category term="证书链" />
@@ -3393,8 +3504,8 @@
 </content>
         <category term="漏洞复现" />
         <category term="RCE" />
-        <category term="PostgreSQL" />
         <category term="Adminer" />
+        <category term="PostgreSQL" />
         <category term="PDO" />
         <category term="libpq" />
         <category term="OpenSSL" />
@@ -4968,8 +5079,8 @@
 &lt;/ul&gt;
 &lt;p&gt;这两个问题分别出在沙箱边界拷贝和 HTTP 选项校验上：前者将复制范围限制到视图的  &lt;code&gt;byteLength&lt;/code&gt; ，后者将允许透传的  &lt;code&gt;agentOptions&lt;/code&gt;  键收敛成显式白名单。&lt;/p&gt;
 </content>
-        <category term="漏洞分析" />
         <category term="OpenSSL" />
+        <category term="漏洞分析" />
         <category term="n8n" />
         <category term="Node.js" />
         <category term="isolated-vm" />

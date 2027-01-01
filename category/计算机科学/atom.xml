@@ -11,32 +11,33 @@
     <category term="RCE" />
     <category term="openDCIM" />
     <category term="PHP" />
-    <category term="漏洞分析" />
-    <category term="PostgreSQL" />
-    <category term="授权绕过" />
+    <category term="重置" />
     <category term="Adminer" />
+    <category term="PostgreSQL" />
     <category term="PDO" />
     <category term="libpq" />
     <category term="OpenSSL" />
     <category term="NUL byte" />
+    <category term="漏洞分析" />
     <category term="CVE-2026-133554" />
     <category term="Ash" />
     <category term="Elixir" />
-    <category term="CVE-2026-159651" />
-    <category term="anacron" />
-    <category term="供应链后门" />
-    <category term="恶意代码分析" />
-    <category term="Cacti" />
-    <category term="nginx" />
-    <category term="PHP-FPM" />
+    <category term="授权绕过" />
     <category term="CVE-2026-159595" />
     <category term="BlueZ" />
     <category term="SDP" />
     <category term="堆越界" />
+    <category term="CVE-2026-159651" />
+    <category term="anacron" />
+    <category term="供应链后门" />
+    <category term="恶意代码分析" />
     <category term="CVE-2026-143665" />
     <category term="BLKSECDISCARD" />
     <category term="页缓存" />
     <category term="块设备" />
+    <category term="Cacti" />
+    <category term="nginx" />
+    <category term="PHP-FPM" />
     <category term="CVE-2026-160227" />
     <category term="CodeFever" />
     <category term="TOTP" />
@@ -62,16 +63,16 @@
     <category term="Grafana" />
     <category term="Go" />
     <category term="数据竞争" />
-    <category term="CVE-2026-159626" />
-    <category term="HAProxy" />
-    <category term="OCSP" />
-    <category term="堆溢出" />
-    <category term="ASan" />
     <category term="TLS指纹" />
     <category term="JA4" />
     <category term="JA3" />
     <category term="HTTP/2" />
     <category term="指纹识别" />
+    <category term="CVE-2026-159626" />
+    <category term="HAProxy" />
+    <category term="OCSP" />
+    <category term="堆溢出" />
+    <category term="ASan" />
     <category term="CVE-2026-159625" />
     <category term="Kamailio" />
     <category term="栈溢出" />
@@ -81,7 +82,6 @@
     <category term="反向代理" />
     <category term="路径规范化" />
     <category term="CVE-2026-162295" />
-    <category term="重置" />
     <category term="CVE-2026-73246" />
     <category term="Kestra" />
     <category term="Micronaut" />
@@ -140,6 +140,7 @@
     <category term="Pacemaker" />
     <category term="resource-agents" />
     <category term="Redis" />
+    <category term="Parse Server" />
     <category term="Pendlock" />
     <category term="免杀对抗" />
     <category term="环境密钥" />
@@ -180,8 +181,8 @@
     <category term="更新" />
     <category term="蓝屏" />
     <category term="声音" />
-    <category term="网络" />
     <category term="重装" />
+    <category term="网络" />
     <category term="线路" />
     <entry>
         <id>https://blog.wxl.pw/2026/12/31/opendcim-ldap-debug-password-default-2602/</id>
@@ -502,8 +503,8 @@
 &lt;/div&gt;
 </content>
         <category term="漏洞复现" />
-        <category term="漏洞分析" />
         <category term="OpenSSL" />
+        <category term="漏洞分析" />
         <category term="CVE-2026-107495" />
         <category term="CVE-2026-72896" />
         <updated>2026-12-30T22:02:29.000Z</updated>
@@ -2506,8 +2507,8 @@
 </content>
         <category term="漏洞复现" />
         <category term="RCE" />
-        <category term="PostgreSQL" />
         <category term="Adminer" />
+        <category term="PostgreSQL" />
         <category term="PDO" />
         <category term="libpq" />
         <category term="OpenSSL" />
@@ -3668,8 +3669,8 @@
 &lt;/ul&gt;
 &lt;p&gt;这两个问题分别出在沙箱边界拷贝和 HTTP 选项校验上：前者将复制范围限制到视图的  &lt;code&gt;byteLength&lt;/code&gt; ，后者将允许透传的  &lt;code&gt;agentOptions&lt;/code&gt;  键收敛成显式白名单。&lt;/p&gt;
 </content>
-        <category term="漏洞分析" />
         <category term="OpenSSL" />
+        <category term="漏洞分析" />
         <category term="n8n" />
         <category term="Node.js" />
         <category term="isolated-vm" />

@@ -14,32 +14,33 @@
         <category>RCE</category>
         <category>openDCIM</category>
         <category>PHP</category>
-        <category>漏洞分析</category>
-        <category>PostgreSQL</category>
-        <category>授权绕过</category>
+        <category>重置</category>
         <category>Adminer</category>
+        <category>PostgreSQL</category>
         <category>PDO</category>
         <category>libpq</category>
         <category>OpenSSL</category>
         <category>NUL byte</category>
+        <category>漏洞分析</category>
         <category>CVE-2026-133554</category>
         <category>Ash</category>
         <category>Elixir</category>
-        <category>CVE-2026-159651</category>
-        <category>anacron</category>
-        <category>供应链后门</category>
-        <category>恶意代码分析</category>
-        <category>Cacti</category>
-        <category>nginx</category>
-        <category>PHP-FPM</category>
+        <category>授权绕过</category>
         <category>CVE-2026-159595</category>
         <category>BlueZ</category>
         <category>SDP</category>
         <category>堆越界</category>
+        <category>CVE-2026-159651</category>
+        <category>anacron</category>
+        <category>供应链后门</category>
+        <category>恶意代码分析</category>
         <category>CVE-2026-143665</category>
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
         <category>块设备</category>
+        <category>Cacti</category>
+        <category>nginx</category>
+        <category>PHP-FPM</category>
         <category>CVE-2026-160227</category>
         <category>CodeFever</category>
         <category>TOTP</category>
@@ -65,16 +66,16 @@
         <category>Grafana</category>
         <category>Go</category>
         <category>数据竞争</category>
-        <category>CVE-2026-159626</category>
-        <category>HAProxy</category>
-        <category>OCSP</category>
-        <category>堆溢出</category>
-        <category>ASan</category>
         <category>TLS指纹</category>
         <category>JA4</category>
         <category>JA3</category>
         <category>HTTP/2</category>
         <category>指纹识别</category>
+        <category>CVE-2026-159626</category>
+        <category>HAProxy</category>
+        <category>OCSP</category>
+        <category>堆溢出</category>
+        <category>ASan</category>
         <category>CVE-2026-159625</category>
         <category>Kamailio</category>
         <category>栈溢出</category>
@@ -84,7 +85,6 @@
         <category>反向代理</category>
         <category>路径规范化</category>
         <category>CVE-2026-162295</category>
-        <category>重置</category>
         <category>CVE-2026-73246</category>
         <category>Kestra</category>
         <category>Micronaut</category>
@@ -143,6 +143,7 @@
         <category>Pacemaker</category>
         <category>resource-agents</category>
         <category>Redis</category>
+        <category>Parse Server</category>
         <category>Pendlock</category>
         <category>免杀对抗</category>
         <category>环境密钥</category>
@@ -183,8 +184,8 @@
         <category>更新</category>
         <category>蓝屏</category>
         <category>声音</category>
-        <category>网络</category>
         <category>重装</category>
+        <category>网络</category>
         <category>线路</category>
         <item>
             <guid isPermalink="true">https://blog.wxl.pw/2020/10/10/%E7%94%B5%E8%84%91%E6%B2%A1%E6%9C%89%E5%A3%B0%E9%9F%B3%E8%A7%A3%E5%86%B3%E6%96%B9%E6%A1%88/</guid>
