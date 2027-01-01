@@ -7,6 +7,8 @@
         <language>zh-CN</language>
         <pubDate>Wed, 30 Dec 2026 20:44:17 +0000</pubDate>
         <lastBuildDate>Wed, 30 Dec 2026 20:44:17 +0000</lastBuildDate>
+        <category>栈溢出</category>
+        <category>漏洞复现</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -15,7 +17,6 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
-        <category>漏洞复现</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
@@ -62,10 +63,6 @@
         <category>pull_request_target</category>
         <category>Actions</category>
         <category>Gitea</category>
-        <category>CVE-2026-136270</category>
-        <category>glibc</category>
-        <category>提权</category>
-        <category>format string</category>
         <category>CVE-2026-142621</category>
         <category>Grafana</category>
         <category>Go</category>
@@ -85,7 +82,6 @@
         <category>指纹识别</category>
         <category>CVE-2026-159625</category>
         <category>Kamailio</category>
-        <category>栈溢出</category>
         <category>SIP</category>
         <category>CVE-2026-162296</category>
         <category>kamal-proxy</category>

@@ -7,6 +7,8 @@
         <language>zh-CN</language>
         <pubDate>Thu, 31 Dec 2026 22:34:28 +0000</pubDate>
         <lastBuildDate>Thu, 31 Dec 2026 22:34:28 +0000</lastBuildDate>
+        <category>栈溢出</category>
+        <category>漏洞复现</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -15,7 +17,6 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
-        <category>漏洞复现</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
@@ -62,10 +63,6 @@
         <category>pull_request_target</category>
         <category>Actions</category>
         <category>Gitea</category>
-        <category>CVE-2026-136270</category>
-        <category>glibc</category>
-        <category>提权</category>
-        <category>format string</category>
         <category>CVE-2026-142621</category>
         <category>Grafana</category>
         <category>Go</category>
@@ -85,7 +82,6 @@
         <category>指纹识别</category>
         <category>CVE-2026-159625</category>
         <category>Kamailio</category>
-        <category>栈溢出</category>
         <category>SIP</category>
         <category>CVE-2026-162296</category>
         <category>kamal-proxy</category>
@@ -382,8 +378,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/30/openssl-ccm-aad-split-nonce-truncation-3510/</guid>
             <title>AAD 分两次传，OpenSSL 3.5.10 的 CCM 只认证了后一段</title>
             <link>https://blog.wxl.pw/2026/12/30/openssl-ccm-aad-split-nonce-truncation-3510/</link>
-            <category>OpenSSL</category>
             <category>漏洞复现</category>
+            <category>OpenSSL</category>
             <category>漏洞分析</category>
             <category>CVE-2026-107495</category>
             <category>CVE-2026-72896</category>
@@ -1144,8 +1140,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/26/openpanel-js-template-sandbox-4th-escape/</guid>
             <title>OpenPanel webhook JS 模板沙箱第四次绕过与 3.38.0 下线处理</title>
             <link>https://blog.wxl.pw/2026/12/26/openpanel-js-template-sandbox-4th-escape/</link>
-            <category>RCE</category>
             <category>漏洞复现</category>
+            <category>RCE</category>
             <category>漏洞分析</category>
             <category>沙箱逃逸</category>
             <category>Node.js</category>
@@ -1536,10 +1532,10 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/25/kamailio-imc-inv-callback-256-stack-buffers-cve-2026-159625/</guid>
             <title>Kamailio CVE-2026-159625 栈溢出边界与补丁对比</title>
             <link>https://blog.wxl.pw/2026/12/25/kamailio-imc-inv-callback-256-stack-buffers-cve-2026-159625/</link>
+            <category>栈溢出</category>
             <category>漏洞分析</category>
             <category>CVE-2026-159625</category>
             <category>Kamailio</category>
-            <category>栈溢出</category>
             <category>SIP</category>
             <pubDate>Fri, 25 Dec 2026 22:28:48 +0000</pubDate>
             <description><![CDATA[ &lt;p&gt;12 月 25 日 NVD 公开了 Kamailio 的栈溢出漏洞 CVE-2026-159625（GHSA-f99c-pvv7-f95w，CVSS 4.0 8.8、3.1 8.2，CWE-121）。公告只简短说明 imc 模块的  &lt;code&gt;imc_inv_callback()&lt;/code&gt;  将房间 URI 拷进 256 字节缓冲时缺少长度检查，PR #5257 中也只附带了一个 600 字符房间名的复现。用 ASan 编译 6.1.6 的 imc 模块后，可以逐一确定同一栈帧内三个 256 字节数组的精确边界与溢出长度，同时还能看到两条公告未展开的问题：无需超长房间名，一个 240 字节的被邀请 URI 就会触发越界；随后的读取路径上还存在一次越界读。&lt;/p&gt;
