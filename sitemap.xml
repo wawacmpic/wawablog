@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://blog.wxl.pw/</loc><lastmod>2027-01-01</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://blog.wxl.pw/2027/01/01/cyrus-imap-blobid-guid-stack-overflow/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
   <url><loc>https://blog.wxl.pw/2027/01/01/glibc-cve-2026-136270-output-charset-utf7-nul-format-string-lpe/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
   <url><loc>https://blog.wxl.pw/2026/12/31/maloja-cacheimages-mt19937-session-key-cve-2026-160823/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
   <url><loc>https://blog.wxl.pw/2026/12/31/parse-server-beforefind-postgres-ne-null-skip/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
@@ -72,7 +73,6 @@
   <url><loc>https://blog.wxl.pw/tags/</loc><lastmod>2027-01-01</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://blog.wxl.pw/categories/computer-science/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.5</priority></url>
   <url><loc>https://blog.wxl.pw/categories/%E5%AE%89%E5%85%A8%E7%A0%94%E7%A9%B6/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.5</priority></url>
-  <url><loc>https://blog.wxl.pw/tags/%E6%A0%88%E6%BA%A2%E5%87%BA/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/%E9%87%8D%E7%BD%AE/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/Adminer/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/PostgreSQL/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
@@ -110,11 +110,15 @@
   <url><loc>https://blog.wxl.pw/tags/CVE-2026-157840/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/TCP-IP/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/IPv6/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
-  <url><loc>https://blog.wxl.pw/tags/CVE-2026-157642/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/CVE-2026-161349/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/Cua/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/OCI/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/%E6%B2%99%E7%AE%B1%E9%80%83%E9%80%B8/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://blog.wxl.pw/tags/CVE-2026-157642/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://blog.wxl.pw/tags/Cyrus-IMAP/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://blog.wxl.pw/tags/CVE-2026-111857/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://blog.wxl.pw/tags/%E6%A0%88%E6%BA%A2%E5%87%BA/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://blog.wxl.pw/tags/JMAP/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/CVE-2026-145930/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/kTLS/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
   <url><loc>https://blog.wxl.pw/tags/page-cache/</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>

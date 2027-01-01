@@ -7,7 +7,6 @@
         <language>zh-CN</language>
         <pubDate>Fri, 25 Dec 2026 22:28:48 +0000</pubDate>
         <lastBuildDate>Fri, 25 Dec 2026 22:28:48 +0000</lastBuildDate>
-        <category>栈溢出</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -45,11 +44,15 @@
         <category>CVE-2026-157840</category>
         <category>TCP/IP</category>
         <category>IPv6</category>
-        <category>CVE-2026-157642</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
+        <category>Cyrus IMAP</category>
+        <category>CVE-2026-111857</category>
+        <category>栈溢出</category>
+        <category>JMAP</category>
         <category>CVE-2026-145930</category>
         <category>kTLS</category>
         <category>page-cache</category>
@@ -208,8 +211,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2026/12/25/kamailio-imc-inv-callback-256-stack-buffers-cve-2026-159625/</guid>
             <title>Kamailio CVE-2026-159625 栈溢出边界与补丁对比</title>
             <link>https://blog.wxl.pw/2026/12/25/kamailio-imc-inv-callback-256-stack-buffers-cve-2026-159625/</link>
-            <category>栈溢出</category>
             <category>漏洞分析</category>
+            <category>栈溢出</category>
             <category>CVE-2026-159625</category>
             <category>Kamailio</category>
             <category>SIP</category>

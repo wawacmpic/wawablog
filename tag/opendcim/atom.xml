@@ -4,7 +4,6 @@
     <title>娃娃团队 • Posts by &#34;opendcim&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-31T22:11:02.000Z</updated>
-    <category term="栈溢出" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -42,11 +41,15 @@
     <category term="CVE-2026-157840" />
     <category term="TCP/IP" />
     <category term="IPv6" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
+    <category term="CVE-2026-157642" />
+    <category term="Cyrus IMAP" />
+    <category term="CVE-2026-111857" />
+    <category term="栈溢出" />
+    <category term="JMAP" />
     <category term="CVE-2026-145930" />
     <category term="kTLS" />
     <category term="page-cache" />
