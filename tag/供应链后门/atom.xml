@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://blog.wxl.pw</id>
-    <title>娃娃团队 • Posts by &#34;供应链后门&#34; tag</title>
+    <title>wawacmblog • Posts by &#34;供应链后门&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-25T20:26:37.000Z</updated>
     <category term="重置" />
@@ -44,11 +44,11 @@
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
+    <category term="CVE-2026-157642" />
     <category term="Cyrus IMAP" />
     <category term="CVE-2026-111857" />
     <category term="栈溢出" />
@@ -64,8 +64,8 @@
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
-    <category term="Actions" />
     <category term="Gitea" />
+    <category term="Actions" />
     <category term="CVE-2026-136270" />
     <category term="glibc" />
     <category term="提权" />
@@ -140,14 +140,14 @@
     <category term="CVE-2026-161188" />
     <category term="Nginx UI" />
     <category term="cosy" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
     <category term="node-forge" />
     <category term="X.509" />
     <category term="证书校验" />
     <category term="CVE-2026-161164" />
     <category term="JavaScript" />
-    <category term="CVE-2026-143945" />
-    <category term="V8" />
-    <category term="UAF" />
     <category term="openDCIM" />
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
@@ -262,7 +262,7 @@
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;r = fcntl(fd, F_GETLK, &amp;amp;sfl);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (sfl.l_type == F_UNLCK) &lt;span class=&#34;keyword&#34;&gt;break&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (p) *p = sfl.l_pid;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;usleep(&lt;span class=&#34;number&#34;&gt;10000&lt;/span&gt;); fsync(fd); n--;   &lt;span class=&#34;comment&#34;&gt;/* 最多重试 10 次 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;于是要通过这个检查，必须同时满足两件事：打开的那一刻文件被另一个进程锁着（ &lt;code&gt;l_pid &amp;gt; 1&lt;/code&gt; ），并且在接下来约 100ms 的 10 次重试里锁被放掉，让  &lt;code&gt;lock_file()&lt;/code&gt;  能拿到读锁返回 1。 &lt;code&gt;opts&lt;/code&gt;  保留着刚才那个 pid， &lt;code&gt;opts &amp;lt;= 1&lt;/code&gt;  才为假。少了任何一半都不行：没人持锁时  &lt;code&gt;opts&lt;/code&gt;  还是 0，直接 fail；锁一直不放则重试耗尽， &lt;code&gt;open_locked()&lt;/code&gt;  返回 -1，同样 fail。&lt;/p&gt;
 &lt;p&gt;trigger 的节奏是持锁 60ms、放锁 8ms 循环，把「被锁着」的窗口盖住大部分时间，同时保证 100ms 内必然出现一次空档。12 次实测里 9 次命中，命中耗时 45/45/47/55/56/56/56/76/113ms；3 次失手全是 103~104ms，正好是 10 次重试烧完的时长。换成「不持锁」那 6 次，耗时只有 2~3ms， &lt;code&gt;opts=0&lt;/code&gt;  一步就跳走了。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798230258077-9gp3v-ana_gate_layout_2hao.png?v=1&#34; alt=&#34;闸门与命中后的文件布局&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798230258077-9gp3v-ana_gate_layout_2hao.png?v=1&#34; alt=&#34;闸门与命中后的文件布局&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;:::warning 要同时满足的两个条件&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;code&gt;/tmp/anacron-XXXXXXX&lt;/code&gt;  恰好 4096 字节，SHA-256 等于记录里那 32 字节（ &lt;code&gt;d7f2db3b…&lt;/code&gt; ）&lt;/li&gt;
@@ -279,7 +279,7 @@
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;DBG before xinit: log_mask=127 njobs=0 ctx=0x...310 N=(nil) H=0x...698 *H=0x...440&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;DBG after xinit:  log_mask=7   njobs=0 delay=127 N=0x...6e8 *H=0x...440&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;DBG before xreset: log_mask=7  njobs=0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;DBG after xreset:  log_mask=127 njobs=0&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;&lt;code&gt;check_hash_env()&lt;/code&gt;  开头那个  &lt;code&gt;xinit(ctx, init)&lt;/code&gt;  就是干这个的： &lt;code&gt;*H&lt;/code&gt;  指向的恰好是  &lt;code&gt;log_mask&lt;/code&gt; ， &lt;code&gt;xinit&lt;/code&gt;  把  &lt;code&gt;INIT_H&lt;/code&gt; （ &lt;code&gt;LOG_EMERG|LOG_ALERT|LOG_CRIT&lt;/code&gt;  = 7）写进去，explain 级别（NOTICE）整段被掐掉；等  &lt;code&gt;xreset()&lt;/code&gt;  收尾时又用读到的旧值 127 写回去。所以「告警静音」只发生在  &lt;code&gt;check_hash_env()&lt;/code&gt;  内部那几十行里，恰好覆盖  &lt;code&gt;check_exists()&lt;/code&gt;  的提示。&lt;/p&gt;
 &lt;p&gt;同一套指针戏法顺手把  &lt;code&gt;njobs&lt;/code&gt;  加了一： &lt;code&gt;xreset(ctx, delay, n)&lt;/code&gt;  里  &lt;code&gt;*N += n&lt;/code&gt; ， &lt;code&gt;N&lt;/code&gt;  此时指向  &lt;code&gt;njobs&lt;/code&gt; 。所以  &lt;code&gt;njobs&lt;/code&gt;  走的是 0 → 1（ &lt;code&gt;check_hash_env&lt;/code&gt; ）→ 加上 anacrontab 里的 m 个 → 哨兵启动后  &lt;code&gt;cleanup_mail()&lt;/code&gt;  再  &lt;code&gt;xreset(…, -1)&lt;/code&gt;  减回去。日志里的任务数永远只等于 m。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798230261686-e0yru-ana_mh_matrix_2hao.png?v=1&#34; alt=&#34;队列不变式 m×h&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798230261686-e0yru-ana_mh_matrix_2hao.png?v=1&#34; alt=&#34;队列不变式 m×h&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;队列不变式m-h&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#队列不变式m-h&#34;&gt;#&lt;/a&gt; 队列不变式：m × h&lt;/h2&gt;
 &lt;p&gt;把「anacrontab 里的任务数 m」和「命中条件 h（4096 字节文件 + 摘要匹配 + 锁握手）」摆一起，6 个格子的实测结果如下（ &lt;code&gt;-d -t &amp;lt;tab&amp;gt; -S /tmp&lt;/code&gt; ，每格至少两轮）：&lt;/p&gt;
 &lt;table&gt;
@@ -311,7 +311,7 @@
 &lt;p&gt;&lt;code&gt;m=1, h=1&lt;/code&gt;  那格最说明问题：日志上规规矩矩写「Normal exit (1 job run)」，进程树里却是  &lt;code&gt;/bin/sh -c id &amp;gt; /tmp/ana_pwn_53&lt;/code&gt;  和 realjob 的 echo 同时在跑。公开分析说的「把后门 job 从日志循环里摘出去」（ &lt;code&gt;while (job_array[j] != &amp;amp;sen_job_rec)&lt;/code&gt; ）只解释了  &lt;code&gt;fake_jobs()&lt;/code&gt; / &lt;code&gt;explain_intentions()&lt;/code&gt;  两处循环；计数的加减是另一层，同样是刻意做的。&lt;/p&gt;
 &lt;h2 id=&#34;各版本对比与-23-531-的遗留文件&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#各版本对比与-23-531-的遗留文件&#34;&gt;#&lt;/a&gt; 各版本对比与 2.3-53.1 的遗留文件&lt;/h2&gt;
 &lt;p&gt;五份源码加三个 deb（2.3-52 / 53 / 53.1 从 snapshot 下载，解包取  &lt;code&gt;/usr/sbin/anacron&lt;/code&gt; ）逐项核对：&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798230253421-l1jfm-ana_version_matrix_2hao.png?v=1&#34; alt=&#34;版本矩阵&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798230253421-l1jfm-ana_version_matrix_2hao.png?v=1&#34; alt=&#34;版本矩阵&#34; /&gt;&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;2.3-46、2.3-52、2.3-53 的 C 代码只差  &lt;code&gt;base64.c&lt;/code&gt;  里一个  &lt;code&gt;const&lt;/code&gt;  修饰和  &lt;code&gt;global.h&lt;/code&gt;  的 hurd 构建修正，同机  &lt;code&gt;make -j2&lt;/code&gt;  出来的二进制 sha256 完全一致（ &lt;code&gt;d985f785627ae3ed…&lt;/code&gt; ，68,336 字节）。2.3-47 到 2.3-53 基本都是打包改动，后门一直跟着。&lt;/li&gt;
 &lt;li&gt;2.3-45 没有  &lt;code&gt;base64.c&lt;/code&gt; / &lt;code&gt;sha256.c&lt;/code&gt; / &lt;code&gt;check_hash_env&lt;/code&gt; ， &lt;code&gt;-H&lt;/code&gt;  是非法选项，本地构建 49,064 字节。&lt;/li&gt;

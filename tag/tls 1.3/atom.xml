@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://blog.wxl.pw</id>
-    <title>娃娃团队 • Posts by &#34;tls 1.3&#34; tag</title>
+    <title>wawacmblog • Posts by &#34;tls 1.3&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-22T22:02:21.000Z</updated>
     <category term="重置" />
@@ -44,11 +44,11 @@
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
+    <category term="CVE-2026-157642" />
     <category term="Cyrus IMAP" />
     <category term="CVE-2026-111857" />
     <category term="栈溢出" />
@@ -64,8 +64,8 @@
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
-    <category term="Actions" />
     <category term="Gitea" />
+    <category term="Actions" />
     <category term="CVE-2026-136270" />
     <category term="glibc" />
     <category term="提权" />
@@ -140,14 +140,14 @@
     <category term="CVE-2026-161188" />
     <category term="Nginx UI" />
     <category term="cosy" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
     <category term="node-forge" />
     <category term="X.509" />
     <category term="证书校验" />
     <category term="CVE-2026-161164" />
     <category term="JavaScript" />
-    <category term="CVE-2026-143945" />
-    <category term="V8" />
-    <category term="UAF" />
     <category term="openDCIM" />
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
@@ -229,7 +229,7 @@
 &lt;p&gt;搞清楚  &lt;code&gt;saved_write_handler&lt;/code&gt;  里存的是什么，整条崩溃路径就明了了。&lt;strong&gt;它存的是进入 WANT_WRITE 之前的那个 handler，即请求阶段的  &lt;code&gt;ngx_http_request_handler&lt;/code&gt; &lt;/strong&gt;。而  &lt;code&gt;ngx_http_request_handler(ev)&lt;/code&gt;  默认  &lt;code&gt;c-&amp;gt;data&lt;/code&gt;  指向  &lt;code&gt;ngx_http_request_t&lt;/code&gt; ：&lt;/p&gt;
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;static&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;void&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ngx_http_request_handler(&lt;span class=&#34;keyword&#34;&gt;ngx_event_t&lt;/span&gt; *ev)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;ngx_connection_t&lt;/span&gt;    *c;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;ngx_http_request_t&lt;/span&gt;  *r;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    c = ev-&amp;gt;data;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    r = c-&amp;gt;data;                    &lt;span class=&#34;comment&#34;&gt;/* 这里没有类型标记 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    ngx_log_debug2(..., &lt;span class=&#34;string&#34;&gt;&amp;quot;http run request: \&amp;quot;%V?%V\&amp;quot;&amp;quot;&lt;/span&gt;, &amp;amp;r-&amp;gt;uri, &amp;amp;r-&amp;gt;args);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    ...&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;连接转入 keepalive 后， &lt;code&gt;ngx_http_set_keepalive()&lt;/code&gt;  会做两件事： &lt;code&gt;wev-&amp;gt;handler = ngx_http_empty_handler&lt;/code&gt; ，以及  &lt;code&gt;c-&amp;gt;data = hc&lt;/code&gt; （ &lt;code&gt;hc&lt;/code&gt;  是  &lt;code&gt;ngx_http_connection_t&lt;/code&gt; ，另一种结构体，主要挂着 header 缓冲链表）。指针类型就此错位：旧 handler 仍按  &lt;code&gt;ngx_http_request_t&lt;/code&gt;  解释数据，而  &lt;code&gt;c-&amp;gt;data&lt;/code&gt;  已经是  &lt;code&gt;ngx_http_connection_t&lt;/code&gt; 。后续只要有一次 SSL_read 进入恢复分支，把  &lt;code&gt;ngx_http_request_handler&lt;/code&gt;  装回  &lt;code&gt;c-&amp;gt;write-&amp;gt;handler&lt;/code&gt;  并执行  &lt;code&gt;ngx_post_event(c-&amp;gt;write)&lt;/code&gt; ，事件循环下次调用它时， &lt;code&gt;r-&amp;gt;uri&lt;/code&gt; 、 &lt;code&gt;r-&amp;gt;write_event_handler&lt;/code&gt;  就会按 request 的偏移去读 hc 的内存，解引用到非法地址后触发段错误。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797976805205-39bpl-cve141128_state_3hao.png?v=4&#34; alt=&#34;handler 与 c-&amp;gt;data 的错位过程&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797976805205-39bpl-cve141128_state_3hao.png?v=4&#34; alt=&#34;handler 与 c-&amp;gt;data 的错位过程&#34; /&gt;&lt;/p&gt;
 &lt;h3 id=&#34;27-字节的发送缓冲窗口&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#27-字节的发送缓冲窗口&#34;&gt;#&lt;/a&gt; 27 字节的发送缓冲窗口&lt;/h3&gt;
 &lt;p&gt;TLS 1.3 支持在握手结束后随时更新密钥：客户端发来一个 KeyUpdate，服务端收到后需要回复一个 KeyUpdate 应答。这一步在  &lt;code&gt;SSL_read()&lt;/code&gt;  内部触发，OpenSSL 需要往发送缓冲写入 27 字节：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;TLSCiphertext 头 5B | inner type 1B | KeyUpdate(24, 0x000001, 0x01) 5B | AEAD tag 16B = 27B&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -240,7 +240,7 @@
 &lt;div class=&#34;note warning&#34;&gt;
 &lt;p&gt;同一次  &lt;code&gt;SSL_read()&lt;/code&gt;  调用里，WANT_WRITE 和「把 body 读完」必须同时发生：读到的字节要足以让 chunked body 收尾，同时 27 字节应答又必须写不进去。缺任何一侧， &lt;code&gt;ngx_ssl_handle_recv()&lt;/code&gt;  都会恢复并清空  &lt;code&gt;saved_write_handler&lt;/code&gt; ，后面的错位也就不会发生。&lt;/p&gt;
 &lt;/div&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797976809196-t0qks-cve141128_buffer_3hao.png?v=4&#34; alt=&#34;发送缓冲账本：wmem 与 Send-Q 差出一倍，27 字节窗口&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797976809196-t0qks-cve141128_buffer_3hao.png?v=4&#34; alt=&#34;发送缓冲账本：wmem 与 Send-Q 差出一倍，27 字节窗口&#34; /&gt;&lt;/p&gt;
 &lt;h3 id=&#34;对比环境与发送缓冲实测&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#对比环境与发送缓冲实测&#34;&gt;#&lt;/a&gt; 对比环境与发送缓冲实测&lt;/h3&gt;
 &lt;p&gt;实验环境跑在 127.0.0.1：8443 端口起 nginx 1.30.8，8444 端口起 1.30.9，配置自签证书、 &lt;code&gt;ssl_protocols TLSv1.3&lt;/code&gt;  和  &lt;code&gt;keepalive_timeout 65&lt;/code&gt; ，后端挂一个 127.0.0.1:9000 的假上游。客户端用 OpenSSL 3 写了几十行 C，直接调用  &lt;code&gt;SSL_key_update(ssl, SSL_KEY_UPDATE_REQUESTED)&lt;/code&gt;  再接  &lt;code&gt;SSL_do_handshake()&lt;/code&gt; ，按 TLS 1.3 的标准流程把 KeyUpdate 发出去。&lt;/p&gt;
 &lt;p&gt;先确认了一点：握手后发一次 KeyUpdate，80ms 后  &lt;code&gt;ioctl(FIONREAD)&lt;/code&gt;  测得 socket 上积压了 542 字节，解析出来是两条 266 字节的 NewSessionTicket 记录；读掉后再发一次 KeyUpdate，这次上来的正好是 &lt;strong&gt;27 字节&lt;/strong&gt;，也就是服务端的 KeyUpdate 应答。这证明 27 字节确实是在服务端  &lt;code&gt;SSL_read()&lt;/code&gt;  内部直接写出的，而非等到下次 SSL_write 才刷出去。&lt;/p&gt;
@@ -259,7 +259,7 @@
 &lt;p&gt;&lt;code&gt;http finalize request: -4&lt;/code&gt;  对应的就是 NGX_DONE， &lt;code&gt;a:1&lt;/code&gt;  说明 count 已经减到 1，随后进入  &lt;code&gt;set http keepalive handler&lt;/code&gt; 。但连接带着已经被清空的  &lt;code&gt;saved_write_handler&lt;/code&gt;  进了 keepalive，因为刚才那次 SSL_read 把 27 字节应答成功写出后又收到了 WANT_READ， &lt;code&gt;ngx_ssl_handle_recv()&lt;/code&gt;  顺带恢复并清空了它。&lt;/p&gt;
 &lt;p&gt;围绕这 27 字节做了大量参数组合测试： &lt;code&gt;big&lt;/code&gt;  从 9400 扫到 10600，响应体 R 从 60 扫到 420， &lt;code&gt;SO_RCVBUF&lt;/code&gt;  覆盖 1152 到 65536， &lt;code&gt;TCP_WINDOW_CLAMP&lt;/code&gt;  覆盖 0 到 1024，搭配默认 / 65536 / 8192 三套 sndbuf，body 和 KeyUpdate 的发送间隔设为 0～10ms。随机跑了 900 组并外加几轮逐字节扫描， &lt;code&gt;SSL_read: want write&lt;/code&gt;  依然一次也没有出现。响应写不出去的轮次全都停在  &lt;code&gt;SSL_get_error: 3&lt;/code&gt; （SSL_write 阶段就阻塞了）；而响应能写进去的轮次，那 27 字节应答也一并写了进去。&lt;/p&gt;
 &lt;p&gt;原因出在粒度上。客户端每次 ACK 会把接收窗口重新拉开（实测约 2KB），内核那侧的可用空间按千字节跳变；而 wmem 记账那侧又按 skb truesize 计费，每次也是几百字节一跳。两边粒度都远大于 27 字节，在无延迟干扰的纯回环环境里很难刚好卡进 [0,27)。真实网络中存在较大的 RTT、小窗口、TCP 重传以及窗口探测，才更容易出现公告所说的「send-buffer-full 与 keepalive 切换同时发生」的状态。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797976813162-pbn5c-cve141128_patch_3hao.png?v=4&#34; alt=&#34;1.30.9 的恢复检查流程&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797976813162-pbn5c-cve141128_patch_3hao.png?v=4&#34; alt=&#34;1.30.9 的恢复检查流程&#34; /&gt;&lt;/p&gt;
 &lt;h3 id=&#34;故障注入验证后半段崩溃&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#故障注入验证后半段崩溃&#34;&gt;#&lt;/a&gt; 故障注入验证后半段崩溃&lt;/h3&gt;
 &lt;p&gt;虽然纯回环环境很难撞进那 27 字节窗口，但后半段的「脏状态触发崩溃」可以单独验证。在测试构建的  &lt;code&gt;ngx_http_set_keepalive()&lt;/code&gt;  中加入一行仅用于实验的故障注入：在执行  &lt;code&gt;c-&amp;gt;data = hc&lt;/code&gt;  和  &lt;code&gt;wev-&amp;gt;handler = ngx_http_empty_handler&lt;/code&gt;  之前，把当时仍为  &lt;code&gt;ngx_http_request_handler&lt;/code&gt;  的  &lt;code&gt;c-&amp;gt;write-&amp;gt;handler&lt;/code&gt;  写入  &lt;code&gt;c-&amp;gt;ssl-&amp;gt;saved_write_handler&lt;/code&gt; ，模拟上一次  &lt;code&gt;SSL_read()&lt;/code&gt;  WANT_WRITE 后请求直接进入 keepalive 的状态。客户端完成正常 TLS 1.3 握手并 GET 静态文件、读完响应后，再用 raw socket 在同一连接上发送 1 个字节  &lt;code&gt;0x17&lt;/code&gt; （仅包含 TLS 记录头的首字节），使读事件把  &lt;code&gt;SSL_read&lt;/code&gt;  推进  &lt;code&gt;SSL_ERROR_WANT_READ&lt;/code&gt;  的恢复分支。&lt;/p&gt;
 &lt;p&gt;1.30.8 的 debug 级日志里记录了相关函数地址：&lt;/p&gt;

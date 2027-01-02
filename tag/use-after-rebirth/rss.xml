@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <rss version="2.0">
     <channel>
-        <title>娃娃团队 • Posts by &#34;use-after-rebirth&#34; tag</title>
+        <title>wawacmblog • Posts by &#34;use-after-rebirth&#34; tag</title>
         <link>https://blog.wxl.pw</link>
-        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <description>娃娃团队的技术笔记。读源码，追补丁，复盘真实的安全事件。</description>
         <language>zh-CN</language>
         <pubDate>Wed, 23 Dec 2026 21:37:39 +0000</pubDate>
         <lastBuildDate>Wed, 23 Dec 2026 21:37:39 +0000</lastBuildDate>
@@ -47,11 +47,11 @@
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
-        <category>CVE-2026-157642</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
         <category>Cyrus IMAP</category>
         <category>CVE-2026-111857</category>
         <category>栈溢出</category>
@@ -67,8 +67,8 @@
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
-        <category>Actions</category>
         <category>Gitea</category>
+        <category>Actions</category>
         <category>CVE-2026-136270</category>
         <category>glibc</category>
         <category>提权</category>
@@ -143,14 +143,14 @@
         <category>CVE-2026-161188</category>
         <category>Nginx UI</category>
         <category>cosy</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
         <category>CVE-2026-161164</category>
         <category>JavaScript</category>
-        <category>CVE-2026-143945</category>
-        <category>V8</category>
-        <category>UAF</category>
         <category>openDCIM</category>
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
@@ -238,7 +238,7 @@
 &lt;p&gt;逻辑很清晰： &lt;code&gt;inet_unhash()&lt;/code&gt;  在 socket 移出哈希表时把当前状态存入 1 字节的  &lt;code&gt;unhashed_state&lt;/code&gt; 。之后若要重新入表，曾经处于 LISTEN 状态的 socket 不允许进入 ehash（由  &lt;code&gt;__inet_hash_connect&lt;/code&gt;  拒绝），曾处于其他状态的 socket 不允许重新进入 lhash2（由  &lt;code&gt;inet_hash&lt;/code&gt;  拒绝，除  &lt;code&gt;TCP_LISTEN&lt;/code&gt;  外）。 &lt;code&gt;inet_csk_clone_lock()&lt;/code&gt;  同时加上了  &lt;code&gt;newicsk-&amp;gt;unhashed_state = 0&lt;/code&gt; ，避免处于 SYN_RECV 的子 socket 继承父 socket 的旧状态。&lt;/p&gt;
 &lt;p&gt;另一条提交  &lt;code&gt;31c5ea8a3296&lt;/code&gt;  更加彻底：删除了  &lt;code&gt;do_ipv6_setsockopt()&lt;/code&gt;  里  &lt;code&gt;case IPV6_ADDRFORM:&lt;/code&gt;  的 86 行代码以及  &lt;code&gt;do_ipv6_getsockopt()&lt;/code&gt;  的对应分支，并一并清理了  &lt;code&gt;net/core/sock.c&lt;/code&gt; 、 &lt;code&gt;af_inet.c&lt;/code&gt; 、 &lt;code&gt;af_inet6.c&lt;/code&gt;  中标注  &lt;code&gt;/* IPV6_ADDRFORM can change sk-&amp;gt;sk_prot under us. */&lt;/code&gt;  的注释与周边  &lt;code&gt;READ_ONCE&lt;/code&gt; 。提交说明提到，该选项 1997 年写入 RFC 2133，1999 年就已从 RFC 2553 移除，systemd 的 socket activation 也不依赖它， &lt;code&gt;getsockopt(IPV6_ADDRFORM)&lt;/code&gt;  可改用  &lt;code&gt;SO_DOMAIN&lt;/code&gt; 。移除之后  &lt;code&gt;sk-&amp;gt;sk_prot&lt;/code&gt;  不再在中途切换，原本的并发防护也就不再需要。&lt;/p&gt;
 &lt;h2 id=&#34;cve-2026-143204-的竞态与对象重用&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#cve-2026-143204-的竞态与对象重用&#34;&gt;#&lt;/a&gt; CVE-2026-143204 的竞态与对象重用&lt;/h2&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798061676715-ym14y-blog_uar_143204.png?v=2&#34; alt=&#34;CVE-2026-143204：两线程交叠导致 child 浅拷贝 OOO 树并提前释放，随后 512B fclone 槽重用&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798061676715-ym14y-blog_uar_143204.png?v=2&#34; alt=&#34;CVE-2026-143204：两线程交叠导致 child 浅拷贝 OOO 树并提前释放，随后 512B fclone 槽重用&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;问题根源在于检查时机过早。 &lt;code&gt;tcp_v6_rcv()&lt;/code&gt;  完成 listener 状态检查后调用  &lt;code&gt;tcp_filter()&lt;/code&gt; ，而后面的  &lt;code&gt;tcp_check_req()&lt;/code&gt;  不再重新校验  &lt;code&gt;sk_state&lt;/code&gt; ：&lt;/p&gt;
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;/* net/ipv6/tcp_ipv6.c */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (unlikely(sk-&amp;gt;sk_state != TCP_LISTEN)) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125; &lt;span class=&#34;keyword&#34;&gt;else&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	sock_hold(sk);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!tcp_filter(sk, skb, &amp;amp;drop_reason)) &amp;#123;      &lt;span class=&#34;comment&#34;&gt;/* classic BPF 在这里跑 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	th = (&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; struct tcphdr *)skb-&amp;gt;data;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	hdr = ipv6_hdr(skb);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	tcp_v6_fill_cb(skb, hdr, th);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	nsk = tcp_check_req(sk, skb, req, &lt;span class=&#34;literal&#34;&gt;false&lt;/span&gt;, &amp;amp;req_stolen, &amp;amp;drop_reason);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;公开 PoC 利用了这个检查与使用之间的时间窗：在 AF_INET6 listener 上开启  &lt;code&gt;TCP_DEFER_ACCEPT&lt;/code&gt;  并挂载 classic BPF 过滤器以略微拉长处理时间；线程 A 发送 1 字节包  &lt;code&gt;P&lt;/code&gt; ，通过 listener 检查后停留在 filter 内。趁此间隙，线程 B 对同一 fd 调用  &lt;code&gt;connect(AF_UNSPEC)&lt;/code&gt;  清空状态，再通过  &lt;code&gt;connect()&lt;/code&gt;  建立正常连接（V/Q）并灌入乱序包，使  &lt;code&gt;out_of_order_queue&lt;/code&gt;  和  &lt;code&gt;ooo_last_skb&lt;/code&gt;  挂载到这个不再是 listener 的 socket 上。&lt;/p&gt;
@@ -321,7 +321,7 @@
 &lt;p&gt;&lt;code&gt;/proc/slabinfo&lt;/code&gt;  与  &lt;code&gt;/sys/kernel/slab/TCPv6/&lt;/code&gt;  的数据一致： &lt;code&gt;object_size=2560&lt;/code&gt; ，但因  &lt;code&gt;hwcache_align=1&lt;/code&gt;  每个对象多占 64 字节，实际  &lt;code&gt;slab_size=2624&lt;/code&gt; ，配置为  &lt;code&gt;order=3&lt;/code&gt; 、 &lt;code&gt;objs_per_slab=12&lt;/code&gt; 。计算对齐时必须使用&lt;strong&gt;步长 2624&lt;/strong&gt; 而不是 2560：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;i:            0     1     2     3     4     5     6     7     8     9    10    11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2624·i:       0  2624  5248  7872 10496 13120 15744 18368 20992 23616 26240 28864&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;(+2464)%4096 2464   992  3616  2144   672  3296  1824   352  2976  1504    32  2656&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;命中 cred:     —   j=5     —  j=11     —  j=17     —     —     —     —   j=0     —&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;步长变化后，命中槽位由  &lt;code&gt;&amp;#123;0,1,8,9&amp;#125;&lt;/code&gt;  变为  &lt;code&gt;&amp;#123;1,3,5,10&amp;#125;&lt;/code&gt; 。概率虽然还是 4/12，但&lt;strong&gt;槽位没有任何重合&lt;/strong&gt;。其余未命中的 8 个槽位里，有 3 次落在  &lt;code&gt;cred+96&lt;/code&gt; （ &lt;code&gt;session_keyring&lt;/code&gt; ）、5 次落在  &lt;code&gt;cred+160&lt;/code&gt; （ &lt;code&gt;group_info&lt;/code&gt; ）。按 BTF 布局推断，命中这两处会导致  &lt;code&gt;xchg&lt;/code&gt;  将指针清零，随后  &lt;code&gt;kfree_skb(原指针)&lt;/code&gt;  触发 Oops 而无法提权。同一份利用代码在不同发行版上若不重新计算偏移，通常只会造成内核崩溃。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798061681018-15viy-blog_uar_143466.png?v=2&#34; alt=&#34;Debian 13 6.12.115：tcp6_sock 尾巴偏移与 12 个 TCPv6 槽的落点复算&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798061681018-15viy-blog_uar_143466.png?v=2&#34; alt=&#34;Debian 13 6.12.115：tcp6_sock 尾巴偏移与 12 个 TCPv6 槽的落点复算&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;相比之下，143204 依赖的堆参数在两个发行版上是一致的。Debian 13 本机的  &lt;code&gt;sizeof(struct sk_buff)=232&lt;/code&gt; 、 &lt;code&gt;skbuff_fclone_cache&lt;/code&gt;  对象 512、 &lt;code&gt;msg_msg&lt;/code&gt;  头 48、 &lt;code&gt;pipe_buffer&lt;/code&gt;  40 以及  &lt;code&gt;TCP&lt;/code&gt;  缓存 2368 都与公开 PoC 中的 Ubuntu 参数相同，48+184=232 和 464 body 对应 512 对象的对齐关系在这里依然成立。&lt;/p&gt;
 &lt;div class=&#34;note danger&#34;&gt;
 &lt;p&gt;由于  &lt;code&gt;IPV6_ADDRFORM&lt;/code&gt;  被彻底移除，&lt;strong&gt;升级内核后仍调用它的旧程序会收到  &lt;code&gt;ENOPROTOOPT&lt;/code&gt; &lt;/strong&gt;，排查升级后兼容性报错时需要留意这一点。 &lt;code&gt;8cc3aef0cb19&lt;/code&gt;  的提交说明也明确提示了 UAPI 行为变更；它附带的 pahole 输出里  &lt;code&gt;icsk_pmtu_cookie&lt;/code&gt;  在 1208、 &lt;code&gt;unhashed_state&lt;/code&gt;  在 1212，不同内核版本的结构体偏移存在差异，不要直接套用其他版本的偏移值。&lt;/p&gt;

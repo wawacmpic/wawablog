@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://blog.wxl.pw</id>
-    <title>娃娃团队 • Posts by &#34;glibc&#34; tag</title>
+    <title>wawacmblog • Posts by &#34;glibc&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2027-01-01T20:38:27.000Z</updated>
     <category term="重置" />
@@ -44,11 +44,11 @@
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
+    <category term="CVE-2026-157642" />
     <category term="Cyrus IMAP" />
     <category term="CVE-2026-111857" />
     <category term="栈溢出" />
@@ -64,8 +64,8 @@
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
-    <category term="Actions" />
     <category term="Gitea" />
+    <category term="Actions" />
     <category term="CVE-2026-136270" />
     <category term="glibc" />
     <category term="提权" />
@@ -140,14 +140,14 @@
     <category term="CVE-2026-161188" />
     <category term="Nginx UI" />
     <category term="cosy" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
     <category term="node-forge" />
     <category term="X.509" />
     <category term="证书校验" />
     <category term="CVE-2026-161164" />
     <category term="JavaScript" />
-    <category term="CVE-2026-143945" />
-    <category term="V8" />
-    <category term="UAF" />
     <category term="openDCIM" />
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
@@ -241,7 +241,7 @@
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;-  &lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;char&lt;/span&gt; *value = getenv (&lt;span class=&#34;string&#34;&gt;&amp;quot;OUTPUT_CHARSET&amp;quot;&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;+  &lt;span class=&#34;comment&#34;&gt;/* OUTPUT_CHARSET selects the iconv target of every translated&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;+     message, including translated printf format strings. ... */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;+&lt;span class=&#34;meta&#34;&gt;# &lt;span class=&#34;meta-keyword&#34;&gt;ifdef&lt;/span&gt; _LIBC&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;+  &lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;char&lt;/span&gt; *value = __libc_secure_getenv (&lt;span class=&#34;string&#34;&gt;&amp;quot;OUTPUT_CHARSET&amp;quot;&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;+&lt;span class=&#34;meta&#34;&gt;# &lt;span class=&#34;meta-keyword&#34;&gt;else&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;+  &lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;char&lt;/span&gt; *value = ENABLE_SECURE ? &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt; : getenv (&lt;span class=&#34;string&#34;&gt;&amp;quot;OUTPUT_CHARSET&amp;quot;&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;+&lt;span class=&#34;meta&#34;&gt;# &lt;span class=&#34;meta-keyword&#34;&gt;endif&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;前者管进程启动那一刻的环境，后者管程序运行中自己再  &lt;code&gt;setenv&lt;/code&gt;  的情况。作者在报告里说得很清楚：修在最早的入口，让 setuid 程序从一开始就不该收这个变量，UTF-7 转换器本身不用动。&lt;/p&gt;
 &lt;p&gt;问题在于这个变量已经活了 26 年，中间有三次可以拦住它的机会，全错过了。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798835982619-6edyh-fig1_timeline.png&#34; alt=&#34;图1：从 1999 到 2026，三次可以拦住它的机会&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798835982619-6edyh-fig1_timeline.png&#34; alt=&#34;图1：从 1999 到 2026，三次可以拦住它的机会&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;1999 年 8 月 22 日，Ulrich Drepper 把 gettext 从  &lt;code&gt;iconv&lt;/code&gt;  切到自己的 gconv，顺手在  &lt;code&gt;intl/loadmsgcat.c&lt;/code&gt;  里留了一句  &lt;code&gt;outcharset = getenv (&amp;quot;OUTPUT_CHARSET&amp;quot;);&lt;/code&gt; （提交  &lt;code&gt;c90a2db6e0c4&lt;/code&gt; ）。前一年他刚给  &lt;code&gt;LANGUAGE&lt;/code&gt;  加过 setuid 下的检查，这里没有对应的那一行。&lt;/p&gt;
 &lt;p&gt;2000 年 9 月 26 日，glibc 有了 AT_SECURE 环境变量清理名单（ &lt;code&gt;sysdeps/generic/unsecvars.h&lt;/code&gt; ），第一版列了 GCONV_PATH、LOCPATH、MALLOC_TRACE、NLSPATH、RESOLV_HOST_CONF、RES_OPTIONS、TMPDIR、TZDIR 这些；到 2.44 这份名单长到 34 项，还是没有  &lt;code&gt;OUTPUT_CHARSET&lt;/code&gt; 。同一个月，Bruno Haible 把 UTF-7 转换器加进 glibc（ &lt;code&gt;f6ad4726&lt;/code&gt; ），两个齿轮就此都到位了。&lt;/p&gt;
 &lt;p&gt;2020 年的两个提交则把「堆里刚好留着你写的字节」这个条件补上了：7 月的  &lt;code&gt;91927b7c&lt;/code&gt; （BZ #19519）重写了 iconv 的选项解析， &lt;code&gt;gconv_parse_code()&lt;/code&gt;  拿到名字之后先做一份堆拷贝；9 月的  &lt;code&gt;7d4ec75e&lt;/code&gt; （BZ #26383）让 gettext 也走这个解析器，好支持  &lt;code&gt;UTF-8//TRANSLIT&lt;/code&gt;  这类后缀。两个提交都不是为了翻译越界读，但它们让  &lt;code&gt;OUTPUT_CHARSET&lt;/code&gt;  的副本被  &lt;code&gt;malloc&lt;/code&gt;  出来、被  &lt;code&gt;free&lt;/code&gt;  掉，然后留在堆里等着被复用。&lt;/p&gt;
@@ -251,7 +251,7 @@
 &lt;h2 id=&#34;nul-是怎么变成-aa-的&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#nul-是怎么变成-aa-的&#34;&gt;#&lt;/a&gt; NUL 是怎么变成 +AA 的&lt;/h2&gt;
 &lt;p&gt;&lt;code&gt;_nl_find_msg()&lt;/code&gt;  找到翻译之后，如果输出字符集和目录的字符集不一样，就把整条 msgid 连同结尾的 NUL 一起交给  &lt;code&gt;__gconv()&lt;/code&gt;  转换（ &lt;code&gt;resultlen&lt;/code&gt;  是  &lt;code&gt;length + 1&lt;/code&gt; ）。UTF-7 的规则是：A-Z、a-z、0-9 和一小撮标点直接写，其余字符进 base64 段，段首尾用  &lt;code&gt;+&lt;/code&gt;  和  &lt;code&gt;-&lt;/code&gt;  包起来。&lt;/p&gt;
 &lt;p&gt;一个 NUL 是 16 个 0 位。base64 每 6 位出一个字符，六个 0 是  &lt;code&gt;A&lt;/code&gt; ，16 位先出两个  &lt;code&gt;A&lt;/code&gt; ，还剩 4 位没花完，这 4 位不会收尾，它会把下一个字节的高 4 位拉进来继续编码。所以结尾的 NUL 不是一个  &lt;code&gt;\0&lt;/code&gt; ，而是三个可打印字符  &lt;code&gt;+AA&lt;/code&gt; ，外加对后面内存的持续吞噬。这就是「吃掉 NUL」的字面意思。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798835987751-83lln-fig2_nul.png&#34; alt=&#34;图2：一个 NUL 被 UTF-7 编成 +AA，字符串就此失去终止符&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798835987751-83lln-fig2_nul.png&#34; alt=&#34;图2：一个 NUL 被 UTF-7 编成 +AA，字符串就此失去终止符&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;实测的 stderr 长这样（libc6 2.41-12+deb13u5，uid 1000， &lt;code&gt;LANG=de_DE.UTF-8 LANGUAGE=de&lt;/code&gt; ）：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;+ACU-s: Ung+APw-ltige Option -- +ACU-c&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;+AA1234567890123456789012345678901234567890...&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;第一行是正常的 UTF-7： &lt;code&gt;ü&lt;/code&gt;  →  &lt;code&gt;+APw-&lt;/code&gt; ， &lt;code&gt;Z&lt;/code&gt;  →  &lt;code&gt;+ACU-c&lt;/code&gt; 。第二行的  &lt;code&gt;+AA&lt;/code&gt;  是 NUL 变的，后面那串数字是我塞在  &lt;code&gt;OUTPUT_CHARSET&lt;/code&gt;  里的标记，它根本不该出现在报错里，现在被  &lt;code&gt;fprintf&lt;/code&gt;  一路读出来了。&lt;/p&gt;
@@ -270,7 +270,7 @@
 &lt;h2 id=&#34;1180-个字符集里只有两个吃-nul&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#1180-个字符集里只有两个吃-nul&#34;&gt;#&lt;/a&gt; 1180 个字符集里只有两个吃 NUL&lt;/h2&gt;
 &lt;p&gt;&lt;code&gt;iconv -l&lt;/code&gt;  在这台机器上给出 1180 个字符集名字。把每个名字（去掉尾部  &lt;code&gt;//&lt;/code&gt; ）拼上  &lt;code&gt;//&lt;/code&gt;  和 9000 字节标记，作为 OUTPUT_CHARSET 塞给 u5 的  &lt;code&gt;su&lt;/code&gt; ，每个跑一次，看 stderr 里有没有标记。&lt;/p&gt;
 &lt;p&gt;结果只有两个： &lt;code&gt;UTF-7&lt;/code&gt;  和  &lt;code&gt;UTF-7-IMAP&lt;/code&gt; 。其余 1178 个全部 rc=1、无超时，但要么 NUL 原样直通（ASCII 兼容的字符集），要么遇到  &lt;code&gt;ü&lt;/code&gt;  就转换失败、gettext 退回原 msgid，压根没有可乘之机。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798835993309-a1za4-fig3_matrix.png&#34; alt=&#34;图3：Debian 13 setuid 面实测：12 个程序里 7 个漏，1180 个字符集里 2 个吃 NUL&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798835993309-a1za4-fig3_matrix.png&#34; alt=&#34;图3：Debian 13 setuid 面实测：12 个程序里 7 个漏，1180 个字符集里 2 个吃 NUL&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;补丁说明里点了 ISO-2022-* 和 EBCDIC 的名字，说非 ASCII 兼容的字符集能把普通字母变成原文没有的  &lt;code&gt;%&lt;/code&gt;  指令。不过按我这轮 1180 个字符集的实测，能让标记真的&lt;strong&gt;泄漏出来&lt;/strong&gt;的只有 UTF-7 和 UTF-7-IMAP：ISO-2022 系只是把字节挪进换档状态，NUL 照原样过去，字符串仍有结尾；EBCDIC 的 0x00 还是 0x00。公告那句话和「吃掉 NUL」是两种不同的机制，这轮只有后者拿到了实锤。&lt;/p&gt;
 &lt;h2 id=&#34;debian-13-的-setuid-面12-个里-7-个漏&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#debian-13-的-setuid-面12-个里-7-个漏&#34;&gt;#&lt;/a&gt; Debian 13 的 setuid 面：12 个里 7 个漏&lt;/h2&gt;
 &lt;p&gt;把这台机器上 12 个带 setuid 位的程序拷进 chroot（ &lt;code&gt;chmod 4755&lt;/code&gt; ），用同一个 9000 字节的 OUTPUT_CHARSET、同一个 uid 1000 去跑，谁漏谁不漏很清楚：&lt;/p&gt;
@@ -279,7 +279,7 @@
 &lt;h2 id=&#34;长度窗口8545-起-10015780-归零20300-再来&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#长度窗口8545-起-10015780-归零20300-再来&#34;&gt;#&lt;/a&gt; 长度窗口：8545 起 100%，15780 归零，20300 再来&lt;/h2&gt;
 &lt;p&gt;这是我觉得最有意思的部分。同一套靶场，只改 OUTPUT_CHARSET 的长度（标记长度 L， &lt;code&gt;strlen = L + 7&lt;/code&gt; ）：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;L=64 … 8199 … 8540    0/8 ~ 0/20&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;L=8545                 8/8       ← 断崖在这里&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;L=8545 … 15760         8/8 ~ 20/20&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;L=15780 … 20250        0/8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;L=20300 … 32768        8/8（泄漏偏移从 12 变成 10）&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798835998242-id36c-fig4_window.png&#34; alt=&#34;图4：OUTPUT_CHARSET 长度 → 泄漏命中率：三个窗口与两处断崖&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798835998242-id36c-fig4_window.png&#34; alt=&#34;图4：OUTPUT_CHARSET 长度 → 泄漏命中率：三个窗口与两处断崖&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;为了看清窗口是怎么来的，我用  &lt;code&gt;LD_PRELOAD&lt;/code&gt;  挂了个 malloc 记录器（ &lt;code&gt;su&lt;/code&gt;  在 root 身份下跑时 AT_SECURE 不生效， &lt;code&gt;LD_PRELOAD&lt;/code&gt;  正常加载；用  &lt;code&gt;--userspec=1000&lt;/code&gt;  跑 setuid 时会被 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL2xkLnNv&#34;&gt;ld.so&lt;/span&gt; 忽略）。9007 字节那一次，关键几行是：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;M 9008 0x…7eb0      ← get_output_charset 的 output_charset_cache&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;M 9008 0x…a1f0      ← __gconv_create_spec 的 strdup(tocode)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;M 9008 0x…c550      ← convd-&amp;gt;encoding 的 strdup（常驻）&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;M 9010 0x…e8b0      ← conv_spec-&amp;gt;tocode = malloc(strlen+3)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;F 0x…c530  F 0x…c550&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;…&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;C 11696 0x…8b80     ← conv_tab = calloc(1457 + 5, 8)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;M 4080 0x…d6d0      ← freemem&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;&lt;code&gt;M 4080&lt;/code&gt;  拿到的  &lt;code&gt;0x…d6d0&lt;/code&gt;  不是副本的起点，而是  &lt;code&gt;0x…c550&lt;/code&gt;  那个 9008 块往里 0x1180 的位置（数据区偏移 4464 字节）。这解释了为什么泄漏出来的第一段编号是  &lt;code&gt;09060&lt;/code&gt; ：4464 是 freemem 的起点，转换后的报错串再占掉六十多字节，加上 base64 吃一个字符的错位，落到 906 号五位块。&lt;/p&gt;

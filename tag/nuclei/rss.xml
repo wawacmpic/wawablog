@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <rss version="2.0">
     <channel>
-        <title>娃娃团队 • Posts by &#34;nuclei&#34; tag</title>
+        <title>wawacmblog • Posts by &#34;nuclei&#34; tag</title>
         <link>https://blog.wxl.pw</link>
-        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <description>娃娃团队的技术笔记。读源码，追补丁，复盘真实的安全事件。</description>
         <language>zh-CN</language>
         <pubDate>Fri, 01 Jan 2027 23:10:46 +0000</pubDate>
         <lastBuildDate>Fri, 01 Jan 2027 23:10:46 +0000</lastBuildDate>
@@ -47,11 +47,11 @@
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
-        <category>CVE-2026-157642</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
         <category>Cyrus IMAP</category>
         <category>CVE-2026-111857</category>
         <category>栈溢出</category>
@@ -67,8 +67,8 @@
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
-        <category>Actions</category>
         <category>Gitea</category>
+        <category>Actions</category>
         <category>CVE-2026-136270</category>
         <category>glibc</category>
         <category>提权</category>
@@ -143,14 +143,14 @@
         <category>CVE-2026-161188</category>
         <category>Nginx UI</category>
         <category>cosy</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
         <category>CVE-2026-161164</category>
         <category>JavaScript</category>
-        <category>CVE-2026-143945</category>
-        <category>V8</category>
-        <category>UAF</category>
         <category>openDCIM</category>
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
@@ -236,7 +236,7 @@
 &lt;p&gt;xargs 默认按空白切词，换行、空格、制表一视同仁。只要文件名里带空格，「一行一个路径」的约定在 argv 层面就散架了。PR 里加进来的那条名字正好长这样，第一版叫  &lt;code&gt;:(glob)**/*.py foo.yaml&lt;/code&gt; ，第二版改名成  &lt;code&gt;*.yaml *.py foo.yaml&lt;/code&gt; ：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;*.yaml *.py foo.yaml&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;git 的 --name-only 把这串字符当成一个文件名原样输出，xargs 读进去切成三份： &lt;code&gt;*.yaml&lt;/code&gt; 、 &lt;code&gt;*.py&lt;/code&gt; 、 &lt;code&gt;foo.yaml&lt;/code&gt; 。foo.yaml 是这个 PR 自己新加的文件，合法； &lt;code&gt;*.yaml&lt;/code&gt;  在模板仓库里遍地都是；干活的是  &lt;code&gt;*.py&lt;/code&gt; ，它成了 git 的 wildcard pathspec。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798844306330-vjrz2-pd-xargs-argv.png&#34; alt=&#34;xargs 把带空格的文件名拆成三个 pathspec 的示意图&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798844306330-vjrz2-pd-xargs-argv.png&#34; alt=&#34;xargs 把带空格的文件名拆成三个 pathspec 的示意图&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;本地最小仓库里的三次-checkout&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#本地最小仓库里的三次-checkout&#34;&gt;#&lt;/a&gt; 本地最小仓库里的三次 checkout&lt;/h2&gt;
 &lt;p&gt;造一个仓库：master 上放一个「信任」的 .github/scripts/enhance-product-metadata.py，pr 分支改掉这个脚本，再加上那个带空格的名字和 foo.yaml。为了模拟 workflow 那份清单已经过滤过 .py 的情况，把 diff 列表里的 .py 行先去掉，只留两行：&lt;/p&gt;
 &lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;$ git diff --name-only master pr | grep -v &lt;span class=&#34;string&#34;&gt;&amp;#x27;\.py$&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;*.yaml *.py foo.yaml&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;foo.yaml&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ git diff --name-only master pr | grep -v &lt;span class=&#34;string&#34;&gt;&amp;#x27;\.py$&amp;#x27;&lt;/span&gt; | xargs &lt;span class=&#34;built_in&#34;&gt;printf&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;#x27;[%s]\n&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;[*.yaml]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;[*.py]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;[foo.yaml]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;[foo.yaml]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ xargs git checkout pr -- &amp;lt; /tmp/pr-files.txt ; &lt;span class=&#34;built_in&#34;&gt;echo&lt;/span&gt; rc=$?&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;rc=0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ head -1 .github/scripts/enhance-product-metadata.py&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;print&lt;/span&gt;(&lt;span class=&#34;string&#34;&gt;&amp;quot;PR version runs&amp;quot;&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;

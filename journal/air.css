@@ -1,0 +1,149 @@
+/* The harbor shares the site navigation, sidebar on small screens, and live waves. */
+#container:has(.lost-sky){
+  --tide:clamp(30px,6.5svh,85px);
+  --banner:calc(max(100svh,365px) - var(--tide));
+}
+#container:has(.lost-sky) :is(#main,#tool,#footer,#constellation){display:none}
+#container:has(.lost-sky) main>.inner{height:0;padding:0;min-height:0}
+@media (min-width:992px){#container:has(.lost-sky) #sidebar{display:none}}
+#header:has(.lost-sky){height:var(--banner);-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}
+#header:has(.lost-sky) #imgs{height:calc(100% + var(--tide));background:#1783d9}
+#header:has(.lost-sky) #imgs::before{background:linear-gradient(#072e616b,transparent min(20vh,175px))}
+.harbor,.harbor img{display:block;width:100%;height:100%;-o-object-fit:cover;object-fit:cover}
+.harbor img{-o-object-position:center 65%;object-position:center 65%;-webkit-animation:harbor-arrive 1.94s var(--ease) both;animation:harbor-arrive 1.94s var(--ease) both}
+@-webkit-keyframes harbor-arrive{from{scale:1.042}to{scale:1}}
+@keyframes harbor-arrive{from{scale:1.042}to{scale:1}}
+html[data-theme=dark] .harbor img{filter:brightness(.58) saturate(.9) hue-rotate(12deg)}
+#header #brand:has(.lost-sky){position:absolute;inset:0;padding:0;width:100%;height:100%;overflow:clip;display:grid;place-items:center}
+#brand:has(.lost-sky) .pjax{-webkit-animation:none;animation:none;transform:translateY(-1.4svh);width:100%;display:block}
+.lost-sky{display:flex;flex-direction:column;align-items:center;color:white;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}
+.lost-code{position:relative;width:min(44vw,63svh,660px);line-height:0;isolation:isolate;-webkit-animation:code-land .88s .33s var(--ease) backwards;animation:code-land .88s .33s var(--ease) backwards}
+.lost-figures{width:100%;height:auto;overflow:visible}
+.lost-figures .ice{filter:drop-shadow(0 7px 2px #00458c33) drop-shadow(0 13px 15px #0051a738)}
+.flight-map .map-route{-webkit-animation:airmail 14s linear infinite;animation:airmail 14s linear infinite}
+.route-short{display:none}
+.compass{transform-origin:center;-webkit-animation:compass 24s linear infinite;animation:compass 24s linear infinite}
+@-webkit-keyframes compass{to{transform:rotate(360deg)}}
+@keyframes compass{to{transform:rotate(360deg)}}
+@-webkit-keyframes airmail{to{stroke-dashoffset:130}}
+@keyframes airmail{to{stroke-dashoffset:130}}
+@-webkit-keyframes code-land{from{opacity:0;transform:translateY(16px) scale(.87)}to{opacity:1;transform:none}}
+@keyframes code-land{from{opacity:0;transform:translateY(16px) scale(.87)}to{opacity:1;transform:none}}
+.glints use{transform-origin:center;transform-box:fill-box;-webkit-animation:glint 3.1s ease-in-out infinite;animation:glint 3.1s ease-in-out infinite}
+.glints use:nth-child(2n){-webkit-animation-delay:-1.6s;animation-delay:-1.6s}
+.glints use:nth-child(3n){-webkit-animation-delay:-.7s;animation-delay:-.7s}
+@-webkit-keyframes glint{0%,100%{opacity:.62;scale:.7}50%{opacity:1;scale:1.13}}
+@keyframes glint{0%,100%{opacity:.62;scale:.7}50%{opacity:1;scale:1.13}}
+.lost-pilot{
+  position:absolute;inset:50% auto auto 50%;translate:-49% -53%;width:36%;aspect-ratio:168/132;
+  border-radius:50%;line-height:0;outline-offset:3px;outline-color:white;padding:0;
+  -webkit-animation:approach-tower 1.05s .42s cubic-bezier(.23,.83,.3,1.08) backwards;
+          animation:approach-tower 1.05s .42s cubic-bezier(.23,.83,.3,1.08) backwards;
+}
+.lost-pilot svg{width:100%;height:100%;filter:drop-shadow(0 6px 6px #07589757);overflow:visible;-webkit-animation:soar 3.9s ease-in-out infinite;animation:soar 3.9s ease-in-out infinite;transition:scale .45s var(--ease),rotate .45s var(--ease)}
+.lost-pilot:is(:hover,:focus-visible) svg{scale:1.125;rotate:-7deg}
+.lost-pilot:active svg{scale:.94}
+.lost-pilot span{position:absolute;left:76%;top:-6%;padding:7px 12px;border-radius:13px 13px 13px 3px;width:-webkit-max-content;width:-moz-max-content;width:max-content;box-shadow:0 5px 19px #00488d3a;font-size:14px;font-weight:600;line-height:1.45;color:#205791;background:white;text-shadow:none;opacity:0;pointer-events:none;transform:scale(.66) translate(-14px,8px);transform-origin:left bottom;transition:transform .3s var(--ease),opacity .22s}
+.lost-pilot:is(:focus-visible,:hover) span{opacity:1;transform:none}
+@-webkit-keyframes approach-tower{from{opacity:0;transform:translate(92%,-54%) rotate(23deg) scale(.54)}to{opacity:1;transform:none}}
+@keyframes approach-tower{from{opacity:0;transform:translate(92%,-54%) rotate(23deg) scale(.54)}to{opacity:1;transform:none}}
+#brand .lost-sky h1{margin:clamp(12px,2.1svh,26px) 0 clamp(20px,3.4svh,36px);padding-left:.1em;color:white;font-weight:650;letter-spacing:.1em;font-size:clamp(23px,min(2.25vw,3.9svh),36px);line-height:1.4;text-shadow:0 2px 3px #00387840,0 4px 17px #035fa999;-webkit-animation:lift .64s .52s var(--ease) backwards;animation:lift .64s .52s var(--ease) backwards}
+.lost-actions{display:flex;justify-content:center;gap:16px;-webkit-animation:lift .67s .62s var(--ease) backwards;animation:lift .67s .62s var(--ease) backwards}
+#brand .lost-actions :is(button,a){
+  border:1px solid #fff9;box-shadow:inset 0 1px 1px #ffffff44,0 6px 19px #0644782b;
+  border-radius:25px;min-width:146px;height:48px;display:inline-flex;gap:9px;align-items:center;justify-content:center;
+  font-family:inherit;font-size:15px;line-height:1.2;font-weight:600;letter-spacing:.045em;
+  text-shadow:none;outline-color:white;transition:transform .28s var(--ease),box-shadow .28s,background .24s;
+}
+#brand .lost-actions a{background:white;color:#135ca9}
+#brand .lost-actions button{background:#115aa5c9;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:white}
+#brand .lost-actions :is(a,button):hover{transform:translateY(-3px);box-shadow:0 7px 25px #00458c40}
+#brand .lost-actions button:hover{background:#124e97ed}
+#brand .lost-actions :is(a,button):active{transform:scale(.96)}
+@media (max-aspect-ratio:6/5){
+  .lost-code{width:min(62vw,59svh)}
+}
+@media (max-aspect-ratio:4/5){
+  .harbor img{-o-object-position:50% 76%;object-position:50% 76%}
+  #brand:has(.lost-sky) .pjax{transform:translateY(-2.9svh)}
+  .lost-code{width:min(75vw,535px)}
+  .flight-map .map-plane{transform:translate(-55px,-3px)}
+  .route-wide{display:none}
+  .route-short{display:block}
+}
+@media (max-width:650px){
+  .lost-actions{gap:11px}
+  #brand .lost-actions :is(a,button){min-width:clamp(124px,35vw,143px);height:45px;font-size:14px;gap:7px}
+  .lost-actions svg{width:17px}
+  .lost-pilot span{font-size:12px;padding:5px 9px}
+}
+@media (max-height:520px) and (orientation:landscape){
+  .lost-code{width:57svh}
+  #brand:has(.lost-sky) .pjax{transform:translateY(4svh)}
+  #brand .lost-sky h1{margin:8px 0 14px;font-size:19px}
+  #brand .lost-actions :is(a,button){min-width:118px;height:39px;font-size:13px}
+}
+
+/* First paint. The loader uses only inline artwork and never waits for a font or an image. */
+#loading{
+  position:fixed;inset:0;z-index:99998;place-items:center;
+  background:radial-gradient(ellipse at 53% 44%,#fff 9%,#f5fbff 48%,#e0f1ff);
+  color:#3163a2;overflow:hidden;isolation:isolate;-webkit-animation:air-away .4s 7s forwards;animation:air-away .4s 7s forwards;
+}
+#loading:not([hidden]){display:grid}
+#loading[data-start=off]{display:none}
+#loading::before,#loading::after{
+  position:absolute;content:"";inset:80% -40% -68%;border-radius:49%;z-index:-1;
+  background:linear-gradient(145deg,#b7e5ff99,#e5faff59);transform:rotate(-5deg);
+}
+#loading::after{inset:83% -35% -64%;background:linear-gradient(15deg,#c0d7fe88,#bcebff75);transform:rotate(6deg)}
+.launch{position:relative;text-align:center;display:grid;justify-items:center;transform:translateY(-3vh);line-height:1;max-width:100vw}
+.flight-dial{position:relative;width:clamp(144px,min(31vh,45vw),219px);aspect-ratio:1;color:#479cdf;background:radial-gradient(closest-side,#cdeeff8f,transparent)}
+.flight-dial svg{position:absolute;display:block;overflow:visible}
+.flight-dial .radar{inset:0;width:100%;height:100%}
+.flight-dial .compass{-webkit-animation-duration:3.2s;animation-duration:3.2s}
+.flight-dial .launch-pilot{width:90%;left:7%;top:14%;-webkit-animation:launch .7s var(--ease) both,soar 2.3s .7s ease-in-out infinite;animation:launch .7s var(--ease) both,soar 2.3s .7s ease-in-out infinite;filter:drop-shadow(0 6px 9px #417fc348)}
+@-webkit-keyframes launch{0%{opacity:.35;translate:35% 7%;rotate:-11deg}100%{translate:0 0;rotate:0deg;opacity:1}}
+@keyframes launch{0%{opacity:.35;translate:35% 7%;rotate:-11deg}100%{translate:0 0;rotate:0deg;opacity:1}}
+.flight-name{margin:20px 0 17px;font:700 clamp(27px,3.6vh,35px)/1.1 Chakra,monospace;letter-spacing:.015em}
+.flight-name span{color:#338baf}
+.flight-track{width:95%;height:3px;border-radius:3px;overflow:hidden;background:#a0ccf446}
+.flight-track::after{content:"";display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#78b9ff,#43ccd2 71%,#ff91a8);-webkit-animation:air-track 1.08s cubic-bezier(.43,.04,.34,.96) infinite;animation:air-track 1.08s cubic-bezier(.43,.04,.34,.96) infinite}
+@-webkit-keyframes air-track{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@keyframes air-track{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+body.loaded #loading{-webkit-animation:air-away .38s .48s var(--ease) forwards;animation:air-away .38s .48s var(--ease) forwards}
+body.loaded #loading .launch{-webkit-animation:launch-out .47s .42s var(--ease) forwards;animation:launch-out .47s .42s var(--ease) forwards}
+@-webkit-keyframes launch-out{to{transform:translateY(-7vh) scale(1.09);opacity:0}}
+@keyframes launch-out{to{transform:translateY(-7vh) scale(1.09);opacity:0}}
+@-webkit-keyframes air-away{0%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes air-away{0%{opacity:1}100%{opacity:0;visibility:hidden}}
+html[data-theme=dark] #loading{background:radial-gradient(ellipse at center,#244469,#142945);color:#eefaff}
+html[data-theme=dark] #loading::before,html[data-theme=dark] #loading::after{opacity:.085}
+html[data-theme=dark] .flight-name span{color:#93e5ff}
+.pace .pace-progress{display:none}
+#boarding{position:fixed;inset:0 0 auto;z-index:99997;pointer-events:none;height:26px;overflow:hidden;opacity:0;transition:opacity .12s}
+#boarding.flying{opacity:1}
+.boarding-line{position:absolute;left:-100%;width:100%;top:2px;height:3px;background:linear-gradient(90deg,transparent,#9ae8ff 40%,#54def9 76%,#fff 97%,#ff829d);box-shadow:0 1px 4px #1463b859}
+.boarding-line svg{position:absolute;right:-12px;top:-2px;width:22px;height:22px;rotate:11deg;filter:drop-shadow(0 2px 2px #04529955)}
+/* Keep the live plane and click animation above the two transitioning page images. */
+html[data-motion] #boarding.flying{view-transition-name:airmail}
+html[data-motion] #air-trail:not([hidden]){view-transition-name:click-trail}
+html[data-motion]::view-transition-group(airmail),html[data-motion]::view-transition-group(click-trail){z-index:30;pointer-events:none}
+html[data-motion]::view-transition-old(airmail),html[data-motion]::view-transition-old(click-trail){display:none}
+html[data-motion]::view-transition-new(airmail),html[data-motion]::view-transition-new(click-trail){-webkit-animation:none;animation:none;mix-blend-mode:normal}
+@media(prefers-reduced-motion:reduce){
+  #loading:not([hidden]),#boarding{display:none}
+  .harbor img,.lost-sky *,.lost-sky svg *{-webkit-animation:none!important;animation:none!important;transition:none!important}
+}
+
+/* The OS still renders the cursor. Keep system carets, grab handles and zoom controls. */
+@media (hover:hover) and (pointer:fine){
+  html,body,#container,#loading,dialog{cursor:url("./cursor.svg") 2 2,auto}
+  :is(a[href],button:enabled,summary,[role="button"],#quick .item,#tool .item,.toggle,.search-close,.tab,.copy-btn):not(.fancybox,.diagram-image img,[aria-disabled="true"]){
+    cursor:url("./cursor-link.svg") 2 2,pointer!important;
+  }
+  input[type="text"],input[type="search"],textarea,[contenteditable="true"],pre,.md code{cursor:text}
+}
+#air-trail{position:fixed;z-index:9999999;inset:0;pointer-events:none;width:100%;height:100%;contain:strict}
+dialog>#air-trail{position:absolute}
+@media (prefers-reduced-motion:reduce){#air-trail{display:none}}

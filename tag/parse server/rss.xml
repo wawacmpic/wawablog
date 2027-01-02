@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <rss version="2.0">
     <channel>
-        <title>娃娃团队 • Posts by &#34;parse server&#34; tag</title>
+        <title>wawacmblog • Posts by &#34;parse server&#34; tag</title>
         <link>https://blog.wxl.pw</link>
-        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <description>娃娃团队的技术笔记。读源码，追补丁，复盘真实的安全事件。</description>
         <language>zh-CN</language>
         <pubDate>Thu, 31 Dec 2026 22:34:28 +0000</pubDate>
         <lastBuildDate>Thu, 31 Dec 2026 22:34:28 +0000</lastBuildDate>
@@ -47,11 +47,11 @@
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
-        <category>CVE-2026-157642</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
         <category>Cyrus IMAP</category>
         <category>CVE-2026-111857</category>
         <category>栈溢出</category>
@@ -67,8 +67,8 @@
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
-        <category>Actions</category>
         <category>Gitea</category>
+        <category>Actions</category>
         <category>CVE-2026-136270</category>
         <category>glibc</category>
         <category>提权</category>
@@ -143,14 +143,14 @@
         <category>CVE-2026-161188</category>
         <category>Nginx UI</category>
         <category>cosy</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
         <category>CVE-2026-161164</category>
         <category>JavaScript</category>
-        <category>CVE-2026-143945</category>
-        <category>V8</category>
-        <category>UAF</category>
         <category>openDCIM</category>
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
@@ -255,9 +255,9 @@
 &lt;p&gt;返回的 results 里  &lt;code&gt;visible&lt;/code&gt;  和  &lt;code&gt;hidden&lt;/code&gt;  都在。同时刻 PostgreSQL 日志里这条查询是：&lt;/p&gt;
 &lt;figure class=&#34;highlight sql&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt; * &lt;span class=&#34;keyword&#34;&gt;FROM&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;Doc&amp;quot;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;WHERE&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;state&amp;quot;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;IS&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;NOT&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;AND&lt;/span&gt; (&lt;span class=&#34;string&#34;&gt;&amp;quot;_rperm&amp;quot;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;IS&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;NULL&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;OR&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;_rperm&amp;quot;&lt;/span&gt; &amp;amp;&amp;amp; &lt;span class=&#34;built_in&#34;&gt;ARRAY&lt;/span&gt;[&lt;span class=&#34;string&#34;&gt;&amp;#x27;*&amp;#x27;&lt;/span&gt;,&lt;span class=&#34;string&#34;&gt;&amp;#x27;*&amp;#x27;&lt;/span&gt;])&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;LIMIT&lt;/span&gt; &lt;span class=&#34;number&#34;&gt;100&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;触发器要求的  &lt;code&gt;&amp;quot;state&amp;quot; IN (&#39;public&#39;)&lt;/code&gt;  连影子都没有。作为对照，不带 where 的那次请求生成的是  &lt;code&gt;WHERE &amp;quot;state&amp;quot; IN (&#39;public&#39;) AND (...)&lt;/code&gt; ，只返回 visible。再换  &lt;code&gt;&amp;#123;&amp;quot;state&amp;quot;:&amp;#123;&amp;quot;$exists&amp;quot;:true&amp;#125;&amp;#125;&lt;/code&gt;  去试，SQL 里两个条件都在，还是只返回 visible。可见触发掉包的必须是  &lt;code&gt;$ne: null&lt;/code&gt;  这一种。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798755619447-pcdaa-ps7_fig1_flow.png?v=2&#34; alt=&#34;$ne: null 从请求走到 SQL 的路径&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798755619447-pcdaa-ps7_fig1_flow.png?v=2&#34; alt=&#34;$ne: null 从请求走到 SQL 的路径&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;同一个键上把客户端自己的  &lt;code&gt;$in&lt;/code&gt;  也写上，即  &lt;code&gt;&amp;#123;&amp;quot;state&amp;quot;:&amp;#123;&amp;quot;$ne&amp;quot;:null,&amp;quot;$in&amp;quot;:[&amp;quot;public&amp;quot;]&amp;#125;&amp;#125;&lt;/code&gt; ，生成的 SQL 和上面那条一模一样，客户端的  &lt;code&gt;$in&lt;/code&gt;  和触发器的  &lt;code&gt;$in&lt;/code&gt;  一起被  &lt;code&gt;continue&lt;/code&gt;  丢掉。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798755622816-0u4ur-ps7_fig2_sql.png?v=2&#34; alt=&#34;同一触发器下四种 where 生成的 SQL&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798755622816-0u4ur-ps7_fig2_sql.png?v=2&#34; alt=&#34;同一触发器下四种 where 生成的 SQL&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;嵌套键上的-exists-false&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#嵌套键上的-exists-false&#34;&gt;#&lt;/a&gt; 嵌套键上的 $exists: false&lt;/h2&gt;
 &lt;p&gt;Nested 类的触发条件是  &lt;code&gt;meta.level &amp;gt; 3&lt;/code&gt; 。发一个「这个键不存在」的查询：&lt;/p&gt;
 &lt;figure class=&#34;highlight&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;GET /parse/classes/Nested?where=&amp;#123;&amp;quot;meta.level&amp;quot;:&amp;#123;&amp;quot;$exists&amp;quot;:false&amp;#125;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -314,7 +314,7 @@
 &lt;/tr&gt;
 &lt;/tbody&gt;
 &lt;/table&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798755626196-4i7z6-ps7_fig3_matrix.png?v=2&#34; alt=&#34;四个变体在四个 alpha 版本上的实测&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798755626196-4i7z6-ps7_fig3_matrix.png?v=2&#34; alt=&#34;四个变体在四个 alpha 版本上的实测&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;四条公告里的第一条 GHSA-x3vp-846m-qmf3 是另一种形态： &lt;code&gt;beforeFind&lt;/code&gt;  直接返回对象列表时，include 和子查询不看这个列表，照样能读到被排除的对象。这一条没有在本机复测。它的修复是在配置里加了  &lt;code&gt;requestComplexity.allowInclude&lt;/code&gt;  和  &lt;code&gt;requestComplexity.allowSubqueries&lt;/code&gt;  两个开关，默认仍是 true，出问题的部署升级后要自己改成 false。&lt;/p&gt;
 &lt;h2 id=&#34;alpha15-改了什么&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#alpha15-改了什么&#34;&gt;#&lt;/a&gt; alpha.15 改了什么&lt;/h2&gt;
 &lt;p&gt;修复提交 ac4a6f3 把  &lt;code&gt;$ne === null&lt;/code&gt;  分支的  &lt;code&gt;continue&lt;/code&gt;  删了，改成查完再往下走；同时加了一个  &lt;code&gt;holdsForUnsetKey&lt;/code&gt; ，用来判断「键不存在时这个运算符是否成立」，覆盖  &lt;code&gt;$exists: false&lt;/code&gt; 、 &lt;code&gt;$ne: 非 null&lt;/code&gt; 、 &lt;code&gt;$nin&lt;/code&gt;  等几种。补丁后同一组请求的 SQL：&lt;/p&gt;

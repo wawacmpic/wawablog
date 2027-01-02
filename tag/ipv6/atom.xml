@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://blog.wxl.pw</id>
-    <title>娃娃团队 • Posts by &#34;ipv6&#34; tag</title>
+    <title>wawacmblog • Posts by &#34;ipv6&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-31T21:23:54.000Z</updated>
     <category term="重置" />
@@ -44,11 +44,11 @@
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
+    <category term="CVE-2026-157642" />
     <category term="Cyrus IMAP" />
     <category term="CVE-2026-111857" />
     <category term="栈溢出" />
@@ -64,8 +64,8 @@
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
-    <category term="Actions" />
     <category term="Gitea" />
+    <category term="Actions" />
     <category term="CVE-2026-136270" />
     <category term="glibc" />
     <category term="提权" />
@@ -140,14 +140,14 @@
     <category term="CVE-2026-161188" />
     <category term="Nginx UI" />
     <category term="cosy" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
     <category term="node-forge" />
     <category term="X.509" />
     <category term="证书校验" />
     <category term="CVE-2026-161164" />
     <category term="JavaScript" />
-    <category term="CVE-2026-143945" />
-    <category term="V8" />
-    <category term="UAF" />
     <category term="openDCIM" />
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
@@ -228,7 +228,7 @@
 &lt;li&gt;读出 net_hotdata 的三个 secret 和 hash_mix 后，2 核 46 秒扫了约 4.72e9 个候选；u32 规则对普通、带 IP 选项、拆成两片三种 127.0.0.6 引用包都拦，引用 10.10.0.2 的正常 ICMP 照放。&lt;/li&gt;
 &lt;/ol&gt;
 &lt;p&gt;环境：Debian 13，6.12.115+deb13.1-amd64。ct_srv（fd00::1/64、10.10.0.1/24）与 ct_cli（fd00::2/64、10.10.0.2/24）veth 直连，服务端是 Python 的 AF_INET6 套接字，绑  &lt;code&gt;::&lt;/code&gt; 、开 IPV6_V6ONLY，监听 8443。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798752179892-lmkij-fig1_layout.png&#34; alt=&#34;图1：占位地址、176 字节的 rtable 与 208 偏移的 rt6i_idev&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798752179892-lmkij-fig1_layout.png&#34; alt=&#34;图1：占位地址、176 字节的 rtable 与 208 偏移的 rt6i_idev&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;占位值是写在-tcp_v6_syn_recv_sock-里的&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#占位值是写在-tcp_v6_syn_recv_sock-里的&#34;&gt;#&lt;/a&gt; 占位值是写在 tcp_v6_syn_recv_sock 里的&lt;/h2&gt;
 &lt;p&gt;6.12.115 的  &lt;code&gt;net/ipv6/tcp_ipv6.c&lt;/code&gt;  里， &lt;code&gt;tcp_v6_syn_recv_sock()&lt;/code&gt;  建好子套接字后收尾有三行：&lt;/p&gt;
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;newinet-&amp;gt;inet_daddr = newinet-&amp;gt;inet_saddr = LOOPBACK4_IPV6;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;newinet-&amp;gt;inet_rcv_saddr = LOOPBACK4_IPV6;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -247,7 +247,7 @@
 &lt;p&gt;无碰撞的一枪：外层 IPv4 10.10.0.2 → 10.10.0.1，ICMP type 3 code 4，next-hop MTU 1400，引用头 127.0.0.6 → 127.0.0.6，TCP 端口 8443 → 41006，seq 填 SYN-ACK 的 ISN+1。发完看 /proc/net/snmp：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;Icmp: InMsgs 1→2   InErrors 0→1   InDestUnreachs 0→1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;&lt;code&gt;InErrors&lt;/code&gt;  加一正是  &lt;code&gt;tcp_v4_err()&lt;/code&gt;  查不到时  &lt;code&gt;__ICMP_INC_STATS(net, ICMP_MIB_INERRORS)&lt;/code&gt;  那下。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798752185160-zg648-fig2_routes.png&#34; alt=&#34;图2：三条远程路线：入口不同、代价不同、终点相同&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798752185160-zg648-fig2_routes.png&#34; alt=&#34;图2：三条远程路线：入口不同、代价不同、终点相同&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;46-秒凑出一个碰撞读出-net_hotdata-的-secret&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#46-秒凑出一个碰撞读出-net_hotdata-的-secret&#34;&gt;#&lt;/a&gt; 46 秒凑出一个碰撞：读出 net_hotdata 的 secret&lt;/h2&gt;
 &lt;p&gt;6.12 的三个 secret 在  &lt;code&gt;net_hotdata&lt;/code&gt;  里（ &lt;code&gt;tcp_protocol.secret&lt;/code&gt; 、 &lt;code&gt;tcpv6_protocol.secret&lt;/code&gt; 、 &lt;code&gt;tcpv6_offload.secret&lt;/code&gt; ），符号是 EXPORT_SYMBOL 的； &lt;code&gt;hash_mix&lt;/code&gt;  每个 netns 一个，在  &lt;code&gt;struct net&lt;/code&gt;  里。用户态看不到，观测模块现成。四个数甩给用户态后就是一个 C 循环：固定服务端 fd00::1:8443 和客户端端口，改客户端地址的低 32 位（fd00::&lt;x&gt;），重算 inet6_ehashfn。&lt;/p&gt;
 &lt;p&gt;jhash2 前三个 word 是常量（0x000000fd, 0, 0），mix 后的状态能先算好，每个候选只剩两次  &lt;code&gt;__jhash_final&lt;/code&gt; 。两个线程扫 [3, 2^31) 和 [2^31, 2^32)：&lt;/p&gt;
@@ -265,7 +265,7 @@
 &lt;p&gt;这次没 panic 是因为  &lt;code&gt;snd_una == snd_nxt&lt;/code&gt; ，重传队列为空， &lt;code&gt;tcp_simple_retransmit()&lt;/code&gt;  里  &lt;code&gt;if (!tp-&amp;gt;lost_out) return;&lt;/code&gt;  直接返回。只要写队列有一个字节（服务端未发的响应，或对端发数据逼服务端回 ACK）， &lt;code&gt;tcp_transmit_skb()&lt;/code&gt;  就会走到  &lt;code&gt;ip6_xmit()&lt;/code&gt; ，第一句：&lt;/p&gt;
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;class&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;struct&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;inet6_dev&lt;/span&gt; *&lt;span class=&#34;title&#34;&gt;idev&lt;/span&gt; = &lt;span class=&#34;title&#34;&gt;ip6_dst_idev&lt;/span&gt;(&lt;span class=&#34;title&#34;&gt;dst&lt;/span&gt;);&lt;/span&gt;   &lt;span class=&#34;comment&#34;&gt;/* 读 *(dst + 208) */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;读到的是 rtable 之后 32 字节、隔壁 slab 对象里的 8 字节。作者的 panic 是  &lt;code&gt;RIP: ip6_xmit+0x25b&lt;/code&gt; ，CVE 文本里的 KASAN 报告写  &lt;code&gt;slab-out-of-bounds in ip6_xmit+0x141 ... Read of size 8&lt;/code&gt; ，把读到的值当 per-CPU 统计指针自增就是  &lt;code&gt;IP6_INC_STATS(net, idev, ...)&lt;/code&gt;  后面那句  &lt;code&gt;this_cpu_inc(idev-&amp;gt;stats...)&lt;/code&gt; 。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798752189517-y0y6a-fig3_lab.png&#34; alt=&#34;图3：靶场实测：从占位地址到 sk_dst_cache 变成 AF_INET&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798752189517-y0y6a-fig3_lab.png&#34; alt=&#34;图3：靶场实测：从占位地址到 sk_dst_cache 变成 AF_INET&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;syn-cookie-那条线的入口v4-mapped-的-syn-被丢ack-不丢&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#syn-cookie-那条线的入口v4-mapped-的-syn-被丢ack-不丢&#34;&gt;#&lt;/a&gt; SYN cookie 那条线的入口：v4-mapped 的 SYN 被丢，ACK 不丢&lt;/h2&gt;
 &lt;p&gt;第二条路线要「不碰撞也让哈希对上」的套接字。 &lt;code&gt;sk_ehashfn()&lt;/code&gt;  里有这么一段：&lt;/p&gt;
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (sk-&amp;gt;sk_family == AF_INET6 &amp;amp;&amp;amp; !ipv6_addr_v4mapped(&amp;amp;sk-&amp;gt;sk_v6_daddr))&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; inet6_ehashfn(...);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; inet_ehashfn(sock_net(sk), sk-&amp;gt;sk_rcv_saddr, sk-&amp;gt;sk_num, sk-&amp;gt;sk_daddr, sk-&amp;gt;sk_dport);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -317,7 +317,7 @@
 &lt;/table&gt;
 &lt;p&gt;两个猜想被否掉：外层 IP 选项不会让偏移算错（ihl 动态取）；ICMP 拆片也绕不过（IPv4 defrag 在 prerouting 就做完）。引用 10.10.0.2 的正常 ICMP 不匹配，照常进  &lt;code&gt;tcp_v4_err()&lt;/code&gt; ，查找落空，InErrors 加一。&lt;/p&gt;
 &lt;p&gt;规则只匹配引用头的 saddr，而 127.0.0.6 两条路线要求 quoted 的 saddr、daddr 都是 127.0.0.6（ &lt;code&gt;sk_addrpair&lt;/code&gt;  两字段都要对上），所以够用。它管不到 L2TP：那条引用 0.0.0.0，公告给的办法是  &lt;code&gt;sysctl -w net.ipv4.ip_no_pmtu_disc=2&lt;/code&gt; ，代价是关掉 IPv4 的 PMTU 发现。规则只作用于当前 netns，重启不保留。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798752194565-d76jc-fig4_rule.png&#34; alt=&#34;图4：官方 u32 缓解规则的四组发包实测&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798752194565-d76jc-fig4_rule.png&#34; alt=&#34;图4：官方 u32 缓解规则的四组发包实测&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;版本-补丁以及-612124-和-74-的差别&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#版本-补丁以及-612124-和-74-的差别&#34;&gt;#&lt;/a&gt; 版本、补丁，以及 6.12.124 和 7.4 的差别&lt;/h2&gt;
 &lt;p&gt;修复 10d1066aa67c 是三处检查加两行 WRITE_ONCE： &lt;code&gt;tcp_v4_err()&lt;/code&gt;  用  &lt;code&gt;tcp_sk_sends_ipv6()&lt;/code&gt;  看  &lt;code&gt;icsk_af_ops-&amp;gt;net_header_len&lt;/code&gt;  是不是 40（请求套接字看  &lt;code&gt;rsk_ops-&amp;gt;family&lt;/code&gt; ）； &lt;code&gt;udp_err()&lt;/code&gt;  和隧道封装用  &lt;code&gt;inet6_sk_no_ipv4_addr()&lt;/code&gt;  只放行本地地址是：：或 v4-mapped 的 IPv6 套接字； &lt;code&gt;ipv4_sk_update_pmtu()&lt;/code&gt;  在  &lt;code&gt;odst-&amp;gt;ops-&amp;gt;family != AF_INET&lt;/code&gt;  时改走  &lt;code&gt;__ipv4_sk_update_pmtu()&lt;/code&gt; ，不再  &lt;code&gt;sk_dst_set()&lt;/code&gt; 。MPTCP 两处 WRITE_ONCE 是配合  &lt;code&gt;tcp_v4_err()&lt;/code&gt;  在用户态抢锁窗口读指针。&lt;/p&gt;
 &lt;p&gt;我拉了 stable 树逐个 grep： &lt;code&gt;tcp_sk_sends_ipv6&lt;/code&gt;  在 v6.12.124、v6.6.167、v6.1.197 有，v6.12.123 及更早没有。Debian trixie 的 6.12.123-1 已修（DSA-6739-1），bookworm 是 6.1.196-1（DLA-5019-1），Debian 把补丁抢在上游 6.12.124 之前塞进了 6.12.123-1，所以「上游 6.12.123 没修」和「Debian 6.12.123-1 修了」同时成立。&lt;/p&gt;

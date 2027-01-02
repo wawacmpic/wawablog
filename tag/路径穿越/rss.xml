@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <rss version="2.0">
     <channel>
-        <title>娃娃团队 • Posts by &#34;路径穿越&#34; tag</title>
+        <title>wawacmblog • Posts by &#34;路径穿越&#34; tag</title>
         <link>https://blog.wxl.pw</link>
-        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <description>娃娃团队的技术笔记。读源码，追补丁，复盘真实的安全事件。</description>
         <language>zh-CN</language>
         <pubDate>Mon, 28 Dec 2026 20:29:45 +0000</pubDate>
         <lastBuildDate>Mon, 28 Dec 2026 20:29:45 +0000</lastBuildDate>
@@ -47,11 +47,11 @@
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
-        <category>CVE-2026-157642</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
         <category>Cyrus IMAP</category>
         <category>CVE-2026-111857</category>
         <category>栈溢出</category>
@@ -67,8 +67,8 @@
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
-        <category>Actions</category>
         <category>Gitea</category>
+        <category>Actions</category>
         <category>CVE-2026-136270</category>
         <category>glibc</category>
         <category>提权</category>
@@ -143,14 +143,14 @@
         <category>CVE-2026-161188</category>
         <category>Nginx UI</category>
         <category>cosy</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
         <category>CVE-2026-161164</category>
         <category>JavaScript</category>
-        <category>CVE-2026-143945</category>
-        <category>V8</category>
-        <category>UAF</category>
         <category>openDCIM</category>
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
@@ -237,7 +237,7 @@
 &lt;p&gt;alice 的 laptop 里有 secret.txt（29 字节，内容是  &lt;code&gt;alice secret: bank code 1234&lt;/code&gt; ）和 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL25vdGVzLm1k&#34;&gt;notes.md&lt;/span&gt;。mallory 的 laptop 里只有一个 mine.txt，外加一条软链：&lt;/p&gt;
 &lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;ln -s /…/users/alice users/mallory/laptop/pivot&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;Web 端用表单登录（POST /login/，字段 login 和 password），拿到会话 cookie 之后发下面的请求。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798490474879-bx9a4-rdw160913_fig2_symlink.png?v=2&#34; alt=&#34;一条软链：mallory 仓库里的 pivot 指向 alice 的仓库&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798490474879-bx9a4-rdw160913_fig2_symlink.png?v=2&#34; alt=&#34;一条软链：mallory 仓库里的 pivot 指向 alice 的仓库&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;三条路径三种结果&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#三条路径三种结果&#34;&gt;#&lt;/a&gt; 三条路径，三种结果&lt;/h2&gt;
 &lt;p&gt;restore 的 raw 下载：&lt;/p&gt;
 &lt;figure class=&#34;highlight&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;GET /restore/mallory/laptop/pivot/laptop/secret.txt?date=1798488469&amp;amp;raw=1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;HTTP/1.1 &lt;span class=&#34;number&#34;&gt;200&lt;/span&gt; OK&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attribute&#34;&gt;Content-Disposition&lt;/span&gt;: attachment; filename=&amp;quot;secret.txt&amp;quot;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attribute&#34;&gt;Content-Type&lt;/span&gt;: text/plain;charset=utf-8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;alice secret: bank code 1234&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -265,14 +265,14 @@
 &lt;p&gt;&lt;code&gt;os.path.normpath()&lt;/code&gt;  做的是纯字符串层面的规范化：把  &lt;code&gt;a/./b&lt;/code&gt;  里的  &lt;code&gt;.&lt;/code&gt;  去掉、把  &lt;code&gt;a/../b&lt;/code&gt;  折成  &lt;code&gt;b&lt;/code&gt; ，碰到软链它完全不知道； &lt;code&gt;os.path.realpath()&lt;/code&gt;  才会一路 readlink 把软链解开。 &lt;code&gt;_is_child_of()&lt;/code&gt;  的 docstring 自己就写着 This method is string-based，这个写法从 2.4.0 一直用到 7.2.2。&lt;/p&gt;
 &lt;p&gt;full_path 是 os.path.join 拼出来的字符串，normpath 不会把 pivot 展开，字符串还是  &lt;code&gt;…/users/mallory/laptop/pivot/laptop/secret.txt&lt;/code&gt; ，以  &lt;code&gt;…/users/mallory/laptop/&lt;/code&gt;  开头，检查通过。后面 restore 把 path 交给 pipe_restore 跑 rdiff-backup，真正 open 时内核跟了软链，读到的是 alice 的文件。listdir 用 realpath 算出的真实路径是  &lt;code&gt;…/users/alice/laptop/secret.txt&lt;/code&gt; ，startswith 不过，403。&lt;/p&gt;
 &lt;p&gt;restore 交给 rdiff-backup 的路径是  &lt;code&gt;os.path.join(self.full_path, unquote(path_obj.path))&lt;/code&gt; ， &lt;code&gt;path_obj.path&lt;/code&gt;  是 fstat 算出来的相对路径（ &lt;code&gt;relpath(full_path, self.full_path)&lt;/code&gt; ），拼回去还是那串带 pivot 的路径，rdiff-backup 一 open 就出了仓库。delete_path 用的是  &lt;code&gt;path_obj.full_path&lt;/code&gt; ，也就是  &lt;code&gt;os.path.join(repo.full_path, self.path)&lt;/code&gt; （L291），同样带着 pivot，所以 rdiff-backup-delete 删的也是 alice 的文件。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798490464807-22m8u-rdw160913_fig1_chain.png?v=2&#34; alt=&#34;7.2.2 里四条端点走了两条不同的路径校验&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798490464807-22m8u-rdw160913_fig1_chain.png?v=2&#34; alt=&#34;7.2.2 里四条端点走了两条不同的路径校验&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;修复提交改了什么&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#修复提交改了什么&#34;&gt;#&lt;/a&gt; 修复提交改了什么&lt;/h2&gt;
 &lt;p&gt;7.2.3 的提交 6e0ac8df（librdiff: block repository access through symlinks #402）一共 7 个文件、+100/-8，核心是把  &lt;code&gt;_is_child_of()&lt;/code&gt;  换成 realpath 加 relpath：&lt;/p&gt;
 &lt;figure class=&#34;highlight diff&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt; def _is_child_of(child, parent):&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-    child = os.path.normpath(child)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-    parent = os.path.normpath(parent)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;deletion&#34;&gt;-    return child == parent or child.startswith(parent.rstrip(b&amp;#x27;/&amp;#x27;) + b&amp;#x27;/&amp;#x27;)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+    child = os.path.realpath(child)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+    parent = os.path.realpath(parent)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+    try:&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+        relative_path = os.path.relpath(child, parent)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+    except ValueError:&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+        # Paths on different drives cannot share a parent.&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+        return False&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+    parent_path = os.pardir.encode()&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+    return relative_path != parent_path and not relative_path.startswith(parent_path + os.sep.encode())&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;fstat 的 full_path 和 increment_path 补了  &lt;code&gt;os.path.normpath&lt;/code&gt; ，listdir 里的 startswith 也换成了  &lt;code&gt;_is_child_of&lt;/code&gt; 。page_restore.py 还改了一行  &lt;code&gt;_raw._cp_config = &amp;#123;...&amp;#125;&lt;/code&gt;  改成  &lt;code&gt;.update(&amp;#123;...&amp;#125;)&lt;/code&gt; ，跟这个洞无关。测试加了 browse、delete、history、restore 四条软链用例和一条 fstat 用例。&lt;/p&gt;
 &lt;p&gt;有意思的是 browse 在 7.2.2 上本来就是 403（listdir 用了 realpath），补丁还是给 browse 补了  &lt;code&gt;test_browse_through_symlink_to_another_repository&lt;/code&gt; ：作者把四个端点都查了一遍，漏掉的是 fstat 这条共用的路径。&lt;/p&gt;
 &lt;p&gt;升级到 7.2.3 后，同一套请求全部 403，alice 的文件完好。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798490504114-5ut8p-rdw160913_fig3_compare.png?v=2&#34; alt=&#34;7.2.2 与 7.2.3 的实测结果&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798490504114-5ut8p-rdw160913_fig3_compare.png?v=2&#34; alt=&#34;7.2.2 与 7.2.3 的实测结果&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;同一个-commit-里的-160915&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#同一个-commit-里的-160915&#34;&gt;#&lt;/a&gt; 同一个 commit 里的 160915&lt;/h2&gt;
 &lt;p&gt;listdir 在 7.2.2 的 L953 写的是  &lt;code&gt;full_path.startswith(self.full_path)&lt;/code&gt; ，没带路径分隔符。如果旁边有个仓库名只差后缀的目录， &lt;code&gt;../&lt;/code&gt;  就能走过去：mallory 的 laptop 旁边放一份 laptop2（alice 仓库的拷贝），&lt;/p&gt;
 &lt;figure class=&#34;highlight http&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;GET /browse/mallory/laptop/%2e%2e/laptop2/&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;HTTP/1.1 &lt;span class=&#34;number&#34;&gt;200&lt;/span&gt; OK&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;

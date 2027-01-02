@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://blog.wxl.pw</id>
-    <title>娃娃团队 • Posts by &#34;pacemaker&#34; tag</title>
+    <title>wawacmblog • Posts by &#34;pacemaker&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-30T20:44:17.000Z</updated>
     <category term="重置" />
@@ -44,11 +44,11 @@
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
+    <category term="CVE-2026-157642" />
     <category term="Cyrus IMAP" />
     <category term="CVE-2026-111857" />
     <category term="栈溢出" />
@@ -64,8 +64,8 @@
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
-    <category term="Actions" />
     <category term="Gitea" />
+    <category term="Actions" />
     <category term="CVE-2026-136270" />
     <category term="glibc" />
     <category term="提权" />
@@ -140,14 +140,14 @@
     <category term="CVE-2026-161188" />
     <category term="Nginx UI" />
     <category term="cosy" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
     <category term="node-forge" />
     <category term="X.509" />
     <category term="证书校验" />
     <category term="CVE-2026-161164" />
     <category term="JavaScript" />
-    <category term="CVE-2026-143945" />
-    <category term="V8" />
-    <category term="UAF" />
     <category term="openDCIM" />
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
@@ -228,7 +228,7 @@
 &lt;li&gt;两个地方把 INFO 的值送进了 bash 算术： &lt;code&gt;calculate_score()&lt;/code&gt;  的  &lt;code&gt;perf_score=$(( perf_score + connected_clients ))&lt;/code&gt; ，以及 start 循环里的  &lt;code&gt;(( info[loading] == 0 ))&lt;/code&gt; 。bash 在算术上下文里会展开数组下标， &lt;code&gt;a[$(cmd)]&lt;/code&gt;  这样的值会把  &lt;code&gt;cmd&lt;/code&gt;  执行掉，而资源代理是 Pacemaker 的 lrmd 以 root 拉起来的。&lt;/li&gt;
 &lt;/ol&gt;
 &lt;p&gt;测试环境：Debian 13（Linux 6.12.115+deb13.1-amd64）、bash 5.2.15、redis 8.0.2、resource-agents 1:4.16.0-3+deb13u2。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798663276609-6ml31-fig1_chain.png&#34; alt=&#34;图1：从 REPLICAOF 的一条换行到 root 的四步链&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798663276609-6ml31-fig1_chain.png&#34; alt=&#34;图1：从 REPLICAOF 的一条换行到 root 的四步链&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;代理到底怎么处理-info-的&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#代理到底怎么处理-info-的&#34;&gt;#&lt;/a&gt; 代理到底怎么处理 INFO 的&lt;/h2&gt;
 &lt;p&gt;先把被「不安全处理」的三段代码摆出来。第一段是 monitor 里的 INFO 解析（第 402~409 行）：&lt;/p&gt;
 &lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;typeset&lt;/span&gt; -A info&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;while&lt;/span&gt; &lt;span class=&#34;built_in&#34;&gt;read&lt;/span&gt; line; &lt;span class=&#34;keyword&#34;&gt;do&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    [[ &lt;span class=&#34;string&#34;&gt;&amp;quot;&lt;span class=&#34;variable&#34;&gt;$line&lt;/span&gt;&amp;quot;&lt;/span&gt; == &lt;span class=&#34;string&#34;&gt;&amp;quot;#&amp;quot;&lt;/span&gt;* ]] &amp;amp;&amp;amp; &lt;span class=&#34;built_in&#34;&gt;continue&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    [[ &lt;span class=&#34;string&#34;&gt;&amp;quot;&lt;span class=&#34;variable&#34;&gt;$line&lt;/span&gt;&amp;quot;&lt;/span&gt; != *&lt;span class=&#34;string&#34;&gt;&amp;quot;:&amp;quot;&lt;/span&gt;* ]] &amp;amp;&amp;amp; &lt;span class=&#34;built_in&#34;&gt;continue&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    IFS=&lt;span class=&#34;string&#34;&gt;&amp;#x27;:&amp;#x27;&lt;/span&gt; &lt;span class=&#34;built_in&#34;&gt;read&lt;/span&gt; -r key value &amp;lt;&amp;lt;&amp;lt; &lt;span class=&#34;string&#34;&gt;&amp;quot;&lt;span class=&#34;variable&#34;&gt;$line&lt;/span&gt;&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    info[&lt;span class=&#34;variable&#34;&gt;$key&lt;/span&gt;]=&lt;span class=&#34;string&#34;&gt;&amp;quot;&lt;span class=&#34;variable&#34;&gt;$value&lt;/span&gt;&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;done&lt;/span&gt; &amp;lt; &amp;lt;(redis_client info)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; [[ -z &lt;span class=&#34;string&#34;&gt;&amp;quot;&lt;span class=&#34;variable&#34;&gt;$&amp;#123;info[role]&amp;#125;&lt;/span&gt;&amp;quot;&lt;/span&gt; ]]; &lt;span class=&#34;keyword&#34;&gt;then&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    ocf_log err &lt;span class=&#34;string&#34;&gt;&amp;quot;monitor: Could not get role from ...&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;built_in&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;variable&#34;&gt;$OCF_ERR_GENERIC&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;fi&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -248,7 +248,7 @@
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;29:# Clients&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;30:connected_clients:1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;100:# Persistence&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;101:loading:0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;200:# Replication&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;201:role:slave&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;202:master_host:foo&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;203:connected_clients:a[$(id&amp;gt;/opt/ra-lab/pwned.txt)]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;213:slave_priority:100&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;注入行落在第 203 行，也就是 Replication 段里、 &lt;code&gt;master_host&lt;/code&gt;  的正下方。排在它前面的真值（第 30 行的 connected_clients、第 101 行的 loading）会被覆盖；排在它后面的真行（第 213 行的 slave_priority）会把同名注入行再盖回去。我一开始想当然地拿  &lt;code&gt;slave_priority&lt;/code&gt;  当注入点（它直接进  &lt;code&gt;calculate_score&lt;/code&gt;  的  &lt;code&gt;$1&lt;/code&gt; ，看着最顺手），结果 monitor 跑完什么都没发生：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;203:slave_priority:a[$(id&amp;gt;/opt/ra-lab/pwned_H.txt)]&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;213:slave_priority:100&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;monitor rc=0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;pwned_H: (none)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798663281580-uxvt4-fig2_order.png&#34; alt=&#34;图2：INFO 行顺序与覆盖关系&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798663281580-uxvt4-fig2_order.png&#34; alt=&#34;图2：INFO 行顺序与覆盖关系&#34; /&gt;&lt;/p&gt;
 &lt;div class=&#34;note warning&#34;&gt;
 &lt;p&gt;注入点要挑 INFO 里排在 Replication 段之前的字段（connected_clients、loading）。slave_priority、master_port、master_link_status 都排在 master_host 后面，同名注入行会被真值覆盖，白忙一场。&lt;/p&gt;
 &lt;/div&gt;
@@ -267,7 +267,7 @@
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;（保持注入行不变，score 已经是 100）&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ rm -f /opt/ra-lab/pwned.txt&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ /opt/ra-lab/run_agent.sh monitor; echo &amp;quot;monitor rc=$?&amp;quot;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;monitor rc=0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;pwned.txt: (none)  score=100&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;再跑一次 stop（ &lt;code&gt;redis_stop()&lt;/code&gt;  里有两处  &lt;code&gt;crm_master_reboot -D&lt;/code&gt; ，第 570、581 行），score 被删掉，重启 Redis、重新注入、monitor：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;stop rc=0  score=(deleted)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;monitor rc=0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;pwned_G: uid=0(root) gid=0(root) groups=0(root)  score=100&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798663286160-is9k0-fig3_score.png&#34; alt=&#34;图3：score 属性与两条触发路径&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798663286160-is9k0-fig3_score.png&#34; alt=&#34;图3：score 属性与两条触发路径&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;所以 monitor 这条路的触发条件很明确： &lt;code&gt;ocf_is_ms&lt;/code&gt;  为真，并且  &lt;code&gt;crm_master -G&lt;/code&gt;  返回空。后者出现在新资源第一次 monitor、节点重启后（ &lt;code&gt;-l reboot&lt;/code&gt;  属性过期）、以及任何一次 stop/start 之后（stop 会  &lt;code&gt;-D&lt;/code&gt; ）。非 promotable 的资源（ &lt;code&gt;PROMOTABLE=false&lt;/code&gt; ）实测不执行：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;monitor rc=0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;pwned_I: (none)  score=(none)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;h2 id=&#34;攻击窗口不用等shutdown-一下start-循环-1010-赢&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#攻击窗口不用等shutdown-一下start-循环-1010-赢&#34;&gt;#&lt;/a&gt; 攻击窗口不用等：SHUTDOWN 一下，start 循环 10/10 赢&lt;/h2&gt;
@@ -284,7 +284,7 @@
 &lt;p&gt;再用一条持续重连的 Python 客户端（连上 unix socket 就发 REPLICAOF，失败立刻重试，不做 fork/exec）跑真正的竞态。score 始终保持 100，不删：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;trial  1: WIN tries=346&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;trial  2: WIN tries=363&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;trial  3: WIN tries=454&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;trial  4: WIN tries=280&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;trial  5: WIN tries=265&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;trial  6: WIN tries=383&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;trial  7: WIN tries=294&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;trial  8: WIN tries=419&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;trial  9: WIN tries=325&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;trial 10: WIN tries=309&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;TOTAL 10/10&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;换 5 次单独测延迟：从第一次连上到 payload 落盘 37.5~51.0 ms，平均 43.3 ms。作为对照，score 为空时 monitor 那条路的竞态（注入 connected_clients）也是 10/10，每次 997~1243 次尝试，延迟 131.4~165.5 ms。两条路的差别只是窗口位置：start 循环在 redis 刚起来时（约 40 ms 窗口），monitor 在 demote / 最终 monitor 里（约 150 ms）。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798663303333-64ikp-fig4_race.png&#34; alt=&#34;图4：竞态延迟实测&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798663303333-64ikp-fig4_race.png&#34; alt=&#34;图4：竞态延迟实测&#34; /&gt;&lt;/p&gt;
 &lt;div class=&#34;note danger&#34;&gt;
 &lt;p&gt;资源代理是 Pacemaker 的 lrmd 以 root 拉起的；攻击者只是 Redis 的一个客户端。默认配置没有 requirepass 时，default 用户  &lt;code&gt;+@all&lt;/code&gt; ， &lt;code&gt;REPLICAOF&lt;/code&gt; （@admin @slow @dangerous）和  &lt;code&gt;SHUTDOWN&lt;/code&gt;  都能发。Red Hat 给的缓解建议是配 requirepass / ACL 或限制端口只允许集群节点访问。在打上补丁前，这两条确实是必须的。&lt;/p&gt;
 &lt;/div&gt;

@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://blog.wxl.pw</id>
-    <title>娃娃团队 • Posts by &#34;栈溢出&#34; tag</title>
+    <title>wawacmblog • Posts by &#34;栈溢出&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2027-01-01T20:49:37.000Z</updated>
     <category term="重置" />
@@ -44,11 +44,11 @@
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
+    <category term="CVE-2026-157642" />
     <category term="Cyrus IMAP" />
     <category term="CVE-2026-111857" />
     <category term="栈溢出" />
@@ -64,8 +64,8 @@
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
-    <category term="Actions" />
     <category term="Gitea" />
+    <category term="Actions" />
     <category term="CVE-2026-136270" />
     <category term="glibc" />
     <category term="提权" />
@@ -140,14 +140,14 @@
     <category term="CVE-2026-161188" />
     <category term="Nginx UI" />
     <category term="cosy" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
     <category term="node-forge" />
     <category term="X.509" />
     <category term="证书校验" />
     <category term="CVE-2026-161164" />
     <category term="JavaScript" />
-    <category term="CVE-2026-143945" />
-    <category term="V8" />
-    <category term="UAF" />
     <category term="openDCIM" />
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
@@ -231,7 +231,7 @@
 &lt;p&gt;传 40 个 hex 刚好写满  &lt;code&gt;value[20]&lt;/code&gt; ；42 个写 21 字节，越界 1 字节；72 个写 36 字节，越界 16 字节。&lt;/p&gt;
 &lt;p&gt;3.12.5 的改法是在调用之前把长度卡死：&lt;/p&gt;
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;/* 0d95f903b */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!text || &lt;span class=&#34;built_in&#34;&gt;strlen&lt;/span&gt;(text) != &lt;span class=&#34;number&#34;&gt;2&lt;/span&gt; * MESSAGE_GUID_SIZE) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    message_guid_set_null(guid);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;int&lt;/span&gt; r = hex_to_bin(text, &lt;span class=&#34;number&#34;&gt;2&lt;/span&gt; * MESSAGE_GUID_SIZE, &amp;amp;guid-&amp;gt;value);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798836452310-fhwl6-img-1798836452310.png?v=1&#34; alt=&#34;CVE-2026-111857 机理：blobid 里的 GUID 没有长度检查&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798836452310-fhwl6-img-1798836452310.png?v=1&#34; alt=&#34;CVE-2026-111857 机理：blobid 里的 GUID 没有长度检查&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;blobid-的形状&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#blobid-的形状&#34;&gt;#&lt;/a&gt; blobid 的形状&lt;/h2&gt;
 &lt;p&gt;JMAP 的 rawdata blobid 是「首字符 + base64url (原始串)」，原始串交给  &lt;code&gt;jmap_decode_rawdata_blobid()&lt;/code&gt; （imap/jmap_util.c:900）解析：&lt;/p&gt;
 &lt;ul&gt;
@@ -256,7 +256,7 @@
 &lt;h3 id=&#34;3-post-jmap-的-blobget&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#3-post-jmap-的-blobget&#34;&gt;#&lt;/a&gt; ③ POST /jmap/ 的 Blob/get&lt;/h3&gt;
 &lt;p&gt;&lt;code&gt;using&lt;/code&gt;  带上  &lt;code&gt;urn:ietf:params:jmap:blob&lt;/code&gt; ，方法调用  &lt;code&gt;Blob/get&lt;/code&gt;  的 ids 放同一个 blobid，走  &lt;code&gt;jmap_blob_get()&lt;/code&gt; （jmap_blob.c:482）→  &lt;code&gt;jmap_getblob()&lt;/code&gt;  →  &lt;code&gt;jmap_calendarevent_getblob()&lt;/code&gt; ，栈一样，只是中间多一层 jmap_api.c:838。&lt;/p&gt;
 &lt;p&gt;三条路径的调用关系：&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798836455560-4krcy-img-1798836455560.png?v=1&#34; alt=&#34;三条请求路径：I 下载、V 下载、Blob/get 都汇到同一个解码点&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798836455560-4krcy-img-1798836455560.png?v=1&#34; alt=&#34;三条请求路径：I 下载、V 下载、Blob/get 都汇到同一个解码点&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;生产构建短溢出是哑弹520-字节才够到-canary&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#生产构建短溢出是哑弹520-字节才够到-canary&#34;&gt;#&lt;/a&gt; 生产构建：短溢出是哑弹，520 字节才够到 canary&lt;/h2&gt;
 &lt;p&gt;ASAN 会把越界放大了报。同一份源码换成  &lt;code&gt;-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2&lt;/code&gt;  重编，同样 72 个 hex 的请求，httpd 返回的是 400，没有崩。&lt;/p&gt;
 &lt;p&gt;原因是解码失败后 handler 直接  &lt;code&gt;goto done&lt;/code&gt;  回 400，被写坏的局部变量（record 等）还没被用到；这个函数里唯一会立刻检查的是栈保护。用 gdb 看  &lt;code&gt;jmap_calendarevent_getblob&lt;/code&gt;  的栈帧：&lt;/p&gt;
@@ -268,11 +268,11 @@
 &lt;p&gt;72 个 hex（36 字节）只写坏 guid 后面到 record 之前的一小段；要触发  &lt;code&gt;__stack_chk_fail&lt;/code&gt;  至少得写 521 字节，也就是 1042 个 hex 字符。实测 1100 个 hex（550 字节）时 worker abort，core 里的调用栈是：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;#5 __stack_chk_fail&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;#6 jmap_calendarevent_getblob (imap/jmap_calendar.c:2599)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;#7 jmap_getblob (imap/http_jmap.c:670)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;#9 jmap_download (imap/http_jmap.c:752)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;#10 process_request (imap/httpd.c:2009)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;客户端同样拿到 502。在带 stack-protector 的常规构建上，这个洞稳定可用的效果是每个请求打死一个 httpd worker（master 会再拉一个）；canary 的低字节虽然是 0x00（hex 能写 00），其余 7 字节不知道，要越过它得先有泄露。CNA 给的向量是 CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:L，AC:H 和这个判断对得上。另外 /jmap/download 的 blobid 在 URI path 里，受  &lt;code&gt;MAX_MAILBOX_PATH&lt;/code&gt; （4096）限制，最多带大约 3KB 原始串；POST 的 Blob/get 把 blobid 放在 JSON body 里，不受这条限制。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798836458741-xcurt-img-1798836458741.png?v=1&#34; alt=&#34;生产构建的栈帧：guid 在 rsp+0x110，canary 在 rsp+0x318&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798836458741-xcurt-img-1798836458741.png?v=1&#34; alt=&#34;生产构建的栈帧：guid 在 rsp+0x110，canary 在 rsp+0x318&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;补丁验证与其他调用点&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#补丁验证与其他调用点&#34;&gt;#&lt;/a&gt; 补丁验证与其他调用点&lt;/h2&gt;
 &lt;p&gt;把 0d95f903b 的 message_guid.c 改动打回 3.12.4 重编：1100 个 hex 的 I 路径和 72 个 hex 的 V 路径都统一回 400，不再崩。&lt;/p&gt;
 &lt;p&gt;&lt;code&gt;message_guid_decode()&lt;/code&gt;  在树里一共 14 个调用点，多数吃的是服务端存储数据（sync_support.c、dlist.c、defaultalarms.c、conversations.c）或者自带前置检查：jmap_api.c:1209 的  &lt;code&gt;G&lt;/code&gt;  blobid 有  &lt;code&gt;strlen(blobid) != 41&lt;/code&gt;  的守卫，jmap_blob.c:741 传的 guidptr 是 NULL。真正把用户可控文本直接送进来的，就是 jmap_util.c:972 这条 blobid 路。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798836462480-zri8m-img-1798836462480.png?v=1&#34; alt=&#34;实测结果一览：三套构建、四条路径&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798836462480-zri8m-img-1798836462480.png?v=1&#34; alt=&#34;实测结果一览：三套构建、四条路径&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;怎么判断自己的实例有没有中招&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#怎么判断自己的实例有没有中招&#34;&gt;#&lt;/a&gt; 怎么判断自己的实例有没有中招&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;看版本：3.0.0 到 3.12.4 都在受影响范围里，3.12.5 起才有  &lt;code&gt;strlen(text) != 2 * MESSAGE_GUID_SIZE&lt;/code&gt;  这条判断。源码里  &lt;code&gt;grep -n &amp;quot;strlen(text)&amp;quot; imap/message_guid.c&lt;/code&gt;  一眼就能确认。&lt;/li&gt;
@@ -312,7 +312,7 @@
 &lt;li&gt;与公开资料的差异：advisory 只提到了「#create 长房间名再 #invite 失败」这一情形，PR #5257 描述中提及了 to_uri_buf、body_buf 和 UAF，但没有给出具体阈值。这里补充了三条路径的精确边界、仅凭被邀请 URI 触发的条件、to_uri_buf 的 4 字节窗口，以及  &lt;code&gt;t_request&lt;/code&gt;  处的越界读。&lt;/li&gt;
 &lt;/ul&gt;
 &lt;h2 id=&#34;触发方式与本地配置&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#触发方式与本地配置&#34;&gt;#&lt;/a&gt; 触发方式与本地配置&lt;/h2&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798237060669-qtnq4-img-1798237060669.png?v=3&#34; alt=&#34;CVE-2026-159625 imc 两条 MESSAGE 触发链&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798237060669-qtnq4-img-1798237060669.png?v=3&#34; alt=&#34;CVE-2026-159625 imc 两条 MESSAGE 触发链&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;imc 是 Kamailio 的 IRC 风格会议模块，命令通过 SIP MESSAGE 的 body 传递，包括  &lt;code&gt;#create &amp;lt;room&amp;gt;&lt;/code&gt; 、 &lt;code&gt;#invite &amp;lt;user&amp;gt; [&amp;lt;room&amp;gt;]&lt;/code&gt; 、 &lt;code&gt;#join&lt;/code&gt; 、 &lt;code&gt;#leave&lt;/code&gt;  等。模块自身不做鉴权，直接以 From 头的 URI 作为发送者身份。 &lt;code&gt;#create&lt;/code&gt;  会将创建者设为房间 owner，因此紧接着发  &lt;code&gt;#invite&lt;/code&gt;  就能通过「仅限 owner/admin 邀请」的校验，无需已有房间或任何凭据。&lt;/p&gt;
 &lt;p&gt;本地测试配置只需加载四个模块并定义一个简单 route：&lt;/p&gt;
 &lt;figure class=&#34;highlight nginx&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;15&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;16&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attribute&#34;&gt;loadpath&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;modules/&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;loadmodule &lt;span class=&#34;string&#34;&gt;&amp;quot;textops.so&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;loadmodule &lt;span class=&#34;string&#34;&gt;&amp;quot;tm.so&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;loadmodule &lt;span class=&#34;string&#34;&gt;&amp;quot;sl.so&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;loadmodule &lt;span class=&#34;string&#34;&gt;&amp;quot;imc.so&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;modparam(&lt;span class=&#34;string&#34;&gt;&amp;quot;tm&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;fr_timer&amp;quot;&lt;/span&gt;, &lt;span class=&#34;number&#34;&gt;1000&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;request_route &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;attribute&#34;&gt;if&lt;/span&gt; (is_method(&lt;span class=&#34;string&#34;&gt;&amp;quot;MESSAGE&amp;quot;&lt;/span&gt;)) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;attribute&#34;&gt;if&lt;/span&gt; (imc_manager()) sl_send_reply(&lt;span class=&#34;string&#34;&gt;&amp;quot;200&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;ok&amp;quot;&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;attribute&#34;&gt;else&lt;/span&gt; sl_send_reply(&lt;span class=&#34;string&#34;&gt;&amp;quot;500&amp;quot;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;quot;command error&amp;quot;&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        exit;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    sl_send_reply(&amp;quot;405&amp;quot;, &amp;quot;Method Not Allowed&amp;quot;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    exit;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -389,7 +389,7 @@
 &lt;/tr&gt;
 &lt;/tbody&gt;
 &lt;/table&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798237065737-h5vyd-img-1798237065737.png?v=3&#34; alt=&#34;两条入口的越界字节数曲线&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798237065737-h5vyd-img-1798237065737.png?v=3&#34; alt=&#34;两条入口的越界字节数曲线&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;路径 A 的溢出量随房间名长度线性增长，只受 SIP 报文大小限制。路径 B 是一个宽 21 字节的窗口：u&amp;lt;226 安全，226 到 246 每增加 1 个字符多越界 1 字节，到 247 被  &lt;code&gt;1744&lt;/code&gt;  行的检查拦住。路径 C 的窗口更窄，只在 u=243~246 这 4 个长度下出现，而且执行顺序在 B 之后，通常会被 B 的报错提前打断。&lt;/p&gt;
 &lt;div class=&#34;note warning&#34;&gt;
 &lt;p&gt;仅看 advisory 中「#create 长房间名」的描述容易漏掉路径 B：只要被邀请 URI 达到 240 字节（u=226），哪怕房间名只有 10 个字符， &lt;code&gt;body_buf&lt;/code&gt;  依然会溢出。&lt;/p&gt;
@@ -402,7 +402,7 @@
 &lt;p&gt;要一次看到路径 C 和后续问题，需要先使用  &lt;code&gt;-fsanitize-recover=address&lt;/code&gt;  重编模块，再用  &lt;code&gt;ASAN_OPTIONS=halt_on_error=0&lt;/code&gt;  测试 u=244（inv_uri 258）。同一输入会依次触发三条报告：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;① imc_cmd.c:1748 → AddressSanitizer: ... WRITE of size 21  (body_buf)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;② imc_cmd.c:1762 → AddressSanitizer: ... WRITE of size 258 (to_uri_buf, strncpy)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;③ imc_cmd.c:1768 → t_request → str_duplicate → new_dlg_uac&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;                    AddressSanitizer: ... READ of size 258 (to_uri_buf, memcpy)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;第三条报错在 PR 的 diff 中没有提及： &lt;code&gt;strncpy&lt;/code&gt;  后  &lt;code&gt;to_uri_s.len&lt;/code&gt;  已经设为 258，缓冲却只有 256 字节， &lt;code&gt;t_request()&lt;/code&gt;  内的  &lt;code&gt;str_duplicate()&lt;/code&gt;  按 258 读取并把超出缓冲末尾的 2 字节复制了出去。同样的越界读也会出现在路径 A 的  &lt;code&gt;from_uri_s.len=264&lt;/code&gt;  上。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798237070054-4njrq-img-1798237070054.png?v=3&#34; alt=&#34;ASan 栈帧布局与三连报告&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798237070054-4njrq-img-1798237070054.png?v=3&#34; alt=&#34;ASan 栈帧布局与三连报告&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;无-asan-构建下的崩溃情况&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#无-asan-构建下的崩溃情况&#34;&gt;#&lt;/a&gt; 无 ASan 构建下的崩溃情况&lt;/h2&gt;
 &lt;p&gt;用同样的 6.1.6 源码关闭 sanitizer 编译，再通过同一脚本测试 n=243 到 500：&lt;/p&gt;
 &lt;table&gt;
@@ -450,7 +450,7 @@
 &lt;li&gt;将  &lt;code&gt;body_buf&lt;/code&gt;  的边界检查改为  &lt;code&gt;inv_uri-&amp;gt;len - 4 + not_registered.len &amp;gt; sizeof(body_buf)&lt;/code&gt; ，通过后再执行 memcpy，并把  &lt;code&gt;not_registered&lt;/code&gt;  改为 20 字节的单尾空格常量。&lt;/li&gt;
 &lt;/ul&gt;
 &lt;p&gt;合入补丁重编 ASan 版本后，n=243、n=250、u=226、u=246 四个边界输入均无报错；u=246 时日志打印  &lt;code&gt;imc_inv_callback(): uri [...] too long for the notification&lt;/code&gt; （ &lt;code&gt;imc_cmd.c:1757&lt;/code&gt; ），说明长度校验已生效。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798237074055-zohk8-img-1798237074055.png?v=3&#34; alt=&#34;时间线与版本矩阵&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798237074055-zohk8-img-1798237074055.png?v=3&#34; alt=&#34;时间线与版本矩阵&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;版本与时间线方面：6.1.6 发布于 11 月 25 日，目前仍为最新正式版本，6.1.7 尚未发布；PR 于 12 月 10 日提交、12 月 15 日合入；CVE-2026-159625 在 12 月 25 日 03:18 UTC 收录至 NVD。Debian tracker（bug #1159105）将 bookworm 5.6.3-2、trixie 6.0.1-1+deb13u1、trixie-security 6.0.1-1+deb13u2 以及 forky/sid 6.1.6-1 均标为  &lt;code&gt;vulnerable&lt;/code&gt; ，unstable 为  &lt;code&gt;unfixed&lt;/code&gt; 。检查 6.0.1 的  &lt;code&gt;imc_cmd.c&lt;/code&gt;  后确认存在相同代码。&lt;/p&gt;
 &lt;p&gt;实际暴露面比 CVE 描述更窄：上游  &lt;code&gt;etc/kamailio.cfg&lt;/code&gt;  与 Debian 包中的  &lt;code&gt;/etc/kamailio/kamailio.cfg&lt;/code&gt;  搜索  &lt;code&gt;imc&lt;/code&gt;  均为空，尽管包内包含  &lt;code&gt;/usr/lib/x86_64-linux-gnu/kamailio/modules/imc.so&lt;/code&gt; 。只有配置里显式写入  &lt;code&gt;loadmodule &amp;quot;imc.so&amp;quot;&lt;/code&gt;  且路由调用了  &lt;code&gt;imc_manager()&lt;/code&gt; （例如 README 示例中匹配  &lt;code&gt;sip:chat-*&lt;/code&gt;  或  &lt;code&gt;sip:chat-manager@&lt;/code&gt;  开启会议功能）才会受影响。CVSS 的  &lt;code&gt;AV:N/PR:N&lt;/code&gt;  也是建立在已加载 imc 且路由未做鉴权的前提之上。&lt;/p&gt;
 &lt;p&gt;模块中另外存在一处 UAF：6.1.6 的  &lt;code&gt;imc_del_member()&lt;/code&gt;  先执行了  &lt;code&gt;shm_free(member)&lt;/code&gt; ，随后  &lt;code&gt;build_inform&lt;/code&gt;  仍读取  &lt;code&gt;member-&amp;gt;uri&lt;/code&gt;  来构造正文。测试日志里正文仍能正常输出  &lt;code&gt;ghost@127.0.0.1 is not registered.&lt;/code&gt; ，说明这块刚释放的 shm 尚未被覆盖，形成了可观测的悬空读。要将其变成可控崩溃需要其他进程恰好复用同一块内存，这里没有继续构造验证。&lt;/p&gt;

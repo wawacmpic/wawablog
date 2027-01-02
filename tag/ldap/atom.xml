@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://blog.wxl.pw</id>
-    <title>娃娃团队 • Posts by &#34;ldap&#34; tag</title>
+    <title>wawacmblog • Posts by &#34;ldap&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-31T20:31:22.000Z</updated>
     <category term="重置" />
@@ -44,11 +44,11 @@
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
+    <category term="CVE-2026-157642" />
     <category term="Cyrus IMAP" />
     <category term="CVE-2026-111857" />
     <category term="栈溢出" />
@@ -64,8 +64,8 @@
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
-    <category term="Actions" />
     <category term="Gitea" />
+    <category term="Actions" />
     <category term="CVE-2026-136270" />
     <category term="glibc" />
     <category term="提权" />
@@ -140,14 +140,14 @@
     <category term="CVE-2026-161188" />
     <category term="Nginx UI" />
     <category term="cosy" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
     <category term="node-forge" />
     <category term="X.509" />
     <category term="证书校验" />
     <category term="CVE-2026-161164" />
     <category term="JavaScript" />
-    <category term="CVE-2026-143945" />
-    <category term="V8" />
-    <category term="UAF" />
     <category term="openDCIM" />
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
@@ -235,7 +235,7 @@
 &lt;p&gt;三处都带  &lt;code&gt;!isset($loginPage)&lt;/code&gt; ，所以  &lt;code&gt;login_ldap.php&lt;/code&gt;  自己一进来就把它们全绕过了。接着是  &lt;code&gt;if(!People::Current())&lt;/code&gt;  那一坨兜底：&lt;/p&gt;
 &lt;figure class=&#34;highlight php&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt;(!People::Current())&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt;(AUTHENTICATION==&lt;span class=&#34;string&#34;&gt;&amp;quot;OIDC&amp;quot;&lt;/span&gt; &amp;amp;&amp;amp; !&lt;span class=&#34;keyword&#34;&gt;isset&lt;/span&gt;($loginPage) ) &amp;#123; ... &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;elseif&lt;/span&gt; ( AUTHENTICATION==&lt;span class=&#34;string&#34;&gt;&amp;quot;Saml&amp;quot;&lt;/span&gt; &amp;amp;&amp;amp; !&lt;span class=&#34;keyword&#34;&gt;isset&lt;/span&gt;($loginPage) )&amp;#123; ... &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;elseif&lt;/span&gt; ( AUTHENTICATION==&lt;span class=&#34;string&#34;&gt;&amp;quot;LDAP&amp;quot;&lt;/span&gt; &amp;amp;&amp;amp; !&lt;span class=&#34;keyword&#34;&gt;isset&lt;/span&gt;($loginPage) ) &amp;#123; ... &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;elseif&lt;/span&gt;(AUTHENTICATION==&lt;span class=&#34;string&#34;&gt;&amp;quot;Apache&amp;quot;&lt;/span&gt;)&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;keyword&#34;&gt;print&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;quot;&amp;lt;h1&amp;gt;You must have some form of Authentication enabled to use openDCIM.&amp;lt;/h1&amp;gt;&amp;quot;&lt;/span&gt;;   &lt;span class=&#34;comment&#34;&gt;// misc.inc.php:950&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;keyword&#34;&gt;exit&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;前三支都有  &lt;code&gt;!isset($loginPage)&lt;/code&gt; ，Apache 这一支没有。所以 Apache 模式下，只要  &lt;code&gt;People::Current()&lt;/code&gt;  拿不到人（没有  &lt;code&gt;REMOTE_USER&lt;/code&gt; ），请求会停在  &lt;code&gt;print&lt;/code&gt;  加  &lt;code&gt;exit&lt;/code&gt; ，根本到不了  &lt;code&gt;login_ldap.php&lt;/code&gt;  的 POST 分支；就算 Apache 的 basic auth 给了  &lt;code&gt;REMOTE_USER&lt;/code&gt; ， &lt;code&gt;People::Current()&lt;/code&gt;  在 Apache 模式里读的也是  &lt;code&gt;$_SERVER[&#39;REMOTE_USER&#39;]&lt;/code&gt; ，不认  &lt;code&gt;$_SESSION[&#39;userid&#39;]&lt;/code&gt; ，设了也白设。这就是为什么这条口令真正能绕过的只有 SAML、OIDC（以及本来就靠它做应急口的 LDAP），不是 “任何认证模式”。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798748789215-7belt-img-1798748789215.png&#34; alt=&#34;openDCIM 认证路径示意：$loginPage 绕过三道跳转，但 Apache 分支照样 exit&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798748789215-7belt-img-1798748789215.png&#34; alt=&#34;openDCIM 认证路径示意：$loginPage 绕过三道跳转，但 Apache 分支照样 exit&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;为什么  &lt;code&gt;$_SESSION[&#39;userid&#39;]&lt;/code&gt;  在 SAML 和 OIDC 下有效，在 Apache 下无效，看  &lt;code&gt;People::Current()&lt;/code&gt;  的分支就清楚了（ &lt;code&gt;classes/People.class.php&lt;/code&gt;  第 238 到 250 行）：&lt;/p&gt;
 &lt;figure class=&#34;highlight php&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125; &lt;span class=&#34;keyword&#34;&gt;elseif&lt;/span&gt;(AUTHENTICATION==&lt;span class=&#34;string&#34;&gt;&amp;quot;Apache&amp;quot;&lt;/span&gt;)&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt;(!&lt;span class=&#34;keyword&#34;&gt;isset&lt;/span&gt;($_SERVER[&lt;span class=&#34;string&#34;&gt;&amp;quot;REMOTE_USER&amp;quot;&lt;/span&gt;]))&amp;#123; &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;false&lt;/span&gt;; &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    $cperson-&amp;gt;UserID=$_SERVER[&lt;span class=&#34;string&#34;&gt;&amp;#x27;REMOTE_USER&amp;#x27;&lt;/span&gt;];&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    $cperson-&amp;gt;GetUserRights( &lt;span class=&#34;literal&#34;&gt;true&lt;/span&gt; );&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125; &lt;span class=&#34;keyword&#34;&gt;elseif&lt;/span&gt;(AUTHENTICATION==&lt;span class=&#34;string&#34;&gt;&amp;quot;OIDC&amp;quot;&lt;/span&gt; || AUTHENTICATION==&lt;span class=&#34;string&#34;&gt;&amp;quot;LDAP&amp;quot;&lt;/span&gt; || AUTHENTICATION==&lt;span class=&#34;string&#34;&gt;&amp;quot;Saml&amp;quot;&lt;/span&gt;)&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt;(!&lt;span class=&#34;keyword&#34;&gt;isset&lt;/span&gt;($_SESSION[&lt;span class=&#34;string&#34;&gt;&amp;#x27;userid&amp;#x27;&lt;/span&gt;]))&amp;#123; &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;false&lt;/span&gt;; &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    $cperson-&amp;gt;UserID=$_SESSION[&lt;span class=&#34;string&#34;&gt;&amp;#x27;userid&amp;#x27;&lt;/span&gt;];&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    $cperson-&amp;gt;GetUserRights();&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;OIDC、LDAP、SAML 三种模式都从 session 里取  &lt;code&gt;userid&lt;/code&gt; ， &lt;code&gt;login_ldap.php&lt;/code&gt;  写进去的  &lt;code&gt;dcim&lt;/code&gt;  立刻就成了全权管理员；Apache 模式只认  &lt;code&gt;REMOTE_USER&lt;/code&gt; ，session 里写了什么都不会被读。&lt;/p&gt;
@@ -293,7 +293,7 @@
 &lt;/tr&gt;
 &lt;/tbody&gt;
 &lt;/table&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798748784677-4b3he-img-1798748784677.png&#34; alt=&#34;26.01 与 26.02 在 LDAP/SAML/OIDC/Apache 下的 POST 实测结果&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798748784677-4b3he-img-1798748784677.png&#34; alt=&#34;26.01 与 26.02 在 LDAP/SAML/OIDC/Apache 下的 POST 实测结果&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;26.01 的 SAML 模式下，302 之后带 cookie 去  &lt;code&gt;GET /index.php&lt;/code&gt;  返回 200、15107 字节，页面里有 Logout，说明  &lt;code&gt;$_SESSION[&#39;userid&#39;]=&#39;dcim&#39;&lt;/code&gt;  在 SAML 的  &lt;code&gt;People::Current()&lt;/code&gt;  路径（读  &lt;code&gt;$_SESSION[&#39;userid&#39;]&lt;/code&gt; ）里是生效的。26.02 同样的请求在  &lt;code&gt;login_ldap.php&lt;/code&gt;  第 14 行就 404 退出了； &lt;code&gt;misc.inc.php&lt;/code&gt;  是第 6 行  &lt;code&gt;require&lt;/code&gt;  的  &lt;code&gt;facilities.inc.php&lt;/code&gt;  在第 45 行带进来的，早就加载过，只是里面那几道跳转分支没机会执行。&lt;/p&gt;
 &lt;h2 id=&#34;默认值是怎么进来的两笔-2019-年的提交&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#默认值是怎么进来的两笔-2019-年的提交&#34;&gt;#&lt;/a&gt; 默认值是怎么进来的：两笔 2019 年的提交&lt;/h2&gt;
 &lt;p&gt;&lt;code&gt;LDAP_Debug_Password&lt;/code&gt;  这个参数本身是 2019 年 10 月 30 日加进来的。查  &lt;code&gt;git log -S&lt;/code&gt;  只有两笔：&lt;/p&gt;
@@ -351,7 +351,7 @@
 &lt;li&gt;只有走  &lt;code&gt;create.sql&lt;/code&gt;  的全新安装（ &lt;code&gt;install.php&lt;/code&gt;  和  &lt;code&gt;container-install.php&lt;/code&gt;  都是  &lt;code&gt;applyupdate(&amp;quot;create.sql&amp;quot;)&lt;/code&gt; ）才会拿到  &lt;code&gt;dcimadmin&lt;/code&gt; ；&lt;/li&gt;
 &lt;li&gt;&lt;code&gt;db.inc.php-dist&lt;/code&gt;  里没设  &lt;code&gt;OPENDCIM_AUTH&lt;/code&gt;  时  &lt;code&gt;AUTHENTICATION&lt;/code&gt;  默认是  &lt;code&gt;Apache&lt;/code&gt; （ &lt;code&gt;@define(&amp;quot;AUTHENTICATION&amp;quot;, &amp;quot;Apache&amp;quot;)&lt;/code&gt; ），所以 “默认装出来” 的那套其实是 Apache 模式，打不通；真正中招的是那些全新装、又选了 SAML 或 OIDC 的站点，和本来就该有应急口的 LDAP 站点。&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798748780567-s1zq2-img-1798748780567.png?v=2&#34; alt=&#34;2019 到 2026 的时间线：两笔提交、默认值、3 行修复、26.02 与公开&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798748780567-s1zq2-img-1798748780567.png?v=2&#34; alt=&#34;2019 到 2026 的时间线：两笔提交、默认值、3 行修复、26.02 与公开&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;2602-修了什么没修什么&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#2602-修了什么没修什么&#34;&gt;#&lt;/a&gt; 26.02 修了什么，没修什么&lt;/h2&gt;
 &lt;p&gt;修复是 commit  &lt;code&gt;aa3af2fe&lt;/code&gt; （2026-12-19，wilpig），只在  &lt;code&gt;login_ldap.php&lt;/code&gt;  顶部加了 3 行：&lt;/p&gt;
 &lt;figure class=&#34;highlight diff&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;--- a/login_ldap.php&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;+++ b/login_ldap.php&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;meta&#34;&gt;@@ -10,6 +10,9 @@&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt; 	$content=&amp;quot;&amp;quot;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt; 	$person=new People();&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+	// Prevent this page from attempting to authenticate if the config isn&amp;#x27;t set to ldap&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+	if(AUTHENTICATION!=&amp;quot;LDAP&amp;quot;)&amp;#123; http_response_code(404); exit; &amp;#125;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt; 	// Helper functions&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt; 	if(!defined(&amp;#x27;LDAP_ESCAPE_FILTER&amp;#x27;))&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;

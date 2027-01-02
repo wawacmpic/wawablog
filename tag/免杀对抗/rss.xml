@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <rss version="2.0">
     <channel>
-        <title>娃娃团队 • Posts by &#34;免杀对抗&#34; tag</title>
+        <title>wawacmblog • Posts by &#34;免杀对抗&#34; tag</title>
         <link>https://blog.wxl.pw</link>
-        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <description>娃娃团队的技术笔记。读源码，追补丁，复盘真实的安全事件。</description>
         <language>zh-CN</language>
         <pubDate>Tue, 22 Dec 2026 20:09:17 +0000</pubDate>
         <lastBuildDate>Tue, 22 Dec 2026 20:09:17 +0000</lastBuildDate>
@@ -47,11 +47,11 @@
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
-        <category>CVE-2026-157642</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
         <category>Cyrus IMAP</category>
         <category>CVE-2026-111857</category>
         <category>栈溢出</category>
@@ -67,8 +67,8 @@
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
-        <category>Actions</category>
         <category>Gitea</category>
+        <category>Actions</category>
         <category>CVE-2026-136270</category>
         <category>glibc</category>
         <category>提权</category>
@@ -143,14 +143,14 @@
         <category>CVE-2026-161188</category>
         <category>Nginx UI</category>
         <category>cosy</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
         <category>CVE-2026-161164</category>
         <category>JavaScript</category>
-        <category>CVE-2026-143945</category>
-        <category>V8</category>
-        <category>UAF</category>
         <category>openDCIM</category>
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
@@ -233,7 +233,7 @@
 &lt;p&gt;入侵入口被怀疑是内网的 AhsayCBS 备份服务器，对应 CVE-2026-105133 与 CVE-2026-105134。厂商热修发布于 10 月 12 日，恰好在首次投递前一天，不过报告也说明这只是时间窗口吻合，没有直接证据。&lt;/p&gt;
 &lt;p&gt;这套样本对抗沙箱和哈希情报的思路比较明确：严格控制载荷的解密与下发条件，离开目标环境就直接退出。&lt;/p&gt;
 &lt;h2 id=&#34;四层过滤机制&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#四层过滤机制&#34;&gt;#&lt;/a&gt; 四层过滤机制&lt;/h2&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797969979371-z1q22-pendlock-layers.png?v=2&#34; alt=&#34;Pendlock 四层过滤示意&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797969979371-z1q22-pendlock-layers.png?v=2&#34; alt=&#34;Pendlock 四层过滤示意&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;第一层，loader 绑域。&lt;/strong&gt; 第三版 loader 会读取本机的 AD DNS 域名，计算 SHA-256 后和内置哈希比对；对不上就静默返回，宿主进程照常运行，既不报错也不崩溃。匹配后，再用「域名 + 载荷头部盐」的 SHA-256 切出 AES-128-CBC 的 key 和 IV。因为域名没有明文写在 loader 里，样本副本脱离目标内网就无法解密。代价是攻击者在构建前必须已经拿到目标的内部域名。&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;第二层，C2 审批等待。&lt;/strong&gt; stager 把主机指纹（计算机名、AD 域、PID、宿主进程名，英国版还加了 MAC）用 AES-256-GCM 加密后放进  &lt;code&gt;d&lt;/code&gt;  字段， &lt;code&gt;fp&lt;/code&gt;  实际是 build ID（AES key 的 SHA-256 前 16 位 hex）。C2 只有四种响应： &lt;code&gt;pending&lt;/code&gt; （≤256 字节，睡眠 14.6~25.4 秒后再询问，实现为  &lt;code&gt;14600 + rand() % 10801&lt;/code&gt;  毫秒）、 &lt;code&gt;denied&lt;/code&gt; （直接退出）、大于 256 字节（视为加密载荷），以及其他内容（重试，连续失败三次后重新解析域名）。沙箱运行时通常只会停在反复  &lt;code&gt;pending&lt;/code&gt;  或  &lt;code&gt;denied&lt;/code&gt; 。&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;第三层，植入体绑单机。&lt;/strong&gt; 配置块长 1024 字节，使用 AES-128-ECB 加密，key 拆成  &lt;code&gt;CONFIG_KEY_PART_0&lt;/code&gt; ~ &lt;code&gt;3&lt;/code&gt;  四个 dword 存放在  &lt;code&gt;.text&lt;/code&gt;  段里，解密后开头是  &lt;code&gt;DE C0 AD DE BE EF CA FE&lt;/code&gt; 。偏移  &lt;code&gt;0x23C&lt;/code&gt;  是 keying 模式（0 关闭、1 计算机名、2 首块网卡 MAC 小写 12 位 hex、3 DNS 域）， &lt;code&gt;0x240&lt;/code&gt;  存 32 字节 SHA-256 期望值。不匹配会在任何规避或网络代码执行前直接调用  &lt;code&gt;ExitProcess(0)&lt;/code&gt; 。v2.5.3 相比 v2.5.2，在 1,243 个函数里有 1,240 个完全相同，只新增了两个函数并改动一处启动调用，可见加锁改动很小。&lt;/p&gt;

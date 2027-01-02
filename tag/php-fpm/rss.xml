@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <rss version="2.0">
     <channel>
-        <title>娃娃团队 • Posts by &#34;php-fpm&#34; tag</title>
+        <title>wawacmblog • Posts by &#34;php-fpm&#34; tag</title>
         <link>https://blog.wxl.pw</link>
-        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <description>娃娃团队的技术笔记。读源码，追补丁，复盘真实的安全事件。</description>
         <language>zh-CN</language>
         <pubDate>Tue, 29 Dec 2026 21:17:38 +0000</pubDate>
         <lastBuildDate>Tue, 29 Dec 2026 21:17:38 +0000</lastBuildDate>
@@ -47,11 +47,11 @@
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
-        <category>CVE-2026-157642</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
         <category>Cyrus IMAP</category>
         <category>CVE-2026-111857</category>
         <category>栈溢出</category>
@@ -67,8 +67,8 @@
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
-        <category>Actions</category>
         <category>Gitea</category>
+        <category>Actions</category>
         <category>CVE-2026-136270</category>
         <category>glibc</category>
         <category>提权</category>
@@ -143,14 +143,14 @@
         <category>CVE-2026-161188</category>
         <category>Nginx UI</category>
         <category>cosy</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
         <category>CVE-2026-161164</category>
         <category>JavaScript</category>
-        <category>CVE-2026-143945</category>
-        <category>V8</category>
-        <category>UAF</category>
         <category>openDCIM</category>
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
@@ -240,7 +240,7 @@
 &lt;figure class=&#34;highlight php&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (get_current_page() == &lt;span class=&#34;string&#34;&gt;&amp;#x27;logout.php&amp;#x27;&lt;/span&gt; || get_current_page() == &lt;span class=&#34;string&#34;&gt;&amp;#x27;auth_changepassword.php&amp;#x27;&lt;/span&gt;) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;true&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;&lt;code&gt;return true&lt;/code&gt;  是 include 的返回值，auth.php 后面关于会话、realm、权限的代码都不再执行。页面本身没有第二道判断，拿到 200 的 settings.php 已经在打印 Site Security 那一栏的复选框了。&lt;/p&gt;
 &lt;p&gt;同一套 URL 套在 data_templates.php、data_sources.php、utilities.php 上同样是 200，标题都显示 Console &amp;gt; Logout。把尾巴换成  &lt;code&gt;auth_changepassword.php&lt;/code&gt;  结果一样： &lt;code&gt;/cacti/user_admin.php/auth_changepassword.php/&lt;/code&gt;  返回 200，标题是 Console &amp;gt; Auth Changepassword，页面里有三条  &lt;code&gt;user_edit&lt;/code&gt;  链接。豁免认的是文件名，不是页面本身。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798578832161-dna3h-fig1_pathinfo_exempt.png?v=3&#34; alt=&#34;匿名访问 settings.php 的一条路径&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798578832161-dna3h-fig1_pathinfo_exempt.png?v=3&#34; alt=&#34;匿名访问 settings.php 的一条路径&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;匿名改设置&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#匿名改设置&#34;&gt;#&lt;/a&gt; 匿名改设置&lt;/h2&gt;
 &lt;p&gt;读得到不等于写得进。settings.php 的  &lt;code&gt;save&lt;/code&gt;  分支在  &lt;code&gt;include/auth.php&lt;/code&gt;  之后没有别的用户判断，只要 CSRF token 对得上就写库，而 token 就印在同一个匿名 200 响应里。把  &lt;code&gt;tab=general&lt;/code&gt;  那一页的表单字段照抄，勾上 Site Security 里的 Allow Unsafe Metacharacters in Data Input Methods：&lt;/p&gt;
 &lt;figure class=&#34;highlight&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;POST&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;/cacti/settings.php/logout.php/&lt;/span&gt; HTTP/1.1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attribute&#34;&gt;Content-Type&lt;/span&gt;: application/x-www-form-urlencoded&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;__csrf_magic=sid:...&amp;amp;tab=general&amp;amp;action=save&amp;amp;...&amp;amp;allow_unsafe_metachars=on&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;→ 302  Location: settings.php?tab=general&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -255,7 +255,7 @@
 &lt;p&gt;poller 平时由 cron 跑  &lt;code&gt;poller.php&lt;/code&gt; （内部调 cmd.php），等一轮就行；这里直接以 www-data 跑一次：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;$ runuser -u www-data -- php cmd.php&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Total[0.0487] Time: 0.0498 s, Poller: 1, Threads: N/A, Devices: 1, Items: 6, Errors: 1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ cat /tmp/cacti4_anon_chain&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;uid=33(www-data) gid=33(www-data) groups=33(www-data)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;从空会话到 www-data 的命令执行，一共四个 POST，中间没有任何一次登录，也没有创建管理员账号。前篇那四个建管理员的请求，在走这条路的条件下可以整个省掉。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798578836408-th3zl-fig2_anon_chain.png?v=3&#34; alt=&#34;四个匿名 POST 之后 poller 执行&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798578836408-th3zl-fig2_anon_chain.png?v=3&#34; alt=&#34;四个匿名 POST 之后 poller 执行&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;poller-为什么会执行这条-input_string&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#poller-为什么会执行这条-input_string&#34;&gt;#&lt;/a&gt; poller 为什么会执行这条 input_string&lt;/h2&gt;
 &lt;p&gt;Cacti 的采集模型里，Data Input Method 就是一条要执行的命令加若干占位符。type_id=1 是 Script/Command，poller 从 poller_item 里读出一行 arg1，交给  &lt;code&gt;exec_poll()&lt;/code&gt;  执行（ &lt;code&gt;lib/poller.php&lt;/code&gt;  第 32 行，用 popen 打开这个字符串），调用点在 cmd.php 第 717 行。所以只要能让 data_input 和 poller_item 落库，就能让 poller 跑任意命令；挡在中间的限制只剩 input_string 的元字符检查，而那个开关匿名就能改。&lt;/p&gt;
 &lt;p&gt;换个角度也一样：即便先按前篇建出一个管理员，他在 Console 里能点的也只有同一条 Data Input Method，末尾还是 poller 执行。这条链的终点没变，变的是起点不再需要账号。&lt;/p&gt;
@@ -274,7 +274,7 @@
 &lt;li&gt;打上 PR #10208 的 get_current_page 补丁（ &lt;code&gt;SCRIPT_FILENAME&lt;/code&gt;  优先）：200，Login to Cacti&lt;/li&gt;
 &lt;/ul&gt;
 &lt;p&gt;能拦住的几种，都是让  &lt;code&gt;SCRIPT_FILENAME&lt;/code&gt;  和真实执行的脚本对上，或者让 Cacti 不再看  &lt;code&gt;SCRIPT_NAME&lt;/code&gt; 。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798578840759-s9otc-fig3_controls.png?v=3&#34; alt=&#34;五组配置与开关对照&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798578840759-s9otc-fig3_controls.png?v=3&#34; alt=&#34;五组配置与开关对照&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;hostphp-里的-snmp-community&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#hostphp-里的-snmp-community&#34;&gt;#&lt;/a&gt; host.php 里的 SNMP community&lt;/h2&gt;
 &lt;p&gt;给 host 1 设一个 community 再读。免登录读 host.php 也顺手： &lt;code&gt;GET /cacti/host.php/logout.php/?action=edit&amp;amp;id=1&lt;/code&gt;  的 HTML 里，&lt;/p&gt;
 &lt;figure class=&#34;highlight html&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;tag&#34;&gt;&amp;lt;&lt;span class=&#34;name&#34;&gt;input&lt;/span&gt; &lt;span class=&#34;attr&#34;&gt;type&lt;/span&gt;=&lt;span class=&#34;string&#34;&gt;&amp;#x27;text&amp;#x27;&lt;/span&gt; &lt;span class=&#34;attr&#34;&gt;...&lt;/span&gt; &lt;span class=&#34;attr&#34;&gt;name&lt;/span&gt;=&lt;span class=&#34;string&#34;&gt;&amp;#x27;snmp_community&amp;#x27;&lt;/span&gt; &lt;span class=&#34;attr&#34;&gt;size&lt;/span&gt;=&lt;span class=&#34;string&#34;&gt;&amp;#x27;20&amp;#x27;&lt;/span&gt; &lt;span class=&#34;attr&#34;&gt;maxlength&lt;/span&gt;=&lt;span class=&#34;string&#34;&gt;&amp;#x27;100&amp;#x27;&lt;/span&gt; &lt;span class=&#34;attr&#34;&gt;value&lt;/span&gt;=&lt;span class=&#34;string&#34;&gt;&amp;#x27;qa4-snmp-canary-4c1e&amp;#x27;&lt;/span&gt;&amp;gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;

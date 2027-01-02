@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <rss version="2.0">
     <channel>
-        <title>娃娃团队 • Posts by &#34;gitea&#34; tag</title>
+        <title>wawacmblog • Posts by &#34;gitea&#34; tag</title>
         <link>https://blog.wxl.pw</link>
-        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <description>娃娃团队的技术笔记。读源码，追补丁，复盘真实的安全事件。</description>
         <language>zh-CN</language>
         <pubDate>Thu, 24 Dec 2026 22:02:15 +0000</pubDate>
         <lastBuildDate>Thu, 24 Dec 2026 22:02:15 +0000</lastBuildDate>
@@ -47,11 +47,11 @@
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
-        <category>CVE-2026-157642</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
         <category>Cyrus IMAP</category>
         <category>CVE-2026-111857</category>
         <category>栈溢出</category>
@@ -67,8 +67,8 @@
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
-        <category>Actions</category>
         <category>Gitea</category>
+        <category>Actions</category>
         <category>CVE-2026-136270</category>
         <category>glibc</category>
         <category>提权</category>
@@ -143,14 +143,14 @@
         <category>CVE-2026-161188</category>
         <category>Nginx UI</category>
         <category>cosy</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
         <category>CVE-2026-161164</category>
         <category>JavaScript</category>
-        <category>CVE-2026-143945</category>
-        <category>V8</category>
-        <category>UAF</category>
         <category>openDCIM</category>
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
@@ -279,9 +279,9 @@
 &lt;p&gt;同样的 describe base 请求在 29.0.0-dev 上（第一轮的 PR #2）仍然返回 201， &lt;code&gt;base_branch&lt;/code&gt;  也仍然原样存成 describe 串，但  &lt;code&gt;action_run&lt;/code&gt;  表是 0 行。原因是 #40440（ &lt;code&gt;e1d2e94a&lt;/code&gt; ，2026-11-21）把  &lt;code&gt;pull_request_target&lt;/code&gt;  改成从 default branch 读 workflow， &lt;code&gt;services/actions/notifier_helper.go:265-273&lt;/code&gt;  里多了一段  &lt;code&gt;defaultCommit&lt;/code&gt;  判断。注意：29-dev 的 PR 创建校验仍然没有 Forgejo 那种  &lt;code&gt;ErrBaseIsNotBranch&lt;/code&gt; ，它只是把 secrets 链在 workflow 读取处截断了。&lt;/p&gt;
 &lt;h3 id=&#34;为什么-29-dev-的缓解不算完整修复&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#为什么-29-dev-的缓解不算完整修复&#34;&gt;#&lt;/a&gt; 为什么 29-dev 的缓解不算完整修复&lt;/h3&gt;
 &lt;p&gt;&lt;code&gt;#40440&lt;/code&gt;  确实把  &lt;code&gt;pull_request_target&lt;/code&gt;  的 workflow 来源固定到了 default branch，切断了从攻击者 commit 读取 workflow 的最直接风险；但它并没有修正「PR 的 base 可以不是分支」的问题。在 29-dev 实例里，PR #2 依然创建成功，数据库里仍存着  &lt;code&gt;main-1-g...&lt;/code&gt;  形式的 base，入口校验还是缺失的。如果将来有只使用  &lt;code&gt;pull_request&lt;/code&gt; （非 target）的仓库场景，或者新的触发器再次从 base 读取 commit，这个缺口仍可能被重新利用。更稳妥的做法是把 Forgejo 补丁里的  &lt;code&gt;ErrBaseIsNotBranch&lt;/code&gt;  和  &lt;code&gt;show-ref --verify&lt;/code&gt;  一并 backport 到 Gitea，不能只依赖 default branch 这一层拦截。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798149539053-d2a24-gitea_28_code_path.png?v=1&#34; alt=&#34;Gitea 28.5.0 入口与执行链&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798149539053-d2a24-gitea_28_code_path.png?v=1&#34; alt=&#34;Gitea 28.5.0 入口与执行链&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;gitea-各版本与-gogs-对比&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#gitea-各版本与-gogs-对比&#34;&gt;#&lt;/a&gt; Gitea 各版本与 Gogs 对比&lt;/h2&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798149633194-4mn7k-gitea_version_matrix.png?v=1&#34; alt=&#34;Gitea / Gitea dev / Gogs 版本矩阵&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798149633194-4mn7k-gitea_version_matrix.png?v=1&#34; alt=&#34;Gitea / Gitea dev / Gogs 版本矩阵&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;Gogs 没有 Actions 模块，不存在  &lt;code&gt;pull_request_target&lt;/code&gt; 。它的  &lt;code&gt;HasBranch&lt;/code&gt; / &lt;code&gt;RepoHasBranch&lt;/code&gt;  调用  &lt;code&gt;git show-ref --verify --end-of-options refs/heads/&amp;lt;name&amp;gt;&lt;/code&gt; ，只做精确匹配，不解析 revision 表达式；建 PR 之前  &lt;code&gt;comparePull&lt;/code&gt;  也会先执行  &lt;code&gt;if !baseGitRepo.HasBranch(ctx, base) return 404&lt;/code&gt; 。因此 Gogs 0.14.4 和 main 分支都不受影响。&lt;/p&gt;
 &lt;h2 id=&#34;公网版本统计79-台-forgejo-里-671-尚未升级&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#公网版本统计79-台-forgejo-里-671-尚未升级&#34;&gt;#&lt;/a&gt; 公网版本统计：79 台 Forgejo 里 67.1% 尚未升级&lt;/h2&gt;
 &lt;p&gt;整理本文时另外做了一轮只读版本统计：把公开实例列表和搜索引擎中命中 “Powered by Forgejo” / “Gitea: Git with a cup of coffee” 的结果合并去重，得到 149 个域名。对每个域名只请求三个只读 GET 接口（ &lt;code&gt;/api/v1/version&lt;/code&gt; 、 &lt;code&gt;/user/sign_up&lt;/code&gt; 、 &lt;code&gt;/api/v1/repos/search?limit=30&lt;/code&gt; ），共 84 台有响应，其中 Forgejo 79 台、Gitea 5 台。整个过程没有登录，也没有提交表单或访问业务数据。&lt;/p&gt;
@@ -310,7 +310,7 @@
 &lt;figure class=&#34;highlight sql&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;id&lt;/span&gt;, trigger_event, workflow_id, workflow_commit_sha,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;       is_fork_pull_request, need_approval&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;FROM&lt;/span&gt; action_run&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;WHERE&lt;/span&gt; trigger_event = &lt;span class=&#34;string&#34;&gt;&amp;#x27;pull_request_target&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;AND&lt;/span&gt; workflow_commit_sha &lt;span class=&#34;keyword&#34;&gt;NOT&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;IN&lt;/span&gt; (&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt; commit_id &lt;span class=&#34;keyword&#34;&gt;FROM&lt;/span&gt; branch&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;WHERE&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;name&lt;/span&gt; = &lt;span class=&#34;string&#34;&gt;&amp;#x27;main&amp;#x27;&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;AND&lt;/span&gt; repo_id = action_run.repo_id&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  );&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;编写检测规则时容易漏掉一点：不要只匹配标准的  &lt;code&gt;git describe&lt;/code&gt;  输出格式。describe 串里的 tag 段可以是任意字符串，真正起作用的是末尾的  &lt;code&gt;-g&amp;lt;hex&amp;gt;&lt;/code&gt; 。如果只按  &lt;code&gt;v1.0-1-g...&lt;/code&gt;  这类模板匹配，会漏掉  &lt;code&gt;main-1-g...&lt;/code&gt; 、 &lt;code&gt;foo-1-g...&lt;/code&gt;  等变体。更稳妥的做法是直接校验 PR 的 base 是否等于仓库中真实存在的分支名，少依赖字符串正则。&lt;/p&gt;
 &lt;p&gt;以下是本地测试环境的验证截图：&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798151154263-rmjyq-gitea_lab_evidence.png?v=1&#34; alt=&#34;Gitea 28.5.0 本机靶场证据&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798151154263-rmjyq-gitea_lab_evidence.png?v=1&#34; alt=&#34;Gitea 28.5.0 本机靶场证据&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;小结&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#小结&#34;&gt;#&lt;/a&gt; 小结&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;Gitea 28.5.0（当前 stable）与 Forgejo 15.0.14 共享同一条 base ref →  &lt;code&gt;GetCommit&lt;/code&gt;  →  &lt;code&gt;DetectWorkflows&lt;/code&gt;  链路， &lt;code&gt;IsBranchExist&lt;/code&gt;  的  &lt;code&gt;cat-file&lt;/code&gt;  判断会被 describe 形态的 revision 表达式绕过。&lt;/li&gt;

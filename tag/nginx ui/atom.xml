@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://blog.wxl.pw</id>
-    <title>娃娃团队 • Posts by &#34;nginx ui&#34; tag</title>
+    <title>wawacmblog • Posts by &#34;nginx ui&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-29T21:03:02.000Z</updated>
     <category term="重置" />
@@ -44,11 +44,11 @@
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
+    <category term="CVE-2026-157642" />
     <category term="Cyrus IMAP" />
     <category term="CVE-2026-111857" />
     <category term="栈溢出" />
@@ -64,8 +64,8 @@
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
-    <category term="Actions" />
     <category term="Gitea" />
+    <category term="Actions" />
     <category term="CVE-2026-136270" />
     <category term="glibc" />
     <category term="提权" />
@@ -140,14 +140,14 @@
     <category term="CVE-2026-161188" />
     <category term="Nginx UI" />
     <category term="cosy" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
     <category term="node-forge" />
     <category term="X.509" />
     <category term="证书校验" />
     <category term="CVE-2026-161164" />
     <category term="JavaScript" />
-    <category term="CVE-2026-143945" />
-    <category term="V8" />
-    <category term="UAF" />
     <category term="openDCIM" />
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
@@ -238,7 +238,7 @@
 &lt;p&gt;整个  &lt;code&gt;/debug&lt;/code&gt;  分组还套了  &lt;code&gt;logger.SkipAuditMiddleware()&lt;/code&gt; ， &lt;code&gt;router.go&lt;/code&gt;  第 12 行的行内注释写的是 &amp;quot;Skip audit logging for all debug routes&amp;quot;。读回放这件事本身不会在审计里留下记录。&lt;/p&gt;
 &lt;p&gt;2.5.3 的  &lt;code&gt;internal/middleware/middleware.go&lt;/code&gt;  第 115 行是  &lt;code&gt;apiScopeForRequest&lt;/code&gt; ：GET、HEAD、OPTIONS 一律按  &lt;code&gt;api:read&lt;/code&gt;  校验，除非路径在  &lt;code&gt;serviceTokenWriteGETPaths&lt;/code&gt;  里。那张表只有 6 条（ &lt;code&gt;/api/backup&lt;/code&gt; 、 &lt;code&gt;/api/certs/:id/revoke&lt;/code&gt; 、 &lt;code&gt;/api/domain/:name/cert&lt;/code&gt; 、 &lt;code&gt;/api/geolite/download&lt;/code&gt; 、 &lt;code&gt;/api/system/restart&lt;/code&gt; 、 &lt;code&gt;/api/upgrade/perform&lt;/code&gt; ），没有  &lt;code&gt;/api/debug&lt;/code&gt;  的任何一条。&lt;/p&gt;
 &lt;p&gt;debug 路由从 v2.2.0 起就挂在同一个路由组里，那时候只有登录用户自己的 JWT 能调；2.5.3 开始发只读 token，这条读回放的路才多了一个低权限入口。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798577289340-30o2r-fig1_flow.png?v=1&#34; alt=&#34;请求回放的来路和三条出口&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798577289340-30o2r-fig1_flow.png?v=1&#34; alt=&#34;请求回放的来路和三条出口&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;本地跑一遍&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#本地跑一遍&#34;&gt;#&lt;/a&gt; 本地跑一遍&lt;/h2&gt;
 &lt;p&gt;用官方 v2.5.3 linux-64 release 二进制，SQLite 库，监听 127.0.0.1:19000。配置里  &lt;code&gt;SkipInstallation = true&lt;/code&gt; ，先用  &lt;code&gt;nginx-ui reset-password&lt;/code&gt;  重置 admin 密码。登录接口收的是  &lt;code&gt;encrypted_params&lt;/code&gt; ：先  &lt;code&gt;POST /api/crypto/public_key&lt;/code&gt;  拿 RSA 公钥，把  &lt;code&gt;&amp;#123;&amp;quot;name&amp;quot;:&amp;quot;admin&amp;quot;,&amp;quot;password&amp;quot;:&amp;quot;...&amp;quot;&amp;#125;&lt;/code&gt;  用 PKCS1v15 加密再 base64，POST 到  &lt;code&gt;/api/login&lt;/code&gt; ，返回的  &lt;code&gt;token&lt;/code&gt;  就是管理员 JWT。&lt;/p&gt;
 &lt;p&gt;登录后建一个只读 token（这一步用管理员 JWT，模拟管理员给自动化脚本发 token）：&lt;/p&gt;
@@ -260,7 +260,7 @@
 &lt;p&gt;这里不能用只读 token 直接调  &lt;code&gt;/api/service_tokens&lt;/code&gt; ，它在  &lt;code&gt;serviceTokenInteractivePaths&lt;/code&gt;  表里，只允许登录用户；但回放里那条 login trace 给的正是一个登录用户 token。&lt;/p&gt;
 &lt;p&gt;为什么 login 没被脱敏？2.5.3 的  &lt;code&gt;api/audit/middleware.go&lt;/code&gt;  第 49 到 78 行的  &lt;code&gt;sanitizeAuditLog&lt;/code&gt;  只做三件事：把  &lt;code&gt;Authorization&lt;/code&gt;  和  &lt;code&gt;X-Node-Secret&lt;/code&gt;  两个 header 换成  &lt;code&gt;[REDACTED]&lt;/code&gt; ；把 URL 里的  &lt;code&gt;node_secret&lt;/code&gt;  query 换掉；handler 显式调过  &lt;code&gt;MarkSensitiveRequest&lt;/code&gt;  或  &lt;code&gt;MarkSensitiveResponse&lt;/code&gt;  的，把 body 换成一句占位符。整棵源码树里调过这两个函数的只有  &lt;code&gt;api/cluster/node.go&lt;/code&gt; （97、148、274 行）、 &lt;code&gt;api/cluster/node_auth.go&lt;/code&gt; （65 行）和  &lt;code&gt;mcp/service_tokens.go&lt;/code&gt; （78、92 行），登录路径不在其中。&lt;/p&gt;
 &lt;p&gt;回放是全局的： &lt;code&gt;MonitorHub&lt;/code&gt;  只有一个实例，谁的请求都进同一个环形缓冲。只读 token 不需要知道管理员什么时候登录，翻一遍历史就能找到那条 login 记录。顺带一提， &lt;code&gt;req_header&lt;/code&gt;  里的  &lt;code&gt;Cookie&lt;/code&gt;  也没有脱敏， &lt;code&gt;_nginx_ui_secure_session&lt;/code&gt;  的值原样躺在里面；这个 cookie 是短 token 接口的会话绑定，单独用处不大，但它说明白名单式的脱敏漏了哪些头。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798577312453-4s6kl-fig2_chain.png?v=1&#34; alt=&#34;从只读 token 到管理员的三段数据&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798577312453-4s6kl-fig2_chain.png?v=1&#34; alt=&#34;从只读 token 到管理员的三段数据&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;300-的改法&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#300-的改法&#34;&gt;#&lt;/a&gt; 3.0.0 的改法&lt;/h2&gt;
 &lt;p&gt;修复在 3.0.0，两个提交都在 2026 年 11 月 5 日，对应 GHSA-r7jh-phfh-fm3q（CVE-2026-161188）。&lt;/p&gt;
 &lt;p&gt;&lt;code&gt;d29d549d04&lt;/code&gt;  把 debug 包从 router 里摘掉， &lt;code&gt;router/routers.go&lt;/code&gt;  第 122 到 125 行留了一段注释，说 cosy 的 debug monitor 故意不再 import 或挂载，因为前端从来不用它。同一次提交新增  &lt;code&gt;api/audit/sensitive.go&lt;/code&gt; ，里面是一张按「方法 + gin 路由模板」索引的表，75 条（ &lt;code&gt;POST /api/users&lt;/code&gt; 、 &lt;code&gt;POST /api/dns_credentials&lt;/code&gt; 、 &lt;code&gt;POST /api/settings&lt;/code&gt; 、证书、通知、备份、集群节点、插件设置等），每条标注脱敏 request 还是 response；表外还有按字段名判断的规则， &lt;code&gt;password&lt;/code&gt; 、 &lt;code&gt;secret&lt;/code&gt; 、 &lt;code&gt;token&lt;/code&gt; 、 &lt;code&gt;apikey&lt;/code&gt; 、 &lt;code&gt;privatekey&lt;/code&gt;  这些词整词出现就换成  &lt;code&gt;[REDACTED]&lt;/code&gt; 。 &lt;code&gt;sanitizeAuditLog&lt;/code&gt;  改成按名字处理 header 和 query， &lt;code&gt;session_logs&lt;/code&gt;  跟着一起换掉。&lt;/p&gt;
@@ -270,7 +270,7 @@
 &lt;p&gt;在 3.0.0 上把同样的步骤走一遍， &lt;code&gt;/api/debug/requests&lt;/code&gt;  直接 404：&lt;/p&gt;
 &lt;figure class=&#34;highlight&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;GET&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;/api/debug/requests?history=true&amp;amp;limit=20&lt;/span&gt; HTTP/1.1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attribute&#34;&gt;Host&lt;/span&gt;: 127.0.0.1:19001&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attribute&#34;&gt;Authorization&lt;/span&gt;: Bearer ***&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;HTTP/1.1 &lt;span class=&#34;number&#34;&gt;404&lt;/span&gt; Not Found&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#123;&amp;quot;message&amp;quot;:&amp;quot;not found&amp;quot;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;这个修复没有回补到 2.x 分支： &lt;code&gt;git tag --contains d29d549d04&lt;/code&gt;  从 v3.0.0 开始。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798577318207-5nx24-fig3_compare.png?v=1&#34; alt=&#34;2.5.3 与 3.0.0 的差别&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798577318207-5nx24-fig3_compare.png?v=1&#34; alt=&#34;2.5.3 与 3.0.0 的差别&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;升级前先做的两件事&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#升级前先做的两件事&#34;&gt;#&lt;/a&gt; 升级前先做的两件事&lt;/h2&gt;
 &lt;p&gt;能升 3.0.0 就升。升不了就在反向代理层把  &lt;code&gt;/api/debug&lt;/code&gt;  整个 deny 掉，并把所有  &lt;code&gt;api:read&lt;/code&gt;  token 收回；这个版本里「读回放」和「看审计」是同一份权限，只读 token 的信任边界就是整个实例的凭据。&lt;/p&gt;
 &lt;p&gt;升完还要轮换：只读 token 存在期间，管理员提交过的用户密码、DNS 凭据、S3 key、通知 token 都应当成已经泄露，因为那份回放不只在内存里，配了 SLS 的话，审计日志里也有一份同样的 body。&lt;/p&gt;

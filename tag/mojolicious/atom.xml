@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://blog.wxl.pw</id>
-    <title>娃娃团队 • Posts by &#34;mojolicious&#34; tag</title>
+    <title>wawacmblog • Posts by &#34;mojolicious&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-30T20:42:19.000Z</updated>
     <category term="重置" />
@@ -44,11 +44,11 @@
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
+    <category term="CVE-2026-157642" />
     <category term="Cyrus IMAP" />
     <category term="CVE-2026-111857" />
     <category term="栈溢出" />
@@ -64,8 +64,8 @@
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
-    <category term="Actions" />
     <category term="Gitea" />
+    <category term="Actions" />
     <category term="CVE-2026-136270" />
     <category term="glibc" />
     <category term="提权" />
@@ -140,14 +140,14 @@
     <category term="CVE-2026-161188" />
     <category term="Nginx UI" />
     <category term="cosy" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
     <category term="node-forge" />
     <category term="X.509" />
     <category term="证书校验" />
     <category term="CVE-2026-161164" />
     <category term="JavaScript" />
-    <category term="CVE-2026-143945" />
-    <category term="V8" />
-    <category term="UAF" />
     <category term="openDCIM" />
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
@@ -227,7 +227,7 @@
 &lt;p&gt;第一处是 Mojo::URL::host_port，lib/Mojo/URL.pm 第 25 行的  &lt;code&gt;url_unescape&lt;/code&gt;  会把  &lt;code&gt;%00&lt;/code&gt;  解成一个真正的 0x00 字节。于是  &lt;code&gt;host&lt;/code&gt;  和  &lt;code&gt;ihost&lt;/code&gt;  都是 22 字节的串  &lt;code&gt;127.0.0.1\0.example.com&lt;/code&gt; ，NUL 原样留在中间。&lt;/p&gt;
 &lt;p&gt;第二处是 Mojo::UserAgent::CookieJar::find，lib/Mojo/UserAgent/CookieJar.pm 第 74 到 98 行。它先  &lt;code&gt;my $domain = my $host = lc $url-&amp;gt;ihost;&lt;/code&gt; ，然后每轮循环  &lt;code&gt;$domain =~ s/^[^.]*\.*//&lt;/code&gt;  剥掉最前面一段。 &lt;code&gt;127.0.0.1\0.example.com&lt;/code&gt;  剥两次就变成  &lt;code&gt;example.com&lt;/code&gt; ，jar 里挂在 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL2V4YW1wbGUuY29t&#34;&gt;example.com&lt;/span&gt; 名下的 domain cookie 命中了。&lt;/p&gt;
 &lt;p&gt;第三处是建连接。 &lt;code&gt;_connection&lt;/code&gt;  把 host 交给 Mojo::UserAgent::Transactor::endpoint，再到 Mojo::IOLoop::Client，再进 getaddrinfo 的 PeerAddr。PeerAddr 是 C 字符串，在 NUL 处结束，解析出来是 127.0.0.1，TCP 连接也真的连到 127.0.0.1。HTTP 请求的 Host 头还是原样，带着 0x00。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798663240469-6929y-mojo_null_host_path.png?v=3&#34; alt=&#34;%00 主机名在三处的不同结果&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798663240469-6929y-mojo_null_host_path.png?v=3&#34; alt=&#34;%00 主机名在三处的不同结果&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;往 jar 里放两条 cookie（一条 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL0RvbWFpbj1leGFtcGxlLmNvbQ==&#34;&gt;Domain=example.com&lt;/span&gt;，一条 host-only）再发请求，v9.55 的输出：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;url=http://127.0.0.1%00.example.com:38729/&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;error=(none)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;code=200&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;--- raw request received by 127.0.0.1:38729 ---&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;GET / HTTP/1.1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Accept-Encoding: gzip&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Cookie: sid=EXAMPLE_COOKIE_SECRET&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Host: 127.0.0.1&amp;lt;NUL&amp;gt;.example.com:38729&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;User-Agent: Mojolicious (Perl)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;--- end ---&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;COOKIE LEAKED: YES&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;HOSTONLY LEAKED: no&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;同一个脚本换成 v9.56： &lt;code&gt;error=Invalid host&lt;/code&gt; ，假服务器一个连接都没收到，v9.57 也一样。严格一点的服务器收到带 NUL 的 Host 会回 400，不过 cookie 在请求里已经先到了对方的 socket，回 400 不影响泄露。&lt;/p&gt;
@@ -253,7 +253,7 @@
 &lt;figure class=&#34;highlight perl&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;my&lt;/span&gt; $host = &lt;span class=&#34;keyword&#34;&gt;lc&lt;/span&gt; $url-&amp;gt;ihost;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$cookie-&amp;gt;domain($host)-&amp;gt;host_only(&lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;) &lt;span class=&#34;keyword&#34;&gt;unless&lt;/span&gt; $cookie-&amp;gt;domain;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;my&lt;/span&gt; $domain = &lt;span class=&#34;keyword&#34;&gt;lc&lt;/span&gt; $cookie-&amp;gt;domain;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# ...&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;next&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; $host &lt;span class=&#34;keyword&#34;&gt;ne&lt;/span&gt; $domain &amp;amp;&amp;amp; ($host !~ &lt;span class=&#34;regexp&#34;&gt;/\Q.$domain\E$/&lt;/span&gt; || $host =~ &lt;span class=&#34;regexp&#34;&gt;/\.\d+$/&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;&lt;code&gt;127.0.0.1\0.example.com&lt;/code&gt;  以  &lt;code&gt;.example.com&lt;/code&gt;  结尾，所以 127.0.0.1 回的  &lt;code&gt;Set-Cookie: injected=1; Domain=example.com; Path=/&lt;/code&gt;  会被接受，存到 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL2V4YW1wbGUuY29t&#34;&gt;example.com&lt;/span&gt; 名下（host_only=0）。v9.55 实测  &lt;code&gt;$ua-&amp;gt;cookie_jar-&amp;gt;find(Mojo::URL-&amp;gt;new(&#39;http://example.com/&#39;))&lt;/code&gt;  返回  &lt;code&gt;injected=1&lt;/code&gt; ；v9.56 在建立连接前就报  &lt;code&gt;Invalid host&lt;/code&gt; ，jar 里没有这条。&lt;/p&gt;
 &lt;p&gt;公告写的是 send cookies to the wrong host，讲的是读方向；写入方向是同一个根因，补丁一起堵掉了。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798663245254-6d2ux-mojo_cookie_two_ways.png?v=3&#34; alt=&#34;%00 主机名的读写两个方向&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798663245254-6d2ux-mojo_cookie_two_ways.png?v=3&#34; alt=&#34;%00 主机名的读写两个方向&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;修复只加在连接层&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#修复只加在连接层&#34;&gt;#&lt;/a&gt; 修复只加在连接层&lt;/h2&gt;
 &lt;p&gt;v9.56 在  &lt;code&gt;_connection&lt;/code&gt;  开头（lib/Mojo/UserAgent.pm 第 179 到 184 行）加了一条正则：host 不匹配就直接  &lt;code&gt;_reject($loop, $tx, $cb, &#39;Invalid host&#39;)&lt;/code&gt; ，位置在复用判断和代理之前。&lt;/p&gt;
 &lt;figure class=&#34;highlight perl&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; $self-&amp;gt;_reject($loop, $tx, $cb, &lt;span class=&#34;string&#34;&gt;&amp;#x27;Invalid host&amp;#x27;&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; $proto &lt;span class=&#34;keyword&#34;&gt;ne&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;&amp;#x27;http+unix&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &amp;amp;&amp;amp; ($tx-&amp;gt;req-&amp;gt;url-&amp;gt;ihost // &lt;span class=&#34;string&#34;&gt;&amp;#x27;&amp;#x27;&lt;/span&gt;) !~ &lt;span class=&#34;keyword&#34;&gt;m&lt;/span&gt;!^(?:\[[\w.:%\-]+\]|[^\x0&lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;-\x2&lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;\x7f-\&lt;span class=&#34;keyword&#34;&gt;x&lt;/span&gt;&lt;span class=&#34;string&#34;&gt;&amp;#123;10ffff&amp;#125;&lt;/span&gt;&lt;span class=&#34;comment&#34;&gt;#%/:&amp;lt;&amp;gt;?\@\[\\\]^|]*)\z!;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -268,7 +268,7 @@
 &lt;p&gt;这组最能说明后果。服务器对 /one 只发头：两个  &lt;code&gt;Content-Length: 45&lt;/code&gt; ，body 压着不发；等客户端在同一条连接上发出 /two，再把 45 字节 body 发出去。这段 body 本身是一条完整的 HTTP 响应：&lt;/p&gt;
 &lt;figure class=&#34;highlight http&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;HTTP/1.1 &lt;span class=&#34;number&#34;&gt;200&lt;/span&gt; OK&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attribute&#34;&gt;Content-Length&lt;/span&gt;: 7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attribute&#34;&gt;HIJACK!&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;v9.55：/one 的 body 是空，/two 的 body 是  &lt;code&gt;HIJACK!&lt;/code&gt; ；v9.56：/one 的 body 是空，/two 的 body 是  &lt;code&gt;REAL&lt;/code&gt; （新连接上服务器回的 REAL）。服务器日志：v9.55  &lt;code&gt;conn=1 req#1&lt;/code&gt; 、 &lt;code&gt;conn=1 req#2&lt;/code&gt;  之后发 delayed body；v9.56  &lt;code&gt;conn=1 CLOSED&lt;/code&gt; ，然后  &lt;code&gt;conn=2 req#1&lt;/code&gt; 。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798663249817-y7vil-mojo_160436_timeline.png?v=3&#34; alt=&#34;延迟 body 的时序&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798663249817-y7vil-mojo_160436_timeline.png?v=3&#34; alt=&#34;延迟 body 的时序&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;同一次修复还顺手把 HTTP/1.0 带 chunked 的连接复用关掉了，Mojo::Content 的 chunk 解析换成更严的  &lt;code&gt;$CHUNK_RE&lt;/code&gt; ，响应里不合法的 chunk 现在标成 ambiguous。&lt;/p&gt;
 &lt;h2 id=&#34;顺带两条160433-和-160434&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#顺带两条160433-和-160434&#34;&gt;#&lt;/a&gt; 顺带两条：160433 和 160434&lt;/h2&gt;
 &lt;p&gt;同批还有两条轻一点的，也并排跑了一遍。&lt;/p&gt;
@@ -321,7 +321,7 @@
 &lt;p&gt;修复在 28711bc6f，lib/Mojolicious/Routes/Pattern.pm 的 render：占位值先  &lt;code&gt;s/%/%25/g&lt;/code&gt; ，再  &lt;code&gt;s!/!%2F!g unless ($type // &#39;&#39;) eq &#39;wildcard&#39;&lt;/code&gt; 。&lt;/p&gt;
 &lt;p&gt;&lt;code&gt;:id&lt;/code&gt;  传  &lt;code&gt;../admin&lt;/code&gt;  时 9.56 输出  &lt;code&gt;/files/..%2Fadmin&lt;/code&gt; ； &lt;code&gt;*path&lt;/code&gt;  是 wildcard，被 unless 豁免，9.56 仍输出  &lt;code&gt;/files/../admin&lt;/code&gt; 。走真实的 url_for 一样： &lt;code&gt;$c-&amp;gt;url_for(&#39;f&#39;, file =&amp;gt; &#39;../admin&#39;)-&amp;gt;to_string&lt;/code&gt;  在 9.56 还是  &lt;code&gt;/files/../admin&lt;/code&gt; ，浏览器会把它归一成  &lt;code&gt;/admin&lt;/code&gt; 。9.57 的 &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cDovL1BhdHRlcm4ucG0=&#34;&gt;Pattern.pm&lt;/span&gt; 与 9.56 逐字节相同，main 也没动这几行，这个残留面还在。触发条件是应用把用户可控值传给 wildcard 占位，例如  &lt;code&gt;redirect_to url_for(&#39;files&#39;, file =&amp;gt; $c-&amp;gt;param(&#39;p&#39;))&lt;/code&gt; 。&lt;/p&gt;
 &lt;h2 id=&#34;对照表和收尾&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#对照表和收尾&#34;&gt;#&lt;/a&gt; 对照表和收尾&lt;/h2&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798663254132-bfcd2-mojo_result_table.png?v=3&#34; alt=&#34;实测对照&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798663254132-bfcd2-mojo_result_table.png?v=3&#34; alt=&#34;实测对照&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;两条的修法都指向同一件事：字符串比对和真实状态要一致。%00 那条是比对用整串、连接用截断；复用那条是客户端认为一次交换结束了，服务端和中间人不这么认为。升级到 9.56 以上即可， &lt;code&gt;keep_alive&lt;/code&gt;  和  &lt;code&gt;_reuse&lt;/code&gt;  的改动都在里面。如果应用代码里自己拿 Mojo::URL 的 host 做判断，或者单独用 CookieJar 查 cookie，注意 9.56 只在 UserAgent 的连接入口做了拒绝。&lt;/p&gt;
 </content>
         <category term="Mojolicious" />

@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <rss version="2.0">
     <channel>
-        <title>娃娃团队 • Posts by &#34;cyrus imap&#34; tag</title>
+        <title>wawacmblog • Posts by &#34;cyrus imap&#34; tag</title>
         <link>https://blog.wxl.pw</link>
-        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <description>娃娃团队的技术笔记。读源码，追补丁，复盘真实的安全事件。</description>
         <language>zh-CN</language>
         <pubDate>Fri, 01 Jan 2027 20:49:37 +0000</pubDate>
         <lastBuildDate>Fri, 01 Jan 2027 20:49:37 +0000</lastBuildDate>
@@ -47,11 +47,11 @@
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
-        <category>CVE-2026-157642</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
         <category>Cyrus IMAP</category>
         <category>CVE-2026-111857</category>
         <category>栈溢出</category>
@@ -67,8 +67,8 @@
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
-        <category>Actions</category>
         <category>Gitea</category>
+        <category>Actions</category>
         <category>CVE-2026-136270</category>
         <category>glibc</category>
         <category>提权</category>
@@ -143,14 +143,14 @@
         <category>CVE-2026-161188</category>
         <category>Nginx UI</category>
         <category>cosy</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
         <category>CVE-2026-161164</category>
         <category>JavaScript</category>
-        <category>CVE-2026-143945</category>
-        <category>V8</category>
-        <category>UAF</category>
         <category>openDCIM</category>
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
@@ -239,7 +239,7 @@
 &lt;p&gt;传 40 个 hex 刚好写满  &lt;code&gt;value[20]&lt;/code&gt; ；42 个写 21 字节，越界 1 字节；72 个写 36 字节，越界 16 字节。&lt;/p&gt;
 &lt;p&gt;3.12.5 的改法是在调用之前把长度卡死：&lt;/p&gt;
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;/* 0d95f903b */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!text || &lt;span class=&#34;built_in&#34;&gt;strlen&lt;/span&gt;(text) != &lt;span class=&#34;number&#34;&gt;2&lt;/span&gt; * MESSAGE_GUID_SIZE) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    message_guid_set_null(guid);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;int&lt;/span&gt; r = hex_to_bin(text, &lt;span class=&#34;number&#34;&gt;2&lt;/span&gt; * MESSAGE_GUID_SIZE, &amp;amp;guid-&amp;gt;value);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798836452310-fhwl6-img-1798836452310.png?v=1&#34; alt=&#34;CVE-2026-111857 机理：blobid 里的 GUID 没有长度检查&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798836452310-fhwl6-img-1798836452310.png?v=1&#34; alt=&#34;CVE-2026-111857 机理：blobid 里的 GUID 没有长度检查&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;blobid-的形状&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#blobid-的形状&#34;&gt;#&lt;/a&gt; blobid 的形状&lt;/h2&gt;
 &lt;p&gt;JMAP 的 rawdata blobid 是「首字符 + base64url (原始串)」，原始串交给  &lt;code&gt;jmap_decode_rawdata_blobid()&lt;/code&gt; （imap/jmap_util.c:900）解析：&lt;/p&gt;
 &lt;ul&gt;
@@ -264,7 +264,7 @@
 &lt;h3 id=&#34;3-post-jmap-的-blobget&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#3-post-jmap-的-blobget&#34;&gt;#&lt;/a&gt; ③ POST /jmap/ 的 Blob/get&lt;/h3&gt;
 &lt;p&gt;&lt;code&gt;using&lt;/code&gt;  带上  &lt;code&gt;urn:ietf:params:jmap:blob&lt;/code&gt; ，方法调用  &lt;code&gt;Blob/get&lt;/code&gt;  的 ids 放同一个 blobid，走  &lt;code&gt;jmap_blob_get()&lt;/code&gt; （jmap_blob.c:482）→  &lt;code&gt;jmap_getblob()&lt;/code&gt;  →  &lt;code&gt;jmap_calendarevent_getblob()&lt;/code&gt; ，栈一样，只是中间多一层 jmap_api.c:838。&lt;/p&gt;
 &lt;p&gt;三条路径的调用关系：&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798836455560-4krcy-img-1798836455560.png?v=1&#34; alt=&#34;三条请求路径：I 下载、V 下载、Blob/get 都汇到同一个解码点&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798836455560-4krcy-img-1798836455560.png?v=1&#34; alt=&#34;三条请求路径：I 下载、V 下载、Blob/get 都汇到同一个解码点&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;生产构建短溢出是哑弹520-字节才够到-canary&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#生产构建短溢出是哑弹520-字节才够到-canary&#34;&gt;#&lt;/a&gt; 生产构建：短溢出是哑弹，520 字节才够到 canary&lt;/h2&gt;
 &lt;p&gt;ASAN 会把越界放大了报。同一份源码换成  &lt;code&gt;-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2&lt;/code&gt;  重编，同样 72 个 hex 的请求，httpd 返回的是 400，没有崩。&lt;/p&gt;
 &lt;p&gt;原因是解码失败后 handler 直接  &lt;code&gt;goto done&lt;/code&gt;  回 400，被写坏的局部变量（record 等）还没被用到；这个函数里唯一会立刻检查的是栈保护。用 gdb 看  &lt;code&gt;jmap_calendarevent_getblob&lt;/code&gt;  的栈帧：&lt;/p&gt;
@@ -276,11 +276,11 @@
 &lt;p&gt;72 个 hex（36 字节）只写坏 guid 后面到 record 之前的一小段；要触发  &lt;code&gt;__stack_chk_fail&lt;/code&gt;  至少得写 521 字节，也就是 1042 个 hex 字符。实测 1100 个 hex（550 字节）时 worker abort，core 里的调用栈是：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;#5 __stack_chk_fail&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;#6 jmap_calendarevent_getblob (imap/jmap_calendar.c:2599)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;#7 jmap_getblob (imap/http_jmap.c:670)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;#9 jmap_download (imap/http_jmap.c:752)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;#10 process_request (imap/httpd.c:2009)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;客户端同样拿到 502。在带 stack-protector 的常规构建上，这个洞稳定可用的效果是每个请求打死一个 httpd worker（master 会再拉一个）；canary 的低字节虽然是 0x00（hex 能写 00），其余 7 字节不知道，要越过它得先有泄露。CNA 给的向量是 CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:L，AC:H 和这个判断对得上。另外 /jmap/download 的 blobid 在 URI path 里，受  &lt;code&gt;MAX_MAILBOX_PATH&lt;/code&gt; （4096）限制，最多带大约 3KB 原始串；POST 的 Blob/get 把 blobid 放在 JSON body 里，不受这条限制。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798836458741-xcurt-img-1798836458741.png?v=1&#34; alt=&#34;生产构建的栈帧：guid 在 rsp+0x110，canary 在 rsp+0x318&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798836458741-xcurt-img-1798836458741.png?v=1&#34; alt=&#34;生产构建的栈帧：guid 在 rsp+0x110，canary 在 rsp+0x318&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;补丁验证与其他调用点&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#补丁验证与其他调用点&#34;&gt;#&lt;/a&gt; 补丁验证与其他调用点&lt;/h2&gt;
 &lt;p&gt;把 0d95f903b 的 message_guid.c 改动打回 3.12.4 重编：1100 个 hex 的 I 路径和 72 个 hex 的 V 路径都统一回 400，不再崩。&lt;/p&gt;
 &lt;p&gt;&lt;code&gt;message_guid_decode()&lt;/code&gt;  在树里一共 14 个调用点，多数吃的是服务端存储数据（sync_support.c、dlist.c、defaultalarms.c、conversations.c）或者自带前置检查：jmap_api.c:1209 的  &lt;code&gt;G&lt;/code&gt;  blobid 有  &lt;code&gt;strlen(blobid) != 41&lt;/code&gt;  的守卫，jmap_blob.c:741 传的 guidptr 是 NULL。真正把用户可控文本直接送进来的，就是 jmap_util.c:972 这条 blobid 路。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798836462480-zri8m-img-1798836462480.png?v=1&#34; alt=&#34;实测结果一览：三套构建、四条路径&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798836462480-zri8m-img-1798836462480.png?v=1&#34; alt=&#34;实测结果一览：三套构建、四条路径&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;怎么判断自己的实例有没有中招&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#怎么判断自己的实例有没有中招&#34;&gt;#&lt;/a&gt; 怎么判断自己的实例有没有中招&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;看版本：3.0.0 到 3.12.4 都在受影响范围里，3.12.5 起才有  &lt;code&gt;strlen(text) != 2 * MESSAGE_GUID_SIZE&lt;/code&gt;  这条判断。源码里  &lt;code&gt;grep -n &amp;quot;strlen(text)&amp;quot; imap/message_guid.c&lt;/code&gt;  一眼就能确认。&lt;/li&gt;

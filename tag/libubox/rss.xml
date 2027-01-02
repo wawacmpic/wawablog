@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <rss version="2.0">
     <channel>
-        <title>娃娃团队 • Posts by &#34;libubox&#34; tag</title>
+        <title>wawacmblog • Posts by &#34;libubox&#34; tag</title>
         <link>https://blog.wxl.pw</link>
-        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <description>娃娃团队的技术笔记。读源码，追补丁，复盘真实的安全事件。</description>
         <language>zh-CN</language>
         <pubDate>Wed, 23 Dec 2026 20:57:55 +0000</pubDate>
         <lastBuildDate>Wed, 23 Dec 2026 20:57:55 +0000</lastBuildDate>
@@ -47,11 +47,11 @@
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
-        <category>CVE-2026-157642</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
         <category>Cyrus IMAP</category>
         <category>CVE-2026-111857</category>
         <category>栈溢出</category>
@@ -67,8 +67,8 @@
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
-        <category>Actions</category>
         <category>Gitea</category>
+        <category>Actions</category>
         <category>CVE-2026-136270</category>
         <category>glibc</category>
         <category>提权</category>
@@ -143,14 +143,14 @@
         <category>CVE-2026-161188</category>
         <category>Nginx UI</category>
         <category>cosy</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
         <category>CVE-2026-161164</category>
         <category>JavaScript</category>
-        <category>CVE-2026-143945</category>
-        <category>V8</category>
-        <category>UAF</category>
         <category>openDCIM</category>
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
@@ -297,7 +297,7 @@
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;/* uhttpd ubus.c (25.12.6) */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;blob_for_each_attr(sig, obj-&amp;gt;signature, rem) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    t = blobmsg_open_table(data-&amp;gt;buf, blobmsg_name(sig));   &lt;span class=&#34;comment&#34;&gt;/* 可以是 NULL */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    ...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    blobmsg_close_table(data-&amp;gt;buf, t);                      &lt;span class=&#34;comment&#34;&gt;/* → blob_nest_end(buf, 0) */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;于是  &lt;code&gt;offset_to_attr(buf, 0)&lt;/code&gt;  把  &lt;code&gt;attr&lt;/code&gt;  算成  &lt;code&gt;buf-&amp;gt;buf − 19,088,743&lt;/code&gt; （18.20 MiB 之前），然后  &lt;code&gt;blob_set_raw_len&lt;/code&gt;  对这个地址做 4 字节大端的读 - 改 - 写：高 8 位（extended 与 type）保留，低 24 位换成  &lt;code&gt;blob_pad_len(attr) + blob_len(buf-&amp;gt;head)&lt;/code&gt; 。最后  &lt;code&gt;buf-&amp;gt;head = attr&lt;/code&gt; 。整段逻辑就这些。&lt;/p&gt;
 &lt;h2 id=&#34;实际写入的-4-个字节&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#实际写入的-4-个字节&#34;&gt;#&lt;/a&gt; 实际写入的 4 个字节&lt;/h2&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798059150914-8il15-fig1_memory_write.png&#34; alt=&#34;close(NULL) 的写入位置与 4 字节语义：attr = buf-&amp;gt;buf − 0x01234567，blob_set_raw_len 读改写大端 id_len&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798059150914-8il15-fig1_memory_write.png&#34; alt=&#34;close(NULL) 的写入位置与 4 字节语义：attr = buf-&amp;gt;buf − 0x01234567，blob_set_raw_len 读改写大端 id_len&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;为了把读到的旧 4 字节也变成已知值，测试程序把  &lt;code&gt;buf-&amp;gt;buf&lt;/code&gt;  放进一块 mmap 区域的中间，让  &lt;code&gt;buf-&amp;gt;buf − 0x01234567&lt;/code&gt;  正好指向一页可写内存。先在那里预置一个  &lt;code&gt;id_len&lt;/code&gt; ，再调用  &lt;code&gt;blobmsg_close_table(buf, NULL)&lt;/code&gt; ：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;BLOB_COOKIE         = 0x01234567 = 19,088,743 （18.20 MiB）&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;BLOB_ATTR_LEN_MASK  = 0x00ffffff = 16,777,215 （24-bit 长度上限）&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;预置 id_len = 0x80000010  →  blob_pad_len = 16，此时 blob_len(head) = 28&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;写后 id_len = 0x8000002c  =  (16 + 28) &amp;amp; 0xffffff，最高字节 0x80 原样保留&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;写值可以写成一条式子：&lt;/p&gt;
@@ -312,12 +312,12 @@
 &lt;p&gt;为了在不修改二进制的前提下看到真实写回值，这里做了一个补页实验：通过  &lt;code&gt;LD_PRELOAD&lt;/code&gt;  给 uhttpd 挂上 SIGSEGV handler，首次缺页时用  &lt;code&gt;mmap MAP_FIXED&lt;/code&gt;  补上一块  &lt;code&gt;0x2000&lt;/code&gt;  字节的零页，再把页面权限设为  &lt;code&gt;PROT_READ&lt;/code&gt;  并置位  &lt;code&gt;EFLAGS.TF&lt;/code&gt;  做单步捕获。结果在同一个 attr 地址、同一条指令（ &lt;code&gt;libubox+0x4a1c&lt;/code&gt;  的  &lt;code&gt;mov %eax,(%rdi)&lt;/code&gt; ，对应  &lt;code&gt;blob_set_raw_len&lt;/code&gt; ）上一共记录到 13 次写入：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;0x234 → 0x24c → 0x238 → 0x24c → 0x264 → 0x250 → 0x264 → 0x284&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;      → 0x268 → 0x284 → 0x29c → 0x288 → 0x29c&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;首写 0x234 = pad(读到的 0) + head_len(564)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;终值 0x29c (668)；中间在 0x238~0x29c 之间上下振荡&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;整条请求 200，响应 89 B（只剩 file 一个对象，响应已被污染），进程存活&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;初次读到的旧  &lt;code&gt;id_len&lt;/code&gt;  为 0（pad 为 0），第一次写回值恰好等于当时 head 的  &lt;code&gt;blob_len&lt;/code&gt; （564），与测试程序里的公式吻合。随后同一个位置又被  &lt;code&gt;blob_set_raw_len&lt;/code&gt;  改写了 12 次：head 被移到  &lt;code&gt;fake+0x234&lt;/code&gt;  后继续开表填字段，数值在  &lt;code&gt;0x238~0x29c&lt;/code&gt;  之间来回波动，最后停在  &lt;code&gt;0x29c&lt;/code&gt; 。补上缺页后请求没有崩溃，还返回了 200。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798060663456-at0tq-fig4_realwrite.png?v=2&#34; alt=&#34;补页后 25.12.6 单步记录：同一位置被写 13 次，0x238~0x29c 之间振荡，最终停在 0x29c&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798060663456-at0tq-fig4_realwrite.png?v=2&#34; alt=&#34;补页后 25.12.6 单步记录：同一位置被写 13 次，0x238~0x29c 之间振荡，最终停在 0x29c&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;:::note info 补页实验说明&lt;br /&gt;
 补页前， &lt;code&gt;0x80000010 → 0x8000002c&lt;/code&gt;  仅在独立测试程序里验证过；补页后，在 25.12.6 运行中的 uhttpd 上也抓到了  &lt;code&gt;0x00000234&lt;/code&gt;  这个写回值，两边符合同一个计算式： &lt;code&gt;(pad(旧 id_len) + blob_len(head)) &amp;amp; 0xFFFFFF&lt;/code&gt; 。&lt;br /&gt;
 :::&lt;/p&gt;
 &lt;h2 id=&#34;后续循环如何触发-19-轮链式回写&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#后续循环如何触发-19-轮链式回写&#34;&gt;#&lt;/a&gt; 后续循环如何触发 19 轮链式回写&lt;/h2&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798059155545-ckeuo-fig2_close_doubling.png&#34; alt=&#34;19 轮链式回写：id_len 每轮约翻倍（log 标度），第 20 轮 24 位截断，第 23 轮停在不动点&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798059155545-ckeuo-fig2_close_doubling.png&#34; alt=&#34;19 轮链式回写：id_len 每轮约翻倍（log 标度），第 20 轮 24 位截断，第 23 轮停在不动点&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;&lt;code&gt;blob_nest_end&lt;/code&gt;  最后一行把  &lt;code&gt;buf-&amp;gt;head&lt;/code&gt;  改成了这个假地址，而此时  &lt;code&gt;uh_ubus_list_cb&lt;/code&gt;  的循环还没走完。下一个 signature method 再次调用  &lt;code&gt;blobmsg_open_table()&lt;/code&gt;  时，算出的  &lt;code&gt;offset = attr_to_offset(buf, buf-&amp;gt;head) = (fake − buf-&amp;gt;buf) + BLOB_COOKIE = 0&lt;/code&gt; ，返回值变成  &lt;code&gt;(void *)0&lt;/code&gt; ，与分配失败时的  &lt;code&gt;NULL&lt;/code&gt;  完全相同。调用方又拿到一个 NULL cookie，接着再执行一次  &lt;code&gt;blobmsg_close_table(buf, NULL)&lt;/code&gt; 。&lt;/p&gt;
 &lt;p&gt;从第二轮开始，读取的旧值就是上一轮刚写下的长度，形成递推：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;v(k+1) = 2·v(k) − 4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;v(k)   = 4 + (v(1) − 4)·2^(k−1)        （实测 v 都是 4 的倍数）&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -325,7 +325,7 @@
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;k    id_len (hex)   blob_len(buf-&amp;gt;head)   备注&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;1    0x80000030             44&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2    0x8000005c             88&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3    0x800000b4            176&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;18   0x80580004      5,767,168&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;19   0x80b00004     11,534,336    ← 峰值 11.0 MiB&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;20   0x80600004      6,291,456    ← 低 24 位 &amp;amp; 0xFFFFFF 截断回卷&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;21   0x80c00004     12,582,912&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;22   0x80800004      8,388,608&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;23   0x80000004              0    ← 不动点，之后每轮写回同样 4 字节&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;影响也不限于这 4 个字节。 &lt;code&gt;blob_next(fake) = fake + blob_pad_len(v)&lt;/code&gt;  会随着 v 不断前移，后面每个 signature 调用  &lt;code&gt;blobmsg_add_string()&lt;/code&gt;  时都会把 fake 当成父节点，将字段名和字符串内容写进「18.2 MiB 之前 + 11 MiB」的区间里。只要那片地址已经映射，实际被覆盖的范围就不止 4 个字节。&lt;/p&gt;
 &lt;h2 id=&#34;多连接并发时的内存落点&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#多连接并发时的内存落点&#34;&gt;#&lt;/a&gt; 多连接并发时的内存落点&lt;/h2&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798059160125-lczpu-fig3_chain.png&#34; alt=&#34;GHSA-788h-w5m4-j5xv 从一条 /ubus list 请求走到的四条实测链&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798059160125-lczpu-fig3_chain.png&#34; alt=&#34;GHSA-788h-w5m4-j5xv 从一条 /ubus list 请求走到的四条实测链&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;uhttpd 为每个客户端连接单独维护 blob buffer（ &lt;code&gt;cl-&amp;gt;dispatch.ubus.buf&lt;/code&gt; ）。在同一个进程里同时创建 3 个 16 MiB 的  &lt;code&gt;blob_buf&lt;/code&gt; （模拟 3 条并发 list 连接），有 2 个的  &lt;code&gt;buf − 0x01234567&lt;/code&gt;  刚好落进了另一条连接的 16 MiB 映射区域。由于偏移距离 19.09 MB 大于单块缓冲区的 16 MiB，单个连接无法覆盖到自己前面，但 mmap 分配的多个大块往往相邻，隔壁连接的缓冲区刚好可以接住这个落点。&lt;/p&gt;
 &lt;p&gt;那块 16 MiB 缓冲区存放的正是客户端可控的响应内容，连  &lt;code&gt;attr-&amp;gt;id_len&lt;/code&gt;  的旧值也可以提前构造，相当于具备了一定的内存布局条件。&lt;/p&gt;
 &lt;p&gt;在不同并发数下各重复 4 次的结果如下：N=2 时命中 1/2；N=3 四次分别为 2/3、2/3、1/3、2/3；N=8 四次均为 7/8。随并发数增加命中比例呈上升趋势，但重复次数较少，这里仅作现象记录。&lt;/p&gt;

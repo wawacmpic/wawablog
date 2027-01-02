@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <rss version="2.0">
     <channel>
-        <title>娃娃团队 • Posts by &#34;codefever&#34; tag</title>
+        <title>wawacmblog • Posts by &#34;codefever&#34; tag</title>
         <link>https://blog.wxl.pw</link>
-        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <description>娃娃团队的技术笔记。读源码，追补丁，复盘真实的安全事件。</description>
         <language>zh-CN</language>
         <pubDate>Sat, 26 Dec 2026 20:07:06 +0000</pubDate>
         <lastBuildDate>Sat, 26 Dec 2026 20:07:06 +0000</lastBuildDate>
@@ -47,11 +47,11 @@
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
-        <category>CVE-2026-157642</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
         <category>Cyrus IMAP</category>
         <category>CVE-2026-111857</category>
         <category>栈溢出</category>
@@ -67,8 +67,8 @@
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
-        <category>Actions</category>
         <category>Gitea</category>
+        <category>Actions</category>
         <category>CVE-2026-136270</category>
         <category>glibc</category>
         <category>提权</category>
@@ -143,14 +143,14 @@
         <category>CVE-2026-161188</category>
         <category>Nginx UI</category>
         <category>cosy</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
         <category>CVE-2026-161164</category>
         <category>JavaScript</category>
-        <category>CVE-2026-143945</category>
-        <category>V8</category>
-        <category>UAF</category>
         <category>openDCIM</category>
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
@@ -278,8 +278,8 @@
 &lt;p&gt;不同环境上的实测数据如下。默认盐完整实例上，21 个候选发到第 3 条命中，返回  &lt;code&gt;code 0&lt;/code&gt;  并拿到 32 位 hex key；从发起请求到改完密码、 &lt;code&gt;/api/admin/userList&lt;/code&gt;  返回 200，全程 51 ms，吞吐 346 req/s。在另一套独立部署的默认盐实例上测试，第 1 条（ &lt;code&gt;532072&lt;/code&gt; ）就命中了，0.43 s 后登录成功；再次核验同样是第 1 条命中，耗时 0.43~0.86 s。至于改过盐的部署，按 21/250,000 的命中率计算，理论期望是 11,905 次。在本地随机盐实例上跑了 10 轮：中位数 6,668 次（12.1 秒）、平均 10,821 次（19.1 秒）、最坏 33,655 次（58.6 秒），吞吐 550~576 req/s，按 568 req/s 算理论期望约 21 秒。另外在  &lt;code&gt;php -S&lt;/code&gt;  单进程环境跑过一轮随机盐测试，第 17,292 次命中，耗时 60.23 秒，速率 287 req/s（单轮样本仅供参考）。耗时数据都必须在 localhost 上测，因为走 trycloudflare 隧道时单次 CF 往返约 0.4 s，速率跌到 2.4 req/s，反映不出真实开销。&lt;/p&gt;
 &lt;p&gt;两种部署情况需要分开看：&lt;strong&gt;没改盐&lt;/strong&gt;时，21 个候选离线算完，最少 1 次、最多 21 次 POST 就能改掉密码；&lt;strong&gt;改过盐&lt;/strong&gt;时，码空间回到 250,000，按 21/250,000 的概率去碰，由于没有频率限制，依然可以暴力重试，只是从必中变成了看概率。&lt;/p&gt;
 &lt;p&gt;顺便提一句，官方镜像里的盐也是写死的公开常量：实测为  &lt;code&gt;codefever_salt&lt;/code&gt; （即  &lt;code&gt;TOTP.php&lt;/code&gt;  的类常量  &lt;code&gt;SALT&lt;/code&gt; ），5045eab 的模板文件里则是  &lt;code&gt;&amp;lt;totp_salt_for_codefever&amp;gt;&lt;/code&gt;  占位符。只要还是默认值，21 个候选码都能离线直接算出来。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798315075295-q70ni-cf_fig1_reset_chain.png?v=9&#34; alt=&#34;CodeFever 重置链&#34; /&gt;&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798315080133-3st9g-cf_fig2_codespace.png?v=9&#34; alt=&#34;TOTP 码空间&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798315075295-q70ni-cf_fig1_reset_chain.png?v=9&#34; alt=&#34;CodeFever 重置链&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798315080133-3st9g-cf_fig2_codespace.png?v=9&#34; alt=&#34;TOTP 码空间&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;拿到管理员后能直接接管仓库&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#拿到管理员后能直接接管仓库&#34;&gt;#&lt;/a&gt; 拿到管理员后能直接接管仓库&lt;/h2&gt;
 &lt;p&gt;&lt;code&gt;application/controllers/api/admin.php&lt;/code&gt;  一共 19 个接口，全部只要求  &lt;code&gt;AUTH_TYPE_ADMIN_WEB_USER&lt;/code&gt; 。逐个看下来，想拿仓库权限根本用不着找 RCE。&lt;/p&gt;
 &lt;ul&gt;
@@ -347,7 +347,7 @@
 &lt;/ul&gt;
 &lt;h2 id=&#34;时间线与测试环境&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#时间线与测试环境&#34;&gt;#&lt;/a&gt; 时间线与测试环境&lt;/h2&gt;
 &lt;p&gt;12-25 17:07（+0800）PR #240 合并（ &lt;code&gt;21078db&lt;/code&gt; ）；12-27 凌晨 03:00 开始分析，03:10 得出 PHP 7.4 下的 TOTP 分布数据，03:40 完成源码核对和最小 mock 验证，04:00 在完整实例上跑通重置链（51 ms），04:10 在另一套独立环境复现成功（0.43 s），04:20 在官方镜像上验证 session 伪造与 gateway.token，04:40 在 5045eab 默认配置实例上确认三条链全部可稳定复现。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798316190469-zhtga-cf_fig3_timeline.png?v=10&#34; alt=&#34;实测时间线：完整实例上 51 ms 从 code 4 走到 admin API&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798316190469-zhtga-cf_fig3_timeline.png?v=10&#34; alt=&#34;实测时间线：完整实例上 51 ms 从 code 4 走到 admin API&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;环境：Debian 13 / PHP 7.4 与 PHP 8.4 各一套、MySQL、Docker；CodeFever 5045eab（漏洞版）与 21078db（修复版）。&lt;/p&gt;
 &lt;h2 id=&#34;顺带记录的几处实现细节&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#顺带记录的几处实现细节&#34;&gt;#&lt;/a&gt; 顺带记录的几处实现细节&lt;/h2&gt;
 &lt;ul&gt;

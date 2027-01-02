@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <rss version="2.0">
     <channel>
-        <title>娃娃团队 • Posts by &#34;nginx&#34; tag</title>
+        <title>wawacmblog • Posts by &#34;nginx&#34; tag</title>
         <link>https://blog.wxl.pw</link>
-        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <description>娃娃团队的技术笔记。读源码，追补丁，复盘真实的安全事件。</description>
         <language>zh-CN</language>
         <pubDate>Tue, 29 Dec 2026 21:17:38 +0000</pubDate>
         <lastBuildDate>Tue, 29 Dec 2026 21:17:38 +0000</lastBuildDate>
@@ -47,11 +47,11 @@
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
-        <category>CVE-2026-157642</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
         <category>Cyrus IMAP</category>
         <category>CVE-2026-111857</category>
         <category>栈溢出</category>
@@ -67,8 +67,8 @@
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
-        <category>Actions</category>
         <category>Gitea</category>
+        <category>Actions</category>
         <category>CVE-2026-136270</category>
         <category>glibc</category>
         <category>提权</category>
@@ -143,14 +143,14 @@
         <category>CVE-2026-161188</category>
         <category>Nginx UI</category>
         <category>cosy</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
         <category>CVE-2026-161164</category>
         <category>JavaScript</category>
-        <category>CVE-2026-143945</category>
-        <category>V8</category>
-        <category>UAF</category>
         <category>openDCIM</category>
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
@@ -240,7 +240,7 @@
 &lt;figure class=&#34;highlight php&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (get_current_page() == &lt;span class=&#34;string&#34;&gt;&amp;#x27;logout.php&amp;#x27;&lt;/span&gt; || get_current_page() == &lt;span class=&#34;string&#34;&gt;&amp;#x27;auth_changepassword.php&amp;#x27;&lt;/span&gt;) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;true&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;&lt;code&gt;return true&lt;/code&gt;  是 include 的返回值，auth.php 后面关于会话、realm、权限的代码都不再执行。页面本身没有第二道判断，拿到 200 的 settings.php 已经在打印 Site Security 那一栏的复选框了。&lt;/p&gt;
 &lt;p&gt;同一套 URL 套在 data_templates.php、data_sources.php、utilities.php 上同样是 200，标题都显示 Console &amp;gt; Logout。把尾巴换成  &lt;code&gt;auth_changepassword.php&lt;/code&gt;  结果一样： &lt;code&gt;/cacti/user_admin.php/auth_changepassword.php/&lt;/code&gt;  返回 200，标题是 Console &amp;gt; Auth Changepassword，页面里有三条  &lt;code&gt;user_edit&lt;/code&gt;  链接。豁免认的是文件名，不是页面本身。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798578832161-dna3h-fig1_pathinfo_exempt.png?v=3&#34; alt=&#34;匿名访问 settings.php 的一条路径&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798578832161-dna3h-fig1_pathinfo_exempt.png?v=3&#34; alt=&#34;匿名访问 settings.php 的一条路径&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;匿名改设置&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#匿名改设置&#34;&gt;#&lt;/a&gt; 匿名改设置&lt;/h2&gt;
 &lt;p&gt;读得到不等于写得进。settings.php 的  &lt;code&gt;save&lt;/code&gt;  分支在  &lt;code&gt;include/auth.php&lt;/code&gt;  之后没有别的用户判断，只要 CSRF token 对得上就写库，而 token 就印在同一个匿名 200 响应里。把  &lt;code&gt;tab=general&lt;/code&gt;  那一页的表单字段照抄，勾上 Site Security 里的 Allow Unsafe Metacharacters in Data Input Methods：&lt;/p&gt;
 &lt;figure class=&#34;highlight&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;POST&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;/cacti/settings.php/logout.php/&lt;/span&gt; HTTP/1.1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attribute&#34;&gt;Content-Type&lt;/span&gt;: application/x-www-form-urlencoded&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;__csrf_magic=sid:...&amp;amp;tab=general&amp;amp;action=save&amp;amp;...&amp;amp;allow_unsafe_metachars=on&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;→ 302  Location: settings.php?tab=general&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -255,7 +255,7 @@
 &lt;p&gt;poller 平时由 cron 跑  &lt;code&gt;poller.php&lt;/code&gt; （内部调 cmd.php），等一轮就行；这里直接以 www-data 跑一次：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;$ runuser -u www-data -- php cmd.php&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;Total[0.0487] Time: 0.0498 s, Poller: 1, Threads: N/A, Devices: 1, Items: 6, Errors: 1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ cat /tmp/cacti4_anon_chain&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;uid=33(www-data) gid=33(www-data) groups=33(www-data)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;从空会话到 www-data 的命令执行，一共四个 POST，中间没有任何一次登录，也没有创建管理员账号。前篇那四个建管理员的请求，在走这条路的条件下可以整个省掉。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798578836408-th3zl-fig2_anon_chain.png?v=3&#34; alt=&#34;四个匿名 POST 之后 poller 执行&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798578836408-th3zl-fig2_anon_chain.png?v=3&#34; alt=&#34;四个匿名 POST 之后 poller 执行&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;poller-为什么会执行这条-input_string&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#poller-为什么会执行这条-input_string&#34;&gt;#&lt;/a&gt; poller 为什么会执行这条 input_string&lt;/h2&gt;
 &lt;p&gt;Cacti 的采集模型里，Data Input Method 就是一条要执行的命令加若干占位符。type_id=1 是 Script/Command，poller 从 poller_item 里读出一行 arg1，交给  &lt;code&gt;exec_poll()&lt;/code&gt;  执行（ &lt;code&gt;lib/poller.php&lt;/code&gt;  第 32 行，用 popen 打开这个字符串），调用点在 cmd.php 第 717 行。所以只要能让 data_input 和 poller_item 落库，就能让 poller 跑任意命令；挡在中间的限制只剩 input_string 的元字符检查，而那个开关匿名就能改。&lt;/p&gt;
 &lt;p&gt;换个角度也一样：即便先按前篇建出一个管理员，他在 Console 里能点的也只有同一条 Data Input Method，末尾还是 poller 执行。这条链的终点没变，变的是起点不再需要账号。&lt;/p&gt;
@@ -274,7 +274,7 @@
 &lt;li&gt;打上 PR #10208 的 get_current_page 补丁（ &lt;code&gt;SCRIPT_FILENAME&lt;/code&gt;  优先）：200，Login to Cacti&lt;/li&gt;
 &lt;/ul&gt;
 &lt;p&gt;能拦住的几种，都是让  &lt;code&gt;SCRIPT_FILENAME&lt;/code&gt;  和真实执行的脚本对上，或者让 Cacti 不再看  &lt;code&gt;SCRIPT_NAME&lt;/code&gt; 。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798578840759-s9otc-fig3_controls.png?v=3&#34; alt=&#34;五组配置与开关对照&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798578840759-s9otc-fig3_controls.png?v=3&#34; alt=&#34;五组配置与开关对照&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;hostphp-里的-snmp-community&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#hostphp-里的-snmp-community&#34;&gt;#&lt;/a&gt; host.php 里的 SNMP community&lt;/h2&gt;
 &lt;p&gt;给 host 1 设一个 community 再读。免登录读 host.php 也顺手： &lt;code&gt;GET /cacti/host.php/logout.php/?action=edit&amp;amp;id=1&lt;/code&gt;  的 HTML 里，&lt;/p&gt;
 &lt;figure class=&#34;highlight html&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;tag&#34;&gt;&amp;lt;&lt;span class=&#34;name&#34;&gt;input&lt;/span&gt; &lt;span class=&#34;attr&#34;&gt;type&lt;/span&gt;=&lt;span class=&#34;string&#34;&gt;&amp;#x27;text&amp;#x27;&lt;/span&gt; &lt;span class=&#34;attr&#34;&gt;...&lt;/span&gt; &lt;span class=&#34;attr&#34;&gt;name&lt;/span&gt;=&lt;span class=&#34;string&#34;&gt;&amp;#x27;snmp_community&amp;#x27;&lt;/span&gt; &lt;span class=&#34;attr&#34;&gt;size&lt;/span&gt;=&lt;span class=&#34;string&#34;&gt;&amp;#x27;20&amp;#x27;&lt;/span&gt; &lt;span class=&#34;attr&#34;&gt;maxlength&lt;/span&gt;=&lt;span class=&#34;string&#34;&gt;&amp;#x27;100&amp;#x27;&lt;/span&gt; &lt;span class=&#34;attr&#34;&gt;value&lt;/span&gt;=&lt;span class=&#34;string&#34;&gt;&amp;#x27;qa4-snmp-canary-4c1e&amp;#x27;&lt;/span&gt;&amp;gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -399,7 +399,7 @@
 &lt;p&gt;搞清楚  &lt;code&gt;saved_write_handler&lt;/code&gt;  里存的是什么，整条崩溃路径就明了了。&lt;strong&gt;它存的是进入 WANT_WRITE 之前的那个 handler，即请求阶段的  &lt;code&gt;ngx_http_request_handler&lt;/code&gt; &lt;/strong&gt;。而  &lt;code&gt;ngx_http_request_handler(ev)&lt;/code&gt;  默认  &lt;code&gt;c-&amp;gt;data&lt;/code&gt;  指向  &lt;code&gt;ngx_http_request_t&lt;/code&gt; ：&lt;/p&gt;
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;static&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;void&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ngx_http_request_handler(&lt;span class=&#34;keyword&#34;&gt;ngx_event_t&lt;/span&gt; *ev)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;ngx_connection_t&lt;/span&gt;    *c;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;ngx_http_request_t&lt;/span&gt;  *r;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    c = ev-&amp;gt;data;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    r = c-&amp;gt;data;                    &lt;span class=&#34;comment&#34;&gt;/* 这里没有类型标记 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    ngx_log_debug2(..., &lt;span class=&#34;string&#34;&gt;&amp;quot;http run request: \&amp;quot;%V?%V\&amp;quot;&amp;quot;&lt;/span&gt;, &amp;amp;r-&amp;gt;uri, &amp;amp;r-&amp;gt;args);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    ...&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;连接转入 keepalive 后， &lt;code&gt;ngx_http_set_keepalive()&lt;/code&gt;  会做两件事： &lt;code&gt;wev-&amp;gt;handler = ngx_http_empty_handler&lt;/code&gt; ，以及  &lt;code&gt;c-&amp;gt;data = hc&lt;/code&gt; （ &lt;code&gt;hc&lt;/code&gt;  是  &lt;code&gt;ngx_http_connection_t&lt;/code&gt; ，另一种结构体，主要挂着 header 缓冲链表）。指针类型就此错位：旧 handler 仍按  &lt;code&gt;ngx_http_request_t&lt;/code&gt;  解释数据，而  &lt;code&gt;c-&amp;gt;data&lt;/code&gt;  已经是  &lt;code&gt;ngx_http_connection_t&lt;/code&gt; 。后续只要有一次 SSL_read 进入恢复分支，把  &lt;code&gt;ngx_http_request_handler&lt;/code&gt;  装回  &lt;code&gt;c-&amp;gt;write-&amp;gt;handler&lt;/code&gt;  并执行  &lt;code&gt;ngx_post_event(c-&amp;gt;write)&lt;/code&gt; ，事件循环下次调用它时， &lt;code&gt;r-&amp;gt;uri&lt;/code&gt; 、 &lt;code&gt;r-&amp;gt;write_event_handler&lt;/code&gt;  就会按 request 的偏移去读 hc 的内存，解引用到非法地址后触发段错误。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797976805205-39bpl-cve141128_state_3hao.png?v=4&#34; alt=&#34;handler 与 c-&amp;gt;data 的错位过程&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797976805205-39bpl-cve141128_state_3hao.png?v=4&#34; alt=&#34;handler 与 c-&amp;gt;data 的错位过程&#34; /&gt;&lt;/p&gt;
 &lt;h3 id=&#34;27-字节的发送缓冲窗口&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#27-字节的发送缓冲窗口&#34;&gt;#&lt;/a&gt; 27 字节的发送缓冲窗口&lt;/h3&gt;
 &lt;p&gt;TLS 1.3 支持在握手结束后随时更新密钥：客户端发来一个 KeyUpdate，服务端收到后需要回复一个 KeyUpdate 应答。这一步在  &lt;code&gt;SSL_read()&lt;/code&gt;  内部触发，OpenSSL 需要往发送缓冲写入 27 字节：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;TLSCiphertext 头 5B | inner type 1B | KeyUpdate(24, 0x000001, 0x01) 5B | AEAD tag 16B = 27B&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -410,7 +410,7 @@
 &lt;div class=&#34;note warning&#34;&gt;
 &lt;p&gt;同一次  &lt;code&gt;SSL_read()&lt;/code&gt;  调用里，WANT_WRITE 和「把 body 读完」必须同时发生：读到的字节要足以让 chunked body 收尾，同时 27 字节应答又必须写不进去。缺任何一侧， &lt;code&gt;ngx_ssl_handle_recv()&lt;/code&gt;  都会恢复并清空  &lt;code&gt;saved_write_handler&lt;/code&gt; ，后面的错位也就不会发生。&lt;/p&gt;
 &lt;/div&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797976809196-t0qks-cve141128_buffer_3hao.png?v=4&#34; alt=&#34;发送缓冲账本：wmem 与 Send-Q 差出一倍，27 字节窗口&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797976809196-t0qks-cve141128_buffer_3hao.png?v=4&#34; alt=&#34;发送缓冲账本：wmem 与 Send-Q 差出一倍，27 字节窗口&#34; /&gt;&lt;/p&gt;
 &lt;h3 id=&#34;对比环境与发送缓冲实测&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#对比环境与发送缓冲实测&#34;&gt;#&lt;/a&gt; 对比环境与发送缓冲实测&lt;/h3&gt;
 &lt;p&gt;实验环境跑在 127.0.0.1：8443 端口起 nginx 1.30.8，8444 端口起 1.30.9，配置自签证书、 &lt;code&gt;ssl_protocols TLSv1.3&lt;/code&gt;  和  &lt;code&gt;keepalive_timeout 65&lt;/code&gt; ，后端挂一个 127.0.0.1:9000 的假上游。客户端用 OpenSSL 3 写了几十行 C，直接调用  &lt;code&gt;SSL_key_update(ssl, SSL_KEY_UPDATE_REQUESTED)&lt;/code&gt;  再接  &lt;code&gt;SSL_do_handshake()&lt;/code&gt; ，按 TLS 1.3 的标准流程把 KeyUpdate 发出去。&lt;/p&gt;
 &lt;p&gt;先确认了一点：握手后发一次 KeyUpdate，80ms 后  &lt;code&gt;ioctl(FIONREAD)&lt;/code&gt;  测得 socket 上积压了 542 字节，解析出来是两条 266 字节的 NewSessionTicket 记录；读掉后再发一次 KeyUpdate，这次上来的正好是 &lt;strong&gt;27 字节&lt;/strong&gt;，也就是服务端的 KeyUpdate 应答。这证明 27 字节确实是在服务端  &lt;code&gt;SSL_read()&lt;/code&gt;  内部直接写出的，而非等到下次 SSL_write 才刷出去。&lt;/p&gt;
@@ -429,7 +429,7 @@
 &lt;p&gt;&lt;code&gt;http finalize request: -4&lt;/code&gt;  对应的就是 NGX_DONE， &lt;code&gt;a:1&lt;/code&gt;  说明 count 已经减到 1，随后进入  &lt;code&gt;set http keepalive handler&lt;/code&gt; 。但连接带着已经被清空的  &lt;code&gt;saved_write_handler&lt;/code&gt;  进了 keepalive，因为刚才那次 SSL_read 把 27 字节应答成功写出后又收到了 WANT_READ， &lt;code&gt;ngx_ssl_handle_recv()&lt;/code&gt;  顺带恢复并清空了它。&lt;/p&gt;
 &lt;p&gt;围绕这 27 字节做了大量参数组合测试： &lt;code&gt;big&lt;/code&gt;  从 9400 扫到 10600，响应体 R 从 60 扫到 420， &lt;code&gt;SO_RCVBUF&lt;/code&gt;  覆盖 1152 到 65536， &lt;code&gt;TCP_WINDOW_CLAMP&lt;/code&gt;  覆盖 0 到 1024，搭配默认 / 65536 / 8192 三套 sndbuf，body 和 KeyUpdate 的发送间隔设为 0～10ms。随机跑了 900 组并外加几轮逐字节扫描， &lt;code&gt;SSL_read: want write&lt;/code&gt;  依然一次也没有出现。响应写不出去的轮次全都停在  &lt;code&gt;SSL_get_error: 3&lt;/code&gt; （SSL_write 阶段就阻塞了）；而响应能写进去的轮次，那 27 字节应答也一并写了进去。&lt;/p&gt;
 &lt;p&gt;原因出在粒度上。客户端每次 ACK 会把接收窗口重新拉开（实测约 2KB），内核那侧的可用空间按千字节跳变；而 wmem 记账那侧又按 skb truesize 计费，每次也是几百字节一跳。两边粒度都远大于 27 字节，在无延迟干扰的纯回环环境里很难刚好卡进 [0,27)。真实网络中存在较大的 RTT、小窗口、TCP 重传以及窗口探测，才更容易出现公告所说的「send-buffer-full 与 keepalive 切换同时发生」的状态。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797976813162-pbn5c-cve141128_patch_3hao.png?v=4&#34; alt=&#34;1.30.9 的恢复检查流程&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797976813162-pbn5c-cve141128_patch_3hao.png?v=4&#34; alt=&#34;1.30.9 的恢复检查流程&#34; /&gt;&lt;/p&gt;
 &lt;h3 id=&#34;故障注入验证后半段崩溃&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#故障注入验证后半段崩溃&#34;&gt;#&lt;/a&gt; 故障注入验证后半段崩溃&lt;/h3&gt;
 &lt;p&gt;虽然纯回环环境很难撞进那 27 字节窗口，但后半段的「脏状态触发崩溃」可以单独验证。在测试构建的  &lt;code&gt;ngx_http_set_keepalive()&lt;/code&gt;  中加入一行仅用于实验的故障注入：在执行  &lt;code&gt;c-&amp;gt;data = hc&lt;/code&gt;  和  &lt;code&gt;wev-&amp;gt;handler = ngx_http_empty_handler&lt;/code&gt;  之前，把当时仍为  &lt;code&gt;ngx_http_request_handler&lt;/code&gt;  的  &lt;code&gt;c-&amp;gt;write-&amp;gt;handler&lt;/code&gt;  写入  &lt;code&gt;c-&amp;gt;ssl-&amp;gt;saved_write_handler&lt;/code&gt; ，模拟上一次  &lt;code&gt;SSL_read()&lt;/code&gt;  WANT_WRITE 后请求直接进入 keepalive 的状态。客户端完成正常 TLS 1.3 握手并 GET 静态文件、读完响应后，再用 raw socket 在同一连接上发送 1 个字节  &lt;code&gt;0x17&lt;/code&gt; （仅包含 TLS 记录头的首字节），使读事件把  &lt;code&gt;SSL_read&lt;/code&gt;  推进  &lt;code&gt;SSL_ERROR_WANT_READ&lt;/code&gt;  的恢复分支。&lt;/p&gt;
 &lt;p&gt;1.30.8 的 debug 级日志里记录了相关函数地址：&lt;/p&gt;

@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://blog.wxl.pw</id>
-    <title>娃娃团队 • Posts by &#34;sqlite&#34; tag</title>
+    <title>wawacmblog • Posts by &#34;sqlite&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-28T20:43:12.000Z</updated>
     <category term="重置" />
@@ -44,11 +44,11 @@
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
+    <category term="CVE-2026-157642" />
     <category term="Cyrus IMAP" />
     <category term="CVE-2026-111857" />
     <category term="栈溢出" />
@@ -64,8 +64,8 @@
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
-    <category term="Actions" />
     <category term="Gitea" />
+    <category term="Actions" />
     <category term="CVE-2026-136270" />
     <category term="glibc" />
     <category term="提权" />
@@ -140,14 +140,14 @@
     <category term="CVE-2026-161188" />
     <category term="Nginx UI" />
     <category term="cosy" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
     <category term="node-forge" />
     <category term="X.509" />
     <category term="证书校验" />
     <category term="CVE-2026-161164" />
     <category term="JavaScript" />
-    <category term="CVE-2026-143945" />
-    <category term="V8" />
-    <category term="UAF" />
     <category term="openDCIM" />
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
@@ -231,7 +231,7 @@
 &lt;p&gt;用 go test 直接调 CompileToStatement，打印出来是这样：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;FILTER: visibility == &amp;quot;PRIVATE&amp;quot; &amp;amp;&amp;amp; (visibility == &amp;quot;NORMAL&amp;quot; || true) &amp;amp;&amp;amp; (creator_id == 1 || true) &amp;amp;&amp;amp; (creator_id == 2 || true)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  SQL : `memo`.`visibility` = ?&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  ARGS: []interface &amp;#123;&amp;#125;&amp;#123;&amp;quot;PRIVATE&amp;quot;, &amp;quot;NORMAL&amp;quot;, 1, 2&amp;#125; (len=4, placeholders=1)&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;GHSA 给的受影响范围从 0.25.2 开始。0.25.2 的源码里，这段渲染代码还在 plugin/filter 包里，plugin/filter/render.go 第 474 行的 combineOr 是同一句  &lt;code&gt;if left.trivial || right.trivial &amp;#123; return renderResult&amp;#123;trivial: true&amp;#125; &amp;#125;&lt;/code&gt; ，折叠时同样不回收已经写进 args 的值。这里没有单独跑 0.25.2 的实例，版本范围以 GHSA 为准，下面所有实测都在 0.31.0 和 26.10.0 上做。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798490482903-usf8c-fig1_fold.png?v=3&#34; alt=&#34;折叠：SQL 被丢掉，args 还留着&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798490482903-usf8c-fig1_fold.png?v=3&#34; alt=&#34;折叠：SQL 被丢掉，args 还留着&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;多出来的-3-个值顶到了哪里&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#多出来的-3-个值顶到了哪里&#34;&gt;#&lt;/a&gt; 多出来的 3 个值顶到了哪里&lt;/h2&gt;
 &lt;p&gt;filter/helpers.go 的 AppendConditions 对每个 filter 调 CompileToStatement，把 stmt.SQL 拼进 where，再把 stmt.Args 整个 append 进 args。SQLite 的  &lt;code&gt;?&lt;/code&gt;  按出现顺序从 1 开始编号，filter 片段之后还有两类占位符：&lt;/p&gt;
 &lt;ul&gt;
@@ -240,7 +240,7 @@
 &lt;/ul&gt;
 &lt;p&gt;不带折叠算子时，args 是 [filter 参数，&amp;quot;NORMAL&amp;quot;, 3, 3, 3, 3]（3 是调用者自己的 id），PRIVATE 子句永远指向调用者。带上 3 个折叠算子后，实际绑定变成：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;#  值                  占位符                          结果&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;1  &amp;quot;PRIVATE&amp;quot;           filter 的 ?                      过滤条件，照常成立&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2  &amp;quot;NORMAL&amp;quot;            memo.row_status = ?              恰好是 API 本来要传的值&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3  1                   access_user.id = ?               任意存在的用户 id 都行（这里填 admin）&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4  2                   memo.creator_id = ?（PRIVATE）   填 bob 的 id，PRIVATE 子句成立&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5  &amp;quot;NORMAL&amp;quot;（API 的）  space_member.user_id = ?          memo 是 PRIVATE，这个分支不生效&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6  3（第一个 access 参数） validState 的 creator_id = ?  还是调用者自己&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7  3,3,3               没有对应占位符                   被 SQLite 忽略&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798491340464-nc5x2-fig2_shift.png?v=6&#34; alt=&#34;错位：多出来的值顶进了访问检查的占位符&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798491340464-nc5x2-fig2_shift.png?v=6&#34; alt=&#34;错位：多出来的值顶进了访问检查的占位符&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;本地跑一遍&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#本地跑一遍&#34;&gt;#&lt;/a&gt; 本地跑一遍&lt;/h2&gt;
 &lt;p&gt;环境 A 是从 v0.31.0 标签编译的 memos 二进制，SQLite 驱动，监听 127.0.0.1:5231。库里有三个账号：admin（id=1）、bob（id=2）、carol（id=3），bob 写了一条 PRIVATE memo。&lt;/p&gt;
 &lt;p&gt;carol 不带 filter 的列表是空的：&lt;/p&gt;
@@ -260,13 +260,13 @@
 &lt;li&gt;同样的错位也影响 /api/v1/users:stats?filter=...。carol 调它，返回了 users/bob/stats，totalMemoCount=1，memoCreatedTimestamps 是 2026-12-28T20:27:59Z。这个接口不带正文，但计数和时间戳出来了。&lt;/li&gt;
 &lt;li&gt;附件列表不受影响。ListAttachments 的 where 里  &lt;code&gt;attachment&lt;/code&gt; . &lt;code&gt;creator_id&lt;/code&gt;  = ? 排在 filter 前面，第一个参数永远是调用者自己，移位之后这个条件仍然成立，只能看到自己的附件。user 表只出现在 EXISTS 子查询里（比较 id 和 row_status 两列），token 也不在这条 SQL 里，SELECT 列表固定为 memo 的字段。&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798490495139-c4cgk-fig4_chain.png?v=3&#34; alt=&#34;调用链与受影响入口&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798490495139-c4cgk-fig4_chain.png?v=3&#34; alt=&#34;调用链与受影响入口&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;26100-的修复&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#26100-的修复&#34;&gt;#&lt;/a&gt; 26.10.0 的修复&lt;/h2&gt;
 &lt;p&gt;008dded 在 filter/render.go 里加了三处：Render 开头先 foldConstants，把  &lt;code&gt;|| true&lt;/code&gt;  这类恒真分支在渲染前就折成常量；渲染完再走 checkPlaceholderParity， &lt;code&gt;?&lt;/code&gt;  的个数和 args 的长度对不上直接返回错误  &lt;code&gt;filter rendered %d placeholders for %d arguments&lt;/code&gt; ；折叠过的子树不会再把 args 带上来。&lt;/p&gt;
 &lt;figure class=&#34;highlight go&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;15&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;16&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;17&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;18&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;19&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;20&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;21&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;22&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;func&lt;/span&gt; &lt;span class=&#34;params&#34;&gt;(r *renderer)&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;Render&lt;/span&gt;&lt;span class=&#34;params&#34;&gt;(cond Condition)&lt;/span&gt; &lt;span class=&#34;params&#34;&gt;(Statement, error)&lt;/span&gt;&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	cond = foldConstants(cond)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; c, ok := cond.(*ConstantCondition); ok &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; c.Value &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;			&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; Statement&amp;#123;SQL: &lt;span class=&#34;string&#34;&gt;&amp;quot;&amp;quot;&lt;/span&gt;, Args: []any&amp;#123;&amp;#125;&amp;#125;, &lt;span class=&#34;literal&#34;&gt;nil&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; Statement&amp;#123;SQL: &lt;span class=&#34;string&#34;&gt;&amp;quot;1 = 0&amp;quot;&lt;/span&gt;, Args: []any&amp;#123;&amp;#125;&amp;#125;, &lt;span class=&#34;literal&#34;&gt;nil&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	result, err := r.renderCondition(cond)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; err != &lt;span class=&#34;literal&#34;&gt;nil&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; Statement&amp;#123;&amp;#125;, err&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	args := r.args&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; args == &lt;span class=&#34;literal&#34;&gt;nil&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		args = []any&amp;#123;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; err := checkPlaceholderParity(result.sql, args, r.dialect, r.placeholderOffset); err != &lt;span class=&#34;literal&#34;&gt;nil&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; Statement&amp;#123;&amp;#125;, err&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; Statement&amp;#123;SQL: result.sql, Args: args&amp;#125;, &lt;span class=&#34;literal&#34;&gt;nil&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;008dded 同时补了 filter/render_test.go 和 store/test/memo_access_test.go 的用例：TestRenderFoldedOperandsDropTheirArgs 固定折叠后参数要清空，TestCheckPlaceholderParityRejectsMismatch 固定计数对不上要报错，TestMemoAccessScopeIgnoresFoldedFilterOperands 用  &lt;code&gt;(creator_id == %d || true) &amp;amp;&amp;amp; visibility == &amp;quot;PUBLIC&amp;quot;&lt;/code&gt;  这种写法验证访问检查不再被顶偏。&lt;/p&gt;
 &lt;p&gt;同一个 filter 在 26.10.0 上编译出来只剩 1 个参数（ &lt;code&gt;[&amp;quot;PRIVATE&amp;quot;]&lt;/code&gt; ），同一个请求返回  &lt;code&gt;&amp;#123;&amp;quot;memos&amp;quot;:[]&amp;#125;&lt;/code&gt; ； &lt;code&gt;/api/users/bob:getStats&lt;/code&gt;  的 totalMemoCount 也回到 0。顺带一句，26.10.0 把 /api/v1 的 REST 网关移除了，路径换成了 /api/memos 和 /api/users/...，上面的对照请求是按新路径发的。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798491344552-hz2io-fig3_compare.png?v=6&#34; alt=&#34;修复前后与算子数边界&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798491344552-hz2io-fig3_compare.png?v=6&#34; alt=&#34;修复前后与算子数边界&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;修法&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#修法&#34;&gt;#&lt;/a&gt; 修法&lt;/h2&gt;
 &lt;p&gt;根子在折叠节点只改了 SQL 的返回值，没有管已经写进 r.args 的副作用。两条路可以堵：折叠时把 args 一起回滚，或者在 Render 出口加一层占位符计数校验。008dded 两条都做了，前者让参数从一开始就不会多出来，后者兜住以后新加的渲染分支。&lt;/p&gt;
 </content>

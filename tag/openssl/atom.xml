@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://blog.wxl.pw</id>
-    <title>娃娃团队 • Posts by &#34;openssl&#34; tag</title>
+    <title>wawacmblog • Posts by &#34;openssl&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-30T22:02:29.000Z</updated>
     <category term="重置" />
@@ -44,11 +44,11 @@
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
+    <category term="CVE-2026-157642" />
     <category term="Cyrus IMAP" />
     <category term="CVE-2026-111857" />
     <category term="栈溢出" />
@@ -64,8 +64,8 @@
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
-    <category term="Actions" />
     <category term="Gitea" />
+    <category term="Actions" />
     <category term="CVE-2026-136270" />
     <category term="glibc" />
     <category term="提权" />
@@ -140,14 +140,14 @@
     <category term="CVE-2026-161188" />
     <category term="Nginx UI" />
     <category term="cosy" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
     <category term="node-forge" />
     <category term="X.509" />
     <category term="证书校验" />
     <category term="CVE-2026-161164" />
     <category term="JavaScript" />
-    <category term="CVE-2026-143945" />
-    <category term="V8" />
-    <category term="UAF" />
     <category term="openDCIM" />
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
@@ -232,7 +232,7 @@
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;tag_single_A1A2       505a56b152083d8cf6456798b4e8095c   /* 一次传 A1||A2 */&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;tag_split_A1_then_A2  dd1e792bdc94f0aa253604b9be918238   /* 先 A1 再 A2 */&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;tag_only_A2           dd1e792bdc94f0aa253604b9be918238   /* 只传 A2 */&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;tag_only_A1           8350d03e17266bdb2cabf444314c021f   /* 只传 A1 */&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;split == A2only: YES&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;split == A1A2:   no&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;换成三段（再加 15 字节的  &lt;code&gt;X-Trace: 7f3a\r\n&lt;/code&gt; ）结果一样： &lt;code&gt;tag_split_A1_A2_A3&lt;/code&gt;  和  &lt;code&gt;tag_only_A3&lt;/code&gt;  都是  &lt;code&gt;67266a41c00565becfe3b6b1dce32546&lt;/code&gt; 。&lt;/p&gt;
 &lt;p&gt;拿 split 产生的密文和 tag 去解密，三组对照：AAD 正确 → 1；把 A1 里的  &lt;code&gt;Host: a.example&lt;/code&gt;  改成  &lt;code&gt;Host: z.example&lt;/code&gt; （长度不变）→ 1；干脆不传 A1、只传 A2 → 1。三个都过。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798667817560-u9xyb-fig1_ccm_chain.png?v=2&#34; alt=&#34;CCM 的 CBC-MAC 链路：一次传入与分两次传入的差别&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798667817560-u9xyb-fig1_ccm_chain.png?v=2&#34; alt=&#34;CCM 的 CBC-MAC 链路：一次传入与分两次传入的差别&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;第二次-setaad-把前面的状态冲掉了&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#第二次-setaad-把前面的状态冲掉了&#34;&gt;#&lt;/a&gt; 第二次 setaad 把前面的状态冲掉了&lt;/h2&gt;
 &lt;p&gt;问题在  &lt;code&gt;crypto/modes/ccm128.c&lt;/code&gt;  的  &lt;code&gt;CRYPTO_ccm128_aad()&lt;/code&gt; 。这个文件在几个函数上方写着  &lt;code&gt;/* !!! Following interfaces are to be called *once* per packet !!! */&lt;/code&gt; ， &lt;code&gt;CRYPTO_ccm128_aad()&lt;/code&gt;  就是其中之一。函数体开头是这样：&lt;/p&gt;
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (alen == &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;ctx-&amp;gt;nonce.c[&lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;] |= &lt;span class=&#34;number&#34;&gt;0x40&lt;/span&gt;; &lt;span class=&#34;comment&#34;&gt;/* set Adata flag */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;(*block)(ctx-&amp;gt;nonce.c, ctx-&amp;gt;cmac.c, ctx-&amp;gt;key), ctx-&amp;gt;blocks++;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -256,7 +256,7 @@
 &lt;div class=&#34;note warning&#34;&gt;
 &lt;p&gt;这次修复没有把分片 AAD 改成累计，而是直接判错。原来把 AAD 拆成两三次  &lt;code&gt;EVP_EncryptUpdate()&lt;/code&gt;  的代码，升到 3.5.11 之后会在第二次调用返回 0。要么在调用前把 AAD 拼成一个缓冲，要么老老实实只传一次。&lt;/p&gt;
 &lt;/div&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798667986860-hmn32-fig2_calls.png?v=2&#34; alt=&#34;五种调用顺序在 3.5.10 与 3.5.11-dev 上的实测对照&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798667986860-hmn32-fig2_calls.png?v=2&#34; alt=&#34;五种调用顺序在 3.5.10 与 3.5.11-dev 上的实测对照&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;装完-key-再改-iv-长度nonce-只剩-7-字节&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#装完-key-再改-iv-长度nonce-只剩-7-字节&#34;&gt;#&lt;/a&gt; 装完 key 再改 IV 长度，nonce 只剩 7 字节&lt;/h2&gt;
 &lt;p&gt;同一份公告里的 CVE-2026-72896 说的是另一处：先装 key、后设 IV 长度。CCM 的 L 和 M 两个参数只在  &lt;code&gt;CRYPTO_ccm128_init()&lt;/code&gt; （装 key 时）写进 flags 字节一次。之后用  &lt;code&gt;EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_CCM_SET_IVLEN, 12, NULL)&lt;/code&gt;  把长度改成 12 字节，provider 的  &lt;code&gt;ctx-&amp;gt;l&lt;/code&gt;  变成 3，可底层  &lt;code&gt;ccm_ctx.nonce.c[0]&lt;/code&gt;  里还是旧的 L。 &lt;code&gt;CRYPTO_ccm128_setiv()&lt;/code&gt;  按旧 L 算要拷贝的字节数，多出来的 nonce 字节没进运算，函数照样返回 0。&lt;/p&gt;
 &lt;p&gt;手册对  &lt;code&gt;SET_IVLEN&lt;/code&gt;  的原话是「This call can only be made before specifying a nonce value」：只限制在 nonce 之前，没限制在 key 之前。先  &lt;code&gt;EVP_EncryptInit_ex(ctx, NULL, NULL, key, NULL)&lt;/code&gt;  装 key、再调  &lt;code&gt;SET_IVLEN&lt;/code&gt; 、最后给 nonce 的写法，字面上完全符合文档，却正好踩中截断。&lt;/p&gt;
@@ -267,7 +267,7 @@
 &lt;p&gt;密文 32 字节、tag 12 字节逐字节相同，两次加密用同一把 key，退化成 two-time pad。修好的分支上逐字节扫描是 12/12，两个 nonce 的密文也对得上按文档顺序算出的那组值。&lt;/p&gt;
 &lt;p&gt;顺带一个同源的边角：装完 key 再把 tag 长度设成 16， &lt;code&gt;CRYPTO_ccm128_tag()&lt;/code&gt;  会从 flags 里读出旧的 M=12， &lt;code&gt;len != M&lt;/code&gt;  直接返回 0， &lt;code&gt;EVP_CIPHER_CTX_ctrl(GET_TAG)&lt;/code&gt;  拿不到 tag。修好的分支上这一步返回 1。修法是在  &lt;code&gt;ossl_ccm_generic_setiv()&lt;/code&gt;  里每条消息都重写一遍 flags 字节：&lt;/p&gt;
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;ctx-&amp;gt;ccm_ctx.nonce.c[&lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;] = (&lt;span class=&#34;keyword&#34;&gt;unsigned&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;char&lt;/span&gt;)(((ctx-&amp;gt;l - &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;) &amp;amp; &lt;span class=&#34;number&#34;&gt;0x7&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    | (((ctx-&amp;gt;m - &lt;span class=&#34;number&#34;&gt;2&lt;/span&gt;) &amp;gt;&amp;gt; &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;) &amp;amp; &lt;span class=&#34;number&#34;&gt;0x7&lt;/span&gt;) &amp;lt;&amp;lt; &lt;span class=&#34;number&#34;&gt;3&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798667826665-ihoun-fig3_nonce.png?v=2&#34; alt=&#34;12 字节 nonce 里哪些字节真的参与了运算&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798667826665-ihoun-fig3_nonce.png?v=2&#34; alt=&#34;12 字节 nonce 里哪些字节真的参与了运算&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;自查和升级&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#自查和升级&#34;&gt;#&lt;/a&gt; 自查和升级&lt;/h2&gt;
 &lt;p&gt;两处问题都要求应用自己把调用顺序写歪了才会碰到，TLS、QUIC、CMS 走不到。但「AAD 分多次 update」在把报文头和正文分开拼接的代码里并不罕见，值得 grep 一遍：&lt;/p&gt;
 &lt;figure class=&#34;highlight bash&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;grep -n &lt;span class=&#34;string&#34;&gt;&amp;quot;EVP_EncryptUpdate(ctx, NULL&amp;quot;&lt;/span&gt; src/*.c   &lt;span class=&#34;comment&#34;&gt;# 看有没有两个以上带数据的调用&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;grep -n &lt;span class=&#34;string&#34;&gt;&amp;quot;SET_IVLEN\|SET_TAG&amp;quot;&lt;/span&gt; src/*.c            &lt;span class=&#34;comment&#34;&gt;# 看是不是在装 key 之后&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -322,7 +322,7 @@
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;$ cat int_tampered.pem int.pem &amp;gt; untrusted_p1.pem&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;$ openssl verify -CAfile root.pem -untrusted untrusted_p1.pem leaf.pem&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;CN = Lab Intermediate CA, O = Lab&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;error 7 at 1 depth lookup: certificate signature failure&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;error leaf.pem: verification failed&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;OpenSSL 3.5.7 给出的错误码与 PR #12041 逐项一致（ &lt;code&gt;7/79/25/62/19&lt;/code&gt; ）。在 P1 用例下，PR #12041 输出  &lt;code&gt;verify=0 err=7 depth=1 chain_len=3&lt;/code&gt; ，链虽然构建出来了（ &lt;code&gt;chain_len=3&lt;/code&gt; ），最终结果仍判定失败。而 5.9.6 恰好相反，返回成功的同时残留错误码 7。&lt;/p&gt;
 &lt;p&gt;如果把顺序倒过来（正常  &lt;code&gt;int&lt;/code&gt;  排在前面、损坏的排在后面），三个已发布版本都返回  &lt;code&gt;1/0&lt;/code&gt; ，与 OpenSSL 一致。可见差异源自候选顺序：先选中坏证书、校验失败后再换下一张重试。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798319286759-93q9o-fig2.jpg?v=2&#34; alt=&#34;5.9.6 上 11 组测试链的 rc / err / depth / chain_len 返回结果&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798319286759-93q9o-fig2.jpg?v=2&#34; alt=&#34;5.9.6 上 11 组测试链的 rc / err / depth / chain_len 返回结果&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;x509verifycertsetupretry-的重试逻辑&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#x509verifycertsetupretry-的重试逻辑&#34;&gt;#&lt;/a&gt;  &lt;code&gt;X509VerifyCertSetupRetry&lt;/code&gt;  的重试逻辑&lt;/h2&gt;
 &lt;p&gt;5.9.6 的  &lt;code&gt;wolfSSL_X509_verify_cert()&lt;/code&gt;  主循环位于  &lt;code&gt;src/x509_str.c:1179&lt;/code&gt; 。查找 issuer 时会按 subject 和 AKID 遍历 untrusted 栈（ &lt;code&gt;X509StoreGetIssuerSkip&lt;/code&gt; ），找到后将其作为临时 CA 加入 CertManager，并调用  &lt;code&gt;X509StoreVerifyCert(ctx, issuer, 1, ...)&lt;/code&gt;  验证当前证书。校验失败时它并没有直接结束并返回错误：&lt;/p&gt;
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;ret = X509StoreVerifyCert(ctx, issuer, &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;, &amp;amp;cbRejected, verifyCb);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (ret != WOLFSSL_SUCCESS) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    X509VerifyCertSetupRetry(ctx, certsToUse, failedCerts,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &amp;amp;depth, origDepth);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;continue&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -333,7 +333,7 @@
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;/* preserve the worst-seen error across the chain walk */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (error == &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt; &amp;amp;&amp;amp; ctx-&amp;gt;error != &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;重试成功传入的  &lt;code&gt;error&lt;/code&gt;  为 0，于是  &lt;code&gt;ctx-&amp;gt;error&lt;/code&gt;  里的 7 被原样留存，外层函数只看  &lt;code&gt;ret&lt;/code&gt;  返回 1。相比之下，同一文件的 partial-chain 分支（5.9.4  &lt;code&gt;:1146&lt;/code&gt; 、5.9.2  &lt;code&gt;:829&lt;/code&gt; ）专门写了  &lt;code&gt;ctx-&amp;gt;error = 0;&lt;/code&gt;  并附注释  &lt;code&gt;&amp;quot;Clear error set by the failed X509StoreVerifyCert attempt&amp;quot;&lt;/code&gt; ，而 retry 成功路径漏掉了这步清理。&lt;/p&gt;
 &lt;p&gt;核对最终入链的证书哈希可以确认，P1 成功后  &lt;code&gt;ctx-&amp;gt;chain&lt;/code&gt;  三段 DER 的 FNV64 分别是 leaf  &lt;code&gt;226f4847…&lt;/code&gt; 、int  &lt;code&gt;bf58560c9da9074c&lt;/code&gt; 、root  &lt;code&gt;7794e093…&lt;/code&gt; 。其中  &lt;code&gt;chain[1]&lt;/code&gt;  与正常  &lt;code&gt;int.pem&lt;/code&gt;  一致，与损坏的  &lt;code&gt;int_tampered.pem&lt;/code&gt; （ &lt;code&gt;bf58570c…&lt;/code&gt; ）不同，说明最终通过验证的仍是合法证书链  &lt;code&gt;leaf → 正常 int → root&lt;/code&gt; 。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798319269462-ely65-fig1.jpg?v=2&#34; alt=&#34;候选重试状态机对比&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798319269462-ely65-fig1.jpg?v=2&#34; alt=&#34;候选重试状态机对比&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;OpenSSL 的  &lt;code&gt;build_chain()&lt;/code&gt;  处理逻辑不同：一旦选定候选 issuer，签名验证失败即宣告终止并报错。PR #12041 正是把 wolfSSL 改回了这种 fail-closed 语义。&lt;/p&gt;
 &lt;p&gt;需要客观评估 P1 的实际影响：栈中确实存在合法的  &lt;code&gt;int&lt;/code&gt; ，最终构建成功的链也使用了合法证书，因此它并不能凭空伪造信任。真正的问题在于&lt;strong&gt;判定结果反转&lt;/strong&gt;。针对同一组输入，OpenSSL 直接拒绝，而 wolfSSL 5.9.2 到 5.9.6 返回成功且附带矛盾的错误码 7。只要迁移自 OpenSSL 的调用方（如 PR 标题提到的 xmlsec）沿用  &lt;code&gt;if (X509_verify_cert(ctx) != 1) fail;&lt;/code&gt;  的习惯，就会接受这份在 OpenSSL 下会被拦截的证书包。&lt;/p&gt;
 &lt;p&gt;另外观察到一个仅出现在 5.9.2 的兼容性差异（属于 API 未对齐而非漏洞）：5.9.2 中  &lt;code&gt;X509_STORE_CTX_set_verify_cb()&lt;/code&gt;  写入的  &lt;code&gt;ctx-&amp;gt;verify_cb&lt;/code&gt;  从未被读取（全文仅见 setter 位于  &lt;code&gt;:1017&lt;/code&gt; ），校验过程实际只认  &lt;code&gt;ctx-&amp;gt;store-&amp;gt;verify_cb&lt;/code&gt; ；5.9.4 才加入  &lt;code&gt;X509StoreGetVerifyCb()&lt;/code&gt;  同时兼容两级回调。给同一条正常链传入  &lt;code&gt;--cb&lt;/code&gt;  参数测试，5.9.2 下  &lt;code&gt;cb_calls=0&lt;/code&gt; ，5.9.4 下为  &lt;code&gt;cb_calls=2&lt;/code&gt; ；而在 P1 用例下挂直通回调时，5.9.4 触发了 4 次回调（ok 依次为 1、0、1、1，后两次 err 均为 7），5.9.2 仍为 0 次。&lt;/p&gt;
@@ -459,7 +459,7 @@
 &lt;/table&gt;
 &lt;p&gt;（表中格式为  &lt;code&gt;rc/err&lt;/code&gt; ，略去 depth 与 chain_len。P4 在 5.9.2 返回  &lt;code&gt;0/0&lt;/code&gt;  表示拒绝验证但未填入错误码，属于错误码缺失。）&lt;/p&gt;
 &lt;p&gt;P10 是刻意加入的对照组：把同名但密钥不同的假中间证书放在前面，5.9.6 返回  &lt;code&gt;1/0&lt;/code&gt; ，但 OpenSSL 同样返回 OK。因为  &lt;code&gt;leaf&lt;/code&gt;  的 AKID 指向了正常  &lt;code&gt;int&lt;/code&gt;  的 SKID，OpenSSL 也会直接匹配到正确的那张证书，所以 P10 不构成行为差异。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798319303786-0pj7i-fig3.jpg?v=2&#34; alt=&#34;版本对比结果图：5.9.2、5.9.4、5.9.6、PR #12041 与 OpenSSL 3.5.7&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798319303786-0pj7i-fig3.jpg?v=2&#34; alt=&#34;版本对比结果图：5.9.2、5.9.4、5.9.6、PR #12041 与 OpenSSL 3.5.7&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;表格也反映出多处错误码不一致：5.9.6 对 P4（invalid CA）报 1，对 P2 和 P8 报 20；PR #12041 则全部对齐到了 OpenSSL 的 79、7 和 19。5.9.6 的  &lt;code&gt;X509_verify_cert_error_string()&lt;/code&gt;  文案错位，根源正是前面提到的误将 verify 错误码传入了 ERR 字符串表。&lt;/p&gt;
 &lt;h2 id=&#34;影响范围与排查建议&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#影响范围与排查建议&#34;&gt;#&lt;/a&gt; 影响范围与排查建议&lt;/h2&gt;
 &lt;ul&gt;
@@ -493,7 +493,7 @@
 &lt;figure class=&#34;highlight diff&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;--- a/adminer/include/pdo.inc.php&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;+++ b/adminer/include/pdo.inc.php&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;@@ function dsn(string $dsn, string $username, string $password, array $options = array(), string $class = &amp;#x27;PDO&amp;#x27;): string &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+	if (strpos($dsn, &amp;quot;\0&amp;quot;) !== false) &amp;#123;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+		return lang(&amp;#x27;Invalid credentials.&amp;#x27;); // PDO cuts the DSN at NUL, the username appended by PDO_PgSQL would be then parsed as connection options&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;addition&#34;&gt;+	&amp;#125;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt; 	$options[\PDO::ATTR_ERRMODE] = \PDO::ERRMODE_SILENT;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;注释放得很直白：PDO 会切在 NUL， &lt;code&gt;pdo_pgsql&lt;/code&gt;  追加的 username 会被当成连接选项。修复放在 PDO 公共的  &lt;code&gt;dsn()&lt;/code&gt;  而不是 pgsql 驱动里，所以同时盖住了  &lt;code&gt;pdo_pgsql&lt;/code&gt; 、 &lt;code&gt;pdo_sqlite&lt;/code&gt;  等所有 PDO 驱动。&lt;/p&gt;
 &lt;h2 id=&#34;两次引号失守与-engine-派发&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#两次引号失守与-engine-派发&#34;&gt;#&lt;/a&gt; 两次引号失守与 engine 派发&lt;/h2&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798235541960-1glrq-fig1_chain.png?v=1&#34; alt=&#34;Adminer NUL 字节到 dlopen 的攻击链&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798235541960-1glrq-fig1_chain.png?v=1&#34; alt=&#34;Adminer NUL 字节到 dlopen 的攻击链&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;对着图 1 从上往下走七步：&lt;/p&gt;
 &lt;ol&gt;
 &lt;li&gt;&lt;strong&gt; &lt;code&gt;auth.inc.php:249-252&lt;/code&gt; &lt;/strong&gt;：只要  &lt;code&gt;$_GET[&amp;quot;username&amp;quot;]&lt;/code&gt;  在、session 里有密码串（登录表单 POST 一次就有），它就&lt;strong&gt;先&lt;/strong&gt;  &lt;code&gt;Driver::connect()&lt;/code&gt; ，&lt;strong&gt;后&lt;/strong&gt;判断登录成败。先连库后验密码，所以密码策略拦不住。&lt;/li&gt;
@@ -573,7 +573,7 @@
 &lt;/tr&gt;
 &lt;/tbody&gt;
 &lt;/table&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798235546564-gggom-fig2_versions.png?v=1&#34; alt=&#34;版本矩阵：5.2.1 → 6.3.4 逐版实测&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798235546564-gggom-fig2_versions.png?v=1&#34; alt=&#34;版本矩阵：5.2.1 → 6.3.4 逐版实测&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;为什么 6.3.1 不顺手把 PDO 也修了？它那处 NUL 检查是给  &lt;code&gt;pg_connect()&lt;/code&gt;  的  &lt;code&gt;ValueError&lt;/code&gt;  打的补丁，作者并不认为 PDO 有同类问题；直到 12-25 收到报告，才在更底层的  &lt;code&gt;PdoDb::dsn()&lt;/code&gt;  统一拦下。&lt;/p&gt;
 &lt;p&gt;另外有两点比较容易忽略：6.3.0 的 pgsql 扩展路径虽然没有 NUL 检查，但  &lt;code&gt;pg_connect()&lt;/code&gt;  把 NUL 当成字符串终止符，引号没法在后续拼接中闭合，所以只有 PDO 路径能注入选项；再就是 &lt;strong&gt;5.2.1 同样受影响&lt;/strong&gt;，Debian 13 自带的 adminer 包（ &lt;code&gt;5.2.1+dfsg-1&lt;/code&gt; ）加上  &lt;code&gt;?ext=pdo&lt;/code&gt;  一样可以执行代码，而公告里只写了「Tested on 6.3.3」。&lt;/p&gt;
 &lt;h2 id=&#34;三种-sapi-下的-fd-号与阻塞问题&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#三种-sapi-下的-fd-号与阻塞问题&#34;&gt;#&lt;/a&gt; 三种 SAPI 下的 fd 号与阻塞问题&lt;/h2&gt;
@@ -614,7 +614,7 @@
 &lt;/tr&gt;
 &lt;/tbody&gt;
 &lt;/table&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798235985693-ev0ec-fig3_fd.png?v=1&#34; alt=&#34;三种 SAPI 的 fd 号矩阵与报错 oracle&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798235985693-ev0ec-fig3_fd.png?v=1&#34; alt=&#34;三种 SAPI 的 fd 号矩阵与报错 oracle&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;两个实测中遇到的细节：&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;报错文本可以直接当成判定依据&lt;/strong&gt;。fd 猜错时返回  &lt;code&gt;could not load SSL engine &amp;quot;/proc/self/fd/5&amp;quot;: could not load the shared library&lt;/code&gt; ；fd 猜对且 body 是合法 ELF .so 时返回  &lt;code&gt;… could not bind to the requested symbol name&lt;/code&gt; 。看到这句说明文件已经  &lt;code&gt;dlopen&lt;/code&gt;  成功，只是缺少 engine 符号，构造器此时已经跑完了。扫描 3..14，只有 6 返回后一种错误。&lt;/li&gt;
@@ -631,7 +631,7 @@
 &lt;li&gt;如果知道 fd（例如官方镜像默认 6），一次就中，限额根本不是障碍。&lt;/li&gt;
 &lt;li&gt;哪怕不挑号、从 3 顺序扫到 20，18 次探针也塞得进 30 次限额。公告里的 PoC 只试一次（镜像里 fd=6），所谓「登录限制」实际顶多拖几分钟。&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798235990603-pey5c-fig5_budget.png?v=1&#34; alt=&#34;限额账本：30 次/30 分钟，18 个探针的预算&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798235990603-pey5c-fig5_budget.png?v=1&#34; alt=&#34;限额账本：30 次/30 分钟，18 个探针的预算&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;官方-docker-镜像-latest-仍停在-632&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#官方-docker-镜像-latest-仍停在-632&#34;&gt;#&lt;/a&gt; 官方 Docker 镜像 latest 仍停在 6.3.2&lt;/h2&gt;
 &lt;p&gt;拉取 Docker Hub 的  &lt;code&gt;library/adminer&lt;/code&gt; （12-26）核对：当时还没有 6.3.4 标签， &lt;code&gt;latest&lt;/code&gt;  与  &lt;code&gt;6.3.2&lt;/code&gt;  的镜像配置都是  &lt;code&gt;ADMINER_VERSION=6.3.2&lt;/code&gt; 、 &lt;code&gt;PHP_VERSION=8.6.1&lt;/code&gt; ，基镜  &lt;code&gt;php:8.6-alpine&lt;/code&gt; ，创建于 2026-12-17 15:19 UTC。镜像层里可以看到：&lt;/p&gt;
 &lt;ul&gt;
@@ -642,7 +642,7 @@
 &lt;p&gt;也就是说，照官网  &lt;code&gt;docker run adminer&lt;/code&gt;  起来的实例，默认配置就满足 RCE 的全部前提（Web 服务器能连到你的假 PG、临时目录可执行）。&lt;/p&gt;
 &lt;h2 id=&#34;影响面-自查与缓解&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#影响面-自查与缓解&#34;&gt;#&lt;/a&gt; 影响面、自查与缓解&lt;/h2&gt;
 &lt;p&gt;时间线（图 4）：6.3.0（11-03）→ 6.3.1（11-20，只修 pgsql 扩展分支）→ 6.3.2（12-04）→ 官方镜像构建（12-17）→ 6.3.3（12-18）→ 6.3.4 修复（12-25 10:15Z）→ GHSA 公开（10:24Z）。6.3.1 到 6.3.4 之间， &lt;code&gt;?ext=pdo&lt;/code&gt;  这条绕行路开了 35 天。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798235556504-qi4vu-fig4_timeline.png?v=1&#34; alt=&#34;发布修复时间线&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798235556504-qi4vu-fig4_timeline.png?v=1&#34; alt=&#34;发布修复时间线&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;实际暴露面不小：官网  &lt;code&gt;docker run adminer&lt;/code&gt; 、单文件  &lt;code&gt;php -S&lt;/code&gt; 、以及把 nginx/Apache 反代到 php-fpm /mod_php 的小团队后台，只要  &lt;code&gt;?ext=pdo&lt;/code&gt;  和  &lt;code&gt;db&lt;/code&gt;  参数原样透传给 PHP（nginx 的  &lt;code&gt;$args&lt;/code&gt;  默认都传），就都满足条件。&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;影响范围&lt;/strong&gt;：GHSA 标注 affected  &lt;code&gt;≤ 6.3.3&lt;/code&gt; 。对照实测确认 5.2.1、6.3.0、6.3.1、6.3.2、6.3.3 均受影响（PDO 路径；Debian 需带  &lt;code&gt;ext=pdo&lt;/code&gt; ，官方镜像默认命中），6.3.4 已修复。&lt;/li&gt;
@@ -815,8 +815,8 @@
 &lt;/tbody&gt;
 &lt;/table&gt;
 &lt;p&gt;n8n 2.x 的  &lt;code&gt;engines.node&lt;/code&gt;  为  &lt;code&gt;&amp;gt;=24.0.0&lt;/code&gt; ，新部署实例通常会跑在 24.18+ 上，此时 1 字节视图拷贝的不再是 8 KiB，而是 65,600 字节，约 8 倍之多，按 8 KiB 估算泄漏量会明显偏低。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798065001340-6tta8-fig1_mechanism.png?v=6&#34; alt=&#34;n8n 表达式把 1 字节 Buffer 视图后面的整块 slab 拷进 isolated-vm&#34; /&gt;&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798065020471-9uilo-fig2_node_matrix.png?v=3&#34; alt=&#34;三个 Node 版本下 1 字节视图拷贝量和读取到的 secret ID 数&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798065001340-6tta8-fig1_mechanism.png?v=6&#34; alt=&#34;n8n 表达式把 1 字节 Buffer 视图后面的整块 slab 拷进 isolated-vm&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798065020471-9uilo-fig2_node_matrix.png?v=3&#34; alt=&#34;三个 Node 版本下 1 字节视图拷贝量和读取到的 secret ID 数&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;ghsa-2mww-g3mx-q2gq-通过-agentoptions-加载外部动态库&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#ghsa-2mww-g3mx-q2gq-通过-agentoptions-加载外部动态库&#34;&gt;#&lt;/a&gt; GHSA-2mww-g3mx-q2gq 通过 agentOptions 加载外部动态库&lt;/h2&gt;
 &lt;p&gt;修复前的  &lt;code&gt;buildNodeAgents()&lt;/code&gt;  只过滤了  &lt;code&gt;lookup&lt;/code&gt;  和  &lt;code&gt;socketPath&lt;/code&gt;  两个键，其余参数通过  &lt;code&gt;&amp;#123; ...agentOptions, lookup &amp;#125;&lt;/code&gt;  原样传入  &lt;code&gt;http.Agent&lt;/code&gt;  /  &lt;code&gt;https.Agent&lt;/code&gt; 。补丁改用  &lt;code&gt;pickSupportedAgentOptions()&lt;/code&gt;  进行白名单校验：&lt;/p&gt;
 &lt;figure class=&#34;highlight ts&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// 2.50.19, @n8n/backend-network/src/http/node-agents.ts&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; SUPPORTED_AGENT_OPTION_KEYS: ReadonlySet&amp;lt;&lt;span class=&#34;built_in&#34;&gt;string&lt;/span&gt;&amp;gt; = &lt;span class=&#34;keyword&#34;&gt;new&lt;/span&gt; &lt;span class=&#34;built_in&#34;&gt;Set&lt;/span&gt;([&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  ...CONNECTION_OPTION_KEYS.filter(&lt;span class=&#34;function&#34;&gt;(&lt;span class=&#34;params&#34;&gt;key&lt;/span&gt;) =&amp;gt;&lt;/span&gt; key !== &lt;span class=&#34;string&#34;&gt;&amp;#x27;lookup&amp;#x27;&lt;/span&gt;),&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  ...TARGET_TLS_OPTION_KEYS,   &lt;span class=&#34;comment&#34;&gt;// 22 个：ca cert key pfx passphrase ciphers minVersion …&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;]);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;for&lt;/span&gt; (&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; [key, value] &lt;span class=&#34;keyword&#34;&gt;of&lt;/span&gt; &lt;span class=&#34;built_in&#34;&gt;Object&lt;/span&gt;.entries(agentOptions)) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (value === &lt;span class=&#34;literal&#34;&gt;undefined&lt;/span&gt;) &lt;span class=&#34;keyword&#34;&gt;continue&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!SUPPORTED_AGENT_OPTION_KEYS.has(key)) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;throw&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;new&lt;/span&gt; UserError(&lt;span class=&#34;string&#34;&gt;`\`agentOptions.&lt;span class=&#34;subst&#34;&gt;$&amp;#123;key&amp;#125;&lt;/span&gt;\` is not supported. Remove it from \`agentOptions\`.`&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  options[key] = value;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -832,8 +832,8 @@
 &lt;li&gt;2.50.19：报错为  &lt;code&gt;agentOptions.clientCertEngine is not supported. Remove it from agentOptions.&lt;/code&gt; ，未生成标记文件。&lt;/li&gt;
 &lt;/ul&gt;
 &lt;p&gt;依据 dist 代码梳理出的调用链为：Code 节点的  &lt;code&gt;this.helpers.httpRequest&lt;/code&gt; （task runner 侧）经 RPC 回到主进程  &lt;code&gt;sendHttpRequest&lt;/code&gt;  → OutboundHttp → axios 的  &lt;code&gt;request.js&lt;/code&gt;  中  &lt;code&gt;buildAgentOptions&lt;/code&gt;  原样展开  &lt;code&gt;n8nRequest.agentOptions&lt;/code&gt;  →  &lt;code&gt;setAxiosAgents&lt;/code&gt;  →  &lt;code&gt;buildNodeAgents(proxy, ssrf, agentOptions)&lt;/code&gt;  →  &lt;code&gt;new https.Agent(options)&lt;/code&gt;  → TLS 握手进入  &lt;code&gt;tls.createSecureContext&lt;/code&gt; 。整条链路此前没有任何键名校验。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798065024555-m8dva-fig3_before_after.png?v=3&#34; alt=&#34;三条路径在 2.50.18 与 2.50.19 上的读数对照&#34; /&gt;&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798065029499-1m9td-fig4_agent_gate.png?v=3&#34; alt=&#34;agentOptions 的闸门：被拒 8 项与放行的连接/TLS 项&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798065024555-m8dva-fig3_before_after.png?v=3&#34; alt=&#34;三条路径在 2.50.18 与 2.50.19 上的读数对照&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798065029499-1m9td-fig4_agent_gate.png?v=3&#34; alt=&#34;agentOptions 的闸门：被拒 8 项与放行的连接/TLS 项&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;withownviewbytes-的实现与绕过测试&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#withownviewbytes-的实现与绕过测试&#34;&gt;#&lt;/a&gt; withOwnViewBytes 的实现与绕过测试&lt;/h2&gt;
 &lt;p&gt;&lt;code&gt;view-bytes.ts&lt;/code&gt;  的 630 行代码控制了正常路径的开销。 &lt;code&gt;withOwnViewBytes(value)&lt;/code&gt;  先遍历对象，只有在检测到 “部分视图” 时才会重建新对象并单独拷贝视图自身字节，否则原样返回，普通  &lt;code&gt;$json&lt;/code&gt;  不会被复制。判定函数只有一行：&lt;/p&gt;
 &lt;figure class=&#34;highlight ts&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;function&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;isPartialView&lt;/span&gt;(&lt;span class=&#34;params&#34;&gt;value&lt;/span&gt;) &lt;/span&gt;&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;built_in&#34;&gt;ArrayBuffer&lt;/span&gt;.isView(value) &amp;amp;&amp;amp;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    byteLengthOf(value) !== byteLengthOfBuffer(bufferOf(value));&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;

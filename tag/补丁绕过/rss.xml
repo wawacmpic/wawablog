@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <rss version="2.0">
     <channel>
-        <title>娃娃团队 • Posts by &#34;补丁绕过&#34; tag</title>
+        <title>wawacmblog • Posts by &#34;补丁绕过&#34; tag</title>
         <link>https://blog.wxl.pw</link>
-        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <description>娃娃团队的技术笔记。读源码，追补丁，复盘真实的安全事件。</description>
         <language>zh-CN</language>
         <pubDate>Sat, 26 Dec 2026 23:00:21 +0000</pubDate>
         <lastBuildDate>Sat, 26 Dec 2026 23:00:21 +0000</lastBuildDate>
@@ -47,11 +47,11 @@
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
-        <category>CVE-2026-157642</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
         <category>Cyrus IMAP</category>
         <category>CVE-2026-111857</category>
         <category>栈溢出</category>
@@ -67,8 +67,8 @@
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
-        <category>Actions</category>
         <category>Gitea</category>
+        <category>Actions</category>
         <category>CVE-2026-136270</category>
         <category>glibc</category>
         <category>提权</category>
@@ -143,14 +143,14 @@
         <category>CVE-2026-161188</category>
         <category>Nginx UI</category>
         <category>cosy</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
         <category>CVE-2026-161164</category>
         <category>JavaScript</category>
-        <category>CVE-2026-143945</category>
-        <category>V8</category>
-        <category>UAF</category>
         <category>openDCIM</category>
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
@@ -244,7 +244,7 @@
 &lt;p&gt;问题在于这个  &lt;code&gt;if&lt;/code&gt; 。 &lt;code&gt;admin-servers.php&lt;/code&gt;  的入口分支长这样：&lt;/p&gt;
 &lt;figure class=&#34;highlight php&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;basicGet(&lt;span class=&#34;string&#34;&gt;&amp;#x27;fm_&amp;#x27;&lt;/span&gt; . $__FM_CONFIG[$_POST[&lt;span class=&#34;string&#34;&gt;&amp;#x27;module_name&amp;#x27;&lt;/span&gt;]][&lt;span class=&#34;string&#34;&gt;&amp;#x27;prefix&amp;#x27;&lt;/span&gt;] . &lt;span class=&#34;string&#34;&gt;&amp;#x27;servers&amp;#x27;&lt;/span&gt;, $_POST[&lt;span class=&#34;string&#34;&gt;&amp;#x27;server_name&amp;#x27;&lt;/span&gt;], &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_name&amp;#x27;&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; ($fmdb-&amp;gt;num_rows) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    ...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; ($_POST[&lt;span class=&#34;string&#34;&gt;&amp;#x27;update_from_client&amp;#x27;&lt;/span&gt;] == &lt;span class=&#34;literal&#34;&gt;true&lt;/span&gt;) $update_server = moduleAddServer(&lt;span class=&#34;string&#34;&gt;&amp;#x27;update&amp;#x27;&lt;/span&gt;);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125; &lt;span class=&#34;keyword&#34;&gt;else&lt;/span&gt; &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (getOption(&lt;span class=&#34;string&#34;&gt;&amp;#x27;client_auto_register&amp;#x27;&lt;/span&gt;)) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        $add_server = moduleAddServer(&lt;span class=&#34;string&#34;&gt;&amp;#x27;add&amp;#x27;&lt;/span&gt;);     &lt;span class=&#34;comment&#34;&gt;// 新服务器名走这里&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;一条自动注册的 POST 里不会带  &lt;code&gt;update_from_client&lt;/code&gt;  这个键（它只是老客户端更新时才加的开关）。于是 6.0.11 上：请求里的  &lt;code&gt;server_name&lt;/code&gt;  在库里查不到 →  &lt;code&gt;moduleAddServer(&#39;add&#39;)&lt;/code&gt;  → 进  &lt;code&gt;addServer()&lt;/code&gt;  →  &lt;code&gt;isset($post[&#39;update_from_client&#39;])&lt;/code&gt;  为假 → 白名单整段跳过 →  &lt;code&gt;$sql_fields .= $key&lt;/code&gt;  还是 6.0.10 的原始键名。补丁只补住了它以为会被打的那一半。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798325771279-q1k9a-fig1_flow.png?v=3&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798325771279-q1k9a-fig1_flow.png?v=3&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;对照实验也说明白这件事：同样的键、带  &lt;code&gt;update_from_client=1&lt;/code&gt; ，6.0.11 上白名单生效，注入键被  &lt;code&gt;array_diff&lt;/code&gt;  排除，服务器行落库为  &lt;code&gt;disabled&lt;/code&gt; 、 &lt;code&gt;server_version&lt;/code&gt;  为 NULL；显式写  &lt;code&gt;update_from_client=0&lt;/code&gt;  也一样被挡，因为  &lt;code&gt;isset()&lt;/code&gt;  不看值。只有把整个键从 POST 里拿掉，白名单才会凭空消失。&lt;/p&gt;
 &lt;h2 id=&#34;利用-addserver-的-insert-读回数据&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#利用-addserver-的-insert-读回数据&#34;&gt;#&lt;/a&gt; 利用 addServer 的 INSERT 读回数据&lt;/h2&gt;
 &lt;p&gt;&lt;code&gt;addServer()&lt;/code&gt;  拼的是  &lt;code&gt;REPLACE INTO \&lt;/code&gt; fm_dns_servers` (&lt;span class=&#34;katex&#34;&gt;&lt;span class=&#34;katex-mathml&#34;&gt;&lt;math xmlns=&#34;http://www.w3.org/1998/Math/MathML&#34;&gt;&lt;semantics&gt;&lt;mrow&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mi&gt;q&lt;/mi&gt;&lt;msub&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;f&lt;/mi&gt;&lt;/msub&gt;&lt;mi&gt;i&lt;/mi&gt;&lt;mi&gt;e&lt;/mi&gt;&lt;mi&gt;l&lt;/mi&gt;&lt;mi&gt;d&lt;/mi&gt;&lt;mi&gt;s&lt;/mi&gt;&lt;mo stretchy=&#34;false&#34;&gt;)&lt;/mo&gt;&lt;mi&gt;V&lt;/mi&gt;&lt;mi&gt;A&lt;/mi&gt;&lt;mi&gt;L&lt;/mi&gt;&lt;mi&gt;U&lt;/mi&gt;&lt;mi&gt;E&lt;/mi&gt;&lt;mi&gt;S&lt;/mi&gt;&lt;mo stretchy=&#34;false&#34;&gt;(&lt;/mo&gt;&lt;/mrow&gt;&lt;annotation encoding=&#34;application/x-tex&#34;&gt;sql_fields) VALUES (&lt;/annotation&gt;&lt;/semantics&gt;&lt;/math&gt;&lt;/span&gt;&lt;span class=&#34;katex-html&#34; aria-hidden=&#34;true&#34;&gt;&lt;span class=&#34;base&#34;&gt;&lt;span class=&#34;strut&#34; style=&#34;height:1.036108em;vertical-align:-0.286108em;&#34;&gt;&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;s&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.03588em;&#34;&gt;q&lt;/span&gt;&lt;span class=&#34;mord&#34;&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.01968em;&#34;&gt;l&lt;/span&gt;&lt;span class=&#34;msupsub&#34;&gt;&lt;span class=&#34;vlist-t vlist-t2&#34;&gt;&lt;span class=&#34;vlist-r&#34;&gt;&lt;span class=&#34;vlist&#34; style=&#34;height:0.3361079999999999em;&#34;&gt;&lt;span style=&#34;top:-2.5500000000000003em;margin-left:-0.01968em;margin-right:0.05em;&#34;&gt;&lt;span class=&#34;pstrut&#34; style=&#34;height:2.7em;&#34;&gt;&lt;/span&gt;&lt;span class=&#34;sizing reset-size6 size3 mtight&#34;&gt;&lt;span class=&#34;mord mathdefault mtight&#34; style=&#34;margin-right:0.10764em;&#34;&gt;f&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;vlist-s&#34;&gt;​&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;vlist-r&#34;&gt;&lt;span class=&#34;vlist&#34; style=&#34;height:0.286108em;&#34;&gt;&lt;span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;i&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;e&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.01968em;&#34;&gt;l&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;d&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;s&lt;/span&gt;&lt;span class=&#34;mclose&#34;&gt;)&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.22222em;&#34;&gt;V&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;A&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34;&gt;L&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.10903em;&#34;&gt;U&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.05764em;&#34;&gt;E&lt;/span&gt;&lt;span class=&#34;mord mathdefault&#34; style=&#34;margin-right:0.05764em;&#34;&gt;S&lt;/span&gt;&lt;span class=&#34;mopen&#34;&gt;(&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;sql_values) &lt;code&gt;，列清单和值清单在同一个 &lt;/code&gt; foreach &lt;code&gt;里按相同顺序长出来。键名可控、顺序可控，就能把列清单提前闭合，自己接一整段&lt;/code&gt;  VALUES`。&lt;/p&gt;
@@ -253,7 +253,7 @@
 &lt;p&gt;它在 MariaDB general_log 里落成下面这条语句（尾部省略）：&lt;/p&gt;
 &lt;figure class=&#34;highlight sql&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;REPLACE&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;INTO&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;`fm_dns_servers`&lt;/span&gt; (server_name, server_serial_no, server_root_dir, server_zones_dir, server_status,server_installed,server_version)&lt;span class=&#34;comment&#34;&gt;/**/&lt;/span&gt;&lt;span class=&#34;keyword&#34;&gt;VALUES&lt;/span&gt;&lt;span class=&#34;comment&#34;&gt;/**/&lt;/span&gt;(&lt;span class=&#34;string&#34;&gt;&amp;#x27;atk-bp1&amp;#x27;&lt;/span&gt;,&lt;span class=&#34;string&#34;&gt;&amp;#x27;52468013&amp;#x27;&lt;/span&gt;,&lt;span class=&#34;string&#34;&gt;&amp;#x27;/etc/bind&amp;#x27;&lt;/span&gt;,&lt;span class=&#34;string&#34;&gt;&amp;#x27;/etc/bind/zones&amp;#x27;&lt;/span&gt;,&lt;span class=&#34;string&#34;&gt;&amp;#x27;active&amp;#x27;&lt;/span&gt;,&lt;span class=&#34;string&#34;&gt;&amp;#x27;yes&amp;#x27;&lt;/span&gt;,(&lt;span class=&#34;keyword&#34;&gt;SELECT&lt;/span&gt;&lt;span class=&#34;comment&#34;&gt;/**/&lt;/span&gt;&lt;span class=&#34;keyword&#34;&gt;CONCAT&lt;/span&gt;(@@&lt;span class=&#34;keyword&#34;&gt;version&lt;/span&gt;,&lt;span class=&#34;number&#34;&gt;0x7c&lt;/span&gt;,&lt;span class=&#34;keyword&#34;&gt;user&lt;/span&gt;(),&lt;span class=&#34;number&#34;&gt;0x7c&lt;/span&gt;,&lt;span class=&#34;keyword&#34;&gt;database&lt;/span&gt;())))&lt;span class=&#34;comment&#34;&gt;#, server_type, server_update_method, ..., account_id) VALUES (&amp;#x27;atk-bp1&amp;#x27;, &amp;#x27;52468013&amp;#x27;, &amp;#x27;x&amp;#x27;, &amp;#x27;bind9&amp;#x27;, ...)&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;前四个键（ &lt;code&gt;server_name&lt;/code&gt; 、 &lt;code&gt;server_serial_no&lt;/code&gt; 、 &lt;code&gt;server_root_dir&lt;/code&gt; 、 &lt;code&gt;server_zones_dir&lt;/code&gt; ）是普通字段，值被转义，它们只负责占住前四列；第五个键名负责闭合列清单、给出 7 个值（4 +  &lt;code&gt;server_status&lt;/code&gt;  +  &lt;code&gt;server_installed&lt;/code&gt;  +  &lt;code&gt;server_version&lt;/code&gt; ）、再用  &lt;code&gt;#&lt;/code&gt;  把引擎拼出来的尾巴（包括它原本的 VALUES 清单）全注释掉。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798325775354-lhbsk-fig2_sql.png?v=3&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798325775354-lhbsk-fig2_sql.png?v=3&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;这条路上踩了四个坑，全是实测撞出来的：&lt;/p&gt;
 &lt;p&gt;:::warning 四个必须对齐的细节&lt;/p&gt;
 &lt;ol&gt;
@@ -308,14 +308,14 @@
 &lt;/tbody&gt;
 &lt;/table&gt;
 &lt;p&gt;fmWifi 的问题尤其尴尬。0.9.5 的  &lt;code&gt;add()&lt;/code&gt;  里，白名单（第 140–146 行）被放进了  &lt;code&gt;if (array_key_exists(&#39;group_name&#39;, $post))&lt;/code&gt; （第 129 行）的 AP 组分支；带上  &lt;code&gt;group_name&lt;/code&gt;  时它只过滤写入  &lt;code&gt;fm_wifi_server_groups&lt;/code&gt;  的字段，而真正写入  &lt;code&gt;fm_wifi_servers&lt;/code&gt;  的逻辑（第 185–190 行）仍旧沿用  &lt;code&gt;$exclude = array_merge($global_form_field_excludes, array(&#39;server_id&#39;))&lt;/code&gt; ，没有套白名单。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798325780812-oygy4-fig3_matrix.png?v=3&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798325780812-oygy4-fig3_matrix.png?v=3&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;fmfirewall-342-数组里的反引号笔误&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#fmfirewall-342-数组里的反引号笔误&#34;&gt;#&lt;/a&gt; fmFirewall 3.4.2 数组里的反引号笔误&lt;/h2&gt;
 &lt;p&gt;fmFirewall 3.4.2 的  &lt;code&gt;add()&lt;/code&gt; （第 116–122 行）和  &lt;code&gt;update()&lt;/code&gt; （第 210–215 行）各有一份一模一样的数组：&lt;/p&gt;
 &lt;figure class=&#34;highlight php&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (&lt;span class=&#34;keyword&#34;&gt;isset&lt;/span&gt;($post[&lt;span class=&#34;string&#34;&gt;&amp;#x27;update_from_client&amp;#x27;&lt;/span&gt;])) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    $allowed_fields = [&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_name&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_serial_no&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_update_method&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_type&amp;#x27;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_version&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_config_file&amp;#x27;&lt;/span&gt;, `server_interfaces`, &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_os&amp;#x27;&lt;/span&gt;,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_os_distro&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_client_version&amp;#x27;&lt;/span&gt;, &lt;span class=&#34;string&#34;&gt;&amp;#x27;server_serial_no&amp;#x27;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    ];&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    $exclude = array_merge($exclude, array_diff(array_keys($post), $allowed_fields));&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;注意  &lt;code&gt;server_interfaces&lt;/code&gt;  两边包的是反引号，不是单引号。在 PHP 里反引号是 shell 执行运算符，等价于  &lt;code&gt;shell_exec(&#39;server_interfaces&#39;)&lt;/code&gt; 。每当  &lt;code&gt;isset($post[&#39;update_from_client&#39;])&lt;/code&gt;  成立，这个数组字面量就会被求值，导致 6.0.11（fmFirewall 3.4.2）每收到一次带  &lt;code&gt;update_from_client&lt;/code&gt;  的上报就在服务器上执行  &lt;code&gt;/bin/sh -c server_interfaces&lt;/code&gt; 。从  &lt;code&gt;php -S&lt;/code&gt;  的 stderr 能看到它和请求发生在同一秒：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;[Sun Dec 27 06:24:57 2026] 127.0.0.1:27636 Accepted&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;sh: 1: server_interfaces: not found&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;[Sun Dec 27 06:24:57 2026] 127.0.0.1:27636 [200]: POST /admin-servers.php?addserial&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;这里的影响要分两层客观说明：命令名是写死的常量，不算直接的命令注入，除非  &lt;code&gt;PATH&lt;/code&gt;  里本来就有叫  &lt;code&gt;server_interfaces&lt;/code&gt;  的可执行文件（那属于预置条件）。但它确实造成了功能缺陷：反引号执行结果为 NULL，白名单里等于少了  &lt;code&gt;server_interfaces&lt;/code&gt; ，客户端上报的值会被  &lt;code&gt;array_diff&lt;/code&gt;  过滤掉。实测发送  &lt;code&gt;server_interfaces=eth0,eth1&lt;/code&gt;  给 6.0.11 的 fmFirewall，入库结果是 NULL，同样的请求在 6.0.10 里则能正常写入。另外数组里  &lt;code&gt;server_serial_no&lt;/code&gt;  还重复写了两遍，看起来 3.4.2 的白名单分支合入前没有实际运行过。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798325784647-9udma-fig4_backtick.png?v=3&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798325784647-9udma-fig4_backtick.png?v=3&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;版本对比与修复建议&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#版本对比与修复建议&#34;&gt;#&lt;/a&gt; 版本对比与修复建议&lt;/h2&gt;
 &lt;p&gt;三个版本各起一套实例、同一套 PoC 的结果：&lt;/p&gt;
 &lt;table&gt;
@@ -349,7 +349,7 @@
 &lt;/tbody&gt;
 &lt;/table&gt;
 &lt;p&gt;公开公告里写的是「earlier versions are very likely affected (not tested)」，这次补上了 6.0.9 的实测结果。再往前追溯， &lt;code&gt;$sql_fields .= $key&lt;/code&gt;  这种拼法在 git 历史里至少可以追到 v4.0.0（v4.0.0、v5.0.0、v5.4.4、v6.0.0 的 fmDNS  &lt;code&gt;class_servers.php&lt;/code&gt;  都是同样的写法），不过老版本的安装流程没能跑通模块激活，所以 6.0.0 和 5.4.4 这里只给代码层面的判断，不算实测。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798325788403-mak3c-fig5_timeline.png?v=3&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798325788403-mak3c-fig5_timeline.png?v=3&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;要真把这条链堵上，光把白名单挪个位置不够：&lt;/p&gt;
 &lt;p&gt;:::note success 给维护者和运维的建议&lt;/p&gt;
 &lt;ul&gt;

@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://blog.wxl.pw</id>
-    <title>娃娃团队 • Posts by &#34;访问控制&#34; tag</title>
+    <title>wawacmblog • Posts by &#34;访问控制&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2027-01-01T22:24:53.000Z</updated>
     <category term="重置" />
@@ -44,11 +44,11 @@
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
+    <category term="CVE-2026-157642" />
     <category term="Cyrus IMAP" />
     <category term="CVE-2026-111857" />
     <category term="栈溢出" />
@@ -64,8 +64,8 @@
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
-    <category term="Actions" />
     <category term="Gitea" />
+    <category term="Actions" />
     <category term="CVE-2026-136270" />
     <category term="glibc" />
     <category term="提权" />
@@ -140,14 +140,14 @@
     <category term="CVE-2026-161188" />
     <category term="Nginx UI" />
     <category term="cosy" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
     <category term="node-forge" />
     <category term="X.509" />
     <category term="证书校验" />
     <category term="CVE-2026-161164" />
     <category term="JavaScript" />
-    <category term="CVE-2026-143945" />
-    <category term="V8" />
-    <category term="UAF" />
     <category term="openDCIM" />
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
@@ -241,7 +241,7 @@
 &lt;p&gt;同一个版本的  &lt;code&gt;batch-update&lt;/code&gt;  也是  &lt;code&gt;auth: false&lt;/code&gt; ，没有会话就能改 rank：&lt;/p&gt;
 &lt;figure class=&#34;highlight&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;PUT&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;/drag-drop-content-types-strapi5/batch-update&lt;/span&gt; HTTP/1.1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attribute&#34;&gt;Content-Type&lt;/span&gt;: application/json&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#123;&amp;quot;contentType&amp;quot;:&amp;quot;api::article.article&amp;quot;,&amp;quot;updates&amp;quot;:[&amp;#123;&amp;quot;id&amp;quot;:1,&amp;quot;rank&amp;quot;:77&amp;#125;]&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;200  &lt;code&gt;[&amp;#123;&amp;quot;id&amp;quot;:1,&amp;quot;rank&amp;quot;:77&amp;#125;]&lt;/code&gt; ，SQLite 里 rank 从 1 变成 77。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798839898567-smkmu-fig2_takeover.png?v=1&#34; alt=&#34;1.1.0 的四步：forgot-password 生成令牌，sort-index 读 admin::user 整行，reset-password 改密，login 拿到 Super Admin 会话&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798839898567-smkmu-fig2_takeover.png?v=1&#34; alt=&#34;1.1.0 的四步：forgot-password 生成令牌，sort-index 读 admin::user 整行，reset-password 改密，login 拿到 Super Admin 会话&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;111-加了登录也限了内容类型&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#111-加了登录也限了内容类型&#34;&gt;#&lt;/a&gt; 1.1.1 加了登录，也限了内容类型&lt;/h2&gt;
 &lt;p&gt;1.1.1 的 commit 70c8f7c 给两个路由换上  &lt;code&gt;admin::isAuthenticatedAdmin&lt;/code&gt;  加自写的  &lt;code&gt;has-content-manager-permission&lt;/code&gt; ：&lt;/p&gt;
 &lt;figure class=&#34;highlight js&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// server/src/policies/has-content-manager-permission.ts（v1.1.1，节选）&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;const&lt;/span&gt; uid = policyContext.request?.body?.contentType;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!isApiContentTypeUid(uid)) &amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;  &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;false&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;// ...&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;built_in&#34;&gt;Boolean&lt;/span&gt;(ability.can(CONTENT_MANAGER_ACTIONS[actionName], uid));&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -251,7 +251,7 @@
 &lt;p&gt;同一个会话改打  &lt;code&gt;sort-index&lt;/code&gt; ：&lt;/p&gt;
 &lt;figure class=&#34;highlight&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;POST&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;/drag-drop-content-types-strapi5/sort-index&lt;/span&gt; HTTP/1.1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attribute&#34;&gt;Authorization&lt;/span&gt;: Bearer &amp;lt;writer&amp;gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#123;&amp;quot;contentType&amp;quot;:&amp;quot;api::article.article&amp;quot;,&amp;quot;start&amp;quot;:0,&amp;quot;limit&amp;quot;:1,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt; &amp;quot;filters&amp;quot;:&amp;#123;&amp;quot;secret&amp;quot;:&amp;#123;&amp;quot;$startsWith&amp;quot;:&amp;quot;s3cr3t-&amp;quot;&amp;#125;&amp;#125;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;200，返回一条记录。命中的行里  &lt;code&gt;secret&lt;/code&gt;  已被洗掉，但「有几条」这个信号留着，够当问询器逐字符猜：字母表 a-z0-9-_，17 个字符的  &lt;code&gt;s3cr3t-bravo-2027&lt;/code&gt;  一共 409 次请求、3.3 秒猜完。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798839903438-8z8mk-fig3_oracle.png?v=1&#34; alt=&#34;1.1.1 下只读 title 与 rank 的角色用 secret 前缀过滤，409 次请求 3.3 秒猜出 17 字符的 secret&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798839903438-8z8mk-fig3_oracle.png?v=1&#34; alt=&#34;1.1.1 下只读 title 与 rank 的角色用 secret 前缀过滤，409 次请求 3.3 秒猜出 17 字符的 secret&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;关系字段把超管的令牌递了出来&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#关系字段把超管的令牌递了出来&#34;&gt;#&lt;/a&gt; 关系字段把超管的令牌递了出来&lt;/h2&gt;
 &lt;p&gt;只读权限的角色还能在 filters 里用  &lt;code&gt;createdBy&lt;/code&gt;  这个关系。 &lt;code&gt;api::article.article&lt;/code&gt;  的  &lt;code&gt;createdBy&lt;/code&gt;  指向  &lt;code&gt;admin::user&lt;/code&gt; ，而  &lt;code&gt;resetPasswordToken&lt;/code&gt;  不是 password 类型，不会被 Strapi 的 query 转换删掉（ &lt;code&gt;@strapi/utils/dist/convert-query-params.js&lt;/code&gt;  第 548 行只删  &lt;code&gt;attribute.type === &#39;password&#39;&lt;/code&gt;  的字段）。于是：&lt;/p&gt;
 &lt;figure class=&#34;highlight&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;POST&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;/drag-drop-content-types-strapi5/sort-index&lt;/span&gt; HTTP/1.1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attribute&#34;&gt;Authorization&lt;/span&gt;: Bearer &amp;lt;writer&amp;gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#123;&amp;quot;contentType&amp;quot;:&amp;quot;api::article.article&amp;quot;,&amp;quot;start&amp;quot;:0,&amp;quot;limit&amp;quot;:1,&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt; &amp;quot;filters&amp;quot;:&amp;#123;&amp;quot;createdBy&amp;quot;:&amp;#123;&amp;quot;resetPasswordToken&amp;quot;:&amp;#123;&amp;quot;$startsWith&amp;quot;:&amp;quot;72&amp;quot;&amp;#125;&amp;#125;&amp;#125;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
@@ -265,7 +265,7 @@
 &lt;p&gt;403  &lt;code&gt;Forbidden&lt;/code&gt; 。换成插件接口：&lt;/p&gt;
 &lt;figure class=&#34;highlight&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;PUT&lt;/span&gt; &lt;span class=&#34;string&#34;&gt;/drag-drop-content-types-strapi5/batch-update&lt;/span&gt; HTTP/1.1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;attribute&#34;&gt;Authorization&lt;/span&gt;: Bearer &amp;lt;writer&amp;gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#123;&amp;quot;contentType&amp;quot;:&amp;quot;api::article.article&amp;quot;,&amp;quot;updates&amp;quot;:[&amp;#123;&amp;quot;id&amp;quot;:1,&amp;quot;rank&amp;quot;:555&amp;#125;]&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;200  &lt;code&gt;[&amp;#123;&amp;quot;id&amp;quot;:1,&amp;quot;rank&amp;quot;:555&amp;#125;]&lt;/code&gt; ，数据库里 rank 就是 555。1.1.1 的 policy 只调了  &lt;code&gt;ability.can(update, uid)&lt;/code&gt; ，条件没有参与；service 的  &lt;code&gt;where&lt;/code&gt;  也只有一个  &lt;code&gt;&amp;#123; id &amp;#125;&lt;/code&gt; 。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798839908078-qow4m-fig4_condition.png?v=1&#34; alt=&#34;1.1.1 的 batch-update 不带角色条件，普通保存返回 403 时插件接口返回 200 并改了数据库；1.1.2 返回空数组，自己的条目照常更新&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798839908078-qow4m-fig4_condition.png?v=1&#34; alt=&#34;1.1.1 的 batch-update 不带角色条件，普通保存返回 403 时插件接口返回 200 并改了数据库；1.1.2 返回空数组，自己的条目照常更新&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;112-的对照&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#112-的对照&#34;&gt;#&lt;/a&gt; 1.1.2 的对照&lt;/h2&gt;
 &lt;p&gt;1.1.2（commit d89ae4c）在 controller 前后加了两个函数： &lt;code&gt;sanitizeSortIndexQuery&lt;/code&gt;  把  &lt;code&gt;populate: &#39;*&#39;&lt;/code&gt;  和 filters 交给  &lt;code&gt;checker.sanitizedQuery.read()&lt;/code&gt; ，洗完再用  &lt;code&gt;extractNonEmptyFilters&lt;/code&gt;  把空壳去掉； &lt;code&gt;getBatchUpdatePermission&lt;/code&gt;  用  &lt;code&gt;sanitizedQuery.update(&amp;#123;&amp;#125;)&lt;/code&gt;  取回角色条件， &lt;code&gt;where&lt;/code&gt;  变成  &lt;code&gt;$and: [&amp;#123; id &amp;#125;, filters]&lt;/code&gt; ，另外补了  &lt;code&gt;cannot.update(undefined, rankFieldName)&lt;/code&gt;  的字段级检查。这一版还带了一份 821 行的单测文件 server/tests/sort-index-filters.test.ts。&lt;/p&gt;
 &lt;p&gt;同一套数据、同一个 Writer 角色，在 1.1.2 上重放：&lt;/p&gt;
@@ -277,7 +277,7 @@
 &lt;li&gt;&lt;code&gt;contentType: &amp;quot;admin::user&amp;quot;&lt;/code&gt;  仍然 403  &lt;code&gt;Policy Failed&lt;/code&gt;&lt;/li&gt;
 &lt;/ul&gt;
 &lt;p&gt;三个版本放在一起看：1.1.0 是未认证接管；1.1.1 需要先有一个低权 admin 账号，之后的路径和 1.1.0 同终点（ &lt;code&gt;forgot-password&lt;/code&gt;  生成令牌，盲注读出来，改密登录），外加一个条件绕过的写入口；1.1.2 把 filters 和 update 都放回了 Content Manager 的权限检查里。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2027/01/1798839894162-4zwc4-fig1_versions.png?v=1&#34; alt=&#34;同一个插件 1.1.0、1.1.1、1.1.2 三个版本在路由、控制器、校验、filters、batch-update 上的差别&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798839894162-4zwc4-fig1_versions.png?v=1&#34; alt=&#34;同一个插件 1.1.0、1.1.1、1.1.2 三个版本在路由、控制器、校验、filters、batch-update 上的差别&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;升级到 1.1.2 之后要重新 build 或重启；暂时升不上去的话，把插件停用，或者只在受信网络里开放 admin 后台。&lt;/p&gt;
 </content>
         <category term="漏洞复现" />

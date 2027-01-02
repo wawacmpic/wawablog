@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <rss version="2.0">
     <channel>
-        <title>娃娃团队 • Posts by &#34;块设备&#34; tag</title>
+        <title>wawacmblog • Posts by &#34;块设备&#34; tag</title>
         <link>https://blog.wxl.pw</link>
-        <description>娃娃团队官方博客（娃娃團隊官方部落格）：聚焦資安研究、CVE 漏洞分析、二進位逆向、Linux 與 Node.js 核心底層技術、AI 工具與工程實踐，支援繁簡體中文閱讀。</description>
+        <description>娃娃团队的技术笔记。读源码，追补丁，复盘真实的安全事件。</description>
         <language>zh-CN</language>
         <pubDate>Thu, 24 Dec 2026 22:54:50 +0000</pubDate>
         <lastBuildDate>Thu, 24 Dec 2026 22:54:50 +0000</lastBuildDate>
@@ -47,11 +47,11 @@
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
-        <category>CVE-2026-157642</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
+        <category>CVE-2026-157642</category>
         <category>Cyrus IMAP</category>
         <category>CVE-2026-111857</category>
         <category>栈溢出</category>
@@ -67,8 +67,8 @@
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
-        <category>Actions</category>
         <category>Gitea</category>
+        <category>Actions</category>
         <category>CVE-2026-136270</category>
         <category>glibc</category>
         <category>提权</category>
@@ -143,14 +143,14 @@
         <category>CVE-2026-161188</category>
         <category>Nginx UI</category>
         <category>cosy</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
         <category>CVE-2026-161164</category>
         <category>JavaScript</category>
-        <category>CVE-2026-143945</category>
-        <category>V8</category>
-        <category>UAF</category>
         <category>openDCIM</category>
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
@@ -244,7 +244,7 @@
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;13&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;14&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;15&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;static&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;int&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;blk_validate_byte_range&lt;/span&gt;&lt;span class=&#34;params&#34;&gt;(struct block_device *bdev,&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;params&#34;&gt;				   &lt;span class=&#34;keyword&#34;&gt;uint64_t&lt;/span&gt; start, &lt;span class=&#34;keyword&#34;&gt;uint64_t&lt;/span&gt; len)&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;/span&gt;&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;unsigned&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;int&lt;/span&gt; bs_mask = bdev_logical_block_size(bdev) - &lt;span class=&#34;number&#34;&gt;1&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;uint64_t&lt;/span&gt; end;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; ((start | len) &amp;amp; bs_mask)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; -EINVAL;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (!len)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; -EINVAL;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (check_add_overflow(start, len, &amp;amp;end) || end &amp;gt; bdev_nr_bytes(bdev))&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; -EINVAL;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; &lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;补丁 message 写得很直白： &lt;code&gt;check_add_overflow()&lt;/code&gt;  是上一个补丁  &lt;code&gt;697ba0b6ec4a&lt;/code&gt;  为了修  &lt;code&gt;start + len&lt;/code&gt;  溢出加的，但没管  &lt;code&gt;start=0, len=0&lt;/code&gt; 。顺带改了一处：对齐检查从硬编码 512 换成了  &lt;code&gt;bdev_logical_block_size()&lt;/code&gt; ，这处改动在后面 4Kn 场景下会有独立影响。&lt;/p&gt;
 &lt;h2 id=&#34;二-为什么偏偏只有-start0-才炸&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#二-为什么偏偏只有-start0-才炸&#34;&gt;#&lt;/a&gt; 二、为什么偏偏只有  &lt;code&gt;start=0&lt;/code&gt;  才炸&lt;/h2&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798152366337-a151r-fig1_zero_arithmetic.png?v=2&#34; alt=&#34;CVE-2026-143665 调用链：start=0,len=0 时 end-1 回绕成 UINT64_MAX，truncate_inode_pages_range 收到 lend=-1 哨兵把整块设备的页缓存删光，后半段循环 0 次返回 0&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798152366337-a151r-fig1_zero_arithmetic.png?v=2&#34; alt=&#34;CVE-2026-143665 调用链：start=0,len=0 时 end-1 回绕成 UINT64_MAX，truncate_inode_pages_range 收到 lend=-1 哨兵把整块设备的页缓存删光，后半段循环 0 次返回 0&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;&lt;code&gt;lend = end - 1 = start + len - 1&lt;/code&gt; ，把三种  &lt;code&gt;len=0&lt;/code&gt;  排开：&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;code&gt;start = 0&lt;/code&gt; ： &lt;code&gt;lend = UINT64_MAX → -1&lt;/code&gt;  → 整盘删；&lt;/li&gt;
@@ -264,7 +264,7 @@
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;# 6.12.115 · lbs=512 · B: BLKSECDISCARD &amp;#123;0,0&amp;#125;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;B_PRE cache0=42 cache1=43 (seed 41/40, no fsync)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;B_RES_PRE 110&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;B_IOCTL rc=0&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;B_RES_POST 000&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;B_POST cache0=41 cache1=40&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;# 6.12.122 · lbs=512 · 同一个 B&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;B_RES_PRE 110&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;B_IOCTL rc=-22&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;B_RES_POST 110&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;B_POST cache0=42 cache1=43&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;&lt;code&gt;B_RES&lt;/code&gt;  是  &lt;code&gt;mincore()&lt;/code&gt;  对三个页的驻留位图。 &lt;code&gt;110 → 000&lt;/code&gt;  这一步没有歧义：页不是「被改写了」，是「从页缓存里消失了」，下一次 buffered 读重新从设备读回来，于是看到 seed 的  &lt;code&gt;0x41&lt;/code&gt; 。修好的内核上，同一个请求连门都没进（ &lt;code&gt;-22&lt;/code&gt; ），驻留位图原样  &lt;code&gt;110&lt;/code&gt; 。&lt;/p&gt;
 &lt;p&gt;12 个测试点 × 4 个配置的完整矩阵画在下面这张图里。红底 = 调用方拿到错误（或成功）但脏页早就没了的格子；绿 = 任何缓存变化之前就被拦下。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798152374270-81p30-fig3_measured_matrix.png?v=2&#34; alt=&#34;四轮实测矩阵：6.12.115 与 6.12.122 两个内核 × lbs=512/4096 两种设备，各测试点返回值与脏页是否被丢弃&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798152374270-81p30-fig3_measured_matrix.png?v=2&#34; alt=&#34;四轮实测矩阵：6.12.115 与 6.12.122 两个内核 × lbs=512/4096 两种设备，各测试点返回值与脏页是否被丢弃&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;图里还有几行很说明问题： &lt;code&gt;G&lt;/code&gt;  是 uid 65534（ &lt;code&gt;chmod 0666&lt;/code&gt;  之后的  &lt;code&gt;/dev/seblk0&lt;/code&gt; ， &lt;code&gt;setuid(65534)&lt;/code&gt;  的子进程）拿到  &lt;code&gt;rc=0&lt;/code&gt; ，脏页照样丢失，这条 ioctl 路径上没有  &lt;code&gt;CAP_SYS_ADMIN&lt;/code&gt;  检查； &lt;code&gt;H&lt;/code&gt;  是拿第二把  &lt;code&gt;O_RDWR|O_EXCL&lt;/code&gt;  的 fd 占住设备后，共享 fd 的请求落进  &lt;code&gt;bd_prepare_to_claim()&lt;/code&gt;  的失败分支，走  &lt;code&gt;invalidate_inode_pages2_range()&lt;/code&gt; ，脏页还在，返回  &lt;code&gt;EBUSY&lt;/code&gt; （16）；换成自己  &lt;code&gt;O_EXCL&lt;/code&gt;  打开的 fd 发同一个请求，则返回  &lt;code&gt;rc=0&lt;/code&gt; ，页没了。所以挂载着文件系统或者被独占占用时，确实能挡住整盘擦除这一条。&lt;/p&gt;
 &lt;h2 id=&#34;四-三处容易忽略的顺序问题&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#四-三处容易忽略的顺序问题&#34;&gt;#&lt;/a&gt; 四、三处容易忽略的顺序问题&lt;/h2&gt;
 &lt;h3 id=&#34;41-4kneinval-是在页缓存被动过之后才返回的&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#41-4kneinval-是在页缓存被动过之后才返回的&#34;&gt;#&lt;/a&gt; 4.1 4Kn： &lt;code&gt;EINVAL&lt;/code&gt;  是在页缓存被动过之后才返回的&lt;/h3&gt;
@@ -276,7 +276,7 @@
 &lt;/ul&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;K_PRE  p0[0]=42 p0[256]=42 p0[511]=42 p0[512]=42 p1=42 p2[0]=42 p2[1023]=42 p2[1024]=42&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;K_IOCTL rc=-22&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;K_POST p0[0]=42 p0[256]=42 p0[511]=42 p0[512]=00 p1=41 p2[0]=00 p2[1023]=42 p2[1024]=42&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;6.12.122 同一请求： &lt;code&gt;K_IOCTL rc=-22&lt;/code&gt; ， &lt;code&gt;K_POST&lt;/code&gt;  八个采样点全是  &lt;code&gt;42&lt;/code&gt; ，一个没动。空口无凭，采样点画成页图看更直观：&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798152378097-zddrs-fig4_4kn_pagemap.png?v=2&#34; alt=&#34;4Kn 上 BLKSECDISCARD(512,8192) 返回 EINVAL 但页 1 已被丢、页 0/页 2 被部分清零；修复内核同请求无副作用；BLKZEROOUT 在修复内核上仍会动缓存&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798152378097-zddrs-fig4_4kn_pagemap.png?v=2&#34; alt=&#34;4Kn 上 BLKSECDISCARD(512,8192) 返回 EINVAL 但页 1 已被丢、页 0/页 2 被部分清零；修复内核同请求无副作用；BLKZEROOUT 在修复内核上仍会动缓存&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;为什么专门提这一条：调用方拿到的是  &lt;code&gt;-EINVAL&lt;/code&gt; ，按常规理解被拒绝的请求应该什么都没发生，审计日志里也只记了一笔失败，可脏页已经被削掉了。严格说这不算同一条 bug，而是同一个函数里「先动手、后校验」的顺序缺陷：老代码的对齐检查只认 512，补丁换成  &lt;code&gt;bdev_logical_block_size()&lt;/code&gt;  之后才一并堵住。谁在 4Kn 盘上发了没按 4096 对齐的  &lt;code&gt;BLKSECDISCARD&lt;/code&gt; ，都会被它顺手带走一截缓存。&lt;/p&gt;
 &lt;h3 id=&#34;42-只读设备eperm-之前-truncate-早就跑完了修完还在&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#42-只读设备eperm-之前-truncate-早就跑完了修完还在&#34;&gt;#&lt;/a&gt; 4.2 只读设备： &lt;code&gt;EPERM&lt;/code&gt;  之前 truncate 早就跑完了（修完还在）&lt;/h3&gt;
 &lt;p&gt;同文件里的  &lt;code&gt;blk_ioctl_discard()&lt;/code&gt;  有两道前置检查：&lt;/p&gt;
@@ -327,7 +327,7 @@
 &lt;p&gt;它靠  &lt;code&gt;end &amp;lt; start&lt;/code&gt;  拒掉了  &lt;code&gt;len=0&lt;/code&gt; （ &lt;code&gt;start + 0 - 1 = start - 1&lt;/code&gt; ），但 4Kn 的错位请求照样过得了 512 这一关， &lt;code&gt;truncate&lt;/code&gt;  先跑，然后在  &lt;code&gt;blkdev_issue_zeroout()&lt;/code&gt;  的  &lt;code&gt;(sector | nr_sects) &amp;amp; bs_mask&lt;/code&gt;  才返回  &lt;code&gt;EINVAL&lt;/code&gt; 。另外它也没有  &lt;code&gt;bdev_read_only&lt;/code&gt;  预检： &lt;code&gt;BLKROSET=1&lt;/code&gt;  之后再调  &lt;code&gt;BLKZEROOUT(0, 8192)&lt;/code&gt; ，四轮全是  &lt;code&gt;EPERM&lt;/code&gt;  且  &lt;code&gt;c1=41&lt;/code&gt; （页  &lt;code&gt;0x42→0x41&lt;/code&gt; ），修前修后完全一样。&lt;/p&gt;
 &lt;p&gt;对比  &lt;code&gt;torvalds/linux&lt;/code&gt;  当下 master 的  &lt;code&gt;block/ioctl.c&lt;/code&gt;  也是同样的写法： &lt;code&gt;blk_ioctl_zeroout()&lt;/code&gt;  依旧写死  &lt;code&gt;if (start &amp;amp; 511)&lt;/code&gt; ， &lt;code&gt;truncate_bdev_range()&lt;/code&gt;  依旧排在  &lt;code&gt;blkdev_issue_zeroout()&lt;/code&gt;  前面，只有  &lt;code&gt;blk_ioctl_secure_erase()&lt;/code&gt;  换成了  &lt;code&gt;blk_validate_byte_range()&lt;/code&gt; 。要彻底堵住，把 zeroout 也接回共用校验即可：&lt;/p&gt;
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;static&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;int&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;blk_ioctl_zeroout&lt;/span&gt;&lt;span class=&#34;params&#34;&gt;(struct block_device *bdev, &lt;span class=&#34;keyword&#34;&gt;blk_mode_t&lt;/span&gt; mode,&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;params&#34;&gt;			     &lt;span class=&#34;keyword&#34;&gt;unsigned&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;long&lt;/span&gt; arg)&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;function&#34;&gt;&lt;/span&gt;&amp;#123;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (bdev_read_only(bdev))          &lt;span class=&#34;comment&#34;&gt;/* 对齐 blk_ioctl_discard 的前置检查 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; -EPERM;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	err = blk_validate_byte_range(bdev, start, len);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (err)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;		&lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; err;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;	...&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798152370366-9uid5-fig2_guard_matrix.png?v=2&#34; alt=&#34;四个 ioctl 路径的校验差异：BLKDISCARD/BLKZEROOUT/BLKSECDISCARD 在只读预检、零长度拒绝、对齐粒度、truncate 时机上的对照矩阵&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798152370366-9uid5-fig2_guard_matrix.png?v=2&#34; alt=&#34;四个 ioctl 路径的校验差异：BLKDISCARD/BLKZEROOUT/BLKSECDISCARD 在只读预检、零长度拒绝、对齐粒度、truncate 时机上的对照矩阵&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;:::note info 这是观察，不是新的 CVE&lt;br /&gt;
  上面 zeroout 两条（4Kn 错位 + 只读）是本次实测的结果，我们只核到 6.12.122 的二进制行为与当下 master 的源码文本，没有在 master 上开机重跑，也没有去申 CVE。按 4.1 的同一套判据看，它和已修的  &lt;code&gt;BLKSECDISCARD&lt;/code&gt;  是同族问题。&lt;br /&gt;
 :::&lt;/p&gt;

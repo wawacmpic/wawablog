@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://blog.wxl.pw</id>
-    <title>娃娃团队 • Posts by &#34;samba&#34; tag</title>
+    <title>wawacmblog • Posts by &#34;samba&#34; tag</title>
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-25T20:54:17.000Z</updated>
     <category term="重置" />
@@ -44,11 +44,11 @@
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />
-    <category term="CVE-2026-157642" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
     <category term="沙箱逃逸" />
+    <category term="CVE-2026-157642" />
     <category term="Cyrus IMAP" />
     <category term="CVE-2026-111857" />
     <category term="栈溢出" />
@@ -64,8 +64,8 @@
     <category term="Forgejo" />
     <category term="Git" />
     <category term="pull_request_target" />
-    <category term="Actions" />
     <category term="Gitea" />
+    <category term="Actions" />
     <category term="CVE-2026-136270" />
     <category term="glibc" />
     <category term="提权" />
@@ -140,14 +140,14 @@
     <category term="CVE-2026-161188" />
     <category term="Nginx UI" />
     <category term="cosy" />
+    <category term="CVE-2026-143945" />
+    <category term="V8" />
+    <category term="UAF" />
     <category term="node-forge" />
     <category term="X.509" />
     <category term="证书校验" />
     <category term="CVE-2026-161164" />
     <category term="JavaScript" />
-    <category term="CVE-2026-143945" />
-    <category term="V8" />
-    <category term="UAF" />
     <category term="openDCIM" />
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
@@ -238,7 +238,7 @@
 &lt;p&gt;在 Samba 的调度逻辑里，SESSION_SETUP 属于特例：进行通用签名校验时请求尚未绑定到 session 对象，因此跳过了前置验签。攻击者可以随意打开一条新连接，发送一条 SessionId 设为受害会话、Signature 随便填 16 字节的 SESSION_SETUP。服务器查到对应 session 后，会用受害会话的签名密钥为错误响应签名，而且 MessageId 完全由攻击者控制。&lt;/p&gt;
 &lt;p&gt;这条路径不依赖 multichannel。构造三种不同形状的请求，就能触发三种不同的错误状态码，从而在同一个 MessageId 下得到三条内容不同、tag 各异的响应：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;plain   status=0xc0000203   （普通 SESSION_SETUP，带一个 SPNEGO blob）&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;bind    status=0xc00000d0   （带 BINDING flag）&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;noblob  status=0xc000000d   （SecurityBufferOffset/Length 都不给）&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798231810200-gdqkv-gmac-fig1.png?v=2&#34; alt=&#34;两条 nonce 重用路径与 GHASH 密钥恢复流程&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798231810200-gdqkv-gmac-fig1.png?v=2&#34; alt=&#34;两条 nonce 重用路径与 GHASH 密钥恢复流程&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;samba-42313-实验记录&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#samba-42313-实验记录&#34;&gt;#&lt;/a&gt; Samba 4.23.13 实验记录&lt;/h2&gt;
 &lt;p&gt;服务端为自行编译的 Samba 4.23.13，配置  &lt;code&gt;server min protocol = SMB3_11&lt;/code&gt; 、 &lt;code&gt;server multi channel support = yes&lt;/code&gt; 、 &lt;code&gt;server smb3 signing algorithms = AES-128-GMAC AES-128-CMAC&lt;/code&gt; 。客户端借助 impacket 的 NTLM 实现构造原始 SMB2 报文，并自行计算签名。&lt;/p&gt;
 &lt;h3 id=&#34;三次-bind-产生同-nonce-不同-tag&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#三次-bind-产生同-nonce-不同-tag&#34;&gt;#&lt;/a&gt; 三次 bind 产生同 nonce 不同 tag&lt;/h3&gt;
@@ -278,7 +278,7 @@
 &lt;/ul&gt;
 &lt;p&gt;升级时需要注意一项兼容性变化：如果  &lt;code&gt;smb.conf&lt;/code&gt;  里只写了  &lt;code&gt;server smb3 signing algorithms = AES-128-GMAC&lt;/code&gt; ，升级后算法列表会变空，导致 SMB2/3 无法建立连接。建议直接删掉该行改用默认值，或在未升级版本上显式禁用（注意大写  &lt;code&gt;-AES-128-GMAC&lt;/code&gt; ）：&lt;/p&gt;
 &lt;figure class=&#34;highlight&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;section&#34;&gt;[global]&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;server smb3 signing algorithms = -AES-128-GMAC&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;client smb3 signing algorithms = -AES-128-GMAC&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1798231814094-wirh2-gmac-fig2.png?v=2&#34; alt=&#34;Samba 4.23.14 补丁与 ksmbd v3 六连补丁对照&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1798231814094-wirh2-gmac-fig2.png?v=2&#34; alt=&#34;Samba 4.23.14 补丁与 ksmbd v3 六连补丁对照&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;ksmbd-的-v3-六组补丁&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#ksmbd-的-v3-六组补丁&#34;&gt;#&lt;/a&gt; ksmbd 的 v3 六组补丁&lt;/h2&gt;
 &lt;p&gt;同一时期，ksmbd 正在推进 AES-GMAC 支持（早期补丁的 2/2 已经实现了 GMAC）。Ian Bridges 评审时指出 multichannel bind 分支只检查了  &lt;code&gt;SMB2_FLAGS_SIGNED&lt;/code&gt;  标志而未实际验签，该系列补丁随后调整为先修复签名校验顺序。v2 包含 4 条补丁，评审后补充了 2 条，形成 v3 六条补丁：&lt;/p&gt;
 &lt;ol&gt;
@@ -321,7 +321,7 @@
 &lt;p&gt;修复版本（4.25.4 以及 Debian 回移到 4.22 分支的 deb13u3）改为：&lt;/p&gt;
 &lt;figure class=&#34;highlight c&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;/* 4.25.4 / 4.22.11+dfsg-0+deb13u3 */&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;class&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;struct&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;SERVICE_STATUS_PROCESS&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;svc_stat_proc&lt;/span&gt; = &amp;#123;&lt;/span&gt;&amp;#125;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;DATA_BLOB blob = &amp;#123;&amp;#125;;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;buffer_size = blob.length;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; (blob.length &amp;gt; r-&amp;gt;in.offered) &lt;span class=&#34;keyword&#34;&gt;return&lt;/span&gt; WERR_INSUFFICIENT_BUFFER;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;built_in&#34;&gt;memcpy&lt;/span&gt;(r-&amp;gt;out.buffer, blob.data, blob.length);&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;data_blob_free(&amp;amp;blob);&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;改法很直接：不再替换指针，把序列化后的 blob 拷回 stub 原本分配的 8192 字节零缓冲。同一次安全更新还修了  &lt;code&gt;svcctl list&lt;/code&gt;  在非默认配置下触发的两处 28 字节小泄漏（EnumServicesStatusW 的堆和 QueryServiceStatusEx 的栈），分别补上了  &lt;code&gt;talloc_zero_array&lt;/code&gt;  和  &lt;code&gt;svc_stat_proc = &amp;#123;&amp;#125;&lt;/code&gt; 。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797977467546-lgvbj-fig1_mech.png?v=3&#34; alt=&#34;CVE-2026-125632 指针替换导致的越界读&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797977467546-lgvbj-fig1_mech.png?v=3&#34; alt=&#34;CVE-2026-125632 指针替换导致的越界读&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;同是-42211后缀不同结果不同&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#同是-42211后缀不同结果不同&#34;&gt;#&lt;/a&gt; 同是 4.22.11，后缀不同结果不同&lt;/h2&gt;
 &lt;p&gt;Debian 13 这里容易判断失误。系统自带的包是  &lt;code&gt;4.22.11+dfsg-0+deb13u1&lt;/code&gt; （trixie 原版），而 12-17 之后 trixie-security 发布的  &lt;code&gt;4.22.11+dfsg-0+deb13u3&lt;/code&gt;  已将 Samba 的 51 个补丁（含 CVE-2026-125632 的三个提交）回移进了 4.22 分支。&lt;/p&gt;
 &lt;p&gt;用同一份 smb.conf 发送同样的 8192 字节请求，u3 连续 10 次返回的结构体尾部全部为 0，u1 则在结构体后紧跟着出现 1467 个非零字节。Samba 官方公告列出已修复版本为 4.25.4、4.24.11 和 4.23.15，4.22 分支已 EOL。实际排查时不能只看主版本号或  &lt;code&gt;smbd --version&lt;/code&gt;  输出，必须核对包后缀是  &lt;code&gt;+deb13u1&lt;/code&gt;  还是  &lt;code&gt;+deb13u3&lt;/code&gt; 。&lt;/p&gt;
@@ -370,11 +370,11 @@
 &lt;li&gt;每条回包平均包含 221.9 个 8 字节对齐的规范地址（0x55… / 0x7f…，min 203，max 226），足以直接暴露内存布局以绕过 ASLR，其中还能读到  &lt;code&gt;getpwnam&lt;/code&gt;  缓冲区留下的整段  &lt;code&gt;/etc/passwd&lt;/code&gt; 。&lt;/li&gt;
 &lt;li&gt;结构体偏移 28 的  &lt;code&gt;process_id&lt;/code&gt;  字段由  &lt;code&gt;getpid()&lt;/code&gt;  填入，直接暴露了当前响应来自哪个 worker 进程，实测出现的 PID 包括 242394、244729、244739、244745 和 247413。&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797977493491-o7mkt-fig2_heat.png?v=3&#34; alt=&#34;300 次 8192 字节回包的逐字节非零图&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797977493491-o7mkt-fig2_heat.png?v=3&#34; alt=&#34;300 次 8192 字节回包的逐字节非零图&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;embedded 模式与默认模式的差异很大：非零字节均值是 601 对 1955，指针数是 34 对 222。如果照着 “4.16 之前 svcctl 运行在 smbd 中” 的说法搭出 embedded 环境来评估危害，会把泄漏规模低估到约三分之一。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797977502803-u0tt1-fig4_ptr.png?v=3&#34; alt=&#34;一次 8 KiB 回复里能捡到多少地址&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797977502803-u0tt1-fig4_ptr.png?v=3&#34; alt=&#34;一次 8 KiB 回复里能捡到多少地址&#34; /&gt;&lt;/p&gt;
 &lt;p&gt;offered 边界扫描结果与上一篇相同： &lt;code&gt;offered &amp;lt; 36&lt;/code&gt;  返回  &lt;code&gt;WERR_INSUFFICIENT_BUFFER&lt;/code&gt; （0x7a）且  &lt;code&gt;needed=36&lt;/code&gt; ，没有泄漏； &lt;code&gt;offered=36&lt;/code&gt;  返回 WERR_OK； &lt;code&gt;offered=37&lt;/code&gt;  时尾部依然全为 0。因此&lt;strong&gt;只探测 37 字节的检测脚本会在存在漏洞的版本上产生假阴性&lt;/strong&gt;，到 40 字节才出现第 1 个非零字节，要完整观察堆内容需要直接请求 8192。补一组不同长度下的非零字节均值：512 → 67，1024 → 40.8（波动较大），2048 → 197，4096 → 877，8192 → 1983。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797977498769-td70f-fig3_sweep.png?v=3&#34; alt=&#34;offered 边界实测&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797977498769-td70f-fig3_sweep.png?v=3&#34; alt=&#34;offered 边界实测&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;assoc_group-高-16-位对应-worker-编号&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#assoc_group-高-16-位对应-worker-编号&#34;&gt;#&lt;/a&gt; assoc_group 高 16 位对应 worker 编号&lt;/h2&gt;
 &lt;p&gt;rpcd_classic 通常有多个 worker 进程并行运行，测试环境里有 worker-index 0、1、2 三个不同 PID 的进程。将每条泄漏连接 bind 时收到的  &lt;code&gt;assoc_group&lt;/code&gt;  与回包里的  &lt;code&gt;process_id&lt;/code&gt;  对照后，可以看到明显的映射规律：&lt;/p&gt;
 &lt;table&gt;
@@ -514,7 +514,7 @@
 &lt;li&gt;序列化回包时，marshaller 按  &lt;code&gt;needed&lt;/code&gt;  从  &lt;code&gt;r-&amp;gt;out.buffer&lt;/code&gt;  读取  &lt;code&gt;offered&lt;/code&gt;  字节。前 36 字节是正常结构数据，后面 8156 字节直接读自该 blob 后方的堆内存。&lt;/li&gt;
 &lt;/ol&gt;
 &lt;p&gt;问题根源在于指针换成了更小的缓冲区，回包长度却沿用了原来的数值，本质上是指针与长度脱钩。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797976755844-dg089-blog_4hao_fig1_pointer_swap.png?v=2&#34; alt=&#34;svcctl QueryServiceStatusEx 指针替换导致 8156 字节越界读&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797976755844-dg089-blog_4hao_fig1_pointer_swap.png?v=2&#34; alt=&#34;svcctl QueryServiceStatusEx 指针替换导致 8156 字节越界读&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;offered-长度边界测试&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#offered-长度边界测试&#34;&gt;#&lt;/a&gt; offered 长度边界测试&lt;/h2&gt;
 &lt;p&gt;为了观察不同长度下的泄露情况，把  &lt;code&gt;offered&lt;/code&gt;  从 0 扫到 9000，统计每个尺寸下 36 字节之后的非零字节数（Spooler 与 NETLOGON 两个服务趋势一致）：&lt;/p&gt;
 &lt;table&gt;
@@ -632,7 +632,7 @@
 &lt;li&gt;首个泄露字节固定出现在回包偏移 39 而不是 36。36 字节结构体后还有 3 个字节的 talloc 对齐空隙，再往后才是相邻 chunk 的元数据。&lt;/li&gt;
 &lt;li&gt;&lt;code&gt;offered=37&lt;/code&gt;  时尾部恒为 0。如果验证脚本只探测「36+1」字节，在漏洞版上拿到的结果会和修复版一模一样，导致漏报。确认漏洞时至少要把  &lt;code&gt;offered&lt;/code&gt;  设到 40，想看完整堆内存则直接用 8192。&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797976760225-mmuia-blog_4hao_fig2_offered_bound.png?v=2&#34; alt=&#34;offered 边界测试条形图&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797976760225-mmuia-blog_4hao_fig2_offered_bound.png?v=2&#34; alt=&#34;offered 边界测试条形图&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;rpcd_classic-多进程与-assoc_group-绑定&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#rpcd_classic-多进程与-assoc_group-绑定&#34;&gt;#&lt;/a&gt; rpcd_classic 多进程与 assoc_group 绑定&lt;/h2&gt;
 &lt;p&gt;&lt;code&gt;svcctl&lt;/code&gt;  RPC 并不在  &lt;code&gt;smbd&lt;/code&gt;  进程内直接处理， &lt;code&gt;samba-dcerpcd&lt;/code&gt;  会把管道请求转发给远端的  &lt;code&gt;rpcd_classic&lt;/code&gt;  worker。worker 以 root 身份运行，默认会拉起多个进程；在这套实验环境里（ &lt;code&gt;worker-group=1&lt;/code&gt; ）共启动了 5 个， &lt;code&gt;worker-index&lt;/code&gt;  为 0~4。&lt;/p&gt;
 &lt;p&gt;&lt;code&gt;SERVICE_STATUS_PROCESS&lt;/code&gt;  结构体自带  &lt;code&gt;process_id&lt;/code&gt;  字段（offset 28），handler 里填入的是  &lt;code&gt;svc_stat_proc.process_id = getpid()&lt;/code&gt; 。因此每条回包都直接标明了是哪个 worker 处理的：&lt;/p&gt;
@@ -686,14 +686,14 @@
 &lt;/table&gt;
 &lt;p&gt;6 条连接分布到 5 个 worker，第 6 条轮询回到 worker0。DCE/RPC bind 报文中带有一个  &lt;code&gt;assoc_group&lt;/code&gt;  字段，相同 association group 的请求会被  &lt;code&gt;dcerpcd&lt;/code&gt;  路由到同一个 worker。只要在新连接的 bind 里填入已有连接的  &lt;code&gt;assoc_group&lt;/code&gt; ，两条连接就会共用同一份进程堆。实际验证时， &lt;code&gt;conn1&lt;/code&gt;  的 group 为  &lt;code&gt;0xff94&lt;/code&gt; ，新建连接强行指定  &lt;code&gt;0xff94&lt;/code&gt;  后拿到的 PID 同样是  &lt;code&gt;743839&lt;/code&gt; 。&lt;/p&gt;
 &lt;figure class=&#34;highlight python&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;6&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;7&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;8&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;9&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;10&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;11&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;12&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;comment&#34;&gt;# 让 bind 带上指定的 assoc_group（impacket 默认填 0，填 0 就等 dcerpcd 随便分）&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;import&lt;/span&gt; impacket.dcerpc.v5.rpcrt &lt;span class=&#34;keyword&#34;&gt;as&lt;/span&gt; rpcrt&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;_OrigBind = rpcrt.MSRPCBind&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;class&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;class&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;_Bind&lt;/span&gt;(&lt;span class=&#34;params&#34;&gt;_OrigBind&lt;/span&gt;):&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;    &lt;span class=&#34;function&#34;&gt;&lt;span class=&#34;keyword&#34;&gt;def&lt;/span&gt; &lt;span class=&#34;title&#34;&gt;__init__&lt;/span&gt;(&lt;span class=&#34;params&#34;&gt;self, data=None, alignment=&lt;span class=&#34;number&#34;&gt;0&lt;/span&gt;&lt;/span&gt;):&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        super().__init__(data, alignment)&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;        &lt;span class=&#34;keyword&#34;&gt;if&lt;/span&gt; data &lt;span class=&#34;keyword&#34;&gt;is&lt;/span&gt; &lt;span class=&#34;literal&#34;&gt;None&lt;/span&gt; &lt;span class=&#34;keyword&#34;&gt;and&lt;/span&gt; FORCE_GROUP:      &lt;span class=&#34;comment&#34;&gt;# 想钉的 assoc_group&lt;/span&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;            self[&lt;span class=&#34;string&#34;&gt;&amp;quot;assoc_group&amp;quot;&lt;/span&gt;] = FORCE_GROUP&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;rpcrt.MSRPCBind = _Bind&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797976765525-ec613-blog_4hao_fig3_workers_marke.png?v=2&#34; alt=&#34;5 个 rpcd_classic worker 与 assoc_group 绑定&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797976765525-ec613-blog_4hao_fig3_workers_marke.png?v=2&#34; alt=&#34;5 个 rpcd_classic worker 与 assoc_group 绑定&#34; /&gt;&lt;/p&gt;
 &lt;h2 id=&#34;复现过程中的三个补充观察&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#复现过程中的三个补充观察&#34;&gt;#&lt;/a&gt; 复现过程中的三个补充观察&lt;/h2&gt;
 &lt;h3 id=&#34;跨客户端请求的数据残留&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#跨客户端请求的数据残留&#34;&gt;#&lt;/a&gt; 跨客户端请求的数据残留&lt;/h3&gt;
 &lt;p&gt;官方公告只提到回包可能包含其他客户端的会话数据，这里做了一组受控测试来确认残留规律：客户端 A 建立匿名连接用于读取泄露，客户端 B 通过  &lt;code&gt;assoc_group&lt;/code&gt;  绑定到同一个 worker，然后只用不存在的长服务名  &lt;code&gt;MARKER_LEAK_9f3c2a&lt;/code&gt;  调用一次  &lt;code&gt;OpenServiceW&lt;/code&gt; （会返回  &lt;code&gt;ERROR_SERVICE_DOES_NOT_EXIST&lt;/code&gt; ）。随后 A 连续发送 12 次查询：&lt;/p&gt;
 &lt;figure class=&#34;highlight text&#34;&gt;&lt;table&gt;&lt;tr&gt;&lt;td class=&#34;gutter&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;1&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;2&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;3&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;4&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;5&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;td class=&#34;code&#34;&gt;&lt;pre&gt;&lt;span class=&#34;line&#34;&gt;iter 0   nz 1933   utf16 132&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;iter 1   nz 1930   utf16 132&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;iter 2   nz 1950   utf16 132&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;...&lt;/span&gt;&lt;br&gt;&lt;span class=&#34;line&#34;&gt;iter 11  nz 1219   utf16 132&lt;/span&gt;&lt;br&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&lt;/figure&gt;
 &lt;p&gt;12 次响应全部在偏移 132 处读到了 B 传入的服务名（UTF-16LE）。在不同轮次或不同 worker 上，这个偏移会有所漂移（有一次是在第 4 次请求后以 ASCII 形态出现在偏移 4770），说明泄露窗口对应的是  &lt;code&gt;p-&amp;gt;mem_ctx&lt;/code&gt;  这个 talloc pool 被上一条请求复用后留下的残片。&lt;/p&gt;
 &lt;p&gt;在这个 8192 字节回包里，还能找到 107 个 8 字节对齐的指针： &lt;code&gt;0x55&lt;/code&gt; / &lt;code&gt;0x56&lt;/code&gt; / &lt;code&gt;0x57&lt;/code&gt;  开头指向堆区， &lt;code&gt;0x7f&lt;/code&gt;  开头指向  &lt;code&gt;libndr&lt;/code&gt;  等共享库，足以泄露进程地址布局。另外也出现了整段  &lt;code&gt;/etc/passwd&lt;/code&gt;  内容，推测来自  &lt;code&gt;getpwnam&lt;/code&gt;  使用过的缓冲区。&lt;/p&gt;
-&lt;p&gt;&lt;img data-src=&#34;https://blog.wxl.pw/uploads/2026/12/1797976770314-3s01g-blog_4hao_fig4_leak_contents.png?v=2&#34; alt=&#34;一个 8192 字节回包里能读到什么&#34; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img data-src=&#34;/uploads/2026/12/1797976770314-3s01g-blog_4hao_fig4_leak_contents.png?v=2&#34; alt=&#34;一个 8192 字节回包里能读到什么&#34; /&gt;&lt;/p&gt;
 &lt;h3 id=&#34;只绑定单个-assoc_group-时为何没读到-ntowf&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#只绑定单个-assoc_group-时为何没读到-ntowf&#34;&gt;#&lt;/a&gt; 只绑定单个 assoc_group 时为何没读到 NTOWF&lt;/h3&gt;
 &lt;p&gt;公开 PoC 中常见的一种做法是先用错误口令对目标账号发起一次 NTLM RPC bind，认证路径会把账号的 NTOWF 读入 worker 堆，随后再通过越界读在回包中检索。按此步骤先行计算  &lt;code&gt;u1&lt;/code&gt;  的 NTOWF（取前 4 字节  &lt;code&gt;0xdc901b4d&lt;/code&gt;  做精确比对），绑定在单个  &lt;code&gt;assoc_group&lt;/code&gt;  上执行 25 次错口令 NTLM bind，每次后连续发送 3 条查询，结果 75 条回包都没有出现这 16 字节。&lt;/p&gt;
 &lt;p&gt;这个零命中只受限于单 worker 采样窗口：25 次触发和紧随其后的 3 次读取全集中在同一个  &lt;code&gt;assoc_group&lt;/code&gt;  下，仅覆盖了单个  &lt;code&gt;rpcd_classic&lt;/code&gt;  进程。把采样改为跨 worker 轮询后，问题就能复现：将 3 条连接通过  &lt;code&gt;assoc_group&lt;/code&gt;  分别绑到 3 个不同的  &lt;code&gt;rpcd_classic&lt;/code&gt;  worker 并轮询读取，在第 0~3 轮就抓到了 NTOWF，三次出现偏移分别为 2099、5651、7299。&lt;/p&gt;
