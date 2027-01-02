@@ -83,13 +83,13 @@
     <category term="OCSP" />
     <category term="堆溢出" />
     <category term="ASan" />
-    <category term="CVE-2026-159625" />
-    <category term="Kamailio" />
-    <category term="SIP" />
     <category term="TLS指纹" />
     <category term="JA4" />
     <category term="JA3" />
     <category term="指纹识别" />
+    <category term="CVE-2026-159625" />
+    <category term="Kamailio" />
+    <category term="SIP" />
     <category term="CVE-2026-162296" />
     <category term="kamal-proxy" />
     <category term="反向代理" />
