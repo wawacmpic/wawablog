@@ -5,11 +5,6 @@
     <link href="https://blog.wxl.pw" />
     <updated>2026-12-31T22:11:02.000Z</updated>
     <category term="重置" />
-    <category term="CVE-2026-159651" />
-    <category term="anacron" />
-    <category term="供应链后门" />
-    <category term="漏洞复现" />
-    <category term="恶意代码分析" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
     <category term="PDO" />
@@ -17,6 +12,11 @@
     <category term="OpenSSL" />
     <category term="NUL byte" />
     <category term="RCE" />
+    <category term="漏洞复现" />
+    <category term="CVE-2026-159651" />
+    <category term="anacron" />
+    <category term="供应链后门" />
+    <category term="恶意代码分析" />
     <category term="漏洞分析" />
     <category term="CVE-2026-133554" />
     <category term="Ash" />
@@ -27,13 +27,13 @@
     <category term="BLKSECDISCARD" />
     <category term="页缓存" />
     <category term="块设备" />
-    <category term="Cacti" />
-    <category term="nginx" />
-    <category term="PHP-FPM" />
     <category term="CVE-2026-159595" />
     <category term="BlueZ" />
     <category term="SDP" />
     <category term="堆越界" />
+    <category term="Cacti" />
+    <category term="nginx" />
+    <category term="PHP-FPM" />
     <category term="CVE-2026-160227" />
     <category term="CodeFever" />
     <category term="TOTP" />
@@ -41,6 +41,9 @@
     <category term="CVE-2026-157840" />
     <category term="TCP/IP" />
     <category term="IPv6" />
+    <category term="CVE-2027-1983" />
+    <category term="Craft CMS" />
+    <category term="文件上传" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
@@ -80,13 +83,13 @@
     <category term="OCSP" />
     <category term="堆溢出" />
     <category term="ASan" />
+    <category term="CVE-2026-159625" />
+    <category term="Kamailio" />
+    <category term="SIP" />
     <category term="TLS指纹" />
     <category term="JA4" />
     <category term="JA3" />
     <category term="指纹识别" />
-    <category term="CVE-2026-159625" />
-    <category term="Kamailio" />
-    <category term="SIP" />
     <category term="CVE-2026-162296" />
     <category term="kamal-proxy" />
     <category term="反向代理" />
@@ -126,11 +129,11 @@
     <category term="base64" />
     <category term="KMC" />
     <category term="整数截断" />
-    <category term="NetBird" />
-    <category term="Linux" />
     <category term="CVE-2026-142748" />
     <category term="IIS" />
     <category term="ASP.NET" />
+    <category term="NetBird" />
+    <category term="Linux" />
     <category term="TLS 1.3" />
     <category term="CVE-2026-141128" />
     <category term="事件驱动" />
@@ -149,7 +152,6 @@
     <category term="CVE-2026-162566" />
     <category term="LDAP" />
     <category term="PHP" />
-    <category term="文件上传" />
     <category term="CVE-2026-107495" />
     <category term="CVE-2026-72896" />
     <category term="OpenWrt" />
@@ -252,9 +254,9 @@
 &lt;p&gt;看版本，26.02 之前的都在影响范围里。在 device_templates 页面导出一份模板，FrontPictureFile 是 data:image/... 开头就说明这一版的导入导出走的就是这个格式。看目录，assets/pictures 下应该只有 jpg、png、gif、svg 四种后缀，出现 .php、.phtml 这类先查出来历，用 find 扫一遍最快。看库，fac_DeviceTemplate 里 FrontPictureFile 或 RearPictureFile 以 .php 结尾的记录就是导入留下的痕迹。能升级就升到 26.02，暂时升不了的，把 ImportTemplate 里取扩展名的那行换成固定白名单也行。&lt;/p&gt;
 </content>
         <category term="RCE" />
+        <category term="文件上传" />
         <category term="openDCIM" />
         <category term="PHP" />
-        <category term="文件上传" />
         <updated>2026-12-31T22:11:02.000Z</updated>
     </entry>
     <entry>

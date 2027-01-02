@@ -8,11 +8,6 @@
         <pubDate>Sun, 19 Mar 2023 18:53:51 +0000</pubDate>
         <lastBuildDate>Sun, 19 Mar 2023 18:53:51 +0000</lastBuildDate>
         <category>重置</category>
-        <category>CVE-2026-159651</category>
-        <category>anacron</category>
-        <category>供应链后门</category>
-        <category>漏洞复现</category>
-        <category>恶意代码分析</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
         <category>PDO</category>
@@ -20,6 +15,11 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
+        <category>漏洞复现</category>
+        <category>CVE-2026-159651</category>
+        <category>anacron</category>
+        <category>供应链后门</category>
+        <category>恶意代码分析</category>
         <category>漏洞分析</category>
         <category>CVE-2026-133554</category>
         <category>Ash</category>
@@ -30,13 +30,13 @@
         <category>BLKSECDISCARD</category>
         <category>页缓存</category>
         <category>块设备</category>
-        <category>Cacti</category>
-        <category>nginx</category>
-        <category>PHP-FPM</category>
         <category>CVE-2026-159595</category>
         <category>BlueZ</category>
         <category>SDP</category>
         <category>堆越界</category>
+        <category>Cacti</category>
+        <category>nginx</category>
+        <category>PHP-FPM</category>
         <category>CVE-2026-160227</category>
         <category>CodeFever</category>
         <category>TOTP</category>
@@ -44,6 +44,9 @@
         <category>CVE-2026-157840</category>
         <category>TCP/IP</category>
         <category>IPv6</category>
+        <category>CVE-2027-1983</category>
+        <category>Craft CMS</category>
+        <category>文件上传</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
@@ -83,13 +86,13 @@
         <category>OCSP</category>
         <category>堆溢出</category>
         <category>ASan</category>
+        <category>CVE-2026-159625</category>
+        <category>Kamailio</category>
+        <category>SIP</category>
         <category>TLS指纹</category>
         <category>JA4</category>
         <category>JA3</category>
         <category>指纹识别</category>
-        <category>CVE-2026-159625</category>
-        <category>Kamailio</category>
-        <category>SIP</category>
         <category>CVE-2026-162296</category>
         <category>kamal-proxy</category>
         <category>反向代理</category>
@@ -129,11 +132,11 @@
         <category>base64</category>
         <category>KMC</category>
         <category>整数截断</category>
-        <category>NetBird</category>
-        <category>Linux</category>
         <category>CVE-2026-142748</category>
         <category>IIS</category>
         <category>ASP.NET</category>
+        <category>NetBird</category>
+        <category>Linux</category>
         <category>TLS 1.3</category>
         <category>CVE-2026-141128</category>
         <category>事件驱动</category>
@@ -152,7 +155,6 @@
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
         <category>PHP</category>
-        <category>文件上传</category>
         <category>CVE-2026-107495</category>
         <category>CVE-2026-72896</category>
         <category>OpenWrt</category>
