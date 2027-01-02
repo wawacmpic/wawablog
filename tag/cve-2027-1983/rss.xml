@@ -7,6 +7,7 @@
         <language>zh-CN</language>
         <pubDate>Sat, 02 Jan 2027 00:03:27 +0000</pubDate>
         <lastBuildDate>Sat, 02 Jan 2027 00:03:27 +0000</lastBuildDate>
+        <category>漏洞复现</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -15,7 +16,6 @@
         <category>OpenSSL</category>
         <category>NUL byte</category>
         <category>RCE</category>
-        <category>漏洞复现</category>
         <category>CVE-2026-159651</category>
         <category>anacron</category>
         <category>供应链后门</category>
@@ -41,12 +41,12 @@
         <category>CodeFever</category>
         <category>TOTP</category>
         <category>session</category>
-        <category>CVE-2027-1983</category>
-        <category>Craft CMS</category>
-        <category>文件上传</category>
         <category>CVE-2026-157840</category>
         <category>TCP/IP</category>
         <category>IPv6</category>
+        <category>CVE-2027-1983</category>
+        <category>Craft CMS</category>
+        <category>文件上传</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
@@ -221,8 +221,8 @@
             <guid isPermalink="true">https://blog.wxl.pw/2027/01/02/craft-cms-5124-filename-replace-file-xphp-rce/</guid>
             <title>为什么 Craft CMS 5.12.4 的 filename 参数能把上传的 json 写成 x.php 执行（CVE-2027-1983）</title>
             <link>https://blog.wxl.pw/2027/01/02/craft-cms-5124-filename-replace-file-xphp-rce/</link>
-            <category>RCE</category>
             <category>漏洞复现</category>
+            <category>RCE</category>
             <category>CVE-2027-1983</category>
             <category>Craft CMS</category>
             <category>文件上传</category>

@@ -4,6 +4,7 @@
     <title>wawacmblog • Posts by &#34;计算机科学&#34; category</title>
     <link href="https://blog.wxl.pw" />
     <updated>2027-01-02T00:03:27.000Z</updated>
+    <category term="漏洞复现" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -12,7 +13,6 @@
     <category term="OpenSSL" />
     <category term="NUL byte" />
     <category term="RCE" />
-    <category term="漏洞复现" />
     <category term="CVE-2026-159651" />
     <category term="anacron" />
     <category term="供应链后门" />
@@ -38,12 +38,12 @@
     <category term="CodeFever" />
     <category term="TOTP" />
     <category term="session" />
-    <category term="CVE-2027-1983" />
-    <category term="Craft CMS" />
-    <category term="文件上传" />
     <category term="CVE-2026-157840" />
     <category term="TCP/IP" />
     <category term="IPv6" />
+    <category term="CVE-2027-1983" />
+    <category term="Craft CMS" />
+    <category term="文件上传" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />
@@ -291,8 +291,8 @@
 &lt;p&gt;所以这条链写不出  &lt;code&gt;uploads/&lt;/code&gt;  之外的文件。同族的改名入口也在 5.12.4 上过了一遍： &lt;code&gt;assets/move-asset&lt;/code&gt;  带  &lt;code&gt;filename=renamed.php&lt;/code&gt;  返回 200，响应体里是  &lt;code&gt;&amp;quot;conflict&amp;quot;:&amp;quot;“php” is not an allowed file extension.&amp;quot;&lt;/code&gt; ，库里没动； &lt;code&gt;elements/save&lt;/code&gt;  直接发  &lt;code&gt;newFilename=zzz.php&lt;/code&gt;  是 400  &lt;code&gt;locationError=disallowed_extension&lt;/code&gt; 。校验器本身是好的，空档只在  &lt;code&gt;filename&lt;/code&gt;  这条不经过  &lt;code&gt;newLocation&lt;/code&gt;  的赋值路径上。&lt;/p&gt;
 &lt;p&gt;&lt;img data-src=&#34;/uploads/2027/01/1798851229078-xt2st-cms7_fig6_variants_v2.png?v=2&#34; alt=&#34;图6 .htaccess 落盘与 ../ 被拒&#34; /&gt;&lt;/p&gt;
 </content>
-        <category term="RCE" />
         <category term="漏洞复现" />
+        <category term="RCE" />
         <category term="CVE-2027-1983" />
         <category term="Craft CMS" />
         <category term="文件上传" />
@@ -1174,8 +1174,8 @@
 &lt;p&gt;改调用顺序比等升级快：IV 长度和 tag 长度都在  &lt;code&gt;EVP_EncryptInit_ex(..., key, nonce)&lt;/code&gt;  之前设好，AAD 拼成一段再传。两处都按文档顺序写，3.5.10 上也测不出上面这些现象。&lt;/p&gt;
 &lt;/div&gt;
 </content>
-        <category term="OpenSSL" />
         <category term="漏洞复现" />
+        <category term="OpenSSL" />
         <category term="漏洞分析" />
         <category term="CVE-2026-107495" />
         <category term="CVE-2026-72896" />
@@ -2689,8 +2689,8 @@
 &lt;li&gt;三方汇总: &lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9nYXJyZXR0c3RpbXBzb24uY2EvcG9zdHMvMjAyNi8xMi8yNi9vcGVucGFuZWwtc2VhZG9jLWhhbmtvLXRocmVlLW9ic2N1cmUtb3Blbi1zb3VyY2UtY3JpdGljYWwtZmxhd3M=&#34;&gt;https://garrettstimpson.ca/posts/2026/12/26/openpanel-seadoc-hanko-three-obscure-open-source-critical-flaws&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
-        <category term="RCE" />
         <category term="漏洞复现" />
+        <category term="RCE" />
         <category term="漏洞分析" />
         <category term="沙箱逃逸" />
         <category term="Node.js" />
@@ -2986,8 +2986,8 @@
 &lt;/ul&gt;
 &lt;p&gt;整体来看，这个漏洞本身并不隐晦， &lt;code&gt;eval&lt;/code&gt;  就直接暴露在参数解析路径上，修复 commit 也写得很直白。难点主要在于利用报错构造稳定的输出回显，以及梳理出从  &lt;code&gt;kotori.ini&lt;/code&gt;  凭据到 InfluxDB、MQTT 和 Grafana 的完整后续路径。由于 PyPI 上的  &lt;code&gt;pip install kotori&lt;/code&gt;  目前仍安装 0.29.1，仍在使用旧版的实例需要尽快按 main 分支修复或做好访问控制。&lt;/p&gt;
 </content>
-        <category term="RCE" />
         <category term="漏洞复现" />
+        <category term="RCE" />
         <category term="CVE-2026-160222" />
         <category term="kotori" />
         <category term="InfluxDB" />
@@ -3177,6 +3177,7 @@
 &lt;li&gt;Adminer 6.3.4 diff（ &lt;code&gt;adminer/include/pdo.inc.php&lt;/code&gt; ）：&lt;span class=&#34;exturl&#34; data-url=&#34;aHR0cHM6Ly9naXRodWIuY29tL3ZyYW5hL2FkbWluZXIvY29tcGFyZS92Ni4zLjMuLi52Ni4zLjQ=&#34;&gt;https://github.com/vrana/adminer/compare/v6.3.3...v6.3.4&lt;/span&gt;&lt;/li&gt;
 &lt;/ul&gt;
 </content>
+        <category term="漏洞复现" />
         <category term="Adminer" />
         <category term="PostgreSQL" />
         <category term="PDO" />
@@ -3184,7 +3185,6 @@
         <category term="OpenSSL" />
         <category term="NUL byte" />
         <category term="RCE" />
-        <category term="漏洞复现" />
         <updated>2026-12-25T22:00:20.000Z</updated>
     </entry>
     <entry>
