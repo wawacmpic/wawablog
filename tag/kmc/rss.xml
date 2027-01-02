@@ -47,11 +47,11 @@
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
+        <category>CVE-2026-157642</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
         <category>沙箱逃逸</category>
-        <category>CVE-2026-157642</category>
         <category>Cyrus IMAP</category>
         <category>CVE-2026-111857</category>
         <category>栈溢出</category>
