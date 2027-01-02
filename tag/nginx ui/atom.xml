@@ -38,12 +38,12 @@
     <category term="CodeFever" />
     <category term="TOTP" />
     <category term="session" />
-    <category term="CVE-2026-157840" />
-    <category term="TCP/IP" />
-    <category term="IPv6" />
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />
+    <category term="CVE-2026-157840" />
+    <category term="TCP/IP" />
+    <category term="IPv6" />
     <category term="CVE-2026-161349" />
     <category term="Cua" />
     <category term="OCI" />

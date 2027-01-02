@@ -41,12 +41,12 @@
         <category>CodeFever</category>
         <category>TOTP</category>
         <category>session</category>
-        <category>CVE-2026-157840</category>
-        <category>TCP/IP</category>
-        <category>IPv6</category>
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
+        <category>CVE-2026-157840</category>
+        <category>TCP/IP</category>
+        <category>IPv6</category>
         <category>CVE-2026-161349</category>
         <category>Cua</category>
         <category>OCI</category>
