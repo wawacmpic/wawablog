@@ -5,6 +5,7 @@
     <link href="https://blog.wxl.pw" />
     <updated>2027-01-01T20:49:37.000Z</updated>
     <category term="漏洞复现" />
+    <category term="IPv6" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -40,7 +41,6 @@
     <category term="session" />
     <category term="CVE-2026-157840" />
     <category term="TCP/IP" />
-    <category term="IPv6" />
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />

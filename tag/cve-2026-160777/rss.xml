@@ -8,6 +8,7 @@
         <pubDate>Thu, 31 Dec 2026 21:50:37 +0000</pubDate>
         <lastBuildDate>Thu, 31 Dec 2026 21:50:37 +0000</lastBuildDate>
         <category>漏洞复现</category>
+        <category>IPv6</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -43,7 +44,6 @@
         <category>session</category>
         <category>CVE-2026-157840</category>
         <category>TCP/IP</category>
-        <category>IPv6</category>
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>

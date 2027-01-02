@@ -5,6 +5,7 @@
     <link href="https://blog.wxl.pw" />
     <updated>2027-01-02T00:03:27.000Z</updated>
     <category term="漏洞复现" />
+    <category term="IPv6" />
     <category term="重置" />
     <category term="Adminer" />
     <category term="PostgreSQL" />
@@ -40,7 +41,6 @@
     <category term="session" />
     <category term="CVE-2026-157840" />
     <category term="TCP/IP" />
-    <category term="IPv6" />
     <category term="CVE-2027-1983" />
     <category term="Craft CMS" />
     <category term="文件上传" />
@@ -782,10 +782,10 @@
 &lt;p&gt;把「2^32 次猜测」落到自己机器上：每一步单独看都普通（占位值、eHash 的回退分支、 &lt;code&gt;inet_csk_rebuild_route()&lt;/code&gt;  不看出身），凑在一起才成了远程可达的越界。真正贵的不是 2^32 而是密钥：本机两轮 46 秒、约 102.6 M/s，与作者远程 16.1 小时的差距正好是那三个 secret。6.12 与 7.4 的 inet6_ehashfn 算法不同，写检测规则或 PoC 前先确认手里是哪一段。&lt;/p&gt;
 </content>
         <category term="漏洞复现" />
+        <category term="IPv6" />
         <category term="Linux内核" />
         <category term="CVE-2026-157840" />
         <category term="TCP/IP" />
-        <category term="IPv6" />
         <updated>2026-12-31T21:23:54.000Z</updated>
     </entry>
     <entry>

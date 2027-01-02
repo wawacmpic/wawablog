@@ -8,6 +8,7 @@
         <pubDate>Sat, 02 Jan 2027 00:03:27 +0000</pubDate>
         <lastBuildDate>Sat, 02 Jan 2027 00:03:27 +0000</lastBuildDate>
         <category>漏洞复现</category>
+        <category>IPv6</category>
         <category>重置</category>
         <category>Adminer</category>
         <category>PostgreSQL</category>
@@ -43,7 +44,6 @@
         <category>session</category>
         <category>CVE-2026-157840</category>
         <category>TCP/IP</category>
-        <category>IPv6</category>
         <category>CVE-2027-1983</category>
         <category>Craft CMS</category>
         <category>文件上传</category>
@@ -675,10 +675,10 @@
             <title>一条伪造的 ICMPv4 把 IPv6 套接字里的占位地址换成了 IPv4 路由</title>
             <link>https://blog.wxl.pw/2026/12/31/confusedtcp-cve-2026-157840-ipv6-placeholder-127-0-0-6-forged-icmpv4-rtable/</link>
             <category>漏洞复现</category>
+            <category>IPv6</category>
             <category>Linux内核</category>
             <category>CVE-2026-157840</category>
             <category>TCP/IP</category>
-            <category>IPv6</category>
             <pubDate>Thu, 31 Dec 2026 21:23:54 +0000</pubDate>
             <description><![CDATA[ &lt;h2 id=&#34;一个-accept-出来的-ipv6-套接字里蹲着-127006&#34;&gt;&lt;a class=&#34;anchor&#34; href=&#34;#一个-accept-出来的-ipv6-套接字里蹲着-127006&#34;&gt;#&lt;/a&gt; 一个 accept 出来的 IPv6 套接字里，蹲着 127.0.0.6&lt;/h2&gt;
 &lt;p&gt;12 月 29 日，oss-security 出现 CVE-2026-157840 的披露，名 ConfusedTCP，CVSS 3.1 打了 8.1（cveawg 的 CVE 记录给的是 9.8，两个数并存）。作者 Juan Agustín Niccolini 说洞从 v3.6 起躺了 14 年，v7.4 的 10d1066aa67c 才补掉，writeup 在 agus.red/ConfusedTCP：内核处理 IPv4 ICMP 错误时不检查找到的套接字在说 IPv4 还是 IPv6，一条伪造的 fragmentation needed 就能把 IPv4 路由塞进 IPv6 套接字的 sk_dst_cache；下次发包，IPv6 代码把 176 字节的 rtable 当 224 字节的 rt6_info 读，越界 32 字节，读到的值被当成 per-CPU 统计指针自增。&lt;/p&gt;
