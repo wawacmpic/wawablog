@@ -67,8 +67,8 @@
         <category>Forgejo</category>
         <category>Git</category>
         <category>pull_request_target</category>
-        <category>Gitea</category>
         <category>Actions</category>
+        <category>Gitea</category>
         <category>CVE-2026-136270</category>
         <category>glibc</category>
         <category>提权</category>
@@ -143,14 +143,14 @@
         <category>CVE-2026-161188</category>
         <category>Nginx UI</category>
         <category>cosy</category>
-        <category>CVE-2026-143945</category>
-        <category>V8</category>
-        <category>UAF</category>
         <category>node-forge</category>
         <category>X.509</category>
         <category>证书校验</category>
         <category>CVE-2026-161164</category>
         <category>JavaScript</category>
+        <category>CVE-2026-143945</category>
+        <category>V8</category>
+        <category>UAF</category>
         <category>openDCIM</category>
         <category>CVE-2026-162566</category>
         <category>LDAP</category>
